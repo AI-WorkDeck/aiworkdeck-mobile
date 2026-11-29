@@ -253,7 +253,7 @@ App ID 侧无需改动：两个 bundle id 的 `bundleIdCapabilities` 均为空�
 - **为什么**：国际版当前净收 70%（标准 30% 档），iOS 国际版充值每笔都在亏钱；
   加入后净收 85%，才勉强为正。大陆版实测已在优惠档（84.24%），可不动。
 - **怎么做**：以 **Account Holder 身份**登录 App Store Connect（国际版是香港主体
-  Team X9B97KVA84，Apple ID `hanzeweiasa@gmail.com`）→ Business → App Store Small Business Program →
+  Team X9B97KVA84，所有者的 Apple ID 账号）→ Business → App Store Small Business Program →
   先接受最新 Paid Applications Agreement（Schedule 2）→ 申报所有关联开发者账号 → 提交申请。
 - **注意**：条件是本人及关联账户上一年度与当年净收益均 ≤100 万美元。
   **大陆主体（京微资易 8WKHZVR2W8）与香港主体之间是否构成 Associated Developer Accounts
