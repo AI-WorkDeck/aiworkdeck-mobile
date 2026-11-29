@@ -86,7 +86,7 @@ enum Shot {
 
     /// AccountUser 不是 Sendable，存成 static let 过不了 strict concurrency，用计算属性。
     static var account: AccountUser {
-        AccountUser(id: 1, username: "demo", displayName: "韩律师", avatarUrl: "", role: "USER")
+        AccountUser(id: 1, username: "demo", displayName: "陆律师", avatarUrl: "", role: "USER")
     }
 
     /// 云端中转区用量。设置页（第 7 屏）用，避免为了一行字去打网络请求。
