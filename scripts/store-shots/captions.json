@@ -135,15 +135,15 @@
       "slug": "relay-only",
       "screen": "设置页（云端中转用量 + 本地原图说明）",
       "zh-Hans": {
-        "title": "云端只做中转",
+        "title": "中转副本，确认落盘即删",
         "subtitle": "桌面端确认落盘后删除中转副本，\n未取回的最多保留 30 天；本地原图不会被自动删除"
       },
       "en-US": {
-        "title": "The cloud is only a relay",
+        "title": "Relay copies are deleted once your desktop confirms",
         "subtitle": "Deleted once your desktop confirms, kept at most 30 days if never collected; local originals are never auto-deleted"
       },
       "zh-Hant": {
-        "title": "雲端只做中轉",
+        "title": "中轉副本，確認存檔即刪",
         "subtitle": "桌面版確認存檔後刪除中轉副本，\n未取回的最多保留 30 天；手機原檔不會被自動刪除"
       }
     },
@@ -156,7 +156,7 @@
         "subtitle": "切换项目，影像各归各的目录"
       },
       "en-US": {
-        "title": "One phone, every matter you are on",
+        "title": "One phone, every project you are on",
         "subtitle": "Switch projects; each capture files itself into the right folder"
       },
       "zh-Hant": {

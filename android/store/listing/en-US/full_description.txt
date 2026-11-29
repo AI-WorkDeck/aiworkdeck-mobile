@@ -17,11 +17,14 @@ Relay copies for desktop projects are deleted after the desktop confirms receipt
 Photo, video and audio in one viewfinder
 All three capture modes share one screen and file into the same project folder. Audio recording continues in the background. When a call or system event interrupts it, usable audio is saved with a clear notice.
 
-One phone, every matter you're on
+One phone, every project you're on
 Switch projects and each capture files itself into the right folder.
 
 Assistant and calendar (Personal Pro)
 With an active Personal Pro plan on your AI WorkDeck account you can ask the assistant about the projects you've backed up, and see your desktop calendar items on your phone with reminders. Each needs your separate consent.
+
+Firm review on your phone
+If your firm runs an AI firm portal, join it in Settings > Firm review. Once the firm approves you, a Reviews tab shows what needs you: read the client's questions and red flags, reply, confirm a call, and sign off a draft after confirming with your screen lock. Several firms or partner offices share one inbox.
 
 Who it's for
 Due diligence and site visits for law firms, audit stocktakes for accounting firms, supply-chain factory inspections, site acceptance for engineering, insurance surveys, and anyone whose work is document-driven and needs what happens on site brought back into the project.

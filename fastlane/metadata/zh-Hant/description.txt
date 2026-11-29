@@ -35,7 +35,7 @@ Apple Watch 搭配錄音
 需要 AI WorkDeck 帳號；同步到桌面專案時，需搭配 AI WorkDeck 桌面版使用。
 
 個人 Pro 月付訂閱（選購）
-個人 Pro 是僅在中國大陸 App Store 提供的選購 Apple 自動續訂月訂閱，價格為每月人民幣 149 元；可否購買及實際價格以 App 內購買頁面為準。內含每月 745 Credits（每週上限 200 Credits）與 3GB 雲端空間，同一 AI WorkDeck 帳戶的權益可在支援的平台使用。
+個人 Pro 是目前僅在中國大陸 App Store 提供的選購 Apple 自動續訂月訂閱；可否購買及價格以 App 內購買頁面為準。內含每月 745 Credits（每週上限 200 Credits）與 3GB 雲端空間，同一 AI WorkDeck 帳戶的權益可在支援的平台使用。
 
 費用透過 Apple 帳戶收取，訂閱會自動續訂，除非你取消。可在 Apple 帳戶的訂閱設定中管理或取消；取消後可繼續使用至已付費期間結束。
 
