@@ -26,7 +26,7 @@ offerid、应用 ID）告诉我。需要落盘的位置我在每节里写死了�
 ### 操作步骤（国际版为主）
 
 1. 用 **Account Holder** 身份登录 https://appstoreconnect.apple.com
-   国际版的 Apple ID 是 `hanzeweiasa@gmail.com`（这个账号是 ACCOUNT_HOLDER + ADMIN）。
+   国际版用所有者的 Apple ID 账号（这个账号是 ACCOUNT_HOLDER + ADMIN）。
    右上角确认当前团队是「Zhen Shan Mei Grace Legacy Limited」。
    *Admin 角色不行，必须 Account Holder，这一步卡过很多人。*
 2. **先把 §B 的 Paid Apps 协议接受掉**——没有这份协议，小企业计划的入口是灰的。
