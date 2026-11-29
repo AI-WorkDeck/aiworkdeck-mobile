@@ -74,9 +74,12 @@ done
 echo "素材 $(ls "$seed" | wc -l | tr -d ' ') 张 → $seed"
 
 # 干净状态栏：时间、满格信号与电量。不覆盖的话截图上是主机的真实时间与电量。
+# 24 小时制：模拟器默认 en_US 区域，状态栏会把 14:07 显示成 2:07
+xcrun simctl spawn "$udid" defaults write -g AppleICUForce24HourTime -bool true
+# discharging + 100%：charged 在新系统上画的是充电闪电
 xcrun simctl status_bar "$udid" override \
   --time "$BAR_TIME" --dataNetwork wifi --wifiMode active --wifiBars 3 \
-  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100
 
 mkdir -p "$OUT"
 for n in "${SCREENS[@]}"; do
@@ -84,9 +87,18 @@ for n in "${SCREENS[@]}"; do
   xcrun simctl launch "$udid" "$BUNDLE_ID" -AWDScreenshotMode -AWDScreenshotScreen "$n" \
     -AppleLanguages "($LOCALE)" -AppleLocale "$REGION" >/dev/null
   # 首帧起来就截会拍到过场动画（图集有逐格淡入，查看器要解一张 2048pt 的图）
-  sleep 4
-  f="$OUT/$(printf '%02d' "$n").png"
-  xcrun simctl io "$udid" screenshot --type=png "$f" >/dev/null
+  # 等画面稳定：连续两张相同才算数（CI 上首屏和弹页动画慢，固定 sleep 截到过白屏和半透明的弹页）
+  f="$OUT/$(printf '%02d' "$n").png"; prev="$f.prev.png"
+  sleep 6
+  xcrun simctl io "$udid" screenshot --type=png "$prev" >/dev/null
+  for _ in $(seq 1 15); do
+    sleep 2
+    xcrun simctl io "$udid" screenshot --type=png "$f" >/dev/null
+    cmp -s "$f" "$prev" && break
+    mv "$f" "$prev"
+  done
+  # 一直在变的画面（录音计时）就用最后一张
+  if [ -f "$f" ]; then rm -f "$prev"; else mv "$prev" "$f"; fi
   echo "$(basename "$f")  $(sips -g pixelWidth -g pixelHeight "$f" | awk '/pixel/{printf "%s ", $2}')"
 done
 
