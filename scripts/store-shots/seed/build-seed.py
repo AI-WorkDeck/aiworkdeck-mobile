@@ -25,7 +25,9 @@ import sys
 from html import escape
 
 # 演示项目：主项目 + 选项目页另外两条（§3）
-MAIN = {"deviceId": "dev-shots", "deviceName": "MacBook Pro", "key": "p-1", "name": "华创科技 A 轮尽调"}
+# 主项目名跟截图语言走（与 ScreenshotMode.kt 的演示名一致；其余语言用英文那套）
+MAIN_NAME = {"zh-Hans": "华创科技 A 轮尽调", "zh-Hant": "華創科技 A 輪盡調"}
+MAIN_NAME_OTHER = "Huachuang Tech Series A diligence"
 
 # 归档日期 2026-09-12（§3）。时间从早到晚铺开，图集才有一整天的样子。
 DAY = "2026-09-12"
@@ -73,9 +75,12 @@ def main() -> int:
     ap.add_argument("--scenes", required=True, type=pathlib.Path)
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--end", default="android", choices=sorted(DEVICE))
+    ap.add_argument("--locale", default="zh-Hans")
     args = ap.parse_args()
 
     model, os_version, app_version = DEVICE[args.end]
+    main_project = {"deviceId": "dev-shots", "deviceName": "MacBook Pro", "key": "p-1",
+                    "name": MAIN_NAME.get(args.locale, MAIN_NAME_OTHER)}
 
     out: pathlib.Path = args.out
     if out.exists():
@@ -122,14 +127,14 @@ def main() -> int:
                 "fromCamera": True,
             },
             "savedToAlbum": False,
-            "project": MAIN,
+            "project": main_project,
         }
         if state == "arrived":
             row["manifest"]["serverReceivedAt"] = f"{DAY}T{clock}{TZ}"
         (manifests / f"{mid}.json").write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # SharedPreferences「prefs」：当前项目 + 存相册关（截图里那一栏是关着的）
-    project_json = escape(json.dumps(MAIN, ensure_ascii=False, separators=(",", ":")), quote=True)
+    project_json = escape(json.dumps(main_project, ensure_ascii=False, separators=(",", ":")), quote=True)
     (out / "prefs.xml").write_text(
         "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
         "<map>\n"

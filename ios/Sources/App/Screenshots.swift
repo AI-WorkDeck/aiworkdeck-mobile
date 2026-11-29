@@ -65,28 +65,38 @@ enum Shot {
 
     // MARK: - 项目
 
-    static let project = RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro",
-                                      key: "hc-a", name: "华创科技 A 轮尽调")
+    /// 演示名跟着界面语言走：en-US 商店图要英文界面配英文项目名（Q17/M44）。
+    /// 简体、繁体各一套，其余语言都用英文那套。全是虚构名称。
+    private static var names: (projects: [String], person: String) {
+        switch L10n.locale {
+        case "zh-Hans": return (["华创科技 A 轮尽调", "恒达制造 验厂", "南山路 12 号 工程验收"], "陆律师")
+        case "zh-Hant": return (["華創科技 A 輪盡調", "恆達製造 驗廠", "南山路 12 號 工程驗收"], "陸律師")
+        default: return (["Huachuang Tech Series A diligence", "Hengda factory audit", "12 Nanshan Road site acceptance"], "Counsel Lu")
+        }
+    }
+
+    static var project: RelayProject { projects[0] }
 
     /// 项目选择器（第 8 屏）用。第一个是主项目，与首页 / 图集一致。
-    static let projects = [
-        project,
-        RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro", key: "hd-yc", name: "恒达制造 验厂"),
-        RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro", key: "ns-12", name: "南山路 12 号 工程验收"),
-    ]
+    static var projects: [RelayProject] {
+        let n = names.projects
+        return [
+            RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro", key: "hc-a", name: n[0]),
+            RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro", key: "hd-yc", name: n[1]),
+            RelayProject(deviceId: "mac-1", deviceName: "MacBook Pro", key: "ns-12", name: n[2]),
+        ]
+    }
 
-    static let field = FieldProject(
-        id: project.id,
-        name: project.name,
-        archivePath: tr("archive.path", ["date": dateString])
-    )
+    static var field: FieldProject {
+        FieldProject(id: project.id, name: project.name, archivePath: tr("archive.path", ["date": dateString]))
+    }
 
     static let link = DesktopLink(isOnline: true, lastSyncedAt: Date().addingTimeInterval(-12),
                                   deviceName: "MacBook Pro")
 
     /// AccountUser 不是 Sendable，存成 static let 过不了 strict concurrency，用计算属性。
     static var account: AccountUser {
-        AccountUser(id: 1, username: "demo", displayName: "陆律师", avatarUrl: "", role: "USER")
+        AccountUser(id: 1, username: "demo", displayName: names.person, avatarUrl: "", role: "USER")
     }
 
     /// 云端中转区用量。设置页（第 7 屏）用，避免为了一行字去打网络请求。

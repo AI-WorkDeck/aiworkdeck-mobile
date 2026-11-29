@@ -78,7 +78,7 @@ const USAGE = `用法:
   compose.mjs --feature --locale zh-Hans|en-US [--out <dir>]
   compose.mjs --flow [--raw <dir>] [--out <dir>]
 
-原始屏默认读 scripts/store-shots/raw/<end>/zh-Hans/NN*.png（en-US 复用中文原始屏，只换标题）。`;
+原始屏默认读 scripts/store-shots/raw/<end>/<locale>/NN*.png：每种语言用它自己界面语言的原始屏（capture-*.sh --locale）。`;
 
 /** 取某一端某一语言下这张图的文案（含安卓/鸿蒙第 6 张的覆盖）。 */
 function captionFor(shot, end, locale) {
@@ -173,7 +173,7 @@ async function runShots(args) {
   if (!CAPTIONS.locales.includes(args.locale)) throw new Error("--locale 只能是 " + CAPTIONS.locales.join(" / "));
 
   const size = end.size();
-  const rawDir = args.raw ? path.resolve(args.raw) : path.join(HERE, "raw", args.end, "zh-Hans");
+  const rawDir = args.raw ? path.resolve(args.raw) : path.join(HERE, "raw", args.end, args.locale);
   const outDir = args.out ? path.resolve(args.out) : end.outDir(args.locale);
   const raws = listRaw(rawDir);
   const missing = CAPTIONS.shots.filter((s) => !raws[s.n]).map((s) => s.n);

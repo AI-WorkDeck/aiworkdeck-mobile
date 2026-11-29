@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# 安卓商店截图：8 张原始屏（未合成）→ scripts/store-shots/raw/android/zh-Hans/01..08.png
+# 安卓商店截图：8 张原始屏（未合成）→ scripts/store-shots/raw/android/<locale>/01..08.png
 #
 #   scripts/store-shots/capture-android.sh                # 全部八屏
 #   scripts/store-shots/capture-android.sh --screen 6     # 只重截第 6 屏
 #   scripts/store-shots/capture-android.sh --no-build     # 跳过构建/安装，只重截
+#   scripts/store-shots/capture-android.sh --locale en-US # 英文界面 + 英文演示名（默认 zh-Hans）
 #
 # 前提：
 #   - AVD `awd`（1080×2400，见 android/README.md「模拟器」）已启动：
@@ -32,7 +33,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 HERE="$ROOT/scripts/store-shots"
-OUT="$HERE/raw/android/zh-Hans"
 SCENES="$HERE/assets/scenes"
 STAGE="${TMPDIR:-/tmp}/awd-android-seed"
 
@@ -46,13 +46,17 @@ export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}"
 
 ONLY=""
 BUILD=1
+LOCALE="zh-Hans"
 while [ $# -gt 0 ]; do
   case "$1" in
     --screen) ONLY="$(printf '%02d' "$2")"; shift 2 ;;
     --no-build) BUILD=0; shift ;;
+    --locale) LOCALE="$2"; shift 2 ;;
     *) echo "未知参数：$1" >&2; exit 2 ;;
   esac
 done
+
+OUT="$HERE/raw/android/$LOCALE"
 
 want() { [ -z "$ONLY" ] || [ "$ONLY" = "$1" ]; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -74,7 +78,7 @@ done
 
 # ---- 2. 灌种子 -------------------------------------------------------------
 say "生成种子"
-python3 "$HERE/seed/build-seed.py" --scenes "$SCENES" --out "$STAGE" --end android
+python3 "$HERE/seed/build-seed.py" --scenes "$SCENES" --out "$STAGE" --end android --locale "$LOCALE"
 
 # run-as 只能这样使唤：把要做的事写成脚本推到 /data/local/tmp 再让它执行。
 # 直接 `run-as pkg sh -c '...'` 在 adb shell 这一层会被吃掉引号（API 36 上实测
@@ -114,9 +118,9 @@ launch() {  # $1 = awdScreen 值（空 = 首页）
   "$ADB" shell am force-stop "$PKG"
   sleep 1
   if [ -z "${1:-}" ]; then
-    "$ADB" shell am start -n "$ACT" --ez awdScreenshot true >/dev/null
+    "$ADB" shell am start -n "$ACT" --ez awdScreenshot true --es awdLocale "$LOCALE" >/dev/null
   else
-    "$ADB" shell am start -n "$ACT" --ez awdScreenshot true --es awdScreen "$1" >/dev/null
+    "$ADB" shell am start -n "$ACT" --ez awdScreenshot true --es awdLocale "$LOCALE" --es awdScreen "$1" >/dev/null
   fi
   wait_ready
 }

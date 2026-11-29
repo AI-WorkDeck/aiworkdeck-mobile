@@ -30,10 +30,12 @@ node scripts/store-shots/compose.mjs --flow
 可选参数：
 
 - `--out <dir>`：改落地目录（预演、试排版用）。
-- `--raw <dir>`：改原始屏目录，默认 `scripts/store-shots/raw/<end>/zh-Hans/`。
+- `--raw <dir>`：改原始屏目录，默认 `scripts/store-shots/raw/<end>/<locale>/`。
 
-**en-US 复用 zh-Hans 的原始屏**，只换标题与副题——App Store 两个语言的截图组只要求各 8 张，
-界面本身目前只有简体中文（描述末段已声明）。
+**每种语言用自己语言的原始屏**：界面已有 20 种语言，en-US 商店图必须是英文界面配英文标题
+（Q17/M44：曾经 en-US 复用简体原始屏，美区 App Store 出现英文标题配中文界面）。
+先 `capture-*.sh --locale <zh-Hans|en-US|zh-Hant>` 出该语言的原始屏，再 `compose.mjs --locale` 同一语言；
+缺原始屏时 compose 直接报错，不会退回别的语言。
 
 ## 目录
 
@@ -44,7 +46,7 @@ scripts/store-shots/
   templates/flow.html  微信开放平台运营流程图模板（真机截图横排 + 箭头 + 步骤文字）
   compose.mjs          合成脚本
   png-rgb.mjs          把 Chromium 的 RGBA PNG 重编码成无 alpha 的 RGB PNG
-  raw/<end>/zh-Hans/   各端原始屏 NN*.png（capture-*.sh 产出）
+  raw/<end>/<locale>/  各端各语言原始屏 NN*.png（capture-*.sh --locale 产出）
   assets/scenes/       现场照片（灌数据用，见下）
   seed/                各端灌数据 manifest 模板
   out-preview/         预演产物，已在 .gitignore

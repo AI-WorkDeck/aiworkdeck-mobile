@@ -1,5 +1,6 @@
 package com.aiworkdeck.mobile
 
+import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.services.AccountUser
 import com.aiworkdeck.mobile.services.Loc
@@ -32,6 +33,9 @@ object ScreenshotMode {
     /** `--es awdScreen queue` 的 extra 名。直接落到某一屏，免得靠坐标点。 */
     const val EXTRA_SCREEN: String = "awdScreen"
 
+    /** `--es awdLocale en-US` 的 extra 名：截哪种语言的商店图（Q17/M44）。不给就跟系统。 */
+    const val EXTRA_LOCALE: String = "awdLocale"
+
     /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings"。 */
     var screen: String? = null
         private set
@@ -56,14 +60,22 @@ object ScreenshotMode {
     /** 固定定位：上海人民广场附近，精度 5 米（§2 第 1 屏要「±5 米」）。 */
     val loc: Loc = Loc(31.23041, 121.47370, 5.0)
 
-    val account: AccountUser = AccountUser(id = 1, username = "demo", displayName = "演示账号")
+    /** 演示名跟着界面语言走：简体、繁体各一套，其余语言用英文那套。全是虚构名称。 */
+    private val names: Pair<List<String>, String>
+        get() = when (L10n.locale) {
+            "zh-Hans" -> listOf("华创科技 A 轮尽调", "恒达制造 验厂", "南山路 12 号 工程验收") to "演示账号"
+            "zh-Hant" -> listOf("華創科技 A 輪盡調", "恆達製造 驗廠", "南山路 12 號 工程驗收") to "示範帳號"
+            else -> listOf("Huachuang Tech Series A diligence", "Hengda factory audit", "12 Nanshan Road site acceptance") to "Demo account"
+        }
+
+    val account: AccountUser
+        get() = AccountUser(id = 1, username = "demo", displayName = names.second)
 
     /** 选项目页的三条演示项目，名称取自 `docs/specs/2026-09-13-store-assets-design.md` §3。 */
-    val projects: List<RelayProject> = listOf(
-        RelayProject(deviceId = "dev-shots", deviceName = "MacBook Pro", key = "p-1", name = "华创科技 A 轮尽调"),
-        RelayProject(deviceId = "dev-shots", deviceName = "MacBook Pro", key = "p-2", name = "恒达制造 验厂"),
-        RelayProject(deviceId = "dev-shots", deviceName = "MacBook Pro", key = "p-3", name = "南山路 12 号 工程验收"),
-    )
+    val projects: List<RelayProject>
+        get() = names.first.mapIndexed { i, name ->
+            RelayProject(deviceId = "dev-shots", deviceName = "MacBook Pro", key = "p-${i + 1}", name = name)
+        }
 
     /** 水印那行时刻：对齐最后一件种子的拍摄时间，免得画面上一半 09-12 一半今天。 */
     private val STAMP: Instant = OffsetDateTime.parse("${ARCHIVE_DATE}T15:16:49+08:00").toInstant()
@@ -73,9 +85,10 @@ object ScreenshotMode {
     /** 归档路径与选项目页提示上的日期：截图模式给定值，平时还是今天。 */
     fun archiveDate(): String = if (enabled) ARCHIVE_DATE else LocalDate.now().toString()
 
-    fun configure(on: Boolean, screen: String?, filesDir: File) {
+    fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null) {
         if (!BuildConfig.DEBUG || !on) return
         enabled = true
+        if (locale != null) L10n.locale = L10n.normalize(locale)
         this.screen = screen
         stage = File(filesDir, STAGE_FILE).takeIf { it.exists() }
     }
