@@ -1,0 +1,43 @@
+name: store-shots-ios
+# App Store screenshots: raw screens per store language (each in its own UI language, M44/Q17),
+# composed to 1320x2868. Manual run; the artifact is what gets uploaded at submission (CEO OK).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: brew install xcodegen
+      - run: npm ci
+      - run: npx playwright-core install chromium
+      - name: Capture and compose zh-Hans, en-US, zh-Hant
+        run: |
+          DEVICE_ID=$(python3 scripts/create-ios-ci-simulator.py iphone-large)
+          trap 'xcrun simctl delete "$DEVICE_ID"' EXIT
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl ui "$DEVICE_ID" appearance light
+          export AWD_SIM_UDID="$DEVICE_ID"
+          BUILD=""
+          for locale in zh-Hans en-US zh-Hant; do
+            scripts/store-shots/capture-ios.sh --locale "$locale" $BUILD
+            BUILD="--no-build"
+            node scripts/store-shots/compose.mjs --end ios --locale "$locale"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-shots-ios
+          path: |
+            scripts/store-shots/raw/ios
+            fastlane/screenshots
+          if-no-files-found: error

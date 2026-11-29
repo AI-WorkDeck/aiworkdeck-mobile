@@ -20,14 +20,14 @@ final class CaptureContinuityTests: XCTestCase {
         startAudioRecordingWithOneTap(app)
         let shutter = app.buttons["capture.shutter"]
         let destination = app.staticTexts["capture.destination"]
-        XCTAssertEqual(destination.label, "华创科技 A 轮尽调")
+        XCTAssertEqual(destination.label, "Huachuang Tech Series A diligence")
         var elapsed = seconds(app.staticTexts["recording.elapsed"].label)
         XCTAssertGreaterThanOrEqual(elapsed, 0)
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait, .landscapeRight, .portrait] {
             XCUIDevice.shared.orientation = orientation
             guard waitForReadyControl(ReadyControl(element: shutter, identifier: "capture.shutter", label: "Stop recording"),
                                       in: app, portrait: orientation == .portrait, timeout: 15) != nil else { return }
-            XCTAssertEqual(destination.label, "华创科技 A 轮尽调")
+            XCTAssertEqual(destination.label, "Huachuang Tech Series A diligence")
             let next = seconds(app.staticTexts["recording.elapsed"].label)
             XCTAssertGreaterThanOrEqual(next, elapsed)
             elapsed = next
@@ -49,7 +49,7 @@ final class CaptureContinuityTests: XCTestCase {
         shutter.tap()
         let saved = app.buttons["Recording saved · Open library to play"]
         XCTAssertTrue(saved.waitForExistence(timeout: 15))
-        XCTAssertEqual(destination.label, "华创科技 A 轮尽调")
+        XCTAssertEqual(destination.label, "Huachuang Tech Series A diligence")
     }
 
     private func seconds(_ label: String) -> Int {

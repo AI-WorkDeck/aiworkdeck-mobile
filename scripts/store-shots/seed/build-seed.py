@@ -25,7 +25,9 @@ import sys
 from html import escape
 
 # 演示项目：主项目 + 选项目页另外两条（§3）
-MAIN = {"deviceId": "dev-shots", "deviceName": "MacBook Pro", "key": "p-1", "name": "华创科技 A 轮尽调"}
+# 主项目名跟截图语言走（与 ScreenshotMode.kt 的演示名一致；其余语言用英文那套）
+MAIN_NAME = {"zh-Hans": "华创科技 A 轮尽调", "zh-Hant": "華創科技 A 輪盡調"}
+MAIN_NAME_OTHER = "Huachuang Tech Series A diligence"
 
 # 归档日期 2026-09-12（§3）。时间从早到晚铺开，图集才有一整天的样子。
 DAY = "2026-09-12"
@@ -73,9 +75,12 @@ def main() -> int:
     ap.add_argument("--scenes", required=True, type=pathlib.Path)
     ap.add_argument("--out", required=True, type=pathlib.Path)
     ap.add_argument("--end", default="android", choices=sorted(DEVICE))
+    ap.add_argument("--locale", default="zh-Hans")
     args = ap.parse_args()
 
     model, os_version, app_version = DEVICE[args.end]
+    main_project = {"deviceId": "dev-shots", "deviceName": "MacBook Pro", "key": "p-1",
+                    "name": MAIN_NAME.get(args.locale, MAIN_NAME_OTHER)}
 
     out: pathlib.Path = args.out
     if out.exists():
@@ -122,29 +127,24 @@ def main() -> int:
                 "fromCamera": True,
             },
             "savedToAlbum": False,
-            "project": MAIN,
+            "project": main_project,
         }
         if state == "arrived":
             row["manifest"]["serverReceivedAt"] = f"{DAY}T{clock}{TZ}"
         (manifests / f"{mid}.json").write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # SharedPreferences「prefs」：当前项目 + 存相册关（截图里那一栏是关着的）
-    project_json = escape(json.dumps(MAIN, ensure_ascii=False, separators=(",", ":")), quote=True)
+    caps = json.loads((pathlib.Path(__file__).resolve().parents[3] / "contract/capabilities.json").read_text(encoding="utf-8"))
+    privacy_version = escape(caps["privacyPolicyVersion"], quote=True)
+    project_json = escape(json.dumps(main_project, ensure_ascii=False, separators=(",", ":")), quote=True)
     (out / "prefs.xml").write_text(
         "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
         "<map>\n"
         f'    <string name="selectedProject">{project_json}</string>\n'
         '    <boolean name="saveToAlbum" value="false" />\n'
         '    <string name="deviceId">dev-shots-emulator</string>\n'
-        "</map>\n",
-        encoding="utf-8",
-    )
-    # 第 8 屏（选项目页）用的那份：同样的偏好，但没有当前项目
-    (out / "prefs-no-project.xml").write_text(
-        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
-        "<map>\n"
-        '    <boolean name="saveToAlbum" value="false" />\n'
-        '    <string name="deviceId">dev-shots-emulator</string>\n'
+        # 隐私政策同意门：版本跟契约走，否则每屏都停在同意页
+        f'    <string name="privacyConsentVersion">{privacy_version}</string>\n'
         "</map>\n",
         encoding="utf-8",
     )
