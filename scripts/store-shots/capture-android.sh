@@ -26,7 +26,7 @@
 #   03 上传队列顶部（上传中 / 已暂存）
 #   04 图集（按项目 / 按日）
 #   05 查看器（拍摄时间 / 坐标 / 设备 / 摘要）
-#   06 录音中 + 常驻通知（下拉通知栏）
+#   06 录音中（应用内录音态）
 #   07 上传队列滚到底（已落盘）
 #   08 项目选择器（三个在办项目）
 set -euo pipefail
@@ -112,6 +112,27 @@ cp /data/local/tmp/awdseed-stage.jpg files/screenshot-stage.jpg
 EOF
 }
 
+# 按契约文案点控件：uiautomator dump 找 text/content-desc 等于该语言文案的节点，点它的中心
+tap_label() {  # $1 = 契约键
+  local code="$LOCALE"; [ "$code" = "en-US" ] && code=en
+  tap_text "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$ROOT/contract/strings/$code.json" "$1")"
+}
+tap_text() {  # $1 = 界面上的完整文字
+  local label="$1"
+  "$ADB" shell uiautomator dump /data/local/tmp/awd-ui.xml >/dev/null
+  local xy; xy="$("$ADB" exec-out cat /data/local/tmp/awd-ui.xml | python3 -c '
+import re,sys
+label=sys.argv[1]; xml=sys.stdin.read()
+for m in re.finditer(r"<node [^>]*>", xml):
+    n=m.group(0)
+    if f"text=\"{label}\"" in n or f"content-desc=\"{label}\"" in n:
+        x1,y1,x2,y2=map(int,re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n).groups())
+        print((x1+x2)//2,(y1+y2)//2); break
+' "$label")"
+  [ -n "$xy" ] || { echo "找不到控件：$label" >&2; exit 1; }
+  "$ADB" shell input tap $xy
+}
+
 # 每屏都要 force-stop 重开：`awdScreen` 是 onCreate 里读的，热启动只走 onNewIntent。
 # 代价是每次都是冷启动——模拟器上从 splash 到第一帧要好几秒，等短了截到的就是那张启动图。
 launch() {  # $1 = awdScreen 值（空 = 首页）
@@ -186,19 +207,14 @@ if want 04; then say "04 图集"; launch library; sleep 8; shot 04; fi
 if want 05; then say "05 查看器"; launch viewer; sleep 8; shot 05; fi
 
 if want 06; then
-  say "06 录音中 + 常驻通知"
+  say "06 录音中"
   stage_scene 03
   launch ""
-  # 切到「录音」档并按快门：模式条与快门的坐标是 1080×2400 上量出来的
-  "$ADB" shell input tap 740 1860   # 录音
-  sleep 1
-  "$ADB" shell input tap 540 2076   # 快门
-  sleep 25                          # 让计时器走到两位数，通知里也才有时长
-  "$ADB" shell cmd statusbar expand-notifications
-  sleep 6
+  # 按文案找「开始录音」按钮再点，不用坐标（首页改版后旧坐标点空了）
+  tap_label home.shutter.startAudio
+  sleep 25                          # 让计时器走到两位数
+  # 拍应用内的录音态，不拉通知栏：debug 包通知上写的是「AI WorkDeck Dev」，模拟器还常驻一条系统通知
   shot 06
-  "$ADB" shell cmd statusbar collapse
-  sleep 1
   "$ADB" shell am force-stop "$PKG"  # 录音服务跟着停，别把这一件也传出去
 fi
 
@@ -213,10 +229,11 @@ fi
 
 if want 08; then
   say "08 项目选择器"
-  push_seed prefs-no-project.xml
+  # 没选项目时首页现在是「临时项目」，不再自动弹选项目页：从首页点项目名打开
   launch ""
+  tap_text "$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["project"]["name"])' "$STAGE/FieldEvidence/manifest/$(ls "$STAGE/FieldEvidence/manifest" | head -1)")"
+  sleep 3
   shot 08
-  push_seed prefs.xml
 fi
 
 say "完成：$OUT"

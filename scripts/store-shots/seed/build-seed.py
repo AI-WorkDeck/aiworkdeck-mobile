@@ -134,6 +134,8 @@ def main() -> int:
         (manifests / f"{mid}.json").write_text(json.dumps(row, ensure_ascii=False, indent=2), encoding="utf-8")
 
     # SharedPreferences「prefs」：当前项目 + 存相册关（截图里那一栏是关着的）
+    caps = json.loads((pathlib.Path(__file__).resolve().parents[3] / "contract/capabilities.json").read_text(encoding="utf-8"))
+    privacy_version = escape(caps["privacyPolicyVersion"], quote=True)
     project_json = escape(json.dumps(main_project, ensure_ascii=False, separators=(",", ":")), quote=True)
     (out / "prefs.xml").write_text(
         "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
@@ -141,15 +143,8 @@ def main() -> int:
         f'    <string name="selectedProject">{project_json}</string>\n'
         '    <boolean name="saveToAlbum" value="false" />\n'
         '    <string name="deviceId">dev-shots-emulator</string>\n'
-        "</map>\n",
-        encoding="utf-8",
-    )
-    # 第 8 屏（选项目页）用的那份：同样的偏好，但没有当前项目
-    (out / "prefs-no-project.xml").write_text(
-        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
-        "<map>\n"
-        '    <boolean name="saveToAlbum" value="false" />\n'
-        '    <string name="deviceId">dev-shots-emulator</string>\n'
+        # 隐私政策同意门：版本跟契约走，否则每屏都停在同意页
+        f'    <string name="privacyConsentVersion">{privacy_version}</string>\n'
         "</map>\n",
         encoding="utf-8",
     )
