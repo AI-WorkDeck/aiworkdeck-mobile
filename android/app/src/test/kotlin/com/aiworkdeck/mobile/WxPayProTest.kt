@@ -51,9 +51,9 @@ class WxPayProTest {
         assertFalse("flag off", showsWxpayPro("cn", AccountRegion.cn, enabled = false))
         assertFalse("intl account in cn build", showsWxpayPro("cn", AccountRegion.intl, enabled = true))
         for (r in AccountRegion.entries) assertFalse("Play build never", showsWxpayPro("intl", r, enabled = true))
-        // Ships dark: the contract flag defaults to false
-        assertFalse(ContractCapabilities.androidWxpayPro)
-        assertFalse(showsWxpayPro("cn", AccountRegion.cn))
+        // Live from 1.7.2 (M3 passed 11-29); the server flag MOBILE_WXPAY_PRO_ENABLED is the kill switch
+        assertTrue(ContractCapabilities.androidWxpayPro)
+        assertTrue(showsWxpayPro("cn", AccountRegion.cn))
     }
 
     @Test fun `unavailable reasons map to a short line`() {
