@@ -579,6 +579,7 @@
   "subscription.wxpay.title": "個人版 Pro",
   "subscription.wxpay.intro": "最初の {months} か月は {price}/月、その後は {standard}/月。",
   "subscription.wxpay.term": "1 回の支払いで Pro が {days} 日間追加されます。自動更新はされません。",
+  "subscription.wxpay.priceDays": "{price} / {days} 日間",
   "subscription.wxpay.pay": "WeChat で {price} を支払う",
   "subscription.wxpay.paid": "お支払いを確認しました。Pro が有効になりました。",
   "subscription.wxpay.appleActive": "Apple の Pro サブスクリプションをすでにご利用中です。Apple アカウントで管理してください。",

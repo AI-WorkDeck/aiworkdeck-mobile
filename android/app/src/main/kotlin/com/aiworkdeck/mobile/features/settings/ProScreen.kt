@@ -200,7 +200,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                         Text(tr(proUnavailableKey(q.reason)), style = Fonts.body(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6))
                     } else {
                         Text(
-                            tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY))),
+                            // The period comes from the quote: the monthly products are 30 days, the 1-fen payment test is 1 day.
+                            if (q.days == 30) tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY)))
+                            else tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
                             style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6),
                         )
                         if (q.introEligible && q.introRemainingMonths > 0) Text(
