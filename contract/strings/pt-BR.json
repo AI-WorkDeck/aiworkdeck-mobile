@@ -579,7 +579,7 @@
   "subscription.wxpay.title": "Pro pessoal",
   "subscription.wxpay.intro": "Primeiros {months} meses por {price}/mês, depois {standard}/mês.",
   "subscription.wxpay.term": "Cada pagamento adiciona {days} dias de Pro. Não há renovação automática.",
-  "subscription.wxpay.priceDays": "{price} · {days} dias",
+  "subscription.wxpay.priceDays": "{price} · dias: {days}",
   "subscription.wxpay.pay": "Pagar {price} com WeChat",
   "subscription.wxpay.paid": "Pagamento recebido. O Pro está ativo.",
   "subscription.wxpay.appleActive": "Você já tem uma assinatura Pro da Apple. Gerencie-a na sua conta Apple.",

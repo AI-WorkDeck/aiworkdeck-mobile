@@ -579,7 +579,7 @@
   "subscription.wxpay.title": "Προσωπικό Pro",
   "subscription.wxpay.intro": "Τους πρώτους {months} μήνες {price}/μήνα, μετά {standard}/μήνα.",
   "subscription.wxpay.term": "Κάθε πληρωμή προσθέτει {days} ημέρες Pro. Δεν ανανεώνεται αυτόματα.",
-  "subscription.wxpay.priceDays": "{price} · {days} ημέρες",
+  "subscription.wxpay.priceDays": "{price} · ημέρες: {days}",
   "subscription.wxpay.pay": "Πληρωμή {price} με WeChat",
   "subscription.wxpay.paid": "Η πληρωμή ελήφθη. Το Pro είναι ενεργό.",
   "subscription.wxpay.appleActive": "Έχετε ήδη συνδρομή Pro μέσω Apple. Διαχειριστείτε τη στον λογαριασμό σας Apple.",
