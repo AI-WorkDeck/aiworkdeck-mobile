@@ -579,6 +579,7 @@
   "subscription.wxpay.title": "Pro Peribadi",
   "subscription.wxpay.intro": "{months} bulan pertama pada {price}/bulan, kemudian {standard}/bulan.",
   "subscription.wxpay.term": "Setiap bayaran menambah {days} hari Pro. Ia tidak diperbaharui secara automatik.",
+  "subscription.wxpay.priceDays": "{price} · {days} hari",
   "subscription.wxpay.pay": "Bayar {price} dengan WeChat",
   "subscription.wxpay.paid": "Bayaran diterima. Pro telah aktif.",
   "subscription.wxpay.appleActive": "Anda sudah mempunyai langganan Pro Apple. Uruskannya dalam akaun Apple anda.",

@@ -12911,6 +12911,28 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "hi": "हर भुगतान से Pro के {days} दिन जुड़ते हैं। यह अपने आप रिन्यू नहीं होता।",
     "ar": "كل دفعة تضيف {days} يومًا من Pro. لا يتجدد تلقائيًا."
   },
+  "subscription.wxpay.priceDays": {
+    "zh-Hans": "{price} / {days} 天",
+    "zh-Hant": "{price} / {days} 天",
+    "en": "{price} · {days}-day pass",
+    "ja": "{price} / {days} 日間",
+    "ko": "{price} / {days}일",
+    "th": "{price} · {days} วัน",
+    "ms": "{price} · {days} hari",
+    "id": "{price} · {days} hari",
+    "vi": "{price} · {days} ngày",
+    "fr": "{price} · {days} jours",
+    "de": "{price} · {days} Tage",
+    "es": "{price} · {days} días",
+    "pt-BR": "{price} · {days} dias",
+    "it": "{price} · {days} giorni",
+    "ru": "{price} · дней: {days}",
+    "el": "{price} · {days} ημέρες",
+    "tr": "{price} · {days} gün",
+    "nl": "{price} · {days} dagen",
+    "hi": "{price} · {days} दिन",
+    "ar": "{price} / {days} يوم"
+  },
   "subscription.wxpay.pay": {
     "zh-Hans": "微信支付 {price}",
     "zh-Hant": "以微信支付 {price}",

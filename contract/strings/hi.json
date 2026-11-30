@@ -579,6 +579,7 @@
   "subscription.wxpay.title": "व्यक्तिगत Pro",
   "subscription.wxpay.intro": "पहले {months} महीने {price}/माह, उसके बाद {standard}/माह।",
   "subscription.wxpay.term": "हर भुगतान से Pro के {days} दिन जुड़ते हैं। यह अपने आप रिन्यू नहीं होता।",
+  "subscription.wxpay.priceDays": "{price} · {days} दिन",
   "subscription.wxpay.pay": "WeChat से {price} का भुगतान करें",
   "subscription.wxpay.paid": "भुगतान मिल गया। Pro सक्रिय है।",
   "subscription.wxpay.appleActive": "आपके पास पहले से Apple Pro सदस्यता है। इसे अपने Apple खाते में प्रबंधित करें।",
