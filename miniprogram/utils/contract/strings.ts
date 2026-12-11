@@ -15154,5 +15154,27 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "nl": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen.",
     "hi": "फ़ोटो, वीडियो और ऑडियो नोट लें और उन्हें प्रोजेक्ट के अनुसार अपने कंप्यूटर के AI WorkDeck में सहेजें। साइन इन के बाद उपलब्ध।",
     "ar": "التقط الصور ومقاطع الفيديو والملاحظات الصوتية واحفظها حسب المشروع في AI WorkDeck على حاسوبك. متاح بعد تسجيل الدخول."
+  },
+  "personal.calendarTruncated": {
+    "zh-Hans": "只显示前 5000 条事项（有提醒和未完成的优先），完整列表请在电脑端查看。",
+    "zh-Hant": "只顯示前 5000 筆事項（有提醒和未完成的優先），完整清單請在電腦端查看。",
+    "en": "Showing the first 5,000 tasks (those with reminders and open ones first). See the full list on the desktop.",
+    "ja": "最初の 5,000 件のみ表示しています（リマインダー付きと未完了を優先）。全件はパソコンで確認してください。",
+    "ko": "처음 5,000개 항목만 표시합니다(알림이 있거나 완료되지 않은 항목 우선). 전체 목록은 컴퓨터에서 확인하세요.",
+    "th": "แสดงเฉพาะ 5,000 รายการแรก (รายการที่มีการแจ้งเตือนและยังไม่เสร็จมาก่อน) ดูรายการทั้งหมดได้ในคอมพิวเตอร์",
+    "ms": "Hanya 5,000 tugasan pertama ditunjukkan (yang ada peringatan dan belum selesai didahulukan). Lihat senarai penuh pada desktop.",
+    "id": "Hanya 5.000 tugas pertama yang ditampilkan (yang memiliki pengingat dan belum selesai lebih dulu). Lihat daftar lengkap di desktop.",
+    "vi": "Chỉ hiển thị 5.000 việc đầu tiên (ưu tiên việc có nhắc nhở và chưa xong). Xem danh sách đầy đủ trên máy tính.",
+    "fr": "Seules les 5 000 premières tâches sont affichées (celles avec rappel et non terminées d’abord). Consultez la liste complète sur l’ordinateur.",
+    "de": "Es werden nur die ersten 5.000 Aufgaben angezeigt (mit Erinnerung und offene zuerst). Die vollständige Liste sehen Sie am Computer.",
+    "es": "Solo se muestran las primeras 5.000 tareas (primero las que tienen recordatorio y las pendientes). Consulte la lista completa en el ordenador.",
+    "pt-BR": "Mostrando apenas as primeiras 5.000 tarefas (primeiro as com lembrete e as em aberto). Veja a lista completa no computador.",
+    "it": "Sono mostrate solo le prime 5.000 attività (prima quelle con promemoria e quelle aperte). Vedi l’elenco completo sul computer.",
+    "ru": "Показаны только первые 5000 задач (сначала с напоминаниями и незавершённые). Полный список — на компьютере.",
+    "el": "Εμφανίζονται μόνο οι πρώτες 5.000 εργασίες (πρώτα όσες έχουν υπενθύμιση και οι ανοιχτές). Δείτε την πλήρη λίστα στον υπολογιστή.",
+    "tr": "Yalnızca ilk 5.000 görev gösteriliyor (önce hatırlatıcılı ve açık olanlar). Tam listeyi bilgisayarda görün.",
+    "nl": "Alleen de eerste 5.000 taken worden getoond (eerst die met een herinnering en openstaande). Bekijk de volledige lijst op de computer.",
+    "hi": "केवल पहले 5,000 कार्य दिखाए गए हैं (रिमाइंडर वाले और अधूरे पहले)। पूरी सूची कंप्यूटर पर देखें।",
+    "ar": "يتم عرض أول 5000 مهمة فقط (ذات التذكير وغير المكتملة أولًا). اطّلع على القائمة الكاملة على الكمبيوتر."
   }
 }

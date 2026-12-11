@@ -680,5 +680,6 @@
   "guest.assistant": "Kişisel asistan, buluta eşitlediğiniz proje dosyaları hakkındaki soruları yanıtlar. Giriş ve etkin bir abonelik gerektirir; açarken onayınızı ister.",
   "guest.calendar": "Takvim, projelerinizdeki son tarihleri bugün veya önümüzdeki 3 ya da 5 gün için listeler. Giriş ve etkin bir abonelik gerektirir.",
   "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck’ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
-  "guest.capture": "Fotoğraf, video ve sesli not çekin; bunları bilgisayarınızdaki AI WorkDeck’e proje bazında arşivleyin. Girişten sonra kullanılabilir."
+  "guest.capture": "Fotoğraf, video ve sesli not çekin; bunları bilgisayarınızdaki AI WorkDeck’e proje bazında arşivleyin. Girişten sonra kullanılabilir.",
+  "personal.calendarTruncated": "Yalnızca ilk 5.000 görev gösteriliyor (önce hatırlatıcılı ve açık olanlar). Tam listeyi bilgisayarda görün."
 }

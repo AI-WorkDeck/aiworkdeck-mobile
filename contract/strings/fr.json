@@ -680,5 +680,6 @@
   "guest.assistant": "L’assistant personnel répond aux questions sur les fichiers de projet que vous synchronisez dans le cloud. Il nécessite une connexion et un abonnement actif, et demande votre consentement à l’activation.",
   "guest.calendar": "Le calendrier liste les échéances de vos projets pour aujourd’hui ou les 3 ou 5 prochains jours. Il nécessite une connexion et un abonnement actif.",
   "guest.projects": "Après connexion, vous voyez les projets synchronisés depuis AI WorkDeck sur votre ordinateur et pouvez ouvrir leurs fichiers sur votre téléphone.",
-  "guest.capture": "Prenez photos, vidéos et notes audio et classez-les par projet dans AI WorkDeck sur votre ordinateur. Disponible après connexion."
+  "guest.capture": "Prenez photos, vidéos et notes audio et classez-les par projet dans AI WorkDeck sur votre ordinateur. Disponible après connexion.",
+  "personal.calendarTruncated": "Seules les 5 000 premières tâches sont affichées (celles avec rappel et non terminées d’abord). Consultez la liste complète sur l’ordinateur."
 }

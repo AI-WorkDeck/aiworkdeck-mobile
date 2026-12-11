@@ -680,5 +680,6 @@
   "guest.assistant": "De persoonlijke assistent beantwoordt vragen over projectbestanden die u naar de cloud synchroniseert. Vereist inloggen en een actief abonnement, en vraagt om uw toestemming bij inschakelen.",
   "guest.calendar": "De agenda toont deadlines uit uw projecten voor vandaag of de komende 3 of 5 dagen. Vereist inloggen en een actief abonnement.",
   "guest.projects": "Na het inloggen ziet u de projecten die AI WorkDeck op uw computer heeft gesynchroniseerd en opent u hun bestanden op uw telefoon.",
-  "guest.capture": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen."
+  "guest.capture": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen.",
+  "personal.calendarTruncated": "Alleen de eerste 5.000 taken worden getoond (eerst die met een herinnering en openstaande). Bekijk de volledige lijst op de computer."
 }

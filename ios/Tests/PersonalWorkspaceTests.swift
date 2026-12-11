@@ -13,6 +13,15 @@ final class PersonalWorkspaceTests: XCTestCase {
     private func service(_ account: @escaping () -> String? = { "synthetic" }) -> PersonalWorkspaceService {
         PersonalWorkspaceService(session: session, baseURL: { URL(string: "https://synthetic.invalid")! }, sessionID: account)
     }
+    /// R1 D8: over 5,000 desktop tasks the server sends the first 5,000 with truncated:true; older servers omit it.
+    func testCalendarKeepsTheTruncatedFlag() throws {
+        let cut = try JSONDecoder().decode(PersonalCalendar.self, from: Data(#"{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null,"truncated":true}"#.utf8))
+        XCTAssertEqual(cut.truncated, true)
+        let full = try JSONDecoder().decode(PersonalCalendar.self, from: Data(#"{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null}"#.utf8))
+        XCTAssertNil(full.truncated)
+        XCTAssertTrue(tr("personal.calendarTruncated").contains("5"))
+    }
+
     func testAssistantCopyAlwaysIncludesLocalizedLabelAndDisplayedText() {
         let assistant = PersonalMessage(role: "assistant", content: "Answer ✅", createdAt: nil)
         XCTAssertEqual(assistant.copyText, tr("personal.aiGenerated") + "\n" + ReplyText.stripEmoji("Answer ✅"))

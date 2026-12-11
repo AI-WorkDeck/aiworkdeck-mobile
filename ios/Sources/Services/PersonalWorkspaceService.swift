@@ -118,6 +118,8 @@ struct PersonalCalendar: Decodable {
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }
     let events: [PersonalCalendarEvent]
     let syncedAt: String?
+    /// Over 5,000 desktop tasks the server keeps the first 5,000 and says so (R1 D8); never show it as the full list.
+    var truncated: Bool? = nil
 }
 struct PersonalSettings: Decodable { let enabled: Bool; let subscriptionActive: Bool }
 struct PendingPersonalQuestion: Codable, Equatable {

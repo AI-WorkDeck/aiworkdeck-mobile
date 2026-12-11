@@ -680,5 +680,6 @@
   "guest.assistant": "Trợ lý cá nhân trả lời câu hỏi về các tệp dự án bạn đồng bộ lên đám mây. Cần đăng nhập và gói đăng ký còn hiệu lực, và sẽ hỏi ý kiến đồng ý của bạn khi bật.",
   "guest.calendar": "Lịch liệt kê các thời hạn trong dự án của bạn cho hôm nay hoặc 3 hay 5 ngày tới. Cần đăng nhập và gói đăng ký còn hiệu lực.",
   "guest.projects": "Sau khi đăng nhập, bạn xem được các dự án đồng bộ từ AI WorkDeck trên máy tính và mở tệp của chúng trên điện thoại.",
-  "guest.capture": "Chụp ảnh, quay video và ghi âm, rồi lưu theo dự án vào AI WorkDeck trên máy tính của bạn. Dùng được sau khi đăng nhập."
+  "guest.capture": "Chụp ảnh, quay video và ghi âm, rồi lưu theo dự án vào AI WorkDeck trên máy tính của bạn. Dùng được sau khi đăng nhập.",
+  "personal.calendarTruncated": "Chỉ hiển thị 5.000 việc đầu tiên (ưu tiên việc có nhắc nhở và chưa xong). Xem danh sách đầy đủ trên máy tính."
 }
