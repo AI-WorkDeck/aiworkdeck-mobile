@@ -32,7 +32,7 @@ object ContractStrings {
         ContractLocale("hi", "hi-IN", "हिन्दी", "Hindi", "ltr"),
         ContractLocale("ar", "ar-SA", "العربية", "Arabic", "rtl"),
     )
-    val table: Map<String, Map<String, String>> = buildMap(677) {
+    val table: Map<String, Map<String, String>> = buildMap(678) {
         fillChunk0(this)
         fillChunk1(this)
         fillChunk2(this)
@@ -752,5 +752,6 @@ object ContractStrings {
         m["firm.error.access"] = mapOf("zh-Hans" to "你对该律所的访问已关闭。", "zh-Hant" to "你對該事務所的存取權限已關閉。", "en" to "Your access to this firm is off.", "ja" to "この事務所へのアクセスはオフになっています。", "ko" to "이 사무소에 대한 접근이 꺼져 있습니다.", "th" to "การเข้าถึงสำนักงานนี้ของคุณถูกปิดอยู่", "ms" to "Akses anda ke firma ini telah dimatikan.", "id" to "Akses Anda ke firma ini dinonaktifkan.", "vi" to "Quyền truy cập của bạn vào hãng luật này đã bị tắt.", "fr" to "Votre accès à ce cabinet est désactivé.", "de" to "Ihr Zugang zu dieser Kanzlei ist deaktiviert.", "es" to "Tu acceso a este despacho está desactivado.", "pt-BR" to "Seu acesso a este escritório está desativado.", "it" to "Il tuo accesso a questo studio è disattivato.", "ru" to "Ваш доступ к этой фирме отключён.", "el" to "Η πρόσβασή σας σε αυτό το γραφείο είναι απενεργοποιημένη.", "tr" to "Bu büroya erişiminiz kapalı.", "nl" to "Je toegang tot dit kantoor is uitgeschakeld.", "hi" to "इस फ़र्म तक आपकी पहुँच बंद है।", "ar" to "وصولك إلى هذا المكتب متوقف.")
         m["firm.matter.flagsNew"] = mapOf("zh-Hans" to "第 {n} 版新增", "zh-Hant" to "第 {n} 版新增", "en" to "New in version {n}", "ja" to "バージョン{n}で追加", "ko" to "버전 {n}에서 추가됨", "th" to "เพิ่มใหม่ในฉบับที่ {n}", "ms" to "Baharu dalam versi {n}", "id" to "Baru di versi {n}", "vi" to "Mới trong phiên bản {n}", "fr" to "Nouveau dans la version {n}", "de" to "Neu in Version {n}", "es" to "Nuevo en la versión {n}", "pt-BR" to "Novo na versão {n}", "it" to "Nuovo nella versione {n}", "ru" to "Новое в версии {n}", "el" to "Νέο στην έκδοση {n}", "tr" to "Sürüm {n} ile eklendi", "nl" to "Nieuw in versie {n}", "hi" to "संस्करण {n} में नया", "ar" to "جديد في الإصدار {n}")
         m["identity.desktopLocalUser"] = mapOf("zh-Hans" to "本机用户", "zh-Hant" to "本機用戶", "en" to "Local user", "ja" to "ローカルユーザー", "ko" to "로컬 사용자", "th" to "ผู้ใช้ในเครื่อง", "ms" to "Pengguna tempatan", "id" to "Pengguna lokal", "vi" to "Người dùng cục bộ", "fr" to "Utilisateur local", "de" to "Lokaler Benutzer", "es" to "Usuario local", "pt-BR" to "Usuário local", "it" to "Utente locale", "ru" to "Локальный пользователь", "el" to "Τοπικός χρήστης", "tr" to "Yerel kullanıcı", "nl" to "Lokale gebruiker", "hi" to "स्थानीय उपयोगकर्ता", "ar" to "مستخدم محلي")
+        m["login.notNow"] = mapOf("zh-Hans" to "暂不登录", "zh-Hant" to "暫不登入", "en" to "Not now", "ja" to "今はログインしない", "ko" to "나중에 로그인", "th" to "ไว้ทีหลัง", "ms" to "Bukan sekarang", "id" to "Nanti saja", "vi" to "Để sau", "fr" to "Plus tard", "de" to "Später", "es" to "Ahora no", "pt-BR" to "Agora não", "it" to "Non ora", "ru" to "Не сейчас", "el" to "Όχι τώρα", "tr" to "Şimdi değil", "nl" to "Niet nu", "hi" to "अभी नहीं", "ar" to "ليس الآن")
     }
 }

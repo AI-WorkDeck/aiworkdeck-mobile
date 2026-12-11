@@ -14892,5 +14892,27 @@
     "nl": "Lokale gebruiker",
     "hi": "स्थानीय उपयोगकर्ता",
     "ar": "مستخدم محلي"
+  },
+  "login.notNow": {
+    "zh-Hans": "暂不登录",
+    "zh-Hant": "暫不登入",
+    "en": "Not now",
+    "ja": "今はログインしない",
+    "ko": "나중에 로그인",
+    "th": "ไว้ทีหลัง",
+    "ms": "Bukan sekarang",
+    "id": "Nanti saja",
+    "vi": "Để sau",
+    "fr": "Plus tard",
+    "de": "Später",
+    "es": "Ahora no",
+    "pt-BR": "Agora não",
+    "it": "Non ora",
+    "ru": "Не сейчас",
+    "el": "Όχι τώρα",
+    "tr": "Şimdi değil",
+    "nl": "Niet nu",
+    "hi": "अभी नहीं",
+    "ar": "ليس الآن"
   }
 }

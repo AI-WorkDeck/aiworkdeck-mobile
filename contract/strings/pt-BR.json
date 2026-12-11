@@ -675,5 +675,6 @@
   "firm.error.network": "Não foi possível acessar o escritório. Tente novamente.",
   "firm.error.access": "Seu acesso a este escritório está desativado.",
   "firm.matter.flagsNew": "Novo na versão {n}",
-  "identity.desktopLocalUser": "Usuário local"
+  "identity.desktopLocalUser": "Usuário local",
+  "login.notNow": "Agora não"
 }

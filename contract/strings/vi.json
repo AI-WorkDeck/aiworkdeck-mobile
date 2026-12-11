@@ -675,5 +675,6 @@
   "firm.error.network": "Không thể kết nối với hãng luật. Hãy thử lại.",
   "firm.error.access": "Quyền truy cập của bạn vào hãng luật này đã bị tắt.",
   "firm.matter.flagsNew": "Mới trong phiên bản {n}",
-  "identity.desktopLocalUser": "Người dùng cục bộ"
+  "identity.desktopLocalUser": "Người dùng cục bộ",
+  "login.notNow": "Để sau"
 }

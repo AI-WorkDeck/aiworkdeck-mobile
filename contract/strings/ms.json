@@ -675,5 +675,6 @@
   "firm.error.network": "Tidak dapat menghubungi firma. Cuba lagi.",
   "firm.error.access": "Akses anda ke firma ini telah dimatikan.",
   "firm.matter.flagsNew": "Baharu dalam versi {n}",
-  "identity.desktopLocalUser": "Pengguna tempatan"
+  "identity.desktopLocalUser": "Pengguna tempatan",
+  "login.notNow": "Bukan sekarang"
 }

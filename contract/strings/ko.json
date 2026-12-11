@@ -675,5 +675,6 @@
   "firm.error.network": "사무소에 연결할 수 없습니다. 다시 시도하세요.",
   "firm.error.access": "이 사무소에 대한 접근이 꺼져 있습니다.",
   "firm.matter.flagsNew": "버전 {n}에서 추가됨",
-  "identity.desktopLocalUser": "로컬 사용자"
+  "identity.desktopLocalUser": "로컬 사용자",
+  "login.notNow": "나중에 로그인"
 }

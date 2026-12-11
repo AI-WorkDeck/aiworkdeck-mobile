@@ -675,5 +675,6 @@
   "firm.error.network": "फ़र्म से संपर्क नहीं हो सका। फिर कोशिश करें।",
   "firm.error.access": "इस फ़र्म तक आपकी पहुँच बंद है।",
   "firm.matter.flagsNew": "संस्करण {n} में नया",
-  "identity.desktopLocalUser": "स्थानीय उपयोगकर्ता"
+  "identity.desktopLocalUser": "स्थानीय उपयोगकर्ता",
+  "login.notNow": "अभी नहीं"
 }

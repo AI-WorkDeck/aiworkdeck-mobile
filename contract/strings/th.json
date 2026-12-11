@@ -675,5 +675,6 @@
   "firm.error.network": "ไม่สามารถเชื่อมต่อกับสำนักงานได้ โปรดลองอีกครั้ง",
   "firm.error.access": "การเข้าถึงสำนักงานนี้ของคุณถูกปิดอยู่",
   "firm.matter.flagsNew": "เพิ่มใหม่ในฉบับที่ {n}",
-  "identity.desktopLocalUser": "ผู้ใช้ในเครื่อง"
+  "identity.desktopLocalUser": "ผู้ใช้ในเครื่อง",
+  "login.notNow": "ไว้ทีหลัง"
 }

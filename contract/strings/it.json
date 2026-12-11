@@ -675,5 +675,6 @@
   "firm.error.network": "Impossibile raggiungere lo studio. Riprova.",
   "firm.error.access": "Il tuo accesso a questo studio è disattivato.",
   "firm.matter.flagsNew": "Nuovo nella versione {n}",
-  "identity.desktopLocalUser": "Utente locale"
+  "identity.desktopLocalUser": "Utente locale",
+  "login.notNow": "Non ora"
 }

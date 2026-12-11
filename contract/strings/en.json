@@ -675,5 +675,6 @@
   "firm.error.network": "Couldn't reach the firm. Try again.",
   "firm.error.access": "Your access to this firm is off.",
   "firm.matter.flagsNew": "New in version {n}",
-  "identity.desktopLocalUser": "Local user"
+  "identity.desktopLocalUser": "Local user",
+  "login.notNow": "Not now"
 }

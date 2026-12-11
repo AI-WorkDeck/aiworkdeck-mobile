@@ -675,5 +675,6 @@
   "firm.error.network": "Die Kanzlei ist nicht erreichbar. Versuchen Sie es erneut.",
   "firm.error.access": "Ihr Zugang zu dieser Kanzlei ist deaktiviert.",
   "firm.matter.flagsNew": "Neu in Version {n}",
-  "identity.desktopLocalUser": "Lokaler Benutzer"
+  "identity.desktopLocalUser": "Lokaler Benutzer",
+  "login.notNow": "Später"
 }

@@ -675,5 +675,6 @@
   "firm.error.network": "事務所に接続できません。もう一度お試しください。",
   "firm.error.access": "この事務所へのアクセスはオフになっています。",
   "firm.matter.flagsNew": "バージョン{n}で追加",
-  "identity.desktopLocalUser": "ローカルユーザー"
+  "identity.desktopLocalUser": "ローカルユーザー",
+  "login.notNow": "今はログインしない"
 }

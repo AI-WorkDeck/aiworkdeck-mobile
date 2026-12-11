@@ -675,5 +675,6 @@
   "firm.error.network": "Kan het kantoor niet bereiken. Probeer het opnieuw.",
   "firm.error.access": "Je toegang tot dit kantoor is uitgeschakeld.",
   "firm.matter.flagsNew": "Nieuw in versie {n}",
-  "identity.desktopLocalUser": "Lokale gebruiker"
+  "identity.desktopLocalUser": "Lokale gebruiker",
+  "login.notNow": "Niet nu"
 }

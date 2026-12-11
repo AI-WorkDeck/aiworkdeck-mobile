@@ -675,5 +675,6 @@
   "firm.error.network": "Tidak dapat terhubung ke firma. Coba lagi.",
   "firm.error.access": "Akses Anda ke firma ini dinonaktifkan.",
   "firm.matter.flagsNew": "Baru di versi {n}",
-  "identity.desktopLocalUser": "Pengguna lokal"
+  "identity.desktopLocalUser": "Pengguna lokal",
+  "login.notNow": "Nanti saja"
 }
