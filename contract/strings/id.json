@@ -675,5 +675,10 @@
   "firm.error.network": "Tidak dapat terhubung ke firma. Coba lagi.",
   "firm.error.access": "Akses Anda ke firma ini dinonaktifkan.",
   "firm.matter.flagsNew": "Baru di versi {n}",
-  "identity.desktopLocalUser": "Pengguna lokal"
+  "identity.desktopLocalUser": "Pengguna lokal",
+  "login.notNow": "Nanti saja",
+  "guest.assistant": "Asisten pribadi menjawab pertanyaan tentang file proyek yang Anda sinkronkan ke cloud. Perlu masuk dan langganan aktif, serta meminta persetujuan Anda saat diaktifkan.",
+  "guest.calendar": "Kalender menampilkan tenggat dari proyek Anda untuk hari ini atau 3 atau 5 hari ke depan. Perlu masuk dan langganan aktif.",
+  "guest.projects": "Setelah masuk, Anda dapat melihat proyek yang disinkronkan dari AI WorkDeck di komputer dan membuka filenya di ponsel.",
+  "guest.capture": "Ambil foto, video, dan catatan suara, lalu arsipkan per proyek ke AI WorkDeck di komputer Anda. Tersedia setelah masuk."
 }

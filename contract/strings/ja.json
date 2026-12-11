@@ -675,5 +675,10 @@
   "firm.error.network": "事務所に接続できません。もう一度お試しください。",
   "firm.error.access": "この事務所へのアクセスはオフになっています。",
   "firm.matter.flagsNew": "バージョン{n}で追加",
-  "identity.desktopLocalUser": "ローカルユーザー"
+  "identity.desktopLocalUser": "ローカルユーザー",
+  "login.notNow": "今はログインしない",
+  "guest.assistant": "パーソナルアシスタントは、クラウドに同期したプロジェクトファイルについての質問に答えます。ログインと有効なサブスクリプションが必要で、オンにする際に同意を求めます。",
+  "guest.calendar": "カレンダーはプロジェクトの期限を今日、または今後 3 日・5 日分表示します。ログインと有効なサブスクリプションが必要です。",
+  "guest.projects": "ログインすると、パソコンの AI WorkDeck から同期されたプロジェクトを確認し、そのファイルをスマートフォンで開けます。",
+  "guest.capture": "写真・動画・音声メモを撮影し、パソコンの AI WorkDeck にプロジェクトごとに保存します。ログイン後に利用できます。"
 }

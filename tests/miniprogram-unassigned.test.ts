@@ -35,7 +35,8 @@ function instance(def: any) {
 }
 async function reset() {
   await new Promise(resolve => setImmediate(resolve))
-  storage = {}; saves = []; uploads = []; routes = []; back = 0; notices = []; removed = []
+  // Every flow here is a signed-in user's: signed out, nothing may be uploaded or requested (guest-pages.test.ts).
+  storage = { 'awd.session': 'synthetic-session' }; saves = []; uploads = []; routes = []; back = 0; notices = []; removed = []
 }
 function saved(index = 0) { saves[index].success({ savedFilePath: `/synthetic/saved-${index}` }) }
 

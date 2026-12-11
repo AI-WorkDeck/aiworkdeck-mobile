@@ -36,6 +36,7 @@ Page({
     rateLines: [] as string[],
     postpaidState: '', postpaidError: '', postpaidBusy: false,
     canAcceptPostpaid: false, canResumeCloud: false, hasDebt: false,
+    guest: false, guestText: '',
   },
 
   onLoad() {
@@ -44,6 +45,9 @@ Page({
 
   onShow() {
     this.setData(labels())
+    // Signed out: no billing request; the page says sign-in is needed and offers it (WeChat review 1.12.2).
+    if (!getSession()) { this.setData({ guest: true, guestText: t('error.signInRequired'), loaded: false, postpaidError: '' }); return }
+    if (this.data.guest) this.setData({ guest: false })
     this.loadPostpaid()
   },
 

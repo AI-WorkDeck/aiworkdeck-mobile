@@ -1,4 +1,4 @@
 {
-  "usingComponents": { "nav-bar": "/components/nav-bar/nav-bar" },
+  "usingComponents": { "nav-bar": "/components/nav-bar/nav-bar", "guest-card": "/components/guest-card/guest-card" },
   "navigationStyle": "custom"
 }

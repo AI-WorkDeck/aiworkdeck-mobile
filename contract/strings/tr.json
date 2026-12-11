@@ -675,5 +675,10 @@
   "firm.error.network": "Büroya ulaşılamadı. Tekrar deneyin.",
   "firm.error.access": "Bu büroya erişiminiz kapalı.",
   "firm.matter.flagsNew": "Sürüm {n} ile eklendi",
-  "identity.desktopLocalUser": "Yerel kullanıcı"
+  "identity.desktopLocalUser": "Yerel kullanıcı",
+  "login.notNow": "Şimdi değil",
+  "guest.assistant": "Kişisel asistan, buluta eşitlediğiniz proje dosyaları hakkındaki soruları yanıtlar. Giriş ve etkin bir abonelik gerektirir; açarken onayınızı ister.",
+  "guest.calendar": "Takvim, projelerinizdeki son tarihleri bugün veya önümüzdeki 3 ya da 5 gün için listeler. Giriş ve etkin bir abonelik gerektirir.",
+  "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck’ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
+  "guest.capture": "Fotoğraf, video ve sesli not çekin; bunları bilgisayarınızdaki AI WorkDeck’e proje bazında arşivleyin. Girişten sonra kullanılabilir."
 }

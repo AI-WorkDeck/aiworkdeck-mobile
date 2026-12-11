@@ -14,6 +14,7 @@
   <block wx:if="{{!showLogin}}">
     <view class="notice">{{notice}}</view>
     <view class="submit tappable" bindtap="onGetApp"><text class="submit__text">{{getAppText}}</text></view>
+    <view class="alt tappable" bindtap="onNotNow"><text class="alt__text">{{notNowText}}</text></view>
   </block>
   <block wx:if="{{showLogin}}">
     <view class="hero"><view class="hero__title">{{navTitle}}</view><view class="hero__sub">{{hintText}}</view></view>
@@ -26,8 +27,16 @@
       </view><view class="rule"></view>
     </view>
     <view class="submit tappable {{submitDisabled ? 'submit--disabled' : ''}}" bindtap="onLogin"><text class="submit__text">{{loggingIn ? workingText : submitText}}</text></view>
+    <view class="alt tappable" bindtap="onNotNow"><text class="alt__text">{{notNowText}}</text></view>
     <view class="alt tappable" bindtap="onRegister"><text class="alt__text">{{registerText}}</text></view>
     <view class="alt tappable" bindtap="onReset"><text class="alt__text">{{resetText}}</text></view>
     <view class="footer"><text class="footer__text">{{webHint}}</text></view>
   </block>
+  <!-- 用户协议 / 隐私政策（按所选区域）：小程序没有业务域名，点按复制链接 -->
+  <view class="legal">
+    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-url="{{item.url}}" bindtap="onLegal">
+      <text class="legal__label">{{item.label}}</text>
+      <text class="legal__url" dir="ltr">{{item.url}}</text>
+    </view>
+  </view>
 </view>

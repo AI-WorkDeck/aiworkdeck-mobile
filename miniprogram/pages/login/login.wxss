@@ -216,3 +216,9 @@
   color: var(--fg-faint);
   line-height: 1.6;
 }
+
+/* 用户协议 / 隐私政策：点按复制链接（微信审核 1.12.2） */
+.legal { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s6); }
+.legal__link { display: flex; flex-direction: column; gap: 4rpx; padding: var(--s2) 0; border-top: 1rpx solid var(--rule); }
+.legal__label { font-size: 26rpx; color: var(--fg); }
+.legal__url { font-size: 22rpx; color: var(--fg-muted); word-break: break-all; }

@@ -1,7 +1,11 @@
 <!-- 取景器优先的拍摄主界面（D7 深色）。
      顶部信息 / 中部取景 + 左下角淡水印 / 底部三档模式 + 大快门 + 最近缩略图入口。
      导航高度只用全局度量（metrics），页面不自己测量。 -->
-<view class="cap" style="padding-bottom: {{metrics.bottomInset}}px;">
+<view wx:if="{{guest}}" class="guest" style="padding-top: {{metrics.navTotalHeight}}px; padding-bottom: {{metrics.bottomInset}}px;">
+  <button class="guest__back" bindtap="onOpenPersonal">{{personalTitle}}</button>
+  <guest-card text="{{guestText}}" />
+</view>
+<view wx:else class="cap" style="padding-bottom: {{metrics.bottomInset}}px;">
 
   <button class="personal-return" bindtap="onOpenPersonal" disabled="{{recording}}">{{personalTitle}}</button>
   <!-- 顶部信息层 -->

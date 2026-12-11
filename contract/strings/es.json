@@ -675,5 +675,10 @@
   "firm.error.network": "No se pudo conectar con el despacho. Inténtalo de nuevo.",
   "firm.error.access": "Tu acceso a este despacho está desactivado.",
   "firm.matter.flagsNew": "Nuevo en la versión {n}",
-  "identity.desktopLocalUser": "Usuario local"
+  "identity.desktopLocalUser": "Usuario local",
+  "login.notNow": "Ahora no",
+  "guest.assistant": "El asistente personal responde preguntas sobre los archivos de proyecto que sincroniza en la nube. Requiere iniciar sesión y una suscripción activa, y pide su consentimiento al activarlo.",
+  "guest.calendar": "El calendario muestra los plazos de sus proyectos para hoy o los próximos 3 o 5 días. Requiere iniciar sesión y una suscripción activa.",
+  "guest.projects": "Tras iniciar sesión verá los proyectos sincronizados desde AI WorkDeck en su ordenador y podrá abrir sus archivos en el teléfono.",
+  "guest.capture": "Tome fotos, vídeos y notas de voz y archívelos por proyecto en AI WorkDeck de su ordenador. Disponible tras iniciar sesión."
 }

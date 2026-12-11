@@ -5,6 +5,7 @@
   dir="{{dir}}"
   style="min-height: calc(100vh - {{metrics.navTotalHeight}}px); padding-bottom: {{metrics.bottomInset}}px;"
 >
+  <guest-card wx:if="{{guest}}" text="{{guestText}}" />
   <block wx:if="{{loaded}}">
     <text wx:if="{{postpaidState}}" class="notice">{{postpaidState}}</text>
 

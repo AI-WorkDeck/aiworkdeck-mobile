@@ -8,7 +8,7 @@ interface AppGlobal { globalData: { metrics: Metrics } }
 Page({
   data: {
     metrics: {} as Metrics,
-    title: '', hint: '', registerText: '', loginText: '', direction: 'ltr',
+    title: '', hint: '', registerText: '', loginText: '', notNowText: '', direction: 'ltr',
   },
   ref: '',
   onLoad(query: Record<string, string | undefined> = {}) {
@@ -16,13 +16,16 @@ Page({
     this.setData({ metrics: getApp<AppGlobal>().globalData.metrics })
   },
   onShow() {
-    this.setData({ title: t('intro.title'), hint: t('intro.overview'), registerText: t('login.register'), loginText: t('login.title'), direction: isRtl() ? 'rtl' : 'ltr' })
+    this.setData({ title: t('intro.title'), hint: t('intro.overview'), registerText: t('login.register'), loginText: t('login.title'), notNowText: t('login.notNow'), direction: isRtl() ? 'rtl' : 'ltr' })
   },
   onRegister() {
     const suffix = this.ref ? '&ref=' + encodeURIComponent(this.ref) : ''
     wx.navigateTo({ url: '/pages/account/account?flow=register' + suffix })
   },
   onEnterApp() {
-    wx.reLaunch({ url: getSession() ? '/pages/index/index' : '/pages/login/login' })
+    // navigateTo, not reLaunch: the login page must keep a way back (WeChat review, 2026-11-16).
+    if (getSession()) wx.reLaunch({ url: '/pages/index/index' })
+    else wx.navigateTo({ url: '/pages/login/login' })
   },
+  onNotNow() { wx.reLaunch({ url: '/pages/personal/personal' }) },
 })

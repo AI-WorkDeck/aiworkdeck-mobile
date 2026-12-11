@@ -675,5 +675,10 @@
   "firm.error.network": "Impossibile raggiungere lo studio. Riprova.",
   "firm.error.access": "Il tuo accesso a questo studio è disattivato.",
   "firm.matter.flagsNew": "Nuovo nella versione {n}",
-  "identity.desktopLocalUser": "Utente locale"
+  "identity.desktopLocalUser": "Utente locale",
+  "login.notNow": "Non ora",
+  "guest.assistant": "L’assistente personale risponde a domande sui file di progetto che sincronizzi nel cloud. Richiede l’accesso e un abbonamento attivo, e chiede il tuo consenso quando lo attivi.",
+  "guest.calendar": "Il calendario elenca le scadenze dei tuoi progetti per oggi o i prossimi 3 o 5 giorni. Richiede l’accesso e un abbonamento attivo.",
+  "guest.projects": "Dopo l’accesso vedi i progetti sincronizzati da AI WorkDeck sul tuo computer e puoi aprirne i file sul telefono.",
+  "guest.capture": "Scatta foto, video e note vocali e archiviali per progetto in AI WorkDeck sul tuo computer. Disponibile dopo l’accesso."
 }

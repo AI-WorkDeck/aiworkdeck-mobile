@@ -295,7 +295,8 @@ function releaseScratch(): void {
 
 /** 逐个（单飞）把 waiting → uploading → uploaded；失败 → failed，继续下一个。 */
 export function processQueue(): void {
-  if (uploading || scratchChecking) return
+  // Signed out nothing is sent (api.ts refuses it anyway); captures stay waiting until sign-in.
+  if (uploading || scratchChecking || !getSession()) return
   const all = readItems()
   if (Date.now() >= scratchAllowedUntil && all.some(pendingScratch)) {
     scratchChecking = true

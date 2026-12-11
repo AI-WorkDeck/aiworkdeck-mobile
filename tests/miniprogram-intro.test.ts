@@ -18,11 +18,15 @@ test('signed-out entry shows an overview without requesting account or platform 
     login() { assert.fail('overview must not authorize WeChat') },
   }
   ;(globalThis as any).getApp = () => ({ globalData: { metrics: {} } })
-  personal.onShow.call({})
-  assert.deepEqual(routes, ['/pages/start/start'])
+  // WeChat review (2026-11-16): no redirect on entry; the main page shows the overview in place.
+  const main = { ...personal, data: {}, setData(value: any) { Object.assign(this.data, value) } }
+  main.onShow()
+  assert.deepEqual(routes, [])
+  assert.equal(main.data.guest, true)
+  assert.ok(main.data.guestText)
   const page = { ...intro, data: {}, setData(value: any) { Object.assign(this.data, value) } }
   page.onLoad({ ref: 'synthetic-referral' }); page.onShow()
-  assert.equal(routes.length, 1)
+  assert.equal(routes.length, 0)
   assert.ok(page.data.hint)
   page.onEnterApp()
   assert.equal(routes.at(-1), '/pages/login/login')

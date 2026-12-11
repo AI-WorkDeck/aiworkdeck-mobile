@@ -1,4 +1,4 @@
-import { defaultProject, getSelectedProject, myProjects, persistentCloudWritable, setSelectedProject } from '../../utils/api'
+import { defaultProject, getSession, getSelectedProject, myProjects, persistentCloudWritable, setSelectedProject } from '../../utils/api'
 import type { ApiError, RelayProject } from '../../utils/api'
 import type { Metrics } from '../../utils/layout'
 import { Icon } from '../../utils/icons'
@@ -86,6 +86,8 @@ Page({
     loading: true,
     errorMessage: '',
     groups: [] as ProjectGroup[],
+    guest: false,
+    guestText: '',
   },
 
   assignmentId: '',
@@ -118,6 +120,9 @@ Page({
   onOpenDd() { wx.navigateTo({ url: '/pages/dd-client/dd-client' }) },
 
   onShow() {
+    // WeChat review (1.12.2 rejected): signed out, explain projects and offer sign-in; no catalog request.
+    if (!getSession()) { this.setData({ guest: true, loading: false, guestText: t('guest.projects') }); return }
+    if (this.data.guest) this.setData({ guest: false })
     this.setData({
       defaultText: t('project.none'),
       noneHint: t('project.noneHint'),
@@ -140,6 +145,7 @@ Page({
   },
 
   onPullDownRefresh() {
+    if (this.data.guest) { wx.stopPullDownRefresh(); return }
     this.loadProjects(() => wx.stopPullDownRefresh())
   },
 
