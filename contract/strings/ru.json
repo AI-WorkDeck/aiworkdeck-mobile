@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Это дело уже утверждено.",
   "firm.error.network": "Не удалось связаться с фирмой. Повторите попытку.",
   "firm.error.access": "Ваш доступ к этой фирме отключён.",
-  "firm.matter.flagsNew": "Новое в версии {n}"
+  "firm.matter.flagsNew": "Новое в версии {n}",
+  "identity.desktopLocalUser": "Локальный пользователь"
 }

@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "تم اعتماد هذه القضية بالفعل.",
   "firm.error.network": "تعذّر الوصول إلى المكتب. حاول مرة أخرى.",
   "firm.error.access": "وصولك إلى هذا المكتب متوقف.",
-  "firm.matter.flagsNew": "جديد في الإصدار {n}"
+  "firm.matter.flagsNew": "جديد في الإصدار {n}",
+  "identity.desktopLocalUser": "مستخدم محلي"
 }

@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "此事項已審定。",
   "firm.error.network": "無法連線至事務所，請重試。",
   "firm.error.access": "你對該事務所的存取權限已關閉。",
-  "firm.matter.flagsNew": "第 {n} 版新增"
+  "firm.matter.flagsNew": "第 {n} 版新增",
+  "identity.desktopLocalUser": "本機用戶"
 }

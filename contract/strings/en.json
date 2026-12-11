@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "This matter is already finalized.",
   "firm.error.network": "Couldn't reach the firm. Try again.",
   "firm.error.access": "Your access to this firm is off.",
-  "firm.matter.flagsNew": "New in version {n}"
+  "firm.matter.flagsNew": "New in version {n}",
+  "identity.desktopLocalUser": "Local user"
 }

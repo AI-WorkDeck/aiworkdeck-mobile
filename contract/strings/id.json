@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Perkara ini sudah final.",
   "firm.error.network": "Tidak dapat terhubung ke firma. Coba lagi.",
   "firm.error.access": "Akses Anda ke firma ini dinonaktifkan.",
-  "firm.matter.flagsNew": "Baru di versi {n}"
+  "firm.matter.flagsNew": "Baru di versi {n}",
+  "identity.desktopLocalUser": "Pengguna lokal"
 }

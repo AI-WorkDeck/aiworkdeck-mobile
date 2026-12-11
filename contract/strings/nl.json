@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Deze zaak is al definitief.",
   "firm.error.network": "Kan het kantoor niet bereiken. Probeer het opnieuw.",
   "firm.error.access": "Je toegang tot dit kantoor is uitgeschakeld.",
-  "firm.matter.flagsNew": "Nieuw in versie {n}"
+  "firm.matter.flagsNew": "Nieuw in versie {n}",
+  "identity.desktopLocalUser": "Lokale gebruiker"
 }

@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Este asunto ya está finalizado.",
   "firm.error.network": "No se pudo conectar con el despacho. Inténtalo de nuevo.",
   "firm.error.access": "Tu acceso a este despacho está desactivado.",
-  "firm.matter.flagsNew": "Nuevo en la versión {n}"
+  "firm.matter.flagsNew": "Nuevo en la versión {n}",
+  "identity.desktopLocalUser": "Usuario local"
 }

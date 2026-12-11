@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Questa pratica è già finalizzata.",
   "firm.error.network": "Impossibile raggiungere lo studio. Riprova.",
   "firm.error.access": "Il tuo accesso a questo studio è disattivato.",
-  "firm.matter.flagsNew": "Nuovo nella versione {n}"
+  "firm.matter.flagsNew": "Nuovo nella versione {n}",
+  "identity.desktopLocalUser": "Utente locale"
 }

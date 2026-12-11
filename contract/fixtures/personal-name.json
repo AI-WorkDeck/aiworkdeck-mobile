@@ -1,0 +1,25 @@
+{
+  "_comment": "dev-board#2256. What may be shown as a person's name. Mirrors the desktop personalName() rule (aiworkdeck #2206, frontend/src/utils/editorAuthor.js): blanks, emails, phone numbers (masked or not) and the desktop sign-in placeholder in all 20 UI languages are not names; callers then show their own fallback (settings.signedIn). All values are synthetic.",
+  "placeholders": [
+    "本机用户", "本機用戶", "Local user", "ローカルユーザー", "로컬 사용자", "ผู้ใช้ในเครื่อง",
+    "Pengguna tempatan", "Pengguna lokal", "Người dùng cục bộ", "Utilisateur local",
+    "Lokaler Benutzer", "Usuario local", "Usuário local", "Utente locale",
+    "Локальный пользователь", "Τοπικός χρήστης", "Yerel kullanıcı", "Lokale gebruiker",
+    "स्थानीय उपयोगकर्ता", "مستخدم محلي"
+  ],
+  "cases": [
+    { "input": "Lin Wei", "expected": "Lin Wei", "why": "real name" },
+    { "input": "  陈敏  ", "expected": "陈敏", "why": "trimmed" },
+    { "input": "", "expected": "", "why": "blank" },
+    { "input": null, "expected": "", "why": "missing" },
+    { "input": "13800001234", "expected": "", "why": "mainland phone" },
+    { "input": "138****1234", "expected": "", "why": "masked phone" },
+    { "input": "+1 (415) 555-0100", "expected": "", "why": "formatted intl phone" },
+    { "input": "lawyer@example.com", "expected": "", "why": "email" },
+    { "input": "l*****@example.com", "expected": "", "why": "masked email" },
+    { "input": "Local user", "expected": "", "why": "desktop placeholder (en)" },
+    { "input": "本机用户", "expected": "", "why": "desktop placeholder (zh-Hans)" },
+    { "input": "Room 1208", "expected": "Room 1208", "why": "short digits inside a name stay" },
+    { "input": "007", "expected": "007", "why": "fewer than 7 digits is not a phone" }
+  ]
+}

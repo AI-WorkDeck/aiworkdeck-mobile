@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "この案件はすでに確定済みです。",
   "firm.error.network": "事務所に接続できません。もう一度お試しください。",
   "firm.error.access": "この事務所へのアクセスはオフになっています。",
-  "firm.matter.flagsNew": "バージョン{n}で追加"
+  "firm.matter.flagsNew": "バージョン{n}で追加",
+  "identity.desktopLocalUser": "ローカルユーザー"
 }
