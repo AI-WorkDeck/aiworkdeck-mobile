@@ -1,6 +1,7 @@
-<web-view wx:if="{{!failed}}" src="{{url}}" binderror="onWebError" />
-<view wx:else class="fallback">
-  <view>{{errorText}}</view><view>{{hint}}</view>
+<!-- 小程序没有配置业务域名，web-view 打不开官网（2026-12-11 核实），所以不尝试嵌入，直接给地址和复制按钮。
+     将来配好业务域名并真机验证后，再改回 <web-view src="{{url}}" />。 -->
+<view class="fallback">
+  <view>{{hint}}</view>
   <text selectable="{{true}}">{{url}}</text>
   <button bindtap="onCopyUrl">{{copyText}}</button>
 </view>
