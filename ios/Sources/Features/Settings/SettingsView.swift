@@ -74,7 +74,8 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(accountName).font(T.F.heading()).foregroundStyle(T.L.fg)
                             if let username = model.account?.username, username != accountName {
-                                Text(username).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
+                                // 手机号注册的账号 username 就是手机号：像小程序一样只露前三后四。
+                                Text(maskedPhone(username)).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
                             }
                         }
                     }

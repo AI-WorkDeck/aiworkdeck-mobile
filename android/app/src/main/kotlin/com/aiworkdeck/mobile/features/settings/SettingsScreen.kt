@@ -56,6 +56,7 @@ import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.auth.Eyebrow
 import com.aiworkdeck.mobile.features.queue.TextAction
 import com.aiworkdeck.mobile.features.queue.noRipple
+import com.aiworkdeck.mobile.model.maskedPhone
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
@@ -189,7 +190,8 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                         listOf(a.displayName, a.username).map(PersonalName::of).firstOrNull { it.isNotEmpty() } ?: tr("settings.signedIn")
                     } ?: tr("settings.signedIn")
                     Text(name, style = Fonts.heading(), color = Tk.L.fg)
-                    account?.username?.trim()?.takeIf { it.isNotEmpty() && it != name }?.let { Text(it, style = Fonts.nano(), color = Tk.L.fgFaint) }
+                    // 手机号注册的账号 username 就是手机号：像小程序一样只露前三后四。
+                    account?.username?.trim()?.takeIf { it.isNotEmpty() && it != name }?.let { Text(maskedPhone(it), style = Fonts.nano(), color = Tk.L.fgFaint) }
                 }
 
                 // 费用：余额、充值、订阅、后付费放一起；国际站计费未开通（dev-board#664）时整组不出现。
