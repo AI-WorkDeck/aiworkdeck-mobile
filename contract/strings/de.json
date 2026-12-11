@@ -680,5 +680,6 @@
   "guest.assistant": "Der persönliche Assistent beantwortet Fragen zu Projektdateien, die Sie in die Cloud synchronisieren. Er erfordert Anmeldung und ein aktives Abonnement und fragt beim Einschalten nach Ihrer Zustimmung.",
   "guest.calendar": "Der Kalender zeigt Fristen aus Ihren Projekten für heute oder die nächsten 3 oder 5 Tage. Er erfordert Anmeldung und ein aktives Abonnement.",
   "guest.projects": "Nach der Anmeldung sehen Sie die von AI WorkDeck auf Ihrem Computer synchronisierten Projekte und können deren Dateien auf dem Handy öffnen.",
-  "guest.capture": "Fotos, Videos und Sprachnotizen aufnehmen und projektweise in AI WorkDeck auf Ihrem Computer ablegen. Nach der Anmeldung verfügbar."
+  "guest.capture": "Fotos, Videos und Sprachnotizen aufnehmen und projektweise in AI WorkDeck auf Ihrem Computer ablegen. Nach der Anmeldung verfügbar.",
+  "personal.calendarTruncated": "Auf Ihrem Computer gibt es mehr als 5.000 Aufgaben; nur 5.000 wurden synchronisiert (mit Erinnerung und offene zuerst), daher können hier einige fehlen."
 }

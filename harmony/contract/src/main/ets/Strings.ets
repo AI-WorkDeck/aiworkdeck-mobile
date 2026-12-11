@@ -15154,5 +15154,27 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "nl": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen.",
     "hi": "फ़ोटो, वीडियो और ऑडियो नोट लें और उन्हें प्रोजेक्ट के अनुसार अपने कंप्यूटर के AI WorkDeck में सहेजें। साइन इन के बाद उपलब्ध।",
     "ar": "التقط الصور ومقاطع الفيديو والملاحظات الصوتية واحفظها حسب المشروع في AI WorkDeck على حاسوبك. متاح بعد تسجيل الدخول."
+  },
+  "personal.calendarTruncated": {
+    "zh-Hans": "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。",
+    "zh-Hant": "電腦端事項超過 5000 筆，只同步了其中 5000 筆（有提醒和未完成的優先），這裡可能缺少部分事項。",
+    "en": "Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here.",
+    "ja": "パソコンのタスクが 5,000 件を超えているため、同期されたのは 5,000 件のみです（リマインダー付きと未完了を優先）。ここに表示されないタスクがある可能性があります。",
+    "ko": "컴퓨터의 작업이 5,000개를 넘어 5,000개만 동기화되었습니다(알림이 있거나 완료되지 않은 작업 우선). 일부 작업이 여기에 없을 수 있습니다.",
+    "th": "คอมพิวเตอร์ของคุณมีงานมากกว่า 5,000 รายการ จึงซิงก์ได้เพียง 5,000 รายการ (งานที่มีการแจ้งเตือนและยังไม่เสร็จมาก่อน) บางงานอาจไม่แสดงที่นี่",
+    "ms": "Desktop anda mempunyai lebih daripada 5,000 tugasan; hanya 5,000 disegerakkan (yang ada peringatan dan belum selesai didahulukan), jadi sesetengahnya mungkin tiada di sini.",
+    "id": "Desktop Anda memiliki lebih dari 5.000 tugas; hanya 5.000 yang disinkronkan (yang memiliki pengingat dan belum selesai lebih dulu), jadi sebagian mungkin tidak ada di sini.",
+    "vi": "Máy tính của bạn có hơn 5.000 việc; chỉ 5.000 việc được đồng bộ (ưu tiên việc có nhắc nhở và chưa xong), nên có thể thiếu một số việc ở đây.",
+    "fr": "Votre ordinateur compte plus de 5 000 tâches ; seules 5 000 ont été synchronisées (celles avec rappel et non terminées d’abord), certaines peuvent donc manquer ici.",
+    "de": "Auf Ihrem Computer gibt es mehr als 5.000 Aufgaben; nur 5.000 wurden synchronisiert (mit Erinnerung und offene zuerst), daher können hier einige fehlen.",
+    "es": "Su ordenador tiene más de 5.000 tareas; solo se sincronizaron 5.000 (primero las que tienen recordatorio y las pendientes), así que puede que falten algunas aquí.",
+    "pt-BR": "Seu computador tem mais de 5.000 tarefas; só 5.000 foram sincronizadas (primeiro as com lembrete e as em aberto), então algumas podem não aparecer aqui.",
+    "it": "Il tuo computer ha più di 5.000 attività; ne sono state sincronizzate solo 5.000 (prima quelle con promemoria e quelle aperte), quindi qui alcune potrebbero mancare.",
+    "ru": "На компьютере больше 5000 задач; синхронизированы только 5000 (сначала с напоминаниями и незавершённые), поэтому некоторых задач здесь может не быть.",
+    "el": "Ο υπολογιστής σας έχει περισσότερες από 5.000 εργασίες· συγχρονίστηκαν μόνο 5.000 (πρώτα όσες έχουν υπενθύμιση και οι ανοιχτές), οπότε μερικές μπορεί να λείπουν εδώ.",
+    "tr": "Bilgisayarınızda 5.000’den fazla görev var; yalnızca 5.000’i eşitlendi (önce hatırlatıcılı ve açık olanlar), bu yüzden bazıları burada eksik olabilir.",
+    "nl": "Uw computer heeft meer dan 5.000 taken; er zijn er maar 5.000 gesynchroniseerd (eerst die met een herinnering en openstaande), dus sommige kunnen hier ontbreken.",
+    "hi": "आपके कंप्यूटर में 5,000 से ज़्यादा कार्य हैं; केवल 5,000 सिंक हुए (रिमाइंडर वाले और अधूरे पहले), इसलिए कुछ कार्य यहाँ नहीं दिख सकते।",
+    "ar": "يحتوي حاسوبك على أكثر من 5000 مهمة؛ تمت مزامنة 5000 فقط (ذات التذكير وغير المكتملة أولًا)، لذلك قد تكون بعض المهام غير ظاهرة هنا."
   }
 }

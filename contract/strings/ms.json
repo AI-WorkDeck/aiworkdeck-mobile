@@ -680,5 +680,6 @@
   "guest.assistant": "Pembantu peribadi menjawab soalan tentang fail projek yang anda segerakkan ke awan. Perlu log masuk dan langganan aktif, dan meminta persetujuan anda apabila dihidupkan.",
   "guest.calendar": "Kalendar menyenaraikan tarikh akhir daripada projek anda untuk hari ini atau 3 atau 5 hari akan datang. Perlu log masuk dan langganan aktif.",
   "guest.projects": "Selepas log masuk, anda boleh melihat projek yang disegerakkan daripada AI WorkDeck di komputer dan membuka failnya di telefon.",
-  "guest.capture": "Ambil foto, video dan nota audio, kemudian arkibkan mengikut projek ke AI WorkDeck di komputer anda. Tersedia selepas log masuk."
+  "guest.capture": "Ambil foto, video dan nota audio, kemudian arkibkan mengikut projek ke AI WorkDeck di komputer anda. Tersedia selepas log masuk.",
+  "personal.calendarTruncated": "Desktop anda mempunyai lebih daripada 5,000 tugasan; hanya 5,000 disegerakkan (yang ada peringatan dan belum selesai didahulukan), jadi sesetengahnya mungkin tiada di sini."
 }

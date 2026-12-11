@@ -118,6 +118,15 @@ struct PersonalCalendar: Decodable {
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }
     let events: [PersonalCalendarEvent]
     let syncedAt: String?
+    /// Over 5,000 tasks on a desktop the server syncs 5,000 of them and says so (R1 D8); never show it as the full list.
+    /// Lenient: a flag of the wrong type reads as false instead of failing the whole calendar.
+    var truncated: LenientFlag? = nil
+    var isTruncated: Bool { truncated?.value == true }
+}
+/// A boolean that decodes anything that is not a JSON boolean as false.
+struct LenientFlag: Decodable {
+    let value: Bool
+    init(from decoder: Decoder) throws { value = (try? decoder.singleValueContainer().decode(Bool.self)) ?? false }
 }
 struct PersonalSettings: Decodable { let enabled: Bool; let subscriptionActive: Bool }
 struct PendingPersonalQuestion: Codable, Equatable {
