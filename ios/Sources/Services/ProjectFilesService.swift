@@ -76,7 +76,7 @@ actor ProjectFilesService: ProjectFilesServing {
         }
         let envelope = try decode(DefaultProjectResponse.self, data)
         guard envelope.code == 0, let project = envelope.data else {
-            throw APIError(message: envelope.message ?? tr("files.error.response"))
+            throw APIError(message: Self.serverReason(envelope.message))
         }
         return project
     }
@@ -84,7 +84,7 @@ actor ProjectFilesService: ProjectFilesServing {
     func projects() async throws -> [RelayProject] {
         let data = try await response(request("/api/mobile/catalog"))
         if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 {
-            throw APIError(message: envelope.message ?? tr("files.error.response"))
+            throw APIError(message: Self.serverReason(envelope.message))
         }
         return try decode([RelayProject].self, data)
     }
@@ -139,7 +139,7 @@ actor ProjectFilesService: ProjectFilesServing {
         guard let uid = project.projectUid else { throw failure("files.desktopRequired") }
         let data = try await response(request("/api/mobile/catalog/\(uid)/files"))
         if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 {
-            throw APIError(message: envelope.message ?? tr("files.error.response"))
+            throw APIError(message: Self.serverReason(envelope.message))
         }
         let listing = try decode(CatalogFiles.self, data)
         let files = listing.files.filter {
@@ -156,7 +156,10 @@ actor ProjectFilesService: ProjectFilesServing {
         if project.isCloud || file.source == "cloud" || file.source == "backup" {
             guard let projectUID = project.projectUid, let fileUID = file.uid else { throw failure("files.error.response") }
             let data = try await response(request("/api/mobile/preview/catalog/\(projectUID)/files/\(fileUID)/quote"))
-            if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 { throw failure("files.error.response") }
+            // 文件被桌面端删除或历史清除后，服务端回本地化的「文件不存在」等原因：照原文显示，不报「响应无效」（R1 D2）。
+            if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 {
+                throw APIError(message: Self.serverReason(envelope.message))
+            }
             let quote = try decode(ProjectFileQuote.self, data)
             guard quote.monetaryEstimate != nil, quote.estimated == true, let hash = quote.resourceHash, hash.range(of: "^[a-fA-F0-9]{64}$", options: .regularExpression) != nil else { throw failure("files.error.response") }
             cloudQuoteHashes[projectUID + ":" + fileUID] = hash
@@ -463,8 +466,15 @@ actor ProjectFilesService: ProjectFilesServing {
     private func json<T: Decodable>(_ path: String, body: [String: Any]? = nil) async throws -> T {
         let data = try await response(request(path, body: body))
         let envelope = try decode(CodeOnly.self, data)
-        guard envelope.code == 0 else { throw APIError(message: envelope.message ?? tr("files.error.response")) }
+        guard envelope.code == 0 else { throw APIError(message: Self.serverReason(envelope.message)) }
         return try decode(T.self, data)
+    }
+
+    /// The server's reason from an error envelope, shown as is when it is a short non-empty sentence;
+    /// a blank or overlong message (e.g. an exception text passed through) shows the generic error instead.
+    static func serverReason(_ message: String?) -> String {
+        let text = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || text.count > 200 ? tr("files.error.response") : text
     }
 
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
