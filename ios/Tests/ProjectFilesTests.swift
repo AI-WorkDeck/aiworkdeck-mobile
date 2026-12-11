@@ -133,6 +133,31 @@ final class ProjectFilesTests: XCTestCase {
         await service.close()
     }
 
+    func testCloudQuoteWithoutAUsableReasonShowsTheGenericError() async throws {
+        let generic = tr("files.error.response")
+        let bodies: [(String, String)] = [
+            (#"{"code":1}"#, "application/json"),
+            (#"{"code":1,"message":"   "}"#, "application/json"),
+            (#"{"code":1,"message":"\#(String(repeating: "x", count: 201))"}"#, "application/json"),
+            (#"{"code":"x"}"#, "application/json"),
+            ("<html><body>Bad gateway</body></html>", "text/html"),
+        ]
+        for (body, type) in bodies {
+            ProjectFilesURLProtocol.handler = { request in
+                if request.url!.path == "/api/mobile/backup-consent" {
+                    return .json(#"{"enabled":true,"decided":true,"subscriptionActive":true,"consentVersion":"2026-10-11"}"#)
+                }
+                return ProjectFilesURLProtocol.Reply(headers: ["Content-Type": type], data: Data(body.utf8))
+            }
+            let service = client()
+            let cloud = RelayProject(deviceId: "cloud", deviceName: nil, key: "cloud", name: "Cloud", projectUid: "uid")
+            let gone = RemoteProjectFile(id: "f", name: "test.pdf", path: "test.pdf", size: 3, uid: "file-uid", source: "cloud")
+            do { _ = try await service.quote(for: gone, in: cloud); XCTFail("Expected an error for \(body)") }
+            catch { XCTAssertEqual((error as? APIError)?.message, generic, body) }
+            await service.close()
+        }
+    }
+
     func testRejectedConsentWriteDoesNotBecomeADecision() async throws {
         ProjectFilesURLProtocol.handler = { _ in .json(#"{"code":401,"message":"Expired session"}"#) }
         let service = client()
