@@ -376,7 +376,7 @@ private struct PersonalCalendarView: View {
                         }))
                         if !CalendarRemotePush.shared.registered { Text(tr("personal.remindersHint")).font(.caption).foregroundStyle(T.LD.fgMuted) }
                         if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.S.failed) }
-                        if model.calendar?.truncated == true { Text(tr("personal.calendarTruncated")).font(.caption).foregroundStyle(T.LD.fgMuted) }
+                        if model.calendar?.isTruncated == true { Text(tr("personal.calendarTruncated")).font(.caption).foregroundStyle(T.LD.fgMuted) }
                         if events.isEmpty { Text(tr("personal.noEvents")).foregroundStyle(T.LD.fgMuted) }
                         ForEach(events) { event in
                             Button { selected = event } label: {

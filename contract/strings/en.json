@@ -681,5 +681,5 @@
   "guest.calendar": "The calendar lists deadlines from your projects for today or the next 3 or 5 days. It needs sign-in and an active subscription.",
   "guest.projects": "After sign-in you can see the projects synced from AI WorkDeck on your computer and open their files on your phone.",
   "guest.capture": "Take photos, videos and audio notes and file them by project into AI WorkDeck on your computer. Available after sign-in.",
-  "personal.calendarTruncated": "Showing the first 5,000 tasks (those with reminders and open ones first). See the full list on the desktop."
+  "personal.calendarTruncated": "Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here."
 }

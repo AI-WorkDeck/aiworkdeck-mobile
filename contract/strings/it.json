@@ -681,5 +681,5 @@
   "guest.calendar": "Il calendario elenca le scadenze dei tuoi progetti per oggi o i prossimi 3 o 5 giorni. Richiede l’accesso e un abbonamento attivo.",
   "guest.projects": "Dopo l’accesso vedi i progetti sincronizzati da AI WorkDeck sul tuo computer e puoi aprirne i file sul telefono.",
   "guest.capture": "Scatta foto, video e note vocali e archiviali per progetto in AI WorkDeck sul tuo computer. Disponibile dopo l’accesso.",
-  "personal.calendarTruncated": "Sono mostrate solo le prime 5.000 attività (prima quelle con promemoria e quelle aperte). Vedi l’elenco completo sul computer."
+  "personal.calendarTruncated": "Il tuo computer ha più di 5.000 attività; ne sono state sincronizzate solo 5.000 (prima quelle con promemoria e quelle aperte), quindi qui alcune potrebbero mancare."
 }

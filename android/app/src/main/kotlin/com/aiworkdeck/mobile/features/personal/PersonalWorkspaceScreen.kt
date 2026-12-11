@@ -404,6 +404,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
             }
             Text(tr("personal.remindersHint"), style = Fonts.micro(), color = Tk.L.fgMuted)
             if (notificationError) Text(tr("personal.remindersUnavailable"), style = Fonts.small(), color = Tk.S.failedText)
+            if (calendar?.isTruncated == true) Text(tr("personal.calendarTruncated"), style = Fonts.micro(), color = Tk.L.fgMuted)
             HorizontalDivider(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s3))
             val events = calendar?.events.orEmpty().filter { it.within(days) && (project.isEmpty() || it.projectIdentity == project) }.sortedBy { it.dueDate + (it.dueTime ?: "") }
             LazyColumn(Modifier.weight(1f)) {

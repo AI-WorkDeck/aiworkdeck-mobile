@@ -681,5 +681,5 @@
   "guest.calendar": "日程彙整你各專案裡的期限事項，可按今天、未來 3 天或 5 天查看。需要登入和有效訂閱。",
   "guest.projects": "登入後可查看電腦端 AI WorkDeck 同步過來的專案，並在手機上開啟專案檔案。",
   "guest.capture": "拍照、錄影和錄音，按專案歸檔到電腦上的 AI WorkDeck。登入後可用。",
-  "personal.calendarTruncated": "只顯示前 5000 筆事項（有提醒和未完成的優先），完整清單請在電腦端查看。"
+  "personal.calendarTruncated": "電腦端事項超過 5000 筆，只同步了其中 5000 筆（有提醒和未完成的優先），這裡可能缺少部分事項。"
 }

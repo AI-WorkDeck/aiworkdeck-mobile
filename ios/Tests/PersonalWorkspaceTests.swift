@@ -13,13 +13,25 @@ final class PersonalWorkspaceTests: XCTestCase {
     private func service(_ account: @escaping () -> String? = { "synthetic" }) -> PersonalWorkspaceService {
         PersonalWorkspaceService(session: session, baseURL: { URL(string: "https://synthetic.invalid")! }, sessionID: account)
     }
-    /// R1 D8: over 5,000 desktop tasks the server sends the first 5,000 with truncated:true; older servers omit it.
-    func testCalendarKeepsTheTruncatedFlag() throws {
-        let cut = try JSONDecoder().decode(PersonalCalendar.self, from: Data(#"{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null,"truncated":true}"#.utf8))
-        XCTAssertEqual(cut.truncated, true)
-        let full = try JSONDecoder().decode(PersonalCalendar.self, from: Data(#"{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null}"#.utf8))
-        XCTAssertNil(full.truncated)
-        XCTAssertTrue(tr("personal.calendarTruncated").contains("5"))
+    /// R1 D8: over 5,000 tasks on a desktop the server sends truncated:true; older servers omit it; a wrong type must not
+    /// fail the calendar.
+    func testCalendarTruncatedFlag() throws {
+        func decode(_ tail: String) throws -> PersonalCalendar {
+            try JSONDecoder().decode(PersonalCalendar.self, from: Data((#"{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null"# + tail + "}").utf8))
+        }
+        XCTAssertTrue(try decode(#","truncated":true"#).isTruncated)
+        XCTAssertFalse(try decode(#","truncated":false"#).isTruncated)
+        XCTAssertFalse(try decode("").isTruncated)
+        XCTAssertFalse(try decode(#","truncated":null"#).isTruncated)
+        XCTAssertFalse(try decode(#","truncated":"true""#).isTruncated)
+        XCTAssertFalse(try decode(#","truncated":1"#).isTruncated)
+    }
+
+    func testCalendarTruncatedWording() {
+        let table = ContractStrings.table["personal.calendarTruncated"]!
+        XCTAssertEqual(table["zh-Hans"], "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。")
+        XCTAssertEqual(table["en"], "Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here.")
+        XCTAssertEqual(table.count, 20)
     }
 
     func testAssistantCopyAlwaysIncludesLocalizedLabelAndDisplayedText() {

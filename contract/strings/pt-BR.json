@@ -681,5 +681,5 @@
   "guest.calendar": "A agenda lista os prazos dos seus projetos para hoje ou os próximos 3 ou 5 dias. Exige login e uma assinatura ativa.",
   "guest.projects": "Após o login, você vê os projetos sincronizados do AI WorkDeck no seu computador e pode abrir os arquivos no celular.",
   "guest.capture": "Tire fotos, grave vídeos e notas de voz e arquive-os por projeto no AI WorkDeck do seu computador. Disponível após o login.",
-  "personal.calendarTruncated": "Mostrando apenas as primeiras 5.000 tarefas (primeiro as com lembrete e as em aberto). Veja a lista completa no computador."
+  "personal.calendarTruncated": "Seu computador tem mais de 5.000 tarefas; só 5.000 foram sincronizadas (primeiro as com lembrete e as em aberto), então algumas podem não aparecer aqui."
 }

@@ -12,6 +12,27 @@ import org.junit.Test
 import java.time.Instant
 
 class PersonalWorkspaceTest {
+    /** R1 D8: truncated:true shows the line; false, absent, null or a wrong type do not, and never fail the calendar. */
+    @Test fun calendarTruncatedFlag() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            val cases = listOf(",\"truncated\":true" to true, ",\"truncated\":false" to false, "" to false,
+                ",\"truncated\":null" to false, ",\"truncated\":\"true\"" to false, ",\"truncated\":1" to false)
+            for ((tail, expected) in cases) {
+                server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":true,"subscriptionActive":true,"events":[],"syncedAt":null$tail}}"""))
+                assertEquals(tail, expected, backend.personalCalendar().isTruncated)
+            }
+        } finally { server.shutdown() }
+    }
+
+    @Test fun calendarTruncatedWording() {
+        val table = com.aiworkdeck.contract.ContractStrings.table.getValue("personal.calendarTruncated")
+        assertEquals("电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。", table["zh-Hans"])
+        assertEquals("Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here.", table["en"])
+        assertEquals(20, table.size)
+    }
+
     @Test fun transcriptCopyUsesCloudIdAndRetainsOriginalHistory() = runTest {
         val server = MockWebServer(); server.start()
         try {

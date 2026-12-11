@@ -5,6 +5,8 @@ package com.aiworkdeck.mobile.services
 import com.aiworkdeck.mobile.design.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,7 +36,10 @@ import java.util.UUID
         status == "OPEN" && !date.isBefore(today) && date.isBefore(today.plusDays(days.toLong()))
     }.getOrDefault(false)
 }
-@Serializable data class PersonalCalendar(val enabled: Boolean, val subscriptionActive: Boolean, val events: List<PersonalCalendarEvent> = emptyList(), val syncedAt: String? = null, val cloudAccess: CloudAccess? = null) { val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive; val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive }
+// truncated (R1 D8): over 5,000 tasks on a desktop the server syncs 5,000 of them and says so. Kept as raw JSON so a
+// wrong type reads as false instead of failing the whole calendar.
+@Serializable data class PersonalCalendar(val enabled: Boolean, val subscriptionActive: Boolean, val events: List<PersonalCalendarEvent> = emptyList(), val syncedAt: String? = null, val cloudAccess: CloudAccess? = null, val truncated: JsonElement? = null) { val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive; val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive
+    val isTruncated: Boolean get() = (truncated as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true }
 
 /** Reminder notification text: the event title, then project and due date, so it reads without opening the app. */
 fun reminderText(event: PersonalCalendarEvent): Pair<String, String> {
