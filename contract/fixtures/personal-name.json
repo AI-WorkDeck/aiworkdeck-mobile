@@ -1,5 +1,5 @@
 {
-  "_comment": "dev-board#2256. What may be shown as a person's name. Mirrors the desktop personalName() rule (aiworkdeck #2206, frontend/src/utils/editorAuthor.js): blanks, emails, phone numbers (masked or not) and the desktop sign-in placeholder in all 20 UI languages are not names; callers then show their own fallback (settings.signedIn). All values are synthetic.",
+  "_comment": "dev-board#2256. What may be shown as a person's name. Same rule on mini program, iOS and Android, from the desktop personalName() (aiworkdeck #2206, frontend/src/utils/editorAuthor.js); the desktop still treats only ASCII digits as digits (dev-board#2267): blanks, emails, phone numbers (masked or not; ASCII, full-width, Arabic-Indic, Persian, Devanagari or Thai digits) and the desktop sign-in placeholder in all 20 UI languages are not names; spaces are JavaScript's \\s plus U+0085 on every platform; callers then show their own fallback (settings.signedIn). All values are synthetic.",
   "placeholders": [
     "本机用户", "本機用戶", "Local user", "ローカルユーザー", "로컬 사용자", "ผู้ใช้ในเครื่อง",
     "Pengguna tempatan", "Pengguna lokal", "Người dùng cục bộ", "Utilisateur local",
@@ -20,6 +20,16 @@
     { "input": "Local user", "expected": "", "why": "desktop placeholder (en)" },
     { "input": "本机用户", "expected": "", "why": "desktop placeholder (zh-Hans)" },
     { "input": "Room 1208", "expected": "Room 1208", "why": "short digits inside a name stay" },
-    { "input": "007", "expected": "007", "why": "fewer than 7 digits is not a phone" }
+    { "input": "007", "expected": "007", "why": "fewer than 7 digits is not a phone" },
+    { "input": "138\u30000000\u30001234", "expected": "", "why": "phone typed with ideographic spaces (CJK IME)" },
+    { "input": "138\u00a00000\u00a01234", "expected": "", "why": "phone with no-break spaces" },
+    { "input": "\ufeff13800001234", "expected": "", "why": "leading byte-order mark is trimmed" },
+    { "input": "13800001234\u0085", "expected": "", "why": "trailing next-line character is trimmed" },
+    { "input": "\uff11\uff13\uff18\uff10\uff10\uff10\uff10\uff11\uff12\uff13\uff14", "expected": "", "why": "full-width digits" },
+    { "input": "\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669", "expected": "", "why": "Arabic-Indic digits" },
+    { "input": "\u0e51\u0e52\u0e53\u0e54\u0e55\u0e56\u0e57\u0e58", "expected": "", "why": "Thai digits" },
+    { "input": "a\u3000b@example.com", "expected": "a\u3000b@example.com", "why": "a space inside is not an email" },
+    { "input": "\u5f20\u4e0913800001234", "expected": "\u5f20\u4e0913800001234", "why": "a name with digits stays" },
+    { "input": "Lin Wei \ud83d\ude00", "expected": "Lin Wei \ud83d\ude00", "why": "emoji stay" }
   ]
 }
