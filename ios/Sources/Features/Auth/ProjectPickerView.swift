@@ -36,6 +36,13 @@ struct ProjectPickerView: View {
                         .font(T.F.micro()).foregroundStyle(T.L.fgMuted)
                         .padding(.bottom, T.Sp.s3)
                 }
+                // Capture picker only (R1 D1): a move/assign sheet neither clears the capture project nor explains it.
+                if onSelect == nil, let removed = model.removedProjectName {
+                    Text(tr("project.removedOnDesktop", ["name": removed]))
+                        .font(T.F.micro()).foregroundStyle(T.L.fgMuted)
+                        .padding(.bottom, T.Sp.s3)
+                        .accessibilityIdentifier("projectPicker.removed")
+                }
 
                 if loading {
                     loadingRow
@@ -223,6 +230,7 @@ struct ProjectPickerView: View {
 #endif
         do {
             let loaded = try await model.workspaceFiles().projects()
+            if onSelect == nil { model.reconcileSelection(with: loaded) }
             projects = projectFilter.map { filter in loaded.filter(filter) } ?? loaded
         } catch {
             self.error = userFacingMessage(for: error)

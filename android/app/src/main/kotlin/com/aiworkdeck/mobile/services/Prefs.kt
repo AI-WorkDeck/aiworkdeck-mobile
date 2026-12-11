@@ -84,6 +84,11 @@ class Prefs(context: Context, private val defaultRegion: AccountRegion) : Region
             editor.apply()
         }
 
+    /** R1 D1: name of the capture project that is no longer available from the desktop; kept until the next choice. */
+    var removedProjectName: String?
+        get() = prefs.getString(KEY_REMOVED_PROJECT, null)
+        set(value) { prefs.edit().apply { if (value == null) remove(KEY_REMOVED_PROJECT) else putString(KEY_REMOVED_PROJECT, value) }.apply() }
+
     /** 最近选过的项目（只存 id，最多 5 个，新的在前）。项目条目不是凭据，存这儿即可。与 iOS `RecentProjects` 对齐。 */
     val recentProjectIds: List<String>
         get() = prefs.getString(KEY_RECENT_PROJECTS, null)?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
@@ -153,6 +158,7 @@ class Prefs(context: Context, private val defaultRegion: AccountRegion) : Region
         const val KEY_SAVE_TO_ALBUM = "saveToAlbum"
         const val KEY_ACCOUNT_REGION = "accountRegion"
         const val KEY_SELECTED_PROJECT = "selectedProject"
+        const val KEY_REMOVED_PROJECT = "removedProjectName"
         const val KEY_LIBRARY_COLUMNS = "libraryColumns"
         const val KEY_LIBRARY_VIEW_MODE = "libraryViewMode"
         const val KEY_LIBRARY_VIEWING_PROJECT = "libraryViewingProject"

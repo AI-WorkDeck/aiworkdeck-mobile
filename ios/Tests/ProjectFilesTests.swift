@@ -158,6 +158,20 @@ final class ProjectFilesTests: XCTestCase {
         }
     }
 
+    /// R1 D1: callers reconcile the capture project only with the result of `projects()`, so every failed load
+    /// (error envelope, offline, a 200 that is not a project array) must throw and never return a list.
+    func testFailedCatalogLoadThrowsInsteadOfReturningAList() async throws {
+        for reply in [#"{"code":503,"message":"Unavailable"}"#, #"{"code":0,"data":null}"#, nil] {
+            ProjectFilesURLProtocol.handler = { _ in
+                guard let reply else { throw URLError(.notConnectedToInternet) }
+                return .json(reply)
+            }
+            let service = client()
+            do { _ = try await service.projects(); XCTFail("Expected a throw for \(reply ?? "offline")") } catch {}
+            await service.close()
+        }
+    }
+
     func testRejectedConsentWriteDoesNotBecomeADecision() async throws {
         ProjectFilesURLProtocol.handler = { _ in .json(#"{"code":401,"message":"Expired session"}"#) }
         let service = client()

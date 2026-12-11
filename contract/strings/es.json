@@ -681,5 +681,6 @@
   "guest.calendar": "El calendario muestra los plazos de sus proyectos para hoy o los próximos 3 o 5 días. Requiere iniciar sesión y una suscripción activa.",
   "guest.projects": "Tras iniciar sesión verá los proyectos sincronizados desde AI WorkDeck en su ordenador y podrá abrir sus archivos en el teléfono.",
   "guest.capture": "Tome fotos, vídeos y notas de voz y archívelos por proyecto en AI WorkDeck de su ordenador. Disponible tras iniciar sesión.",
-  "personal.calendarTruncated": "Su ordenador tiene más de 5.000 tareas; solo se sincronizaron 5.000 (primero las que tienen recordatorio y las pendientes), así que puede que falten algunas aquí."
+  "personal.calendarTruncated": "Su ordenador tiene más de 5.000 tareas; solo se sincronizaron 5.000 (primero las que tienen recordatorio y las pendientes), así que puede que falten algunas aquí.",
+  "project.removedOnDesktop": "«{name}» ya no está disponible desde el ordenador. Las nuevas capturas se quedan en este teléfono sin proyecto hasta que elija uno."
 }

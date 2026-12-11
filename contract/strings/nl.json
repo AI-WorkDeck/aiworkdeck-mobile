@@ -681,5 +681,6 @@
   "guest.calendar": "De agenda toont deadlines uit uw projecten voor vandaag of de komende 3 of 5 dagen. Vereist inloggen en een actief abonnement.",
   "guest.projects": "Na het inloggen ziet u de projecten die AI WorkDeck op uw computer heeft gesynchroniseerd en opent u hun bestanden op uw telefoon.",
   "guest.capture": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen.",
-  "personal.calendarTruncated": "Uw computer heeft meer dan 5.000 taken; er zijn er maar 5.000 gesynchroniseerd (eerst die met een herinnering en openstaande), dus sommige kunnen hier ontbreken."
+  "personal.calendarTruncated": "Uw computer heeft meer dan 5.000 taken; er zijn er maar 5.000 gesynchroniseerd (eerst die met een herinnering en openstaande), dus sommige kunnen hier ontbreken.",
+  "project.removedOnDesktop": "‘{name}’ is niet meer beschikbaar vanaf de computer. Nieuwe opnamen blijven zonder project op deze telefoon tot u er een kiest."
 }

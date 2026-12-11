@@ -15024,5 +15024,27 @@
     "nl": "Uw computer heeft meer dan 5.000 taken; er zijn er maar 5.000 gesynchroniseerd (eerst die met een herinnering en openstaande), dus sommige kunnen hier ontbreken.",
     "hi": "आपके कंप्यूटर में 5,000 से ज़्यादा कार्य हैं; केवल 5,000 सिंक हुए (रिमाइंडर वाले और अधूरे पहले), इसलिए कुछ कार्य यहाँ नहीं दिख सकते।",
     "ar": "يحتوي حاسوبك على أكثر من 5000 مهمة؛ تمت مزامنة 5000 فقط (ذات التذكير وغير المكتملة أولًا)، لذلك قد تكون بعض المهام غير ظاهرة هنا."
+  },
+  "project.removedOnDesktop": {
+    "zh-Hans": "「{name}」已无法从电脑端获取。新拍的资料先留在手机上、不归入项目，请另选项目。",
+    "zh-Hant": "「{name}」已無法從電腦端取得。新拍的資料先留在手機上、不歸入專案，請另選專案。",
+    "en": "“{name}” is no longer available from the desktop. New captures stay on this phone without a project until you choose one.",
+    "ja": "「{name}」はパソコンから利用できなくなりました。新しい撮影はプロジェクトを選ぶまで、プロジェクトなしでこのスマートフォンに保存されます。",
+    "ko": "‘{name}’ 프로젝트를 더 이상 컴퓨터에서 사용할 수 없습니다. 프로젝트를 고를 때까지 새 촬영은 프로젝트 없이 이 휴대폰에 보관됩니다.",
+    "th": "“{name}” ไม่มีให้ใช้งานจากคอมพิวเตอร์แล้ว รายการที่ถ่ายใหม่จะอยู่ในโทรศัพท์นี้โดยไม่มีโครงการจนกว่าคุณจะเลือกโครงการ",
+    "ms": "“{name}” tidak lagi tersedia daripada desktop. Tangkapan baharu kekal pada telefon ini tanpa projek sehingga anda memilih satu.",
+    "id": "“{name}” tidak lagi tersedia dari desktop. Tangkapan baru tetap di ponsel ini tanpa proyek sampai Anda memilih satu.",
+    "vi": "“{name}” không còn khả dụng từ máy tính. Nội dung chụp mới sẽ ở lại trên điện thoại này, chưa thuộc dự án nào, cho đến khi bạn chọn dự án.",
+    "fr": "« {name} » n’est plus disponible depuis l’ordinateur. Les nouvelles captures restent sur ce téléphone, sans projet, jusqu’à ce que vous en choisissiez un.",
+    "de": "„{name}“ ist vom Computer aus nicht mehr verfügbar. Neue Aufnahmen bleiben ohne Projekt auf diesem Handy, bis Sie eines wählen.",
+    "es": "«{name}» ya no está disponible desde el ordenador. Las nuevas capturas se quedan en este teléfono sin proyecto hasta que elija uno.",
+    "pt-BR": "“{name}” não está mais disponível no computador. Novas capturas ficam neste celular, sem projeto, até você escolher um.",
+    "it": "«{name}» non è più disponibile dal computer. Le nuove acquisizioni restano su questo telefono senza progetto finché non ne scegli uno.",
+    "ru": "Проект «{name}» больше не доступен с компьютера. Новые снимки остаются на этом телефоне без проекта, пока вы его не выберете.",
+    "el": "Το «{name}» δεν είναι πλέον διαθέσιμο από τον υπολογιστή. Οι νέες λήψεις μένουν σε αυτό το κινητό χωρίς έργο μέχρι να επιλέξετε ένα.",
+    "tr": "“{name}” artık bilgisayardan kullanılamıyor. Yeni çekimler siz bir proje seçene kadar projesiz olarak bu telefonda kalır.",
+    "nl": "‘{name}’ is niet meer beschikbaar vanaf de computer. Nieuwe opnamen blijven zonder project op deze telefoon tot u er een kiest.",
+    "hi": "“{name}” अब कंप्यूटर से उपलब्ध नहीं है। जब तक आप कोई प्रोजेक्ट नहीं चुनते, नई कैप्चर बिना प्रोजेक्ट के इसी फ़ोन पर रहेंगी।",
+    "ar": "لم يعد «{name}» متاحًا من الكمبيوتر. تبقى اللقطات الجديدة على هذا الهاتف بدون مشروع حتى تختار مشروعًا."
   }
 }

@@ -67,6 +67,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val _selectedProject = MutableStateFlow<RelayProject?>(null)
     val selectedProject: StateFlow<RelayProject?> = _selectedProject.asStateFlow()
 
+    private val _removedProjectName = MutableStateFlow<String?>(null)
+    /**
+     * Name of the capture project that is no longer available from the desktop (R1 D1). The capture picker shows one
+     * line until the user picks a project or chooses no project; persisted so a relaunch still says why.
+     */
+    val removedProjectName: StateFlow<String?> = _removedProjectName.asStateFlow()
+    private fun setRemovedProjectName(name: String?) { prefs.removedProjectName = name; _removedProjectName.value = name }
+
     private val _items = MutableStateFlow<List<CaptureItem>>(emptyList())
     /** 全部影像，跨项目。图集切项目、队列页数「别处还有多少」都要看全量。 */
     val items: StateFlow<List<CaptureItem>> = _items.asStateFlow()
@@ -143,6 +151,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // 请求的 401——启动多打一次网络请求会让离线开 App 卡住，而离线拍照正是主场景。
             _isSignedIn.value = backend.hasSession()
             _selectedProject.value = prefs.selectedProject
+            _removedProjectName.value = prefs.removedProjectName
             if (!RecordingState.isRecording && !RecordingState.isSaving) {
                 RecordingState.applyRecovery(recordingDrafts().recover(evidence))
             }
@@ -199,6 +208,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val current = _selectedProject.value ?: return
         try {
             val projects = backend.myProjects()
+            // Only if the user did not pick another project while this poll was in flight.
+            if (_selectedProject.value == current && reconcileSelection(projects)) return
             lastProjectsSeenAt = if (projects.any { project -> project.locations.orEmpty().any {
                 it.kind == "desktop" && it.deviceId == current.deviceId && it.online == true
             } }) System.currentTimeMillis() else null
@@ -296,14 +307,29 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun captureWithoutProject() {
         prefs.selectedProject = null
         _selectedProject.value = null
+        setRemovedProjectName(null)
         _desktopOnline.value = false
         lastProjectsSeenAt = null
         _desktopLastSeen.value = null
     }
 
+    /**
+     * Call only after a SUCCESSFUL catalog load, never on error or offline (R1 D1). Clears a capture project that
+     * is no longer available from the desktop (see [selectionRemoved]); captured and queued items keep their own project.
+     * Returns true when it cleared the selection.
+     */
+    fun reconcileSelection(catalog: List<RelayProject>): Boolean {
+        val current = _selectedProject.value
+        if (!selectionRemoved(current, catalog)) return false
+        captureWithoutProject()
+        setRemovedProjectName(current?.name)
+        return true
+    }
+
     fun selectProject(project: RelayProject) {
         prefs.selectedProject = project
         _selectedProject.value = project
+        setRemovedProjectName(null)
         val online = project.locations.orEmpty().any { it.kind == "desktop" && it.deviceId == project.deviceId && it.online == true }
         lastProjectsSeenAt = if (online) System.currentTimeMillis() else null
         _desktopLastSeen.value = lastProjectsSeenAt
@@ -323,6 +349,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
         val next = switchAccountRegion(prefs)
         _selectedProject.value = null
+        setRemovedProjectName(null)
         _desktopOnline.value = false
         lastProjectsSeenAt = null
         _desktopLastSeen.value = null
@@ -361,6 +388,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         _account.value = null
         prefs.selectedProject = null
         _selectedProject.value = null
+        setRemovedProjectName(null)
         _desktopOnline.value = false
         lastProjectsSeenAt = null
         _desktopLastSeen.value = null

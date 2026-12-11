@@ -681,5 +681,6 @@
   "guest.calendar": "日程汇总你各项目里的期限事项，可按今天、未来 3 天或 5 天查看。需要登录和有效订阅。",
   "guest.projects": "登录后可查看电脑端 AI WorkDeck 同步过来的项目，并在手机上打开项目文件。",
   "guest.capture": "拍照、录像和录音，按项目归档到电脑上的 AI WorkDeck。登录后可用。",
-  "personal.calendarTruncated": "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。"
+  "personal.calendarTruncated": "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。",
+  "project.removedOnDesktop": "「{name}」已无法从电脑端获取。新拍的资料先留在手机上、不归入项目，请另选项目。"
 }

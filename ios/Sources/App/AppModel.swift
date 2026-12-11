@@ -115,16 +115,54 @@ final class AppModel {
         }
     }
 
+    /// Name of the capture project that is no longer available from the desktop (R1 D1). The capture picker shows one
+    /// line until the user picks a project or chooses no project; persisted so a relaunch still says why.
+    var removedProjectName: String? = UserDefaults.standard.string(forKey: "removedProjectName") {
+        didSet { UserDefaults.standard.set(removedProjectName, forKey: "removedProjectName") }
+    }
+
+    /// The server keeps the newest 1000 directory entries per desktop (MAX_DIR_ENTRIES) and does not say when it cut.
+    static let catalogCapPerDesktop = 1000
+
+    private static func desktopIDs(_ p: RelayProject) -> Set<String> {
+        Set((p.locations ?? []).filter { $0.kind == "desktop" }.map(\.deviceId) + (p.isCloud ? [] : [p.deviceId]))
+    }
+
+    /// R1 D1 (aiworkdeck #2211): [selected] is a real project that a successfully loaded catalog no longer lists,
+    /// so it is no longer available from the desktop. Kept (not removed) when:
+    /// - the cloud scratch project is selected;
+    /// - any entry shares a deviceId:key location with it, even with another uid (a desktop project linked to a
+    ///   cloud project, or an upgraded desktop replacing its legacy uid);
+    /// - one of its desktops is at `catalogCapPerDesktop`, because the server may have cut it from a full list.
+    static func selectionRemoved(_ selected: RelayProject?, from catalog: [RelayProject]) -> Bool {
+        guard let selected, !selected.isScratch else { return false }
+        let aliases = selected.aliases
+        if catalog.contains(where: { $0.matches(selected) || !$0.aliases.isDisjoint(with: aliases) }) { return false }
+        return !desktopIDs(selected).contains { id in
+            catalog.filter { desktopIDs($0).contains(id) }.count >= catalogCapPerDesktop
+        }
+    }
+
+    /// Call only after a SUCCESSFUL catalog load, never on error or offline. New captures then have no project
+    /// (as after "no project"); captured and queued items keep the project stored on each item.
+    func reconcileSelection(with catalog: [RelayProject]) {
+        guard let current = selectedProject, Self.selectionRemoved(current, from: catalog) else { return }
+        captureWithoutProject()
+        removedProjectName = current.name
+    }
+
     func didLogin(_ result: LoginResult) async {
         closeWorkspaceFiles()
         WatchAccountScope.didLogin(userID: result.user.id)
         selectedProject = nil
+        removedProjectName = nil
         account = result.user
         await refresh()
     }
 
     func selectProject(_ p: RelayProject) async {
         selectedProject = p
+        removedProjectName = nil
         project = FieldProject(id: p.id, name: p.name,
                                archivePath: tr("archive.path", ["date": AppModel.today]))
 #if DEBUG
@@ -187,6 +225,7 @@ final class AppModel {
 
     func captureWithoutProject() {
         selectedProject = nil
+        removedProjectName = nil
         project = FieldProject(id: "local", name: tr("project.none"),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
     }
@@ -234,6 +273,7 @@ final class AppModel {
         AccountRegion.current = region
         L10n.apply(region: region)
         selectedProject = nil
+        removedProjectName = nil
         project = FieldProject(id: "local", name: tr("project.none"),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         cloudExpiry = [:]

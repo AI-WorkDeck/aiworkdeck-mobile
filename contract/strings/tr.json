@@ -681,5 +681,6 @@
   "guest.calendar": "Takvim, projelerinizdeki son tarihleri bugün veya önümüzdeki 3 ya da 5 gün için listeler. Giriş ve etkin bir abonelik gerektirir.",
   "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck’ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
   "guest.capture": "Fotoğraf, video ve sesli not çekin; bunları bilgisayarınızdaki AI WorkDeck’e proje bazında arşivleyin. Girişten sonra kullanılabilir.",
-  "personal.calendarTruncated": "Bilgisayarınızda 5.000’den fazla görev var; yalnızca 5.000’i eşitlendi (önce hatırlatıcılı ve açık olanlar), bu yüzden bazıları burada eksik olabilir."
+  "personal.calendarTruncated": "Bilgisayarınızda 5.000’den fazla görev var; yalnızca 5.000’i eşitlendi (önce hatırlatıcılı ve açık olanlar), bu yüzden bazıları burada eksik olabilir.",
+  "project.removedOnDesktop": "“{name}” artık bilgisayardan kullanılamıyor. Yeni çekimler siz bir proje seçene kadar projesiz olarak bu telefonda kalır."
 }

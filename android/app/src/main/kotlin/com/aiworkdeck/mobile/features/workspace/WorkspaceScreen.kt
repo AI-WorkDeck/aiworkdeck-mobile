@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.AppModel
+import com.aiworkdeck.mobile.selectionRemoved
+import com.aiworkdeck.mobile.workspaceProjects
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.Overlay
 import com.aiworkdeck.mobile.R
@@ -102,7 +104,13 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
         try {
             // A restored capture destination stays usable even when the catalogue no longer lists it.
             val loaded = if (ScreenshotMode.enabled) ScreenshotMode.projects else ServiceLocator.backend.myProjects()
-            projects = loaded + listOfNotNull(current?.takeIf { c -> loaded.none { it.matches(c) } })
+            // A good catalog load without the capture project means the desktop deleted it (R1 D1).
+            if (!ScreenshotMode.enabled) {
+                model.reconcileSelection(loaded)
+                if (selectionRemoved(selected, loaded)) selected = null
+            }
+            // Read the model, not `current`: that Compose state still holds a project reconcileSelection just cleared.
+            projects = workspaceProjects(loaded, model.selectedProject.value)
         } catch (e: CancellationException) { throw e }
         catch (_: Unauthorized) { model.signOut() }
         catch (e: Exception) {
