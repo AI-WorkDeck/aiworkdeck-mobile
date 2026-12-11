@@ -1,6 +1,7 @@
 package com.aiworkdeck.mobile.features.settings
 
 import com.aiworkdeck.mobile.design.readableWidth
+import com.aiworkdeck.mobile.model.PersonalName
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -183,9 +184,9 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             ) {
                 // 账号：名字放最上面，一眼知道登的是谁。
                 Column(Modifier.padding(top = Tk.Sp.s4)) {
-                    // 手机号注册的账号可能两个都空：名字位不能空着，至少告诉用户「已登录」
+                    // 手机号注册的账号可能两个都空，或者是手机号 / 邮箱：都不当名字（dev-board#2256），至少告诉用户「已登录」
                     val name = account?.let { a ->
-                        listOf(a.displayName, a.username).map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: tr("settings.signedIn")
+                        listOf(a.displayName, a.username).map(PersonalName::of).firstOrNull { it.isNotEmpty() } ?: tr("settings.signedIn")
                     } ?: tr("settings.signedIn")
                     Text(name, style = Fonts.heading(), color = Tk.L.fg)
                     account?.username?.trim()?.takeIf { it.isNotEmpty() && it != name }?.let { Text(it, style = Fonts.nano(), color = Tk.L.fgFaint) }

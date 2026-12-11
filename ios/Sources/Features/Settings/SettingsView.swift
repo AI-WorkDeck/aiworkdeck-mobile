@@ -440,8 +440,8 @@ struct SettingsView: View {
 
     private var accountName: String {
         guard let a = model.account else { return "—" }
-        // 手机号注册的账号可能两个都空：名字位不能空着，至少告诉用户「已登录」
-        let name = [a.displayName, a.username].map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        // 手机号注册的账号可能两个都空，或者是手机号 / 邮箱：都不当名字（dev-board#2256），至少告诉用户「已登录」
+        let name = [a.displayName, a.username].map(PersonalName.of).first { !$0.isEmpty }
         return name ?? tr("settings.signedIn")
     }
 
