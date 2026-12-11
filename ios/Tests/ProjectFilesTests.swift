@@ -117,6 +117,22 @@ final class ProjectFilesTests: XCTestCase {
         await service.close()
     }
 
+    func testCloudQuoteForAVanishedFileShowsTheServerReason() async throws {
+        ProjectFilesURLProtocol.handler = { request in
+            if request.url!.path == "/api/mobile/backup-consent" {
+                return .json(#"{"enabled":true,"decided":true,"subscriptionActive":true,"consentVersion":"2026-10-11"}"#)
+            }
+            XCTAssertEqual(request.url!.path, "/api/mobile/preview/catalog/uid/files/file-uid/quote")
+            return .json(#"{"code":1,"message":"File not found"}"#)
+        }
+        let service = client()
+        let cloud = RelayProject(deviceId: "cloud", deviceName: nil, key: "cloud", name: "Cloud", projectUid: "uid")
+        let gone = RemoteProjectFile(id: "f", name: "test.pdf", path: "test.pdf", size: 3, uid: "file-uid", source: "cloud")
+        do { _ = try await service.quote(for: gone, in: cloud); XCTFail("Expected the server reason") }
+        catch { XCTAssertEqual((error as? APIError)?.message, "File not found") }
+        await service.close()
+    }
+
     func testRejectedConsentWriteDoesNotBecomeADecision() async throws {
         ProjectFilesURLProtocol.handler = { _ in .json(#"{"code":401,"message":"Expired session"}"#) }
         let service = client()

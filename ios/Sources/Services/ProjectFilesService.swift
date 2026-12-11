@@ -156,7 +156,10 @@ actor ProjectFilesService: ProjectFilesServing {
         if project.isCloud || file.source == "cloud" || file.source == "backup" {
             guard let projectUID = project.projectUid, let fileUID = file.uid else { throw failure("files.error.response") }
             let data = try await response(request("/api/mobile/preview/catalog/\(projectUID)/files/\(fileUID)/quote"))
-            if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 { throw failure("files.error.response") }
+            // 文件被桌面端删除或历史清除后，服务端回本地化的「文件不存在」等原因：照原文显示，不报「响应无效」（R1 D2）。
+            if let envelope = try? JSONDecoder().decode(CodeOnly.self, from: data), envelope.code != 0 {
+                throw APIError(message: envelope.message ?? tr("files.error.response"))
+            }
             let quote = try decode(ProjectFileQuote.self, data)
             guard quote.monetaryEstimate != nil, quote.estimated == true, let hash = quote.resourceHash, hash.range(of: "^[a-fA-F0-9]{64}$", options: .regularExpression) != nil else { throw failure("files.error.response") }
             cloudQuoteHashes[projectUID + ":" + fileUID] = hash
