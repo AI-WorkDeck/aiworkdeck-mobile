@@ -27,6 +27,7 @@ import {
 import { balanceRowForError, formatMoney } from '../../utils/money'
 import { personalName } from '../../utils/identity'
 import { CAPS } from '../../utils/contract/capabilities'
+import { legalLinks, copyLegalLink, type LegalLink } from '../../utils/legal'
 
 interface AppGlobal {
   globalData: { metrics: Metrics }
@@ -76,6 +77,11 @@ function accountState() {
   return { accountName, phoneText: phoneText === accountName ? '' : phoneText }
 }
 
+/** Signed out (WeChat review 1.12.2): settings stay reachable with language, version and legal pages only; no account requests. */
+function guestState() {
+  return { guest: !getSession(), signInText: t('login.title'), links: legalLinks() }
+}
+
 function languageState() {
   const options = getLanguagePickerOptions()
   const pref = getLocalePreference()
@@ -121,6 +127,7 @@ Page({
     versionText: '',
     signOutText: t('common.signOut'),
     backupTitle: t('backup.title'), backupText: '', backupBusy: false,
+    guest: false, signInText: '', links: [] as LegalLink[],
   },
 
   onLoad() {
@@ -138,6 +145,7 @@ Page({
       signOutText: t('common.signOut'),
       backupTitle: t('backup.title'),
       ...languageState(),
+      ...guestState(),
       organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
     })
   },
@@ -157,8 +165,10 @@ Page({
       signOutText: t('common.signOut'),
       backupTitle: t('backup.title'),
       ...languageState(),
+      ...guestState(),
       organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
     })
+    if (this.data.guest) return
     // 从充值页返回也走这里：付完钱回来余额要是新的
     this.loadPostpaid()
     this.loadBalance()
@@ -188,12 +198,17 @@ Page({
       signOutText: t('common.signOut'),
       backupTitle: t('backup.title'),
       ...languageState(),
+      ...guestState(),
       organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
     })
+    if (this.data.guest) return
     this.loadPostpaid()
     this.loadBalance()
     this.loadBackup()
   },
+
+  onSignIn() { wx.navigateTo({ url: '/pages/login/login' }) },
+  onLegal(e: { currentTarget: { dataset: { url: string } } }) { copyLegalLink(e.currentTarget.dataset.url) },
 
   /** 成功显示金额、充值入口按本端能力显隐；失败一律按 kind 走 balanceRowForError。 */
   loadBalance() {

@@ -676,5 +676,9 @@
   "firm.error.access": "Ihr Zugang zu dieser Kanzlei ist deaktiviert.",
   "firm.matter.flagsNew": "Neu in Version {n}",
   "identity.desktopLocalUser": "Lokaler Benutzer",
-  "login.notNow": "Später"
+  "login.notNow": "Später",
+  "guest.assistant": "Der persönliche Assistent beantwortet Fragen zu Projektdateien, die Sie in die Cloud synchronisieren. Er erfordert Anmeldung und ein aktives Abonnement und fragt beim Einschalten nach Ihrer Zustimmung.",
+  "guest.calendar": "Der Kalender zeigt Fristen aus Ihren Projekten für heute oder die nächsten 3 oder 5 Tage. Er erfordert Anmeldung und ein aktives Abonnement.",
+  "guest.projects": "Nach der Anmeldung sehen Sie die von AI WorkDeck auf Ihrem Computer synchronisierten Projekte und können deren Dateien auf dem Handy öffnen.",
+  "guest.capture": "Fotos, Videos und Sprachnotizen aufnehmen und projektweise in AI WorkDeck auf Ihrem Computer ablegen. Nach der Anmeldung verfügbar."
 }

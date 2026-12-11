@@ -280,12 +280,21 @@ export async function cloudWriteHeaders(path: string, method = 'POST', explicit 
   return epoch === null ? headers : {...headers, 'X-Cloud-Epoch': epoch}
 }
 
+/**
+ * Signed out, nothing but /api/auth/ leaves the phone (WeChat review 1.12.2: browsing must work without login).
+ * Throws without navigating: a background poll must never pop the login page; pages show their own sign-in prompt.
+ */
+function requireSession(url: string): void {
+  if (!getSession() && !url.startsWith('/api/auth/')) throw new ApiError(4010, t('error.signInRequired'))
+}
+
 async function request<T>(
   url: string,
   method: 'GET' | 'POST' | 'PUT',
   data?: Record<string, unknown>,
   opts: { bare?: boolean; rootEnvelope?: boolean; timeout?: number } = {},
 ): Promise<T> {
+  requireSession(url)
   const headers = needsCloudEpoch(url, method) ? await cloudWriteHeaders(url, method) : authHeader()
   return new Promise((resolve, reject) => {
     wx.request({
@@ -611,6 +620,7 @@ export async function uploadMedia(opts: {
   capturedAt: string
   onProgress?: (percent: number) => void
 }): Promise<CaptureOrganization | undefined> {
+  requireSession('/api/mobile/media')
   const organize = captureOrganizationEnabled()
   const headers = await cloudWriteHeaders('/api/mobile/media')
   return new Promise((resolve, reject) => {
@@ -671,6 +681,7 @@ export function fileRequest<T>(path: string, data?: Record<string, unknown>, bar
   return request<T>(path, data ? 'POST' : 'GET', data, { bare, rootEnvelope: true })
 }
 export function downloadProjectContent(path: string, expectedSize: number): Promise<string> {
+  requireSession(path)
   return new Promise((resolve, reject) => {
     let contentType = ''
     const task = wx.downloadFile({ url: BASE_URL + path, header: authHeader(),

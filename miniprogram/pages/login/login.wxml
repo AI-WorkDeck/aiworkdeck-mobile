@@ -32,4 +32,11 @@
     <view class="alt tappable" bindtap="onReset"><text class="alt__text">{{resetText}}</text></view>
     <view class="footer"><text class="footer__text">{{webHint}}</text></view>
   </block>
+  <!-- 用户协议 / 隐私政策（按所选区域）：小程序没有业务域名，点按复制链接 -->
+  <view class="legal">
+    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-url="{{item.url}}" bindtap="onLegal">
+      <text class="legal__label">{{item.label}}</text>
+      <text class="legal__url" dir="ltr">{{item.url}}</text>
+    </view>
+  </view>
 </view>

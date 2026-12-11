@@ -12,6 +12,7 @@ import {
 } from '../../utils/i18n'
 import { CAPS } from '../../utils/contract/capabilities'
 import { localeFor, regionView, type LoginRegion } from '../../utils/region'
+import { legalLinks, copyLegalLink } from '../../utils/legal'
 
 interface AppGlobal { globalData: { metrics: Metrics } }
 function boundTexts(region: LoginRegion) {
@@ -29,7 +30,7 @@ function boundTexts(region: LoginRegion) {
     registerText: t('login.register'), resetText: t('login.forgotPassword'), webHint: t('login.webHint'),
     regionCnText: t('login.region.cn'), regionIntlText: t('login.region.intl'),
     regionA11y: `${t('login.region.a11y')}: ${t(region === 'intl' ? 'login.region.intl' : 'login.region.cn')}`,
-    getAppText: t('login.getApp'), notNowText: t('login.notNow'),
+    getAppText: t('login.getApp'), notNowText: t('login.notNow'), links: legalLinks(region),
   }
 }
 Page({
@@ -60,6 +61,7 @@ Page({
     setLocalePreference(option.code, localeFor(region))
     this.setData({ ...boundTexts(region), ...regionView(region, CAPS.intlAccount) })
   },
+  onLegal(e: { currentTarget: { dataset: { url: string } } }) { copyLegalLink(e.currentTarget.dataset.url) },
   onGetApp() { wx.navigateTo({ url: '/pages/download/download' }) },
   /** WeChat review: login must be cancellable. Back if there is a page to return to, else the signed-out main page. */
   onNotNow() {

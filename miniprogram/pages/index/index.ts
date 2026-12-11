@@ -121,6 +121,8 @@ function recordTimeText(seconds: number): string {
 Page({
   data: {
     Icon,
+    guest: false,
+    guestText: '',
     personalTitle: t('personal.assistant'),
     phaseLabel: PHASE_LABEL,
     metrics: {} as Metrics,
@@ -186,10 +188,13 @@ Page({
 
   onShow() {
     // 登录后始终先展示采集页；选择项目留到用户准备采集时。
+    // WeChat review (1.12.2 rejected): signed out, show what capture does and a sign-in button; no camera, no requests.
     if (!getSession()) {
-      wx.reLaunch({ url: '/pages/login/login' })
+      this.setData({ guest: true, guestText: t('guest.capture'), personalTitle: t('personal.assistant') })
+      wx.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#FCFBF7' })
       return
     }
+    if (this.data.guest) this.setData({ guest: false })
     void promptBackupOnFirstUse()
     const project = getSelectedProject()
     this.setData({

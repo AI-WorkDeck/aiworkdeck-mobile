@@ -21,7 +21,7 @@ Page({
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
     copyTargets: [] as PersonalCopyDestination[], copyReady: false, copyUpgrade: false, copyStatus: '', copyCanRetry: false, copySuccess: '',
     draft: '', busy: false, loading: false, error: '', calendarError: '', summary: '',
-    guest: false, guestTitle: '', guestText: '', loginText: '', registerText: '',
+    guest: false, guestTitle: '', guestText: '', loginText: '', guestTexts: {} as Record<string, string>,
   },
   conversation: new PersonalConversation(),
   session: null as string | null,
@@ -41,8 +41,9 @@ Page({
     labels.postpaidRestricted = t('postpaid.restricted')
     Object.assign(labels, { copyTitle: t('personal.copy.title'), copyHint: t('personal.copy.hint'), copyUpgrade: t('personal.copy.upgrade'), emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'), projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'), retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'), next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files') })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
-    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), registerText: t('login.register') }); return }
-    this.setData({ guest: false })
+    // Guest tabs switch like the signed-in ones and explain the feature; only the sign-in button opens login.
+    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
+    this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
     this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
   onUnload() { this.active = false },
@@ -253,7 +254,6 @@ Page({
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
   },
   onGuestLogin() { wx.navigateTo({ url: '/pages/login/login' }) },
-  onGuestRegister() { wx.navigateTo({ url: '/pages/account/account?flow=register' }) },
   onProjects() { wx.navigateTo({ url: '/pages/project/project' }) },
   onCapture() { wx.navigateTo({ url: '/pages/index/index' }) },
   onSettings() { wx.navigateTo({ url: '/pages/settings/settings' }) },

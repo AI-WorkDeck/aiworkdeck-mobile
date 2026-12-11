@@ -2,11 +2,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <view class="personal" style="direction:{{direction}}; padding-top:{{metrics.navTotalHeight}}px; padding-bottom:{{metrics.bottomInset}}px">
   <block wx:if="{{guest}}">
-    <view class="heading"><text>{{labels.assistant}}</text><button size="mini" bindtap="onGuestLogin">{{loginText}}</button></view>
-    <view class="tabs"><button class="active" bindtap="onGuestLogin">{{labels.assistant}}</button><button bindtap="onGuestLogin">{{labels.calendar}}</button><button bindtap="onGuestLogin">{{labels.projects}}</button><button bindtap="onGuestLogin">{{labels.capture}}</button></view>
-    <view class="welcome"><text>{{guestTitle}}</text><text class="muted">{{guestText}}</text></view>
-    <button bindtap="onGuestLogin">{{loginText}}</button>
-    <button bindtap="onGuestRegister">{{registerText}}</button>
+    <view class="heading"><text>{{tab === 'calendar' ? labels.calendar : tab === 'projects' ? labels.projects : tab === 'capture' ? labels.capture : labels.assistant}}</text><button size="mini" bindtap="onSettings">{{labels.settings}}</button></view>
+    <view class="tabs"><button class="{{tab === 'assistant' ? 'active' : ''}}" data-tab="assistant" bindtap="onTab">{{labels.assistant}}</button><button class="{{tab === 'calendar' ? 'active' : ''}}" data-tab="calendar" bindtap="onTab">{{labels.calendar}}</button><button class="{{tab === 'projects' ? 'active' : ''}}" data-tab="projects" bindtap="onTab">{{labels.projects}}</button><button class="{{tab === 'capture' ? 'active' : ''}}" data-tab="capture" bindtap="onTab">{{labels.capture}}</button></view>
+    <scroll-view class="content" scroll-y enhanced>
+      <view class="welcome"><text>{{guestTitle}}</text><text class="muted">{{guestText}}</text></view>
+      <guest-card text="{{guestTexts[tab]}}" />
+    </scroll-view>
   </block>
   <block wx:else>
   <view class="heading"><text>{{tab === 'assistant' ? labels.assistant : labels.calendar}}</text><button size="mini" bindtap="onSettings">{{labels.settings}}</button></view>

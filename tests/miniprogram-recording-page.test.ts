@@ -30,7 +30,7 @@ const redirects: string[] = []
     modals.push(o)
   },
   reLaunch: (o: any) => redirects.push(o.url),
-  showToast() {}, vibrateShort() {}, nextTick: (cb: () => void) => cb(),
+  showToast() {}, vibrateShort() {}, setNavigationBarColor() {}, nextTick: (cb: () => void) => cb(),
 }
 await import('../miniprogram/pages/index/index.ts')
 function page() {
@@ -41,11 +41,13 @@ function page() {
   return instance
 }
 
-test('fresh unauthenticated home reaches login without mounting camera or exposing recording controls', () => {
+test('fresh unauthenticated home stays as a guest without mounting camera or exposing recording controls', () => {
   storage = {}; redirects.length = 0
   const instance = page()
   instance.onShow()
-  assert.deepEqual(redirects, ['/pages/login/login'])
+  // WeChat review (1.12.2 rejected): no forced login; the page explains capture and offers sign-in.
+  assert.deepEqual(redirects, [])
+  assert.equal(instance.data.guest, true)
   assert.equal(instance.visible, false)
   assert.equal(instance.data.recording, false)
   assert.equal(instance.data.cameraMounted, false)

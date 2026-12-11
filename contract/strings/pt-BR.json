@@ -676,5 +676,9 @@
   "firm.error.access": "Seu acesso a este escritório está desativado.",
   "firm.matter.flagsNew": "Novo na versão {n}",
   "identity.desktopLocalUser": "Usuário local",
-  "login.notNow": "Agora não"
+  "login.notNow": "Agora não",
+  "guest.assistant": "O assistente pessoal responde perguntas sobre os arquivos de projeto que você sincroniza na nuvem. Exige login e uma assinatura ativa, e pede seu consentimento ao ser ativado.",
+  "guest.calendar": "A agenda lista os prazos dos seus projetos para hoje ou os próximos 3 ou 5 dias. Exige login e uma assinatura ativa.",
+  "guest.projects": "Após o login, você vê os projetos sincronizados do AI WorkDeck no seu computador e pode abrir os arquivos no celular.",
+  "guest.capture": "Tire fotos, grave vídeos e notas de voz e arquive-os por projeto no AI WorkDeck do seu computador. Disponível após o login."
 }

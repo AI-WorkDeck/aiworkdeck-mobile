@@ -1,6 +1,7 @@
 <nav-bar title="{{navTitle}}" show-back="{{showBack}}" scroll-top="{{scrollTop}}" />
 
-<view class="page" style="padding-bottom: {{metrics.bottomInset}}px;">
+<view wx:if="{{guest}}" class="page" style="padding-bottom: {{metrics.bottomInset}}px;"><guest-card text="{{guestText}}" /></view>
+<view wx:else class="page" style="padding-bottom: {{metrics.bottomInset}}px;">
 
   <input class="search" type="text" value="{{query}}" placeholder="{{searchText}}" confirm-type="search" bindinput="onQuery" />
   <view wx:if="{{!assigning && !query}}" class="item tappable" bindtap="onDefault">

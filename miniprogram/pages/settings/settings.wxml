@@ -9,6 +9,11 @@
 >
 
   <!-- 账号：名字在上，一眼知道登的是谁；手机号脱敏，与名字相同就不重复 -->
+  <view wx:if="{{guest}}" class="row tappable" bindtap="onSignIn">
+    <text class="row__label">{{signInText}}</text>
+  </view>
+  <view wx:if="{{guest}}" class="rule"></view>
+  <block wx:else>
   <view class="account">
     <text class="account__name">{{accountName}}</text>
     <text wx:if="{{phoneText}}" class="account__sub mono">{{phoneText}}</text>
@@ -59,6 +64,8 @@
   <text class="hint">{{organizeHint}}</text>
   <view class="rule"></view>
 
+  </block>
+
   <!-- 通用：语言 -->
   <text class="label group__head">{{generalLabel}}</text>
   <picker mode="selector" range="{{languageOptions}}" range-key="label" value="{{languageIndex}}" bindchange="onLanguageChange">
@@ -75,9 +82,14 @@
     <text class="row__label">{{versionLabel}}</text>
     <text class="row__value mono">{{versionText}}</text>
   </view>
+  <!-- 用户协议 / 隐私政策：小程序没有业务域名，点按复制链接到浏览器打开 -->
+  <view wx:for="{{links}}" wx:key="kind" class="row tappable" data-url="{{item.url}}" bindtap="onLegal">
+    <text class="row__label">{{item.label}}</text>
+    <text class="row__value legal__url" dir="ltr">{{item.url}}</text>
+  </view>
   <view class="rule"></view>
 
-  <view class="footer">
+  <view wx:if="{{!guest}}" class="footer">
     <view class="footer__text tappable" bindtap="onLogout">
       <text>{{signOutText}}</text>
     </view>
