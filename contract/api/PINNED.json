@@ -1,6 +1,6 @@
 {
-  "serverCommit": "3423ae06e9b4331ffc32b42ba06ceacaf57ff063",
-  "sha256": "14b1aea1332a13c75fd836dd8ff933891bc7b6218071427da8eac878330bd8b4",
-  "pulledAt": "2026-11-13T07:18:11.959Z",
-  "note": "钉自 /Users/zewei/.gemini/antigravity/brain/b7f9e28d-8039-45bc-ba0c-ce1aaf9fd7e3/scratch/worktrees/cloud 的干净工作区，照 serverCommit 可复现。"
+  "serverCommit": "af939a74ba45ca52bcef2f50abbc36c73593788f",
+  "sha256": "7b950f74fa02afd9f0c1f7c2001a03ddaa7157676aafca9ae890a55131c09add",
+  "pulledAt": "2026-12-11T13:17:19.065Z",
+  "note": "钉自 AI-WorkDeck/aiworkdeck master af939a74b 的 backend/src/main/resources/openapi/mobile-v1.yaml（经 GitHub contents API 原样取回，未改动），照 serverCommit 可复现。"
 }
