@@ -103,6 +103,20 @@ class UploadQueueTest {
         assertEquals(TransferState.uploaded, store.loadAll().first { it.id == item.id }.state)
     }
 
+    // R1 D1: a capture taken before its project was deleted on the desktop (and the selection cleared)
+    // still uploads to the project stored on the item; it is neither dropped nor re-assigned.
+    @Test fun captureTakenBeforeProjectRemovalStillUploadsToItsProject() = runTest {
+        val store = newStore()
+        val item = store.save(MediaKind.photo, tempFile("r.jpg"), Instant.now(), null, project())
+        assertTrue(selectionRemoved(project(), emptyList()))
+        val uploader = FakeUploader()
+
+        UploadQueue(store, uploader).kick()
+
+        assertEquals(listOf(UploadCall(item.id, uploader.calls.single().fileName, "proj-1")), uploader.calls)
+        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+    }
+
     @Test fun persistentWritableNeedsKnownFreeQuota() {
         fun u(used: Long?, quota: Long?, available: Boolean? = null) =
             com.aiworkdeck.mobile.services.MediaUsage(0, 200, used, quota, available).persistentCloudWritable

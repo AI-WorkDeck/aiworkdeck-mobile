@@ -681,5 +681,6 @@
   "guest.calendar": "Lịch liệt kê các thời hạn trong dự án của bạn cho hôm nay hoặc 3 hay 5 ngày tới. Cần đăng nhập và gói đăng ký còn hiệu lực.",
   "guest.projects": "Sau khi đăng nhập, bạn xem được các dự án đồng bộ từ AI WorkDeck trên máy tính và mở tệp của chúng trên điện thoại.",
   "guest.capture": "Chụp ảnh, quay video và ghi âm, rồi lưu theo dự án vào AI WorkDeck trên máy tính của bạn. Dùng được sau khi đăng nhập.",
-  "personal.calendarTruncated": "Máy tính của bạn có hơn 5.000 việc; chỉ 5.000 việc được đồng bộ (ưu tiên việc có nhắc nhở và chưa xong), nên có thể thiếu một số việc ở đây."
+  "personal.calendarTruncated": "Máy tính của bạn có hơn 5.000 việc; chỉ 5.000 việc được đồng bộ (ưu tiên việc có nhắc nhở và chưa xong), nên có thể thiếu một số việc ở đây.",
+  "project.removedOnDesktop": "“{name}” không còn khả dụng từ máy tính. Nội dung chụp mới sẽ ở lại trên điện thoại này, chưa thuộc dự án nào, cho đến khi bạn chọn dự án."
 }

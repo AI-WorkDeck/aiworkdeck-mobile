@@ -177,6 +177,9 @@ struct WorkspaceView: View {
         do {
             let loaded = try await client.projects()
             try Task.checkCancellation()
+            // A good catalog load without the capture project means the desktop deleted it (R1 D1).
+            model.reconcileSelection(with: loaded)
+            if AppModel.selectionRemoved(selected, from: loaded) { selected = nil }
             // A restored capture destination remains usable offline, even when
             // the desktop no longer advertises it in the current directory.
             projects = loaded

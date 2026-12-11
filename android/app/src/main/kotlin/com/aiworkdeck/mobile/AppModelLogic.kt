@@ -16,6 +16,32 @@ const val DESKTOP_ONLINE_WINDOW_MS = 3 * 60 * 1000L
 fun otherPendingCount(items: List<CaptureItem>, selected: RelayProject?): Int =
     items.count { (if (selected == null) it.project != null else it.project?.matches(selected) != true) && it.state != TransferState.arrived }
 
+/** The server keeps the newest 1000 directory entries per desktop (MAX_DIR_ENTRIES) and does not say when it cut. */
+const val CATALOG_CAP_PER_DESKTOP = 1000
+
+private fun RelayProject.aliasSet(): Set<String> = (locations.orEmpty().map { "${it.deviceId}:${it.key}" } + "$deviceId:$key").toSet()
+private fun RelayProject.desktopIds(): Set<String> =
+    (locations.orEmpty().filter { it.kind == "desktop" }.map { it.deviceId } + listOfNotNull(deviceId.takeIf { it != "cloud" })).toSet()
+
+/**
+ * R1 D1 (aiworkdeck #2211): [selected] is a real project that a successfully loaded catalog no longer lists, so
+ * it is no longer available from the desktop. Kept (not removed) when:
+ * - the cloud scratch project is selected;
+ * - any entry shares a deviceId:key location with it, even with another uid (a desktop project linked to a cloud
+ *   project, or an upgraded desktop replacing its legacy uid);
+ * - one of its desktops is at [CATALOG_CAP_PER_DESKTOP], because the server may have cut it from a full list.
+ */
+fun selectionRemoved(selected: RelayProject?, catalog: List<RelayProject>): Boolean {
+    if (selected == null || selected.isScratch) return false
+    val aliases = selected.aliasSet()
+    if (catalog.any { it.matches(selected) || it.aliasSet().any(aliases::contains) }) return false
+    return selected.desktopIds().none { id -> catalog.count { id in it.desktopIds() } >= CATALOG_CAP_PER_DESKTOP }
+}
+
+/** Workspace list: the catalog plus the capture project if the catalog does not list it (kept usable offline). */
+fun workspaceProjects(loaded: List<RelayProject>, capture: RelayProject?): List<RelayProject> =
+    loaded + listOfNotNull(capture?.takeIf { c -> loaded.none { it.matches(c) } })
+
 /**
  * 桌面端是否在线。[lastSeenMs] 是最近一次 `myProjects()` 成功、且返回里含当前项目所在
  * 设备的时刻；从没见过（null）一律离线。

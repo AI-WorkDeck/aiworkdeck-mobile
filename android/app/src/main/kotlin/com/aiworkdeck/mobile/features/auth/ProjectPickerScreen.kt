@@ -64,6 +64,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, markCurrent: 
                         titleKey: String? = null, hintKey: String? = null) {
     val backend = ServiceLocator.backend
     val current by model.selectedProject.collectAsStateWithLifecycle()
+    val removedProject by model.removedProjectName.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf<List<RelayProject>>(emptyList()) }
@@ -80,6 +81,8 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, markCurrent: 
         }
         try {
             projects = backend.myProjects()
+            // Capture picker only (R1 D1): a move/assign sheet neither clears the capture project nor explains it.
+            if (markCurrent) model.reconcileSelection(projects)
         } catch (_: Unauthorized) {
             // 会话在别处失效了：回登录页比留在这儿干瞪眼有用
             model.signOut()
@@ -123,6 +126,10 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, markCurrent: 
             text = hintKey?.let { tr(it) } ?: tr("project.hint", mapOf("date" to ScreenshotMode.archiveDate())),
             style = Fonts.micro(), color = Tk.L.fgFaint, modifier = Modifier.padding(bottom = Tk.Sp.s2),
         )
+        removedProject?.takeIf { markCurrent }?.let {
+            Text(tr("project.removedOnDesktop", mapOf("name" to it)), style = Fonts.micro(), color = Tk.L.fgMuted,
+                modifier = Modifier.padding(bottom = Tk.Sp.s2))
+        }
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
             placeholder = { Text(tr("workspace.searchProjects")) },

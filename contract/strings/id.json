@@ -681,5 +681,6 @@
   "guest.calendar": "Kalender menampilkan tenggat dari proyek Anda untuk hari ini atau 3 atau 5 hari ke depan. Perlu masuk dan langganan aktif.",
   "guest.projects": "Setelah masuk, Anda dapat melihat proyek yang disinkronkan dari AI WorkDeck di komputer dan membuka filenya di ponsel.",
   "guest.capture": "Ambil foto, video, dan catatan suara, lalu arsipkan per proyek ke AI WorkDeck di komputer Anda. Tersedia setelah masuk.",
-  "personal.calendarTruncated": "Desktop Anda memiliki lebih dari 5.000 tugas; hanya 5.000 yang disinkronkan (yang memiliki pengingat dan belum selesai lebih dulu), jadi sebagian mungkin tidak ada di sini."
+  "personal.calendarTruncated": "Desktop Anda memiliki lebih dari 5.000 tugas; hanya 5.000 yang disinkronkan (yang memiliki pengingat dan belum selesai lebih dulu), jadi sebagian mungkin tidak ada di sini.",
+  "project.removedOnDesktop": "“{name}” tidak lagi tersedia dari desktop. Tangkapan baru tetap di ponsel ini tanpa proyek sampai Anda memilih satu."
 }
