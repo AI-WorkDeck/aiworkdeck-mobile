@@ -25,6 +25,7 @@ import {
   type LocalePreference,
 } from '../../utils/i18n'
 import { balanceRowForError, formatMoney } from '../../utils/money'
+import { personalName } from '../../utils/identity'
 import { CAPS } from '../../utils/contract/capabilities'
 
 interface AppGlobal {
@@ -66,12 +67,12 @@ function groupLabels() {
   }
 }
 
-/** 顶部账号名：显示名优先，其次脱敏手机号、用户名；号码与名字不同时在名字下面补一行。 */
+/** 顶部账号名：显示名优先，其次用户名；手机号 / 邮箱 / 桌面端占位名不当名字（dev-board#2256），
+ *  都不是名字时显示「已登录」。脱敏手机号固定在名字下面一行。 */
 function accountState() {
   const user = getAccountUser()
   const phoneText = maskPhone(getPhone())
-  // 手机号注册的账号名字可能全空：名字位不能空着，至少告诉用户「已登录」
-  const accountName = user?.displayName?.trim() || phoneText || user?.username?.trim() || t('settings.signedIn')
+  const accountName = personalName(user?.displayName) || personalName(user?.username) || t('settings.signedIn')
   return { accountName, phoneText: phoneText === accountName ? '' : phoneText }
 }
 

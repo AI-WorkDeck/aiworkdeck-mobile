@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Vụ việc này đã được chốt bản cuối.",
   "firm.error.network": "Không thể kết nối với hãng luật. Hãy thử lại.",
   "firm.error.access": "Quyền truy cập của bạn vào hãng luật này đã bị tắt.",
-  "firm.matter.flagsNew": "Mới trong phiên bản {n}"
+  "firm.matter.flagsNew": "Mới trong phiên bản {n}",
+  "identity.desktopLocalUser": "Người dùng cục bộ"
 }

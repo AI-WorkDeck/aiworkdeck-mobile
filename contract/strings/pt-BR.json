@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Este caso já foi finalizado.",
   "firm.error.network": "Não foi possível acessar o escritório. Tente novamente.",
   "firm.error.access": "Seu acesso a este escritório está desativado.",
-  "firm.matter.flagsNew": "Novo na versão {n}"
+  "firm.matter.flagsNew": "Novo na versão {n}",
+  "identity.desktopLocalUser": "Usuário local"
 }

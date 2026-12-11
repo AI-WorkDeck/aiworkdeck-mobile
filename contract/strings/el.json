@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Η υπόθεση έχει ήδη οριστικοποιηθεί.",
   "firm.error.network": "Δεν ήταν δυνατή η σύνδεση με το γραφείο. Δοκιμάστε ξανά.",
   "firm.error.access": "Η πρόσβασή σας σε αυτό το γραφείο είναι απενεργοποιημένη.",
-  "firm.matter.flagsNew": "Νέο στην έκδοση {n}"
+  "firm.matter.flagsNew": "Νέο στην έκδοση {n}",
+  "identity.desktopLocalUser": "Τοπικός χρήστης"
 }

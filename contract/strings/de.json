@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Diese Angelegenheit ist bereits finalisiert.",
   "firm.error.network": "Die Kanzlei ist nicht erreichbar. Versuchen Sie es erneut.",
   "firm.error.access": "Ihr Zugang zu dieser Kanzlei ist deaktiviert.",
-  "firm.matter.flagsNew": "Neu in Version {n}"
+  "firm.matter.flagsNew": "Neu in Version {n}",
+  "identity.desktopLocalUser": "Lokaler Benutzer"
 }

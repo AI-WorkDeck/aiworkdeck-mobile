@@ -15022,5 +15022,27 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "nl": "Nieuw in versie {n}",
     "hi": "संस्करण {n} में नया",
     "ar": "جديد في الإصدار {n}"
+  },
+  "identity.desktopLocalUser": {
+    "zh-Hans": "本机用户",
+    "zh-Hant": "本機用戶",
+    "en": "Local user",
+    "ja": "ローカルユーザー",
+    "ko": "로컬 사용자",
+    "th": "ผู้ใช้ในเครื่อง",
+    "ms": "Pengguna tempatan",
+    "id": "Pengguna lokal",
+    "vi": "Người dùng cục bộ",
+    "fr": "Utilisateur local",
+    "de": "Lokaler Benutzer",
+    "es": "Usuario local",
+    "pt-BR": "Usuário local",
+    "it": "Utente locale",
+    "ru": "Локальный пользователь",
+    "el": "Τοπικός χρήστης",
+    "tr": "Yerel kullanıcı",
+    "nl": "Lokale gebruiker",
+    "hi": "स्थानीय उपयोगकर्ता",
+    "ar": "مستخدم محلي"
   }
 }

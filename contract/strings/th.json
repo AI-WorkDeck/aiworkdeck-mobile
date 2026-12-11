@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "เรื่องนี้ยืนยันฉบับสุดท้ายแล้ว",
   "firm.error.network": "ไม่สามารถเชื่อมต่อกับสำนักงานได้ โปรดลองอีกครั้ง",
   "firm.error.access": "การเข้าถึงสำนักงานนี้ของคุณถูกปิดอยู่",
-  "firm.matter.flagsNew": "เพิ่มใหม่ในฉบับที่ {n}"
+  "firm.matter.flagsNew": "เพิ่มใหม่ในฉบับที่ {n}",
+  "identity.desktopLocalUser": "ผู้ใช้ในเครื่อง"
 }

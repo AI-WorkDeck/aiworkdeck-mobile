@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Bu dosya zaten kesinleştirildi.",
   "firm.error.network": "Büroya ulaşılamadı. Tekrar deneyin.",
   "firm.error.access": "Bu büroya erişiminiz kapalı.",
-  "firm.matter.flagsNew": "Sürüm {n} ile eklendi"
+  "firm.matter.flagsNew": "Sürüm {n} ile eklendi",
+  "identity.desktopLocalUser": "Yerel kullanıcı"
 }

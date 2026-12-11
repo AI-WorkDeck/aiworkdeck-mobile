@@ -674,5 +674,6 @@
   "firm.error.alreadySigned": "Ce dossier est déjà finalisé.",
   "firm.error.network": "Impossible de joindre le cabinet. Réessayez.",
   "firm.error.access": "Votre accès à ce cabinet est désactivé.",
-  "firm.matter.flagsNew": "Nouveau dans la version {n}"
+  "firm.matter.flagsNew": "Nouveau dans la version {n}",
+  "identity.desktopLocalUser": "Utilisateur local"
 }
