@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Waktu jawaban dipublikasikan: {time}",
   "personal.report.privacy": "Deskripsi dan ID percakapan Anda akan dikirim untuk menangani laporan. Teks percakapan lengkap dan file tidak dilampirkan secara otomatis.",
   "intro.title": "AI WorkDeck · Ikhtisar",
-  "intro.overview": "Ambil foto, rekam audio, dan arsipkan berkas proyek. Masuk untuk menyinkronkan proyek. Asisten pribadi dan kalender memerlukan langganan aktif serta persetujuan terpisah saat diaktifkan. Kenali fiturnya sebelum memilih masuk atau mendaftar.",
+  "intro.overview": "Ambil foto, video, dan catatan audio tanpa masuk; semuanya tersimpan di ponsel ini, tempat Anda dapat melihat, menghapus, atau menyimpannya. Masuk untuk mengarsipkannya per proyek ke komputer Anda. Asisten pribadi dan kalender memerlukan langganan aktif dan persetujuan terpisah saat diaktifkan.",
   "personal.aiGenerated": "Konten buatan AI",
   "personal.copyMessage": "Salin",
   "personal.report.conversation": "Laporkan percakapan ini",
@@ -680,7 +680,13 @@
   "guest.assistant": "Asisten pribadi menjawab pertanyaan tentang file proyek yang Anda sinkronkan ke cloud. Perlu masuk dan langganan aktif, serta meminta persetujuan Anda saat diaktifkan.",
   "guest.calendar": "Kalender menampilkan tenggat dari proyek Anda untuk hari ini atau 3 atau 5 hari ke depan. Perlu masuk dan langganan aktif.",
   "guest.projects": "Setelah masuk, Anda dapat melihat proyek yang disinkronkan dari AI WorkDeck di komputer dan membuka filenya di ponsel.",
-  "guest.capture": "Ambil foto, video, dan catatan suara, lalu arsipkan per proyek ke AI WorkDeck di komputer Anda. Tersedia setelah masuk.",
+  "guest.capture": "Ambil foto, video, dan catatan audio sekarang juga. Semuanya tersimpan di ponsel ini: buka pustaka untuk melihat, menghapus, atau menyimpannya ke album. Masuk nanti untuk mengarsipkannya per proyek.",
   "personal.calendarTruncated": "Desktop Anda memiliki lebih dari 5.000 tugas; hanya 5.000 yang disinkronkan (yang memiliki pengingat dan belum selesai lebih dulu), jadi sebagian mungkin tidak ada di sini.",
-  "project.removedOnDesktop": "“{name}” tidak lagi tersedia dari desktop. Tangkapan baru tetap di ponsel ini tanpa proyek sampai Anda memilih satu."
+  "project.removedOnDesktop": "“{name}” tidak lagi tersedia dari desktop. Tangkapan baru tetap di ponsel ini tanpa proyek sampai Anda memilih satu.",
+  "guest.startCapture": "Mulai merekam",
+  "guest.captureLocal": "Belum masuk: hasil rekaman tetap di ponsel ini. Masuk untuk mengarsipkannya ke proyek.",
+  "login.accountHelp.register": "Akun dibuat dengan nomor ponsel Anda di AI WorkDeck pada komputer atau di situs web, tempat Anda juga mengatur kata sandi. Lalu kembali ke program mini ini dan masuk dengan nomor dan kata sandi. Anda tetap bisa mengambil foto, video, dan audio tanpa masuk.",
+  "login.accountHelp.reset": "Lupa kata sandi? Atur ulang dengan nomor ponsel Anda di AI WorkDeck pada komputer atau di situs web, lalu kembali ke program mini ini dan masuk dengan kata sandi baru. Anda tetap bisa merekam tanpa masuk.",
+  "login.keepCapturing": "Nanti saja, lanjut merekam",
+  "login.webHintMiniProgram": "Pertama kali? Atur kata sandi dulu, lalu kembali ke program mini ini untuk masuk."
 }

@@ -13,7 +13,7 @@
   </view>
   <block wx:if="{{!showLogin}}">
     <view class="notice">{{notice}}</view>
-    <view class="submit tappable" bindtap="onGetApp"><text class="submit__text">{{getAppText}}</text></view>
+    <view class="submit tappable" bindtap="onKeepCapturing"><text class="submit__text">{{keepCapturingText}}</text></view>
     <view class="alt tappable" bindtap="onNotNow"><text class="alt__text">{{notNowText}}</text></view>
   </block>
   <block wx:if="{{showLogin}}">
@@ -32,11 +32,18 @@
     <view class="alt tappable" bindtap="onReset"><text class="alt__text">{{resetText}}</text></view>
     <view class="footer"><text class="footer__text">{{webHint}}</text></view>
   </block>
-  <!-- 用户协议 / 隐私政策（按所选区域）：小程序没有业务域名，点按复制链接 -->
+  <!-- 首次使用 / 忘记密码：在页内说明，不复制链接、不跳出小程序（WeChat review 1.12.3） -->
+  <view wx:if="{{help}}" class="help-mask" bindtap="onCloseHelp">
+    <view class="help" catchtap="">
+      <text class="help__text">{{helpTexts[help]}}</text>
+      <view class="submit tappable" bindtap="onKeepCapturing"><text class="submit__text">{{keepCapturingText}}</text></view>
+      <view class="alt tappable" bindtap="onCloseHelp"><text class="alt__text">{{closeText}}</text></view>
+    </view>
+  </view>
+  <!-- 用户协议 / 隐私政策（按所选区域）：在小程序内打开（不复制外部链接，WeChat review 1.12.3） -->
   <view class="legal">
-    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-url="{{item.url}}" bindtap="onLegal">
+    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-kind="{{item.kind}}" data-region="{{item.region}}" bindtap="onLegal">
       <text class="legal__label">{{item.label}}</text>
-      <text class="legal__url" dir="ltr">{{item.url}}</text>
     </view>
   </view>
 </view>

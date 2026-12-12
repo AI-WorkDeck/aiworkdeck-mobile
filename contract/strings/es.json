@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Respuesta publicada: {time}",
   "personal.report.privacy": "Se enviarán tu descripción y el ID de conversación para gestionar la denuncia. El chat completo y los archivos no se adjuntan automáticamente.",
   "intro.title": "AI WorkDeck · Descripción general",
-  "intro.overview": "Haz fotos, graba audio y archiva archivos de proyectos. Inicia sesión para sincronizar proyectos. El asistente personal y el calendario requieren una suscripción activa y un consentimiento aparte al activarlos. Conoce las funciones antes de iniciar sesión o registrarte.",
+  "intro.overview": "Toma fotos, vídeos y notas de audio sin iniciar sesión; se guardan en este teléfono, donde puedes verlas, eliminarlas o guardarlas. Inicia sesión para archivarlas por proyecto en tu ordenador. El asistente personal y el calendario requieren una suscripción activa y un consentimiento aparte al activarlos.",
   "personal.aiGenerated": "Contenido generado por IA",
   "personal.copyMessage": "Copiar",
   "personal.report.conversation": "Denunciar esta conversación",
@@ -680,7 +680,13 @@
   "guest.assistant": "El asistente personal responde preguntas sobre los archivos de proyecto que sincroniza en la nube. Requiere iniciar sesión y una suscripción activa, y pide su consentimiento al activarlo.",
   "guest.calendar": "El calendario muestra los plazos de sus proyectos para hoy o los próximos 3 o 5 días. Requiere iniciar sesión y una suscripción activa.",
   "guest.projects": "Tras iniciar sesión verá los proyectos sincronizados desde AI WorkDeck en su ordenador y podrá abrir sus archivos en el teléfono.",
-  "guest.capture": "Tome fotos, vídeos y notas de voz y archívelos por proyecto en AI WorkDeck de su ordenador. Disponible tras iniciar sesión.",
+  "guest.capture": "Toma fotos, vídeos y notas de audio ahora mismo. Se guardan en este teléfono: abre la biblioteca para verlas, eliminarlas o guardarlas en el álbum. Inicia sesión más tarde para archivarlas por proyecto.",
   "personal.calendarTruncated": "Su ordenador tiene más de 5.000 tareas; solo se sincronizaron 5.000 (primero las que tienen recordatorio y las pendientes), así que puede que falten algunas aquí.",
-  "project.removedOnDesktop": "«{name}» ya no está disponible desde el ordenador. Las nuevas capturas se quedan en este teléfono sin proyecto hasta que elija uno."
+  "project.removedOnDesktop": "«{name}» ya no está disponible desde el ordenador. Las nuevas capturas se quedan en este teléfono sin proyecto hasta que elija uno.",
+  "guest.startCapture": "Empezar a capturar",
+  "guest.captureLocal": "Sin sesión iniciada: las capturas se quedan en este teléfono. Inicia sesión para archivarlas en un proyecto.",
+  "login.accountHelp.register": "Las cuentas se crean con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, donde también defines una contraseña. Después vuelve a este miniprograma e inicia sesión con tu número y contraseña. Puedes seguir tomando fotos, vídeos y audio sin iniciar sesión.",
+  "login.accountHelp.reset": "¿Olvidaste la contraseña? Restablécela con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, vuelve a este miniprograma e inicia sesión con la nueva contraseña. Puedes seguir capturando sin iniciar sesión.",
+  "login.keepCapturing": "Ahora no, seguir capturando",
+  "login.webHintMiniProgram": "¿Primera vez? Define primero una contraseña y luego vuelve a este miniprograma para iniciar sesión."
 }

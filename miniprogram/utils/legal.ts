@@ -3,27 +3,23 @@
 import { t, getLocale } from './i18n'
 import type { LoginRegion } from './region'
 
-/** Same pages as iOS Backend.swift privacyURL/termsURL and Android mobilePrivacyUrl/mobileTermsUrl.
- *  The mini program has no 业务域名 for web-view, so these are copied to the clipboard instead of opened. */
-const LEGAL = {
-  cn: { terms: 'https://www.aiworkdeck.com/zh/legal/terms?site=cn', privacy: 'https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn' },
-  intl: { terms: 'https://workdeck.ai/mobile-account/en/terms?site=intl', privacy: 'https://workdeck.ai/mobile-account/en/privacy?site=intl' },
-}
-
 /** Outside the login page there is no region switch: Chinese UI reads the mainland pages, other languages the international ones. */
 export function legalRegion(): LoginRegion {
   return getLocale().startsWith('zh') ? 'cn' : 'intl'
 }
 
-export interface LegalLink { kind: 'terms' | 'privacy'; label: string; url: string }
+export interface LegalLink { kind: 'terms' | 'privacy'; label: string; region: LoginRegion }
 
 export function legalLinks(region: LoginRegion = legalRegion()): LegalLink[] {
   return [
-    { kind: 'terms', label: t('login.terms'), url: LEGAL[region].terms },
-    { kind: 'privacy', label: t('privacy.policy'), url: LEGAL[region].privacy },
+    { kind: 'terms', label: t('login.terms'), region },
+    { kind: 'privacy', label: t('privacy.policy'), region },
   ]
 }
 
-export function copyLegalLink(url: string): void {
-  wx.setClipboardData({ data: url, success: () => wx.showToast({ icon: 'none', title: t('download.copied') }) })
+/** The texts are the published pages (iOS Backend.swift privacyURL/termsURL, Android mobilePrivacyUrl/mobileTermsUrl),
+ *  bundled by scripts/sync-mp-legal.mjs: the mini program has no 业务域名 for web-view, and WeChat review 1.12.3
+ *  rejected copied external links, so they open as an in-app page. */
+export function openLegal(link: { kind: string; region: string }): void {
+  wx.navigateTo({ url: `/pages/legal/legal?kind=${link.kind}&region=${link.region}` })
 }

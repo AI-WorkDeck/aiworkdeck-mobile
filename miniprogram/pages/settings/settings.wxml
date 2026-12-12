@@ -83,9 +83,8 @@
     <text class="row__value mono">{{versionText}}</text>
   </view>
   <!-- 用户协议 / 隐私政策：小程序没有业务域名，点按复制链接到浏览器打开 -->
-  <view wx:for="{{links}}" wx:key="kind" class="row tappable" data-url="{{item.url}}" bindtap="onLegal">
+  <view wx:for="{{links}}" wx:key="kind" class="row tappable" data-kind="{{item.kind}}" data-region="{{item.region}}" bindtap="onLegal">
     <text class="row__label">{{item.label}}</text>
-    <text class="row__value legal__url" dir="ltr">{{item.url}}</text>
   </view>
   <view class="rule"></view>
 

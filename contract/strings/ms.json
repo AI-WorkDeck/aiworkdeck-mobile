@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Masa jawapan diterbitkan: {time}",
   "personal.report.privacy": "Penerangan anda dan ID perbualan akan dihantar untuk mengendalikan laporan. Teks perbualan penuh dan fail tidak dilampirkan secara automatik.",
   "intro.title": "AI WorkDeck · Gambaran keseluruhan",
-  "intro.overview": "Ambil foto, rakam audio dan arkibkan fail projek. Log masuk untuk menyegerakkan projek. Pembantu peribadi dan kalendar memerlukan langganan aktif serta persetujuan berasingan apabila diaktifkan. Kenali cirinya dahulu sebelum memilih untuk log masuk atau mendaftar.",
+  "intro.overview": "Ambil foto, video dan nota audio tanpa log masuk; semuanya kekal dalam telefon ini, di mana anda boleh melihat, memadam atau menyimpannya. Log masuk untuk mengarkibkannya mengikut projek ke komputer anda. Pembantu peribadi dan kalendar memerlukan langganan aktif dan persetujuan berasingan apabila didayakan.",
   "personal.aiGenerated": "Kandungan dijana AI",
   "personal.copyMessage": "Salin",
   "personal.report.conversation": "Laporkan perbualan ini",
@@ -680,7 +680,13 @@
   "guest.assistant": "Pembantu peribadi menjawab soalan tentang fail projek yang anda segerakkan ke awan. Perlu log masuk dan langganan aktif, dan meminta persetujuan anda apabila dihidupkan.",
   "guest.calendar": "Kalendar menyenaraikan tarikh akhir daripada projek anda untuk hari ini atau 3 atau 5 hari akan datang. Perlu log masuk dan langganan aktif.",
   "guest.projects": "Selepas log masuk, anda boleh melihat projek yang disegerakkan daripada AI WorkDeck di komputer dan membuka failnya di telefon.",
-  "guest.capture": "Ambil foto, video dan nota audio, kemudian arkibkan mengikut projek ke AI WorkDeck di komputer anda. Tersedia selepas log masuk.",
+  "guest.capture": "Ambil foto, video dan nota audio sekarang. Semuanya disimpan dalam telefon ini: buka pustaka untuk melihat, memadam atau menyimpannya ke album. Log masuk kemudian untuk mengarkibkannya mengikut projek.",
   "personal.calendarTruncated": "Desktop anda mempunyai lebih daripada 5,000 tugasan; hanya 5,000 disegerakkan (yang ada peringatan dan belum selesai didahulukan), jadi sesetengahnya mungkin tiada di sini.",
-  "project.removedOnDesktop": "“{name}” tidak lagi tersedia daripada desktop. Tangkapan baharu kekal pada telefon ini tanpa projek sehingga anda memilih satu."
+  "project.removedOnDesktop": "“{name}” tidak lagi tersedia daripada desktop. Tangkapan baharu kekal pada telefon ini tanpa projek sehingga anda memilih satu.",
+  "guest.startCapture": "Mula merakam",
+  "guest.captureLocal": "Belum log masuk: rakaman kekal dalam telefon ini. Log masuk untuk mengarkibkannya ke projek.",
+  "login.accountHelp.register": "Akaun dibuka dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, di mana anda juga menetapkan kata laluan. Kemudian kembali ke program mini ini dan log masuk dengan nombor dan kata laluan. Anda masih boleh mengambil foto, video dan audio tanpa log masuk.",
+  "login.accountHelp.reset": "Lupa kata laluan? Tetapkan semula dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, kemudian kembali ke program mini ini dan log masuk dengan kata laluan baharu. Anda masih boleh merakam tanpa log masuk.",
+  "login.keepCapturing": "Bukan sekarang, teruskan merakam",
+  "login.webHintMiniProgram": "Kali pertama? Tetapkan kata laluan dahulu, kemudian kembali ke program mini ini untuk log masuk."
 }

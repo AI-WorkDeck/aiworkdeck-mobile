@@ -12,7 +12,7 @@ import {
 } from '../../utils/i18n'
 import { CAPS } from '../../utils/contract/capabilities'
 import { localeFor, regionView, type LoginRegion } from '../../utils/region'
-import { legalLinks, copyLegalLink } from '../../utils/legal'
+import { legalLinks, openLegal } from '../../utils/legal'
 
 interface AppGlobal { globalData: { metrics: Metrics } }
 function boundTexts(region: LoginRegion) {
@@ -27,20 +27,22 @@ function boundTexts(region: LoginRegion) {
     navTitle: t('login.title'), phoneLabel: t('login.phone'), phonePlaceholder: t('login.phonePlaceholder'),
     passwordLabel: t('login.password'), passwordPlaceholder: t('login.passwordPlaceholder'),
     submitText: t('login.title'), workingText: t('login.working'), hintText: t('login.passwordHint'),
-    registerText: t('login.register'), resetText: t('login.forgotPassword'), webHint: t('login.webHint'),
+    registerText: t('login.register'), resetText: t('login.forgotPassword'), webHint: t('login.webHintMiniProgram'),
+    helpTexts: { register: t('login.accountHelp.register'), reset: t('login.accountHelp.reset') }, keepCapturingText: t('login.keepCapturing'), closeText: t('common.close'),
     regionCnText: t('login.region.cn'), regionIntlText: t('login.region.intl'),
     regionA11y: `${t('login.region.a11y')}: ${t(region === 'intl' ? 'login.region.intl' : 'login.region.cn')}`,
-    getAppText: t('login.getApp'), notNowText: t('login.notNow'), links: legalLinks(region),
+    notNowText: t('login.notNow'), links: legalLinks(region),
   }
 }
 Page({
   data: {
     metrics: {} as Metrics, phone: '', password: '', loggingIn: false, submitDisabled: true,
-    region: 'cn' as LoginRegion, ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount),
+    region: 'cn' as LoginRegion, help: '' as '' | 'register' | 'reset', ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount),
   },
-  onLoad() {
+  onLoad(query: { help?: string } = {}) {
     applyRegionLocale(localeFor('cn'))
-    this.setData({ metrics: getApp<AppGlobal>().globalData.metrics, ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount) })
+    const help = query.help === 'register' || query.help === 'reset' ? query.help : ''
+    this.setData({ metrics: getApp<AppGlobal>().globalData.metrics, help, ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount) })
   },
   onUnload() { applyRegionLocale(localeFor('cn')) },
   refreshButtons() {
@@ -61,8 +63,7 @@ Page({
     setLocalePreference(option.code, localeFor(region))
     this.setData({ ...boundTexts(region), ...regionView(region, CAPS.intlAccount) })
   },
-  onLegal(e: { currentTarget: { dataset: { url: string } } }) { copyLegalLink(e.currentTarget.dataset.url) },
-  onGetApp() { wx.navigateTo({ url: '/pages/download/download' }) },
+  onLegal(e: { currentTarget: { dataset: { kind: string; region: string } } }) { openLegal(e.currentTarget.dataset) },
   /** WeChat review: login must be cancellable. Back if there is a page to return to, else the signed-out main page. */
   onNotNow() {
     if (getCurrentPages().length > 1) wx.navigateBack()
@@ -76,13 +77,17 @@ Page({
     if (this.data.loggingIn) return
     this.setData({ password: e.detail.value }, () => this.refreshButtons())
   },
-  onRegister() { this.openFlow('register') },
-  onReset() { this.openFlow('reset') },
-  openFlow(flow: 'register' | 'reset') {
+  // WeChat review 1.12.3: nothing a reviewer can reach copies a link or sends them elsewhere. Accounts and passwords are
+  // set up on the desktop or website, so these explain that in place, next to a way to keep capturing.
+  onRegister() { this.openHelp('register') },
+  onReset() { this.openHelp('reset') },
+  openHelp(help: 'register' | 'reset') {
     if (this.data.loggingIn) return
-    this.setData({ password: '' }, () => this.refreshButtons())
-    wx.navigateTo({ url: `/pages/account/account?flow=${flow}` })
+    this.setData({ password: '', help }, () => this.refreshButtons())
   },
+  onCloseHelp() { this.setData({ help: '' }) },
+  /** Signed out, capture works on its own: leave login for the capture page without stacking another login. */
+  onKeepCapturing() { wx.redirectTo({ url: '/pages/index/index' }) },
   async onLogin() {
     if (this.data.submitDisabled || !this.data.showLogin) return
     this.setData({ loggingIn: true }, () => this.refreshButtons())

@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Thời gian công bố phản hồi: {time}",
   "personal.report.privacy": "Mô tả và mã cuộc trò chuyện sẽ được gửi để xử lý báo cáo. Toàn bộ nội dung trò chuyện và tệp không được tự động đính kèm.",
   "intro.title": "AI WorkDeck · Tổng quan",
-  "intro.overview": "Chụp ảnh, ghi âm và lưu trữ tệp dự án. Đăng nhập để đồng bộ dự án. Trợ lý cá nhân và lịch yêu cầu gói đăng ký còn hiệu lực cùng sự đồng ý riêng khi bật. Tìm hiểu tính năng trước khi chọn đăng nhập hoặc đăng ký.",
+  "intro.overview": "Chụp ảnh, quay video và ghi âm mà không cần đăng nhập; nội dung được lưu trên điện thoại này, nơi bạn có thể xem, xóa hoặc lưu lại. Đăng nhập để lưu trữ theo dự án vào máy tính. Trợ lý cá nhân và lịch cần gói đăng ký còn hiệu lực và sự đồng ý riêng khi bật.",
   "personal.aiGenerated": "Nội dung do AI tạo",
   "personal.copyMessage": "Sao chép",
   "personal.report.conversation": "Báo cáo cuộc trò chuyện này",
@@ -680,7 +680,13 @@
   "guest.assistant": "Trợ lý cá nhân trả lời câu hỏi về các tệp dự án bạn đồng bộ lên đám mây. Cần đăng nhập và gói đăng ký còn hiệu lực, và sẽ hỏi ý kiến đồng ý của bạn khi bật.",
   "guest.calendar": "Lịch liệt kê các thời hạn trong dự án của bạn cho hôm nay hoặc 3 hay 5 ngày tới. Cần đăng nhập và gói đăng ký còn hiệu lực.",
   "guest.projects": "Sau khi đăng nhập, bạn xem được các dự án đồng bộ từ AI WorkDeck trên máy tính và mở tệp của chúng trên điện thoại.",
-  "guest.capture": "Chụp ảnh, quay video và ghi âm, rồi lưu theo dự án vào AI WorkDeck trên máy tính của bạn. Dùng được sau khi đăng nhập.",
+  "guest.capture": "Chụp ảnh, quay video và ghi âm ngay bây giờ. Nội dung được lưu trên điện thoại này: mở thư viện để xem, xóa hoặc lưu vào album. Đăng nhập sau để lưu trữ theo dự án.",
   "personal.calendarTruncated": "Máy tính của bạn có hơn 5.000 việc; chỉ 5.000 việc được đồng bộ (ưu tiên việc có nhắc nhở và chưa xong), nên có thể thiếu một số việc ở đây.",
-  "project.removedOnDesktop": "“{name}” không còn khả dụng từ máy tính. Nội dung chụp mới sẽ ở lại trên điện thoại này, chưa thuộc dự án nào, cho đến khi bạn chọn dự án."
+  "project.removedOnDesktop": "“{name}” không còn khả dụng từ máy tính. Nội dung chụp mới sẽ ở lại trên điện thoại này, chưa thuộc dự án nào, cho đến khi bạn chọn dự án.",
+  "guest.startCapture": "Bắt đầu ghi",
+  "guest.captureLocal": "Chưa đăng nhập: nội dung đã ghi chỉ ở trên điện thoại này. Đăng nhập để lưu vào dự án.",
+  "login.accountHelp.register": "Tài khoản được tạo bằng số điện thoại của bạn trong AI WorkDeck trên máy tính hoặc trên trang web, nơi bạn cũng đặt mật khẩu. Sau đó quay lại chương trình mini này và đăng nhập bằng số điện thoại và mật khẩu. Bạn vẫn có thể chụp ảnh, quay video và ghi âm mà không cần đăng nhập.",
+  "login.accountHelp.reset": "Quên mật khẩu? Đặt lại bằng số điện thoại trong AI WorkDeck trên máy tính hoặc trên trang web, rồi quay lại chương trình mini này và đăng nhập bằng mật khẩu mới. Bạn vẫn có thể ghi mà không cần đăng nhập.",
+  "login.keepCapturing": "Để sau, tiếp tục ghi",
+  "login.webHintMiniProgram": "Lần đầu? Hãy đặt mật khẩu trước, rồi quay lại chương trình mini này để đăng nhập."
 }

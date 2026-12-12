@@ -1,7 +1,0 @@
-<!-- 小程序没有配置业务域名，网页容器打不开官网（2026-12-11 核实），所以不嵌入官网，直接给地址和复制按钮。
-     将来配好业务域名并真机验证后，再改回网页容器。 -->
-<view class="fallback">
-  <view>{{hint}}</view>
-  <text selectable="{{true}}">{{url}}</text>
-  <button bindtap="onCopyUrl">{{copyText}}</button>
-</view>

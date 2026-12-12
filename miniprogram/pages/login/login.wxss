@@ -221,4 +221,6 @@
 .legal { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s6); }
 .legal__link { display: flex; flex-direction: column; gap: 4rpx; padding: var(--s2) 0; border-top: 1rpx solid var(--rule); }
 .legal__label { font-size: 26rpx; color: var(--fg); }
-.legal__url { font-size: 22rpx; color: var(--fg-muted); word-break: break-all; }
+.help-mask { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.4); }
+.help { width: 100%; box-sizing: border-box; padding: var(--gutter); padding-bottom: calc(var(--gutter) + env(safe-area-inset-bottom)); border-radius: 24rpx 24rpx 0 0; background: var(--bg); display: flex; flex-direction: column; gap: var(--s3); }
+.help__text { font-size: var(--t-body); line-height: 1.6; color: var(--fg); }

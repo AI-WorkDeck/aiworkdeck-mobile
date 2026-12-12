@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Antwoord gepubliceerd: {time}",
   "personal.report.privacy": "Uw beschrijving en gespreks-ID worden verzonden om de melding te behandelen. De volledige chat en bestanden worden niet automatisch bijgevoegd.",
   "intro.title": "AI WorkDeck · Overzicht",
-  "intro.overview": "Maak foto’s, neem audio op en archiveer projectbestanden. Log in om projecten te synchroniseren. De persoonlijke assistent en agenda vereisen een actief abonnement en aparte toestemming bij inschakeling. Bekijk eerst de functies en kies daarna voor inloggen of registreren.",
+  "intro.overview": "Maak foto’s, video’s en audionotities zonder in te loggen; ze blijven op deze telefoon, waar je ze kunt bekijken, verwijderen of bewaren. Log in om ze per project op je computer te archiveren. De persoonlijke assistent en agenda vereisen een actief abonnement en afzonderlijke toestemming bij inschakelen.",
   "personal.aiGenerated": "Door AI gegenereerde inhoud",
   "personal.copyMessage": "Kopiëren",
   "personal.report.conversation": "Dit gesprek melden",
@@ -680,7 +680,13 @@
   "guest.assistant": "De persoonlijke assistent beantwoordt vragen over projectbestanden die u naar de cloud synchroniseert. Vereist inloggen en een actief abonnement, en vraagt om uw toestemming bij inschakelen.",
   "guest.calendar": "De agenda toont deadlines uit uw projecten voor vandaag of de komende 3 of 5 dagen. Vereist inloggen en een actief abonnement.",
   "guest.projects": "Na het inloggen ziet u de projecten die AI WorkDeck op uw computer heeft gesynchroniseerd en opent u hun bestanden op uw telefoon.",
-  "guest.capture": "Maak foto’s, video’s en spraaknotities en archiveer ze per project in AI WorkDeck op uw computer. Beschikbaar na inloggen.",
+  "guest.capture": "Maak meteen foto’s, video’s en audionotities. Ze worden op deze telefoon bewaard: open de bibliotheek om ze te bekijken, te verwijderen of in je album op te slaan. Log later in om ze per project te archiveren.",
   "personal.calendarTruncated": "Uw computer heeft meer dan 5.000 taken; er zijn er maar 5.000 gesynchroniseerd (eerst die met een herinnering en openstaande), dus sommige kunnen hier ontbreken.",
-  "project.removedOnDesktop": "‘{name}’ is niet meer beschikbaar vanaf de computer. Nieuwe opnamen blijven zonder project op deze telefoon tot u er een kiest."
+  "project.removedOnDesktop": "‘{name}’ is niet meer beschikbaar vanaf de computer. Nieuwe opnamen blijven zonder project op deze telefoon tot u er een kiest.",
+  "guest.startCapture": "Begin met vastleggen",
+  "guest.captureLocal": "Niet ingelogd: opnames blijven op deze telefoon. Log in om ze in een project te archiveren.",
+  "login.accountHelp.register": "Accounts worden aangemaakt met je telefoonnummer in AI WorkDeck op je computer of op de website, waar je ook een wachtwoord instelt. Kom daarna terug naar dit miniprogramma en log in met je nummer en wachtwoord. Je kunt zonder in te loggen foto’s, video’s en audio blijven maken.",
+  "login.accountHelp.reset": "Wachtwoord vergeten? Stel het opnieuw in met je telefoonnummer in AI WorkDeck op je computer of op de website, kom terug naar dit miniprogramma en log in met het nieuwe wachtwoord. Je kunt zonder in te loggen blijven vastleggen.",
+  "login.keepCapturing": "Niet nu, blijf vastleggen",
+  "login.webHintMiniProgram": "Eerste keer? Stel eerst een wachtwoord in en kom dan terug naar dit miniprogramma om in te loggen."
 }

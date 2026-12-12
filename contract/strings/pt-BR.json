@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Resposta publicada em: {time}",
   "personal.report.privacy": "Sua descrição e o ID da conversa serão enviados para tratar a denúncia. O texto completo e os arquivos não são anexados automaticamente.",
   "intro.title": "AI WorkDeck · Visão geral",
-  "intro.overview": "Tire fotos, grave áudio e arquive arquivos de projetos. Entre para sincronizar projetos. O assistente pessoal e o calendário exigem uma assinatura ativa e consentimento separado ao serem ativados. Conheça as funções antes de entrar ou se cadastrar.",
+  "intro.overview": "Tire fotos, vídeos e notas de áudio sem entrar; eles ficam neste celular, onde você pode ver, excluir ou salvar. Entre para arquivá-los por projeto no seu computador. O assistente pessoal e a agenda exigem uma assinatura ativa e consentimento separado ao ativar.",
   "personal.aiGenerated": "Conteúdo gerado por IA",
   "personal.copyMessage": "Copiar",
   "personal.report.conversation": "Denunciar esta conversa",
@@ -680,7 +680,13 @@
   "guest.assistant": "O assistente pessoal responde perguntas sobre os arquivos de projeto que você sincroniza na nuvem. Exige login e uma assinatura ativa, e pede seu consentimento ao ser ativado.",
   "guest.calendar": "A agenda lista os prazos dos seus projetos para hoje ou os próximos 3 ou 5 dias. Exige login e uma assinatura ativa.",
   "guest.projects": "Após o login, você vê os projetos sincronizados do AI WorkDeck no seu computador e pode abrir os arquivos no celular.",
-  "guest.capture": "Tire fotos, grave vídeos e notas de voz e arquive-os por projeto no AI WorkDeck do seu computador. Disponível após o login.",
+  "guest.capture": "Tire fotos, vídeos e notas de áudio agora mesmo. Eles ficam salvos neste celular: abra a biblioteca para ver, excluir ou salvar no álbum. Entre depois para arquivá-los por projeto.",
   "personal.calendarTruncated": "Seu computador tem mais de 5.000 tarefas; só 5.000 foram sincronizadas (primeiro as com lembrete e as em aberto), então algumas podem não aparecer aqui.",
-  "project.removedOnDesktop": "“{name}” não está mais disponível no computador. Novas capturas ficam neste celular, sem projeto, até você escolher um."
+  "project.removedOnDesktop": "“{name}” não está mais disponível no computador. Novas capturas ficam neste celular, sem projeto, até você escolher um.",
+  "guest.startCapture": "Começar a capturar",
+  "guest.captureLocal": "Sem login: as capturas ficam neste celular. Entre para arquivá-las em um projeto.",
+  "login.accountHelp.register": "As contas são criadas com seu número de celular no AI WorkDeck do computador ou no site, onde você também define uma senha. Depois volte a este miniprograma e entre com seu número e senha. Você pode continuar tirando fotos, vídeos e áudios sem entrar.",
+  "login.accountHelp.reset": "Esqueceu a senha? Redefina-a com seu número de celular no AI WorkDeck do computador ou no site, volte a este miniprograma e entre com a nova senha. Você pode continuar capturando sem entrar.",
+  "login.keepCapturing": "Agora não, continuar capturando",
+  "login.webHintMiniProgram": "Primeira vez? Defina uma senha primeiro e depois volte a este miniprograma para entrar."
 }

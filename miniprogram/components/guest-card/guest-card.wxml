@@ -2,12 +2,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <view class="guest-card" dir="{{dir}}">
   <text class="guest-card__text">{{text}}</text>
-  <view class="guest-card__primary tappable" bindtap="onLogin"><text>{{loginText}}</text></view>
-  <view class="guest-card__alt tappable" bindtap="onRegister"><text>{{registerText}}</text></view>
+  <view class="guest-card__primary tappable" bindtap="onCapture"><text>{{captureText}}</text></view>
+  <view class="guest-card__alt tappable" bindtap="onLogin"><text>{{loginText}}</text></view>
   <view class="guest-card__legal">
-    <view wx:for="{{links}}" wx:key="kind" class="guest-card__link tappable" data-url="{{item.url}}" bindtap="onLegal">
+    <view wx:for="{{links}}" wx:key="kind" class="guest-card__link tappable" data-kind="{{item.kind}}" data-region="{{item.region}}" bindtap="onLegal">
       <text class="guest-card__link-label">{{item.label}}</text>
-      <text class="guest-card__url" dir="ltr">{{item.url}}</text>
     </view>
   </view>
 </view>

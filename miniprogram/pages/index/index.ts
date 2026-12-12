@@ -122,7 +122,6 @@ Page({
   data: {
     Icon,
     guest: false,
-    guestText: '',
     personalTitle: t('personal.assistant'),
     phaseLabel: PHASE_LABEL,
     metrics: {} as Metrics,
@@ -188,14 +187,10 @@ Page({
 
   onShow() {
     // 登录后始终先展示采集页；选择项目留到用户准备采集时。
-    // WeChat review (1.12.2 rejected): signed out, show what capture does and a sign-in button; no camera, no requests.
-    if (!getSession()) {
-      this.setData({ guest: true, guestText: t('guest.capture'), personalTitle: t('personal.assistant') })
-      wx.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#FCFBF7' })
-      return
-    }
-    if (this.data.guest) this.setData({ guest: false })
-    void promptBackupOnFirstUse()
+    // WeChat review (1.12.3 rejected as pure diversion): capture works signed out. Photos, videos and audio stay on
+    // the phone (the queue uploads only with a session and the project chosen at capture); no request is sent.
+    const guest = !getSession()
+    if (!guest) void promptBackupOnFirstUse()
     const project = getSelectedProject()
     this.setData({
       personalTitle: t('personal.assistant'),
@@ -206,7 +201,8 @@ Page({
       audioNote: CAPS.backgroundRecording === false ? t(DEGRADED_NOTICE.backgroundRecording) : '',
       project: { name: project?.name ?? t('home.selectProject'), archivePath: todayArchivePath() },
       archiveTo: project ? t('home.archiveTo', { path: todayArchivePath() }) : '',
-      modeNote: project ? modeNoteFor(this.data.mode) : t('workspace.unassignedHint'),
+      modeNote: guest ? t('guest.captureLocal') : project ? modeNoteFor(this.data.mode) : t('workspace.unassignedHint'),
+      guest,
     })
 
     // 录音态与真实 recorder 对齐：页面被 reLaunch 重建等场景下不残留假录制中
@@ -232,7 +228,7 @@ Page({
     if (!this.unsubscribe) {
       this.unsubscribe = subscribe(() => this.refresh())
     }
-    this.startPolling()
+    if (!guest) this.startPolling()
     this.startWatermark()
     // 启动时未登录的话 recoverOnLaunch 不动队列；守门通过说明已登录，
     // 这里把遗留的待上传项带起来（幂等，单飞锁挡重复）。
@@ -410,7 +406,7 @@ Page({
       return
     }
     this.unmountCamera()
-    this.setData({ mode, modeNote: getSelectedProject() ? modeNoteFor(mode) : t('workspace.unassignedHint'), cameraState: 'pending' })
+    this.setData({ mode, modeNote: this.data.guest ? t('guest.captureLocal') : getSelectedProject() ? modeNoteFor(mode) : t('workspace.unassignedHint'), cameraState: 'pending' })
     if (mode !== 'audio') wx.nextTick(() => this.mountCamera())
   },
 

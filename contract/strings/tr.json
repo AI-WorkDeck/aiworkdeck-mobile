@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Yanıt yayınlanma zamanı: {time}",
   "personal.report.privacy": "Bildirimi işlemek için açıklamanız ve konuşma kimliği gönderilir. Sohbetin tamamı ve dosyalar otomatik olarak eklenmez.",
   "intro.title": "AI WorkDeck · Genel bakış",
-  "intro.overview": "Fotoğraf çekin, ses kaydedin ve proje dosyalarını arşivleyin. Projeleri eşitlemek için giriş yapın. Kişisel asistan ve takvim, etkin abonelik ve etkinleştirme sırasında ayrı onay gerektirir. Giriş yapmayı veya kaydolmayı seçmeden önce özellikleri inceleyin.",
+  "intro.overview": "Oturum açmadan fotoğraf, video ve sesli not çekin; bunlar bu telefonda kalır, burada görüntüleyebilir, silebilir veya kaydedebilirsiniz. Bilgisayarınızda projeye göre arşivlemek için oturum açın. Kişisel asistan ve takvim, etkin bir abonelik ve etkinleştirmede ayrı onay gerektirir.",
   "personal.aiGenerated": "Yapay zekâ tarafından oluşturulan içerik",
   "personal.copyMessage": "Kopyala",
   "personal.report.conversation": "Bu konuşmayı bildir",
@@ -680,7 +680,13 @@
   "guest.assistant": "Kişisel asistan, buluta eşitlediğiniz proje dosyaları hakkındaki soruları yanıtlar. Giriş ve etkin bir abonelik gerektirir; açarken onayınızı ister.",
   "guest.calendar": "Takvim, projelerinizdeki son tarihleri bugün veya önümüzdeki 3 ya da 5 gün için listeler. Giriş ve etkin bir abonelik gerektirir.",
   "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck’ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
-  "guest.capture": "Fotoğraf, video ve sesli not çekin; bunları bilgisayarınızdaki AI WorkDeck’e proje bazında arşivleyin. Girişten sonra kullanılabilir.",
+  "guest.capture": "Hemen fotoğraf, video ve sesli not çekin. Bu telefonda saklanır: görüntülemek, silmek veya albüme kaydetmek için kitaplığı açın. Projeye göre arşivlemek için daha sonra oturum açın.",
   "personal.calendarTruncated": "Bilgisayarınızda 5.000’den fazla görev var; yalnızca 5.000’i eşitlendi (önce hatırlatıcılı ve açık olanlar), bu yüzden bazıları burada eksik olabilir.",
-  "project.removedOnDesktop": "“{name}” artık bilgisayardan kullanılamıyor. Yeni çekimler siz bir proje seçene kadar projesiz olarak bu telefonda kalır."
+  "project.removedOnDesktop": "“{name}” artık bilgisayardan kullanılamıyor. Yeni çekimler siz bir proje seçene kadar projesiz olarak bu telefonda kalır.",
+  "guest.startCapture": "Çekime başla",
+  "guest.captureLocal": "Oturum açılmadı: çekimler bu telefonda kalır. Bir projeye arşivlemek için oturum açın.",
+  "login.accountHelp.register": "Hesaplar, bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla açılır ve parola orada belirlenir. Ardından bu mini programa dönüp numaranız ve parolanızla oturum açın. Oturum açmadan fotoğraf, video ve ses çekmeye devam edebilirsiniz.",
+  "login.accountHelp.reset": "Parolanızı mı unuttunuz? Bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla sıfırlayın, sonra bu mini programa dönüp yeni parolayla oturum açın. Oturum açmadan çekime devam edebilirsiniz.",
+  "login.keepCapturing": "Şimdi değil, çekime devam et",
+  "login.webHintMiniProgram": "İlk kez mi? Önce bir parola belirleyin, sonra oturum açmak için bu mini programa dönün."
 }

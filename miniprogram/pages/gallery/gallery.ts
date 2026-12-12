@@ -7,7 +7,7 @@ import { isRecording } from '../../utils/recorder'
 
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
-import { getSelectedProject } from '../../utils/api'
+import { getSelectedProject, getSession } from '../../utils/api'
 import { listItems, removeItems, subscribe, pollStatus, isAssigned, canAssign, type QueueItem } from '../../utils/queue'
 import {
   deleteWarning, dotClass, groupByDay, phaseLabels, projectsIn, stateText, tallyOf, PHASE_LABEL, type Tally,
@@ -155,7 +155,8 @@ Page({
     this.refresh()
     if (!this.unsubscribe) this.unsubscribe = subscribe(() => this.refresh())
     this.onHide()
-    this.pollTimer = setInterval(() => pollStatus(), POLL_INTERVAL)
+    // Signed out (WeChat review 1.12.3: capture works without an account) there is nothing to ask the server.
+    if (getSession()) this.pollTimer = setInterval(() => pollStatus(), POLL_INTERVAL)
   },
 
   onHide() {

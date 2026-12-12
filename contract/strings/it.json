@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Risposta pubblicata: {time}",
   "personal.report.privacy": "La descrizione e l’ID della conversazione saranno inviati per gestire la segnalazione. La chat completa e i file non vengono allegati automaticamente.",
   "intro.title": "AI WorkDeck · Panoramica",
-  "intro.overview": "Scatta foto, registra audio e archivia i file dei progetti. Accedi per sincronizzare i progetti. Assistente personale e calendario richiedono un abbonamento attivo e un consenso separato all’attivazione. Scopri le funzioni prima di accedere o registrarti.",
+  "intro.overview": "Scatta foto, video e note audio senza accedere; restano su questo telefono, dove puoi vederle, eliminarle o salvarle. Accedi per archiviarle per progetto sul tuo computer. L’assistente personale e il calendario richiedono un abbonamento attivo e un consenso separato all’attivazione.",
   "personal.aiGenerated": "Contenuto generato dall’IA",
   "personal.copyMessage": "Copia",
   "personal.report.conversation": "Segnala questa conversazione",
@@ -680,7 +680,13 @@
   "guest.assistant": "L’assistente personale risponde a domande sui file di progetto che sincronizzi nel cloud. Richiede l’accesso e un abbonamento attivo, e chiede il tuo consenso quando lo attivi.",
   "guest.calendar": "Il calendario elenca le scadenze dei tuoi progetti per oggi o i prossimi 3 o 5 giorni. Richiede l’accesso e un abbonamento attivo.",
   "guest.projects": "Dopo l’accesso vedi i progetti sincronizzati da AI WorkDeck sul tuo computer e puoi aprirne i file sul telefono.",
-  "guest.capture": "Scatta foto, video e note vocali e archiviali per progetto in AI WorkDeck sul tuo computer. Disponibile dopo l’accesso.",
+  "guest.capture": "Scatta subito foto, video e note audio. Vengono salvati su questo telefono: apri la libreria per vederli, eliminarli o salvarli nell’album. Accedi in seguito per archiviarli per progetto.",
   "personal.calendarTruncated": "Il tuo computer ha più di 5.000 attività; ne sono state sincronizzate solo 5.000 (prima quelle con promemoria e quelle aperte), quindi qui alcune potrebbero mancare.",
-  "project.removedOnDesktop": "«{name}» non è più disponibile dal computer. Le nuove acquisizioni restano su questo telefono senza progetto finché non ne scegli uno."
+  "project.removedOnDesktop": "«{name}» non è più disponibile dal computer. Le nuove acquisizioni restano su questo telefono senza progetto finché non ne scegli uno.",
+  "guest.startCapture": "Inizia ad acquisire",
+  "guest.captureLocal": "Accesso non effettuato: le acquisizioni restano su questo telefono. Accedi per archiviarle in un progetto.",
+  "login.accountHelp.register": "Gli account si creano con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, dove imposti anche una password. Poi torna a questo mini programma e accedi con numero e password. Puoi continuare a scattare foto, video e audio senza accedere.",
+  "login.accountHelp.reset": "Password dimenticata? Reimpostala con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, poi torna a questo mini programma e accedi con la nuova password. Puoi continuare ad acquisire senza accedere.",
+  "login.keepCapturing": "Non ora, continua ad acquisire",
+  "login.webHintMiniProgram": "Prima volta? Imposta prima una password, poi torna a questo mini programma per accedere."
 }

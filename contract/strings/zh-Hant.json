@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "答覆發佈時間：{time}",
   "personal.report.privacy": "將傳送您填寫的說明及對話識別碼，用於處理檢舉；不會自動附帶聊天全文或檔案。",
   "intro.title": "AI WorkDeck · 功能介紹",
-  "intro.overview": "拍攝、錄音與專案檔案歸檔。登入後可同步專案；個人助理和行程需有效訂閱，並在啟用時另行徵得同意。你可以先了解功能，再選擇登入或註冊。",
+  "intro.overview": "無需登入即可拍照、錄影和錄音，內容保存在這台手機上，可查看、刪除或存到相簿。登入後可按專案歸檔到電腦端；個人助理和行程需有效訂閱，並在啟用時另行徵得同意。",
   "personal.aiGenerated": "AI生成內容",
   "personal.copyMessage": "複製",
   "personal.report.conversation": "檢舉此對話",
@@ -680,7 +680,13 @@
   "guest.assistant": "個人助理根據你同步到雲端的專案資料回答問題。需要登入和有效訂閱，開啟時另行徵得你的同意。",
   "guest.calendar": "日程彙整你各專案裡的期限事項，可按今天、未來 3 天或 5 天查看。需要登入和有效訂閱。",
   "guest.projects": "登入後可查看電腦端 AI WorkDeck 同步過來的專案，並在手機上開啟專案檔案。",
-  "guest.capture": "拍照、錄影和錄音，按專案歸檔到電腦上的 AI WorkDeck。登入後可用。",
+  "guest.capture": "現在就可以拍照、錄影和錄音。內容保存在這台手機上，可在資料庫查看、刪除或存到相簿；之後登入可按專案歸檔。",
   "personal.calendarTruncated": "電腦端事項超過 5000 筆，只同步了其中 5000 筆（有提醒和未完成的優先），這裡可能缺少部分事項。",
-  "project.removedOnDesktop": "「{name}」已無法從電腦端取得。新拍的資料先留在手機上、不歸入專案，請另選專案。"
+  "project.removedOnDesktop": "「{name}」已無法從電腦端取得。新拍的資料先留在手機上、不歸入專案，請另選專案。",
+  "guest.startCapture": "開始採集",
+  "guest.captureLocal": "未登入：拍攝內容只保存在這台手機上。登入後可歸檔到專案。",
+  "login.accountHelp.register": "帳號用手機號在電腦端 AI WorkDeck 或官網開通，並在那裡設定密碼；完成後回到小程式，用手機號和密碼登入。不登入也可以繼續拍照、錄影和錄音。",
+  "login.accountHelp.reset": "忘記密碼時，可在電腦端 AI WorkDeck 或官網用手機號重設密碼；完成後回到小程式，用新密碼登入。不登入也可以繼續拍照、錄影和錄音。",
+  "login.keepCapturing": "暫不登入，繼續採集",
+  "login.webHintMiniProgram": "首次使用請先設定密碼；完成後返回小程式，用密碼登入。"
 }

@@ -27,7 +27,7 @@ import {
 import { balanceRowForError, formatMoney } from '../../utils/money'
 import { personalName } from '../../utils/identity'
 import { CAPS } from '../../utils/contract/capabilities'
-import { legalLinks, copyLegalLink, type LegalLink } from '../../utils/legal'
+import { legalLinks, openLegal, type LegalLink } from '../../utils/legal'
 
 interface AppGlobal {
   globalData: { metrics: Metrics }
@@ -208,7 +208,7 @@ Page({
   },
 
   onSignIn() { wx.navigateTo({ url: '/pages/login/login' }) },
-  onLegal(e: { currentTarget: { dataset: { url: string } } }) { copyLegalLink(e.currentTarget.dataset.url) },
+  onLegal(e: { currentTarget: { dataset: { kind: string; region: string } } }) { openLegal(e.currentTarget.dataset) },
 
   /** 成功显示金额、充值入口按本端能力显隐；失败一律按 kind 走 balanceRowForError。 */
   loadBalance() {

@@ -25,11 +25,12 @@ test('signed-out entry shows an overview without requesting account or platform 
   assert.equal(main.data.guest, true)
   assert.ok(main.data.guestText)
   const page = { ...intro, data: {}, setData(value: any) { Object.assign(this.data, value) } }
-  page.onLoad({ ref: 'synthetic-referral' }); page.onShow()
+  page.onLoad(); page.onShow()
   assert.equal(routes.length, 0)
   assert.ok(page.data.hint)
   page.onEnterApp()
   assert.equal(routes.at(-1), '/pages/login/login')
   page.onRegister()
-  assert.ok(routes.at(-1)?.startsWith('/pages/account/account?flow=register'))
+  // WeChat review 1.12.3: registration is explained in the mini program, not handed to a copied website link.
+  assert.equal(routes.at(-1), '/pages/login/login?help=register')
 })

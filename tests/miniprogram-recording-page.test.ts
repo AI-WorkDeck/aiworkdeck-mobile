@@ -41,16 +41,43 @@ function page() {
   return instance
 }
 
-test('fresh unauthenticated home stays as a guest without mounting camera or exposing recording controls', () => {
-  storage = {}; redirects.length = 0
-  const instance = page()
-  instance.onShow()
-  // WeChat review (1.12.2 rejected): no forced login; the page explains capture and offers sign-in.
-  assert.deepEqual(redirects, [])
-  assert.equal(instance.data.guest, true)
-  assert.equal(instance.visible, false)
-  assert.equal(instance.data.recording, false)
-  assert.equal(instance.data.cameraMounted, false)
+test('signed out, the capture page works: camera mounts, a recording is kept on the phone, nothing is sent', async () => {
+  // WeChat review (1.12.3 rejected as pure diversion): capture is the feature that works without an account.
+  storage = {}; redirects.length = 0; modals.length = 0
+  const sent: string[] = []
+  const request = (globalThis as any).wx.request, uploadFile = (globalThis as any).wx.uploadFile
+  ;(globalThis as any).wx.request = (o: any) => { sent.push('request ' + o.url); return request(o) }
+  ;(globalThis as any).wx.uploadFile = (o: any) => { sent.push('uploadFile ' + o.url); return uploadFile(o) }
+  try {
+    const instance = page()
+    instance.onShow()
+    instance.onReady()
+    assert.deepEqual(redirects, [])
+    assert.equal(instance.data.guest, true)
+    assert.equal(instance.visible, true)
+    assert.equal(instance.data.cameraMounted, true)
+    assert.equal(instance.data.modeNote, t('guest.captureLocal'))
+    instance.onSwitchMode({ currentTarget: { dataset: { mode: 'audio' } } })
+    assert.equal(instance.data.modeNote, t('guest.captureLocal'))
+    instance.onShutter()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(instance.data.recording, true)
+    instance.onShutter()
+    handlers.stop({ tempFilePath: '/synthetic/guest.mp3', duration: 3000, fileSize: 512 })
+    save.success({ savedFilePath: '/synthetic/guest-saved.mp3' })
+    await new Promise(resolve => setImmediate(resolve))
+    const items = storage['awd.queue'] as any[]
+    assert.equal(items.length, 1)
+    assert.equal(items[0].mediaType, 'audio')
+    assert.equal(items[0].projectKey, '')
+    assert.equal(items[0].filePath, '/synthetic/guest-saved.mp3')
+    assert.deepEqual(sent, [])
+    assert.equal(modals.length, 0)
+    instance.onHide(); instance.onUnload()
+  } finally {
+    ;(globalThis as any).wx.request = request
+    ;(globalThis as any).wx.uploadFile = uploadFile
+  }
 })
 
 test('home audio action keeps an interrupted recording notice across hide and page recreation', async () => {
