@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "答复发布时间：{time}",
   "personal.report.privacy": "将发送您填写的说明及会话标识，用于处理举报；不会自动附带聊天全文或文件。",
   "intro.title": "AI WorkDeck · 功能介绍",
-  "intro.overview": "拍摄、录音与项目文件归档。登录后可同步项目；个人助理和日程需有效订阅，并在启用时另行征得同意。你可以先了解功能，再选择登录或注册。",
+  "intro.overview": "无需登录即可拍照、录像和录音，内容保存在这台手机上，可查看、删除或存到相册。登录后可按项目归档到电脑端；个人助理和日程需有效订阅，并在启用时另行征得同意。",
   "personal.aiGenerated": "AI生成内容",
   "personal.copyMessage": "复制",
   "personal.report.conversation": "举报此对话",
@@ -680,7 +680,9 @@
   "guest.assistant": "个人助理根据你同步到云端的项目资料回答问题。需要登录和有效订阅，开启时另行征得你的同意。",
   "guest.calendar": "日程汇总你各项目里的期限事项，可按今天、未来 3 天或 5 天查看。需要登录和有效订阅。",
   "guest.projects": "登录后可查看电脑端 AI WorkDeck 同步过来的项目，并在手机上打开项目文件。",
-  "guest.capture": "拍照、录像和录音，按项目归档到电脑上的 AI WorkDeck。登录后可用。",
+  "guest.capture": "现在就可以拍照、录像和录音。内容保存在这台手机上，可在资料库查看、删除或存到相册；之后登录可按项目归档。",
   "personal.calendarTruncated": "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。",
-  "project.removedOnDesktop": "「{name}」已无法从电脑端获取。新拍的资料先留在手机上、不归入项目，请另选项目。"
+  "project.removedOnDesktop": "「{name}」已无法从电脑端获取。新拍的资料先留在手机上、不归入项目，请另选项目。",
+  "guest.startCapture": "开始采集",
+  "guest.captureLocal": "未登录：拍摄内容只保存在这台手机上。登录后可归档到项目。"
 }

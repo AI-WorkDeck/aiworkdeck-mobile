@@ -12,7 +12,7 @@ import {
 } from '../../utils/i18n'
 import { CAPS } from '../../utils/contract/capabilities'
 import { localeFor, regionView, type LoginRegion } from '../../utils/region'
-import { legalLinks, copyLegalLink } from '../../utils/legal'
+import { legalLinks, openLegal } from '../../utils/legal'
 
 interface AppGlobal { globalData: { metrics: Metrics } }
 function boundTexts(region: LoginRegion) {
@@ -61,7 +61,7 @@ Page({
     setLocalePreference(option.code, localeFor(region))
     this.setData({ ...boundTexts(region), ...regionView(region, CAPS.intlAccount) })
   },
-  onLegal(e: { currentTarget: { dataset: { url: string } } }) { copyLegalLink(e.currentTarget.dataset.url) },
+  onLegal(e: { currentTarget: { dataset: { kind: string; region: string } } }) { openLegal(e.currentTarget.dataset) },
   onGetApp() { wx.navigateTo({ url: '/pages/download/download' }) },
   /** WeChat review: login must be cancellable. Back if there is a page to return to, else the signed-out main page. */
   onNotNow() {

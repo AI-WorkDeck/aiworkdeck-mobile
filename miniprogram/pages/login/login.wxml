@@ -32,11 +32,10 @@
     <view class="alt tappable" bindtap="onReset"><text class="alt__text">{{resetText}}</text></view>
     <view class="footer"><text class="footer__text">{{webHint}}</text></view>
   </block>
-  <!-- 用户协议 / 隐私政策（按所选区域）：小程序没有业务域名，点按复制链接 -->
+  <!-- 用户协议 / 隐私政策（按所选区域）：在小程序内打开（不复制外部链接，WeChat review 1.12.3） -->
   <view class="legal">
-    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-url="{{item.url}}" bindtap="onLegal">
+    <view wx:for="{{links}}" wx:key="kind" class="legal__link tappable" data-kind="{{item.kind}}" data-region="{{item.region}}" bindtap="onLegal">
       <text class="legal__label">{{item.label}}</text>
-      <text class="legal__url" dir="ltr">{{item.url}}</text>
     </view>
   </view>
 </view>

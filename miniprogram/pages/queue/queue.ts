@@ -1,6 +1,6 @@
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
-import { getSelectedProject, captureOrganizationCaption, personalAccountScope } from '../../utils/api'
+import { getSelectedProject, captureOrganizationCaption, personalAccountScope, getSession } from '../../utils/api'
 import { listItems, otherPendingCount, subscribe, pollStatus, retry, isAssigned, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseOf, projectId, stateText } from '../../utils/phase'
 import { thumbFor, markThumbBroken } from '../../utils/thumbs'
@@ -142,6 +142,8 @@ Page({
 
   startPolling() {
     this.stopPolling()
+    // Signed out (WeChat review 1.12.3: capture works without an account) there is nothing to ask the server.
+    if (!getSession()) return
     this.pollTimer = setInterval(() => {
       pollStatus()
     }, POLL_INTERVAL)

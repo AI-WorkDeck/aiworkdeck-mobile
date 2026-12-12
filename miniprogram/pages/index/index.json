@@ -2,6 +2,5 @@
   "navigationStyle": "custom",
   "navigationBarTextStyle": "white",
   "backgroundColor": "#191713",
-  "disableScroll": true,
-  "usingComponents": { "guest-card": "/components/guest-card/guest-card" }
+  "disableScroll": true
 }

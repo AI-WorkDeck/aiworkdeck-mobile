@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Antwort veröffentlicht: {time}",
   "personal.report.privacy": "Ihre Beschreibung und die Gesprächs-ID werden zur Bearbeitung der Meldung gesendet. Der gesamte Chattext und Dateien werden nicht automatisch angehängt.",
   "intro.title": "AI WorkDeck · Überblick",
-  "intro.overview": "Fotos aufnehmen, Audio aufzeichnen und Projektdateien archivieren. Melde dich an, um Projekte zu synchronisieren. Persönlicher Assistent und Kalender erfordern ein aktives Abonnement und eine gesonderte Zustimmung beim Aktivieren. Informiere dich zuerst und wähle dann Anmeldung oder Registrierung.",
+  "intro.overview": "Fotos, Videos und Audionotizen ohne Anmeldung aufnehmen; sie bleiben auf diesem Telefon, wo Sie sie ansehen, löschen oder speichern können. Melden Sie sich an, um sie nach Projekt auf Ihrem Computer abzulegen. Persönlicher Assistent und Kalender erfordern ein aktives Abonnement und eine separate Einwilligung bei der Aktivierung.",
   "personal.aiGenerated": "KI-generierter Inhalt",
   "personal.copyMessage": "Kopieren",
   "personal.report.conversation": "Dieses Gespräch melden",
@@ -680,7 +680,9 @@
   "guest.assistant": "Der persönliche Assistent beantwortet Fragen zu Projektdateien, die Sie in die Cloud synchronisieren. Er erfordert Anmeldung und ein aktives Abonnement und fragt beim Einschalten nach Ihrer Zustimmung.",
   "guest.calendar": "Der Kalender zeigt Fristen aus Ihren Projekten für heute oder die nächsten 3 oder 5 Tage. Er erfordert Anmeldung und ein aktives Abonnement.",
   "guest.projects": "Nach der Anmeldung sehen Sie die von AI WorkDeck auf Ihrem Computer synchronisierten Projekte und können deren Dateien auf dem Handy öffnen.",
-  "guest.capture": "Fotos, Videos und Sprachnotizen aufnehmen und projektweise in AI WorkDeck auf Ihrem Computer ablegen. Nach der Anmeldung verfügbar.",
+  "guest.capture": "Nehmen Sie sofort Fotos, Videos und Audionotizen auf. Sie werden auf diesem Telefon gespeichert: In der Bibliothek können Sie sie ansehen, löschen oder im Album sichern. Später anmelden, um sie nach Projekt abzulegen.",
   "personal.calendarTruncated": "Auf Ihrem Computer gibt es mehr als 5.000 Aufgaben; nur 5.000 wurden synchronisiert (mit Erinnerung und offene zuerst), daher können hier einige fehlen.",
-  "project.removedOnDesktop": "„{name}“ ist vom Computer aus nicht mehr verfügbar. Neue Aufnahmen bleiben ohne Projekt auf diesem Handy, bis Sie eines wählen."
+  "project.removedOnDesktop": "„{name}“ ist vom Computer aus nicht mehr verfügbar. Neue Aufnahmen bleiben ohne Projekt auf diesem Handy, bis Sie eines wählen.",
+  "guest.startCapture": "Aufnahme starten",
+  "guest.captureLocal": "Nicht angemeldet: Aufnahmen bleiben auf diesem Telefon. Melden Sie sich an, um sie einem Projekt zuzuordnen."
 }

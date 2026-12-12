@@ -1,0 +1,5 @@
+<!-- SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<view class="legal-page" dir="{{dir}}">
+  <text wx:for="{{blocks}}" wx:key="index" class="legal-page__block legal-page__{{item.kind}}" selectable="{{true}}">{{item.text}}</text>
+</view>

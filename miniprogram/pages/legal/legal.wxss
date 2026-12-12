@@ -1,0 +1,5 @@
+.legal-page { padding: var(--gutter); color: var(--fg); background: var(--bg); }
+.legal-page__block { display: block; margin-bottom: var(--s3); font-size: var(--t-body); line-height: 1.6; overflow-wrap: anywhere; }
+.legal-page__title { font-size: var(--t-title); font-weight: 600; }
+.legal-page__heading { font-size: var(--t-heading); font-weight: 600; margin-top: var(--s4); }
+.legal-page__item { padding-inline-start: var(--s4); }

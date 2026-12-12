@@ -32,6 +32,8 @@ Page({
     this.conversation = new PersonalConversation()
     this.session = getSession()
     if (this.session) this.restoreLocal()
+    // WeChat review 1.12.3: a signed-out visitor lands on 采集, the feature that works without an account.
+    else this.setData({ tab: 'capture' })
     this.setData({ metrics: getApp<{ globalData: { metrics: Metrics } }>().globalData.metrics })
   },
   onShow() {

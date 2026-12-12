@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Response published: {time}",
   "personal.report.privacy": "Your description and conversation ID will be sent to handle the report. Full chat text and files are not attached automatically.",
   "intro.title": "AI WorkDeck · Overview",
-  "intro.overview": "Capture photos, record audio and archive project files. Sign in to sync projects. The personal assistant and calendar require an active subscription and separate consent when enabled. Explore the overview before choosing to sign in or register.",
+  "intro.overview": "Take photos, videos and audio notes without signing in; they stay on this phone, where you can view, delete or save them. Sign in to file them by project to your computer. The personal assistant and calendar require an active subscription and separate consent when enabled.",
   "personal.aiGenerated": "AI-generated content",
   "personal.copyMessage": "Copy",
   "personal.report.conversation": "Report this conversation",
@@ -680,7 +680,9 @@
   "guest.assistant": "The personal assistant answers questions about project files you sync to the cloud. It needs sign-in and an active subscription, and asks for your consent when you turn it on.",
   "guest.calendar": "The calendar lists deadlines from your projects for today or the next 3 or 5 days. It needs sign-in and an active subscription.",
   "guest.projects": "After sign-in you can see the projects synced from AI WorkDeck on your computer and open their files on your phone.",
-  "guest.capture": "Take photos, videos and audio notes and file them by project into AI WorkDeck on your computer. Available after sign-in.",
+  "guest.capture": "Take photos, videos and audio notes right away. They are saved on this phone: open the library to view, delete or save them to your album. Sign in later to file them by project.",
   "personal.calendarTruncated": "Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here.",
-  "project.removedOnDesktop": "“{name}” is no longer available from the desktop. New captures stay on this phone without a project until you choose one."
+  "project.removedOnDesktop": "“{name}” is no longer available from the desktop. New captures stay on this phone without a project until you choose one.",
+  "guest.startCapture": "Start capturing",
+  "guest.captureLocal": "Not signed in: captures stay on this phone. Sign in to file them into a project."
 }

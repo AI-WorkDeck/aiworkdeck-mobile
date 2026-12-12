@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // WeChat review rejected 1.12.2 (2026-11-16) for forced login. Signed out, every page in app.json must open
 // without sending to login/start, without a network call and without a popup; account calls are refused
-// before they leave the phone; guest tabs switch and explain; legal pages are reachable as copyable links.
+// before they leave the phone; guest tabs switch and explain; legal pages open in the app (1.12.3 rejected copied links).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -83,9 +83,11 @@ test('signed out: account calls are refused before they leave the phone; login c
   assert.deepEqual(log, ['request https://addin.aiworkdeck.com/api/auth/sms-login/send-code'])
 })
 
-test('guest main page: the four tabs switch and explain the feature; only the sign-in button opens login', async () => {
+test('guest main page: lands on 采集, the four tabs switch and explain the feature; only the sign-in button opens login', async () => {
   reset()
   const page = await open('pages/personal/personal')
+  // WeChat review 1.12.3: the visitor first sees the feature that works without an account.
+  assert.equal(page.data.tab, 'capture')
   for (const tab of ['calendar', 'projects', 'capture', 'assistant']) {
     page.onTab({ currentTarget: { dataset: { tab } } })
     assert.equal(page.data.tab, tab)
@@ -96,17 +98,34 @@ test('guest main page: the four tabs switch and explain the feature; only the si
   assert.deepEqual(network(), [])
 })
 
-test('guest card: sign-in keeps a way back; legal rows copy the mainland or international link', async () => {
+test('guest card: start capturing comes first; sign-in keeps a way back; legal pages open in the app, nothing is copied', async () => {
   reset()
   const card = { ...defs['guest-card'], ...defs['guest-card'].methods, data: structuredClone(defs['guest-card'].data), setData(v: any) { Object.assign(this.data, v) } }
   card.lifetimes.attached.call(card)
+  assert.equal(card.data.captureText, '开始采集')
   assert.deepEqual(card.data.links.map((l: any) => l.label), ['用户协议', '隐私政策'])
-  card.onLegal({ currentTarget: { dataset: { url: card.data.links[1].url } } })
-  assert.equal(clipboard, 'https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn')
+  card.onCapture()
+  card.onLegal({ currentTarget: { dataset: card.data.links[1] } })
   card.onLogin()
-  assert.deepEqual(log, ['toast 链接已复制', 'navigateTo /pages/login/login'])
+  assert.deepEqual(log, ['navigateTo /pages/index/index', 'navigateTo /pages/legal/legal?kind=privacy&region=cn', 'navigateTo /pages/login/login'])
+  assert.equal(clipboard, '')
   reset('en'); card.refresh()
-  assert.deepEqual(card.data.links.map((l: any) => l.url), ['https://workdeck.ai/mobile-account/en/terms?site=intl', 'https://workdeck.ai/mobile-account/en/privacy?site=intl'])
+  assert.deepEqual(card.data.links.map((l: any) => l.region), ['intl', 'intl'])
+  const wxml = readFileSync(new URL('../miniprogram/components/guest-card/guest-card.wxml', import.meta.url), 'utf8')
+  assert.doesNotMatch(wxml, /onRegister|item\.url/)
+})
+
+test('legal page: the bundled published text, per region and kind, with no request', async () => {
+  for (const [region, kind, first] of [['cn', 'terms', '服务条款'], ['cn', 'privacy', 'AI WorkDeck 移动端隐私政策'], ['intl', 'terms', 'Terms of Service'], ['intl', 'privacy', 'AI WorkDeck Mobile Privacy Policy']]) {
+    reset()
+    const def = defs['pages/legal/legal']
+    const page = { ...def, data: structuredClone(def.data), setData(v: any) { Object.assign(this.data, v) } }
+    page.onLoad({ kind, region })
+    assert.equal(page.data.blocks.find((b: any) => b.kind === 'title')?.text, first, region + ' ' + kind)
+    assert.ok(page.data.blocks.length > 40, region + ' ' + kind)
+    assert.ok(page.data.blocks.some((b: any) => /2026/.test(b.text)), 'effective date ' + region + ' ' + kind)
+    assert.deepEqual(network(), [])
+  }
 })
 
 test('settings signed out: language, version and legal links only; sign-in opens login', async () => {
@@ -126,11 +145,13 @@ test('settings signed out: language, version and legal links only; sign-in opens
 test('login page: legal links follow the region switch', async () => {
   reset()
   const page = await open('pages/login/login')
-  assert.equal(page.data.links[0].url, 'https://www.aiworkdeck.com/zh/legal/terms?site=cn')
+  assert.equal(page.data.links[0].region, 'cn')
   page.onToggleRegion()
-  assert.equal(page.data.links[0].url, 'https://workdeck.ai/mobile-account/en/terms?site=intl')
-  page.onLegal({ currentTarget: { dataset: { url: page.data.links[1].url } } })
-  assert.equal(clipboard, 'https://workdeck.ai/mobile-account/en/privacy?site=intl')
+  assert.equal(page.data.links[0].region, 'intl')
+  log.length = 0
+  page.onLegal({ currentTarget: { dataset: page.data.links[1] } })
+  assert.deepEqual(log, ['navigateTo /pages/legal/legal?kind=privacy&region=intl'])
+  assert.equal(clipboard, '')
 })
 
 test('sign-out clears the saved assistant conversation and selected project', () => {
@@ -146,4 +167,11 @@ test('sign-out clears the saved assistant conversation and selected project', ()
   assert.throws(() => api.readEnvelope(200, { code: 4010 }), (e: any) => e.code === 4010)
   assert.equal(storage['awd.personalConversation'], undefined)
   assert.equal(api.getSession(), null)
+})
+
+test('WeChat review 1.12.3: the guest landing, guest card, settings, login and legal code never copy to the clipboard', () => {
+  for (const f of ['utils/legal.ts', 'components/guest-card/guest-card.ts', 'pages/personal/personal.ts', 'pages/index/index.ts',
+    'pages/settings/settings.ts', 'pages/login/login.ts', 'pages/legal/legal.ts', 'pages/gallery/gallery.ts']) {
+    assert.doesNotMatch(readFileSync(new URL('../miniprogram/' + f, import.meta.url), 'utf8'), /setClipboardData/, f)
+  }
 })

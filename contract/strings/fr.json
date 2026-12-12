@@ -535,7 +535,7 @@
   "personal.report.responsePublishedAt": "Réponse publiée : {time}",
   "personal.report.privacy": "Votre description et l’identifiant de conversation seront envoyés pour traiter le signalement. Le texte intégral et les fichiers ne sont pas joints automatiquement.",
   "intro.title": "AI WorkDeck · Présentation",
-  "intro.overview": "Prenez des photos, enregistrez du son et archivez les fichiers de vos projets. Connectez-vous pour synchroniser les projets. L’assistant personnel et le calendrier nécessitent un abonnement actif et un consentement distinct à l’activation. Découvrez les fonctions avant de vous connecter ou de vous inscrire.",
+  "intro.overview": "Prenez photos, vidéos et notes audio sans vous connecter ; elles restent sur ce téléphone, où vous pouvez les consulter, les supprimer ou les enregistrer. Connectez-vous pour les classer par projet sur votre ordinateur. L’assistant personnel et le calendrier nécessitent un abonnement actif et un consentement distinct lors de l’activation.",
   "personal.aiGenerated": "Contenu généré par IA",
   "personal.copyMessage": "Copier",
   "personal.report.conversation": "Signaler cette conversation",
@@ -680,7 +680,9 @@
   "guest.assistant": "L’assistant personnel répond aux questions sur les fichiers de projet que vous synchronisez dans le cloud. Il nécessite une connexion et un abonnement actif, et demande votre consentement à l’activation.",
   "guest.calendar": "Le calendrier liste les échéances de vos projets pour aujourd’hui ou les 3 ou 5 prochains jours. Il nécessite une connexion et un abonnement actif.",
   "guest.projects": "Après connexion, vous voyez les projets synchronisés depuis AI WorkDeck sur votre ordinateur et pouvez ouvrir leurs fichiers sur votre téléphone.",
-  "guest.capture": "Prenez photos, vidéos et notes audio et classez-les par projet dans AI WorkDeck sur votre ordinateur. Disponible après connexion.",
+  "guest.capture": "Prenez dès maintenant photos, vidéos et notes audio. Elles sont enregistrées sur ce téléphone : ouvrez la bibliothèque pour les consulter, les supprimer ou les enregistrer dans l’album. Connectez-vous plus tard pour les classer par projet.",
   "personal.calendarTruncated": "Votre ordinateur compte plus de 5 000 tâches ; seules 5 000 ont été synchronisées (celles avec rappel et non terminées d’abord), certaines peuvent donc manquer ici.",
-  "project.removedOnDesktop": "« {name} » n’est plus disponible depuis l’ordinateur. Les nouvelles captures restent sur ce téléphone, sans projet, jusqu’à ce que vous en choisissiez un."
+  "project.removedOnDesktop": "« {name} » n’est plus disponible depuis l’ordinateur. Les nouvelles captures restent sur ce téléphone, sans projet, jusqu’à ce que vous en choisissiez un.",
+  "guest.startCapture": "Commencer la capture",
+  "guest.captureLocal": "Non connecté : les captures restent sur ce téléphone. Connectez-vous pour les classer dans un projet."
 }

@@ -221,4 +221,3 @@
 .legal { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s6); }
 .legal__link { display: flex; flex-direction: column; gap: 4rpx; padding: var(--s2) 0; border-top: 1rpx solid var(--rule); }
 .legal__label { font-size: 26rpx; color: var(--fg); }
-.legal__url { font-size: 22rpx; color: var(--fg-muted); word-break: break-all; }

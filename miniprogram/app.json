@@ -13,7 +13,8 @@
     "pages/postpaid/postpaid",
     "pages/start/start",
     "pages/download/download",
-    "pages/account/account"
+    "pages/account/account",
+    "pages/legal/legal"
   ],
   "window": {
     "backgroundTextStyle": "dark",

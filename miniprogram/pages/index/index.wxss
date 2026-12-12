@@ -449,6 +449,3 @@ page {
 
 .personal-return { position: absolute; left: 24rpx; bottom: 190rpx; z-index: 30; width: auto; font-size: 24rpx; }
 
-/* 未登录：不挂相机，只说明采集做什么并给登录入口（微信审核 1.12.2） */
-.guest { min-height: 100vh; box-sizing: border-box; padding-inline: var(--gutter); background: var(--bg); }
-.guest__back { margin: var(--s3) 0 0; font-size: 26rpx; }
