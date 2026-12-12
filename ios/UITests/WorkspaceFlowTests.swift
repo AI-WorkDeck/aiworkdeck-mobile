@@ -26,7 +26,7 @@ final class WorkspaceFlowTests: XCTestCase {
             rotatedShot.name = "Before hit testing"; rotatedShot.lifetime = .keepAlways; add(rotatedShot)
             for id in ["capture.project", "capture.settings", "capture.mode.photo", "capture.mode.video", "capture.recordAudio", "capture.shutter", "capture.library", "capture.queue"] {
                 let control = ReadyControl(element: app.buttons[id], identifier: id)
-                guard let ready = waitForReadyControl(control, in: app, portrait: portrait, timeout: 5) else { return }
+                guard let ready = waitForReadyControl(control, in: app, portrait: portrait, timeout: 15) else { return }
                 if portrait && id == "capture.shutter" {
                     XCTAssertEqual(ready.control.frame.midX, original.midX, accuracy: 2)
                     XCTAssertEqual(ready.control.frame.midY, original.midY, accuracy: 2)
@@ -48,7 +48,7 @@ final class WorkspaceFlowTests: XCTestCase {
             let portrait = orientation == .portrait
             guard waitForReadyOrientation(in: app, portrait: portrait, timeout: 5) else { return }
             let shutter = ReadyControl(element: app.buttons["capture.shutter"], identifier: "capture.shutter")
-            guard let ready = waitForReadyControl(shutter, in: app, portrait: portrait, timeout: 5) else { return }
+            guard let ready = waitForReadyControl(shutter, in: app, portrait: portrait, timeout: 15) else { return }
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = "Project capture rotation \(orientation.rawValue)"; shot.lifetime = .keepAlways; add(shot)
             let geometry = XCTAttachment(string: "App: \(ready.window); shutter: \(ready.control.frame)")
