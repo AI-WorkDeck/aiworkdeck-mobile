@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Desktop anda mempunyai lebih daripada 5,000 tugasan; hanya 5,000 disegerakkan (yang ada peringatan dan belum selesai didahulukan), jadi sesetengahnya mungkin tiada di sini.",
   "project.removedOnDesktop": "“{name}” tidak lagi tersedia daripada desktop. Tangkapan baharu kekal pada telefon ini tanpa projek sehingga anda memilih satu.",
   "guest.startCapture": "Mula merakam",
-  "guest.captureLocal": "Belum log masuk: rakaman kekal dalam telefon ini. Log masuk untuk mengarkibkannya ke projek."
+  "guest.captureLocal": "Belum log masuk: rakaman kekal dalam telefon ini. Log masuk untuk mengarkibkannya ke projek.",
+  "login.accountHelp.register": "Akaun dibuka dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, di mana anda juga menetapkan kata laluan. Kemudian kembali ke program mini ini dan log masuk dengan nombor dan kata laluan. Anda masih boleh mengambil foto, video dan audio tanpa log masuk.",
+  "login.accountHelp.reset": "Lupa kata laluan? Tetapkan semula dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, kemudian kembali ke program mini ini dan log masuk dengan kata laluan baharu. Anda masih boleh merakam tanpa log masuk.",
+  "login.keepCapturing": "Bukan sekarang, teruskan merakam",
+  "login.webHintMiniProgram": "Kali pertama? Tetapkan kata laluan dahulu, kemudian kembali ke program mini ini untuk log masuk."
 }

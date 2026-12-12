@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "电脑端事项超过 5000 条，只同步了其中 5000 条（有提醒和未完成的优先），这里可能缺少部分事项。",
   "project.removedOnDesktop": "「{name}」已无法从电脑端获取。新拍的资料先留在手机上、不归入项目，请另选项目。",
   "guest.startCapture": "开始采集",
-  "guest.captureLocal": "未登录：拍摄内容只保存在这台手机上。登录后可归档到项目。"
+  "guest.captureLocal": "未登录：拍摄内容只保存在这台手机上。登录后可归档到项目。",
+  "login.accountHelp.register": "账号用手机号在电脑端 AI WorkDeck 或官网开通，并在那里设置密码；完成后回到小程序，用手机号和密码登录。不登录也可以继续拍照、录像和录音。",
+  "login.accountHelp.reset": "忘记密码时，可在电脑端 AI WorkDeck 或官网用手机号重设密码；完成后回到小程序，用新密码登录。不登录也可以继续拍照、录像和录音。",
+  "login.keepCapturing": "暂不登录，继续采集",
+  "login.webHintMiniProgram": "首次使用请先设置密码；完成后返回小程序，用密码登录。"
 }

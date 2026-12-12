@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Votre ordinateur compte plus de 5 000 tâches ; seules 5 000 ont été synchronisées (celles avec rappel et non terminées d’abord), certaines peuvent donc manquer ici.",
   "project.removedOnDesktop": "« {name} » n’est plus disponible depuis l’ordinateur. Les nouvelles captures restent sur ce téléphone, sans projet, jusqu’à ce que vous en choisissiez un.",
   "guest.startCapture": "Commencer la capture",
-  "guest.captureLocal": "Non connecté : les captures restent sur ce téléphone. Connectez-vous pour les classer dans un projet."
+  "guest.captureLocal": "Non connecté : les captures restent sur ce téléphone. Connectez-vous pour les classer dans un projet.",
+  "login.accountHelp.register": "Les comptes se créent avec votre numéro de téléphone dans AI WorkDeck sur votre ordinateur ou sur le site web, où vous définissez aussi un mot de passe. Revenez ensuite dans ce mini-programme et connectez-vous avec votre numéro et votre mot de passe. Vous pouvez continuer à prendre photos, vidéos et audio sans vous connecter.",
+  "login.accountHelp.reset": "Mot de passe oublié ? Réinitialisez-le avec votre numéro de téléphone dans AI WorkDeck sur votre ordinateur ou sur le site web, puis revenez dans ce mini-programme et connectez-vous avec le nouveau mot de passe. Vous pouvez continuer à capturer sans vous connecter.",
+  "login.keepCapturing": "Pas maintenant, continuer la capture",
+  "login.webHintMiniProgram": "Première fois ? Définissez d’abord un mot de passe, puis revenez dans ce mini-programme pour vous connecter."
 }

@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Auf Ihrem Computer gibt es mehr als 5.000 Aufgaben; nur 5.000 wurden synchronisiert (mit Erinnerung und offene zuerst), daher können hier einige fehlen.",
   "project.removedOnDesktop": "„{name}“ ist vom Computer aus nicht mehr verfügbar. Neue Aufnahmen bleiben ohne Projekt auf diesem Handy, bis Sie eines wählen.",
   "guest.startCapture": "Aufnahme starten",
-  "guest.captureLocal": "Nicht angemeldet: Aufnahmen bleiben auf diesem Telefon. Melden Sie sich an, um sie einem Projekt zuzuordnen."
+  "guest.captureLocal": "Nicht angemeldet: Aufnahmen bleiben auf diesem Telefon. Melden Sie sich an, um sie einem Projekt zuzuordnen.",
+  "login.accountHelp.register": "Konten werden mit Ihrer Telefonnummer in AI WorkDeck auf Ihrem Computer oder auf der Website eingerichtet, wo Sie auch ein Passwort festlegen. Kehren Sie danach zu diesem Miniprogramm zurück und melden Sie sich mit Telefonnummer und Passwort an. Fotos, Videos und Audio können Sie auch ohne Anmeldung weiter aufnehmen.",
+  "login.accountHelp.reset": "Passwort vergessen? Setzen Sie es mit Ihrer Telefonnummer in AI WorkDeck auf Ihrem Computer oder auf der Website zurück, kehren Sie dann zu diesem Miniprogramm zurück und melden Sie sich mit dem neuen Passwort an. Aufnehmen können Sie auch ohne Anmeldung.",
+  "login.keepCapturing": "Nicht jetzt, weiter aufnehmen",
+  "login.webHintMiniProgram": "Erstes Mal? Legen Sie zuerst ein Passwort fest, kehren Sie dann zu diesem Miniprogramm zurück und melden Sie sich an."
 }

@@ -14,25 +14,64 @@ const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', 
 const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === '#'
   ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
   : entities[e] ?? m)
-// Tags become spaces (so "<span>01</span><p>text" stays "01 text"), except between two CJK characters or punctuation.
+// Tag boundaries become spaces (so "<span>01</span><p>text" stays "01 text"), except between two CJK characters.
 const CJK = '\\u3000-\\u303f\\u4e00-\\u9fff\\uff00-\\uffef'
-const text = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')
+const finish = (parts) => decode(parts.join('')).replace(/\s+/g, ' ')
   .replace(new RegExp(`([${CJK}]) (?=[${CJK}])`, 'g'), '$1').trim()
+
+/** Splits HTML into tags and text with a single left-to-right scan (no regex stripping, so nothing can be re-formed). */
+function tokens(html) {
+  const out = []
+  let i = 0
+  while (i < html.length) {
+    if (html.startsWith('<!--', i)) { const j = html.indexOf('-->', i + 4); i = j < 0 ? html.length : j + 3; continue }
+    if (html[i] === '<') {
+      const j = html.indexOf('>', i + 1)
+      if (j < 0) break
+      const raw = html.slice(i + 1, j)
+      const close = raw.startsWith('/')
+      const name = (raw.slice(close ? 1 : 0).match(/^[a-zA-Z][a-zA-Z0-9]*/)?.[0] ?? '').toLowerCase()
+      out.push({ tag: name, close, self: raw.endsWith('/') })
+      i = j + 1
+    } else {
+      const j = html.indexOf('<', i)
+      out.push({ text: html.slice(i, j < 0 ? html.length : j) })
+      i = j < 0 ? html.length : j
+    }
+  }
+  return out
+}
+
+const BLOCKS = { h1: 'title', h2: 'heading', h3: 'heading', p: 'text', li: 'item', tr: 'item' }
+const SKIP = new Set(['nav', 'script', 'style'])
 
 /** Main content only, without the table of contents and cross-links (nav), as heading / paragraph / item blocks. */
 export function blocks(html) {
-  const main = html.match(/<main[^>]*>([\s\S]*?)<\/main>/)?.[1]
-  if (!main) throw new Error('no <main> element')
-  const body = main.replace(/<(nav|script|style)\b[\s\S]*?<\/\1>/g, '')
   const out = []
-  for (const m of body.matchAll(/<(h1|h2|h3|p|li|tr)\b[^>]*>([\s\S]*?)<\/\1>/g)) {
-    const [, tag, inner] = m
-    const value = tag === 'tr'
-      ? [...inner.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/g)].map(c => text(c[1])).filter(Boolean).join(' · ')
-      : text(inner)
-    if (!value) continue
-    out.push({ kind: tag === 'h1' ? 'title' : tag === 'h2' || tag === 'h3' ? 'heading' : tag === 'li' || tag === 'tr' ? 'item' : 'text', text: value })
+  let inMain = false, sawMain = false, skip = 0, block = null
+  for (const t of tokens(html)) {
+    if (t.tag === 'main') { inMain = !t.close; sawMain = true; continue }
+    if (!inMain) continue
+    if (t.tag && SKIP.has(t.tag) && !t.self) { skip += t.close ? -1 : 1; if (skip < 0) skip = 0; continue }
+    if (skip) continue
+    if (!block) {
+      if (t.tag && !t.close && BLOCKS[t.tag]) block = { tag: t.tag, parts: [], cells: [] }
+      continue
+    }
+    if (t.text !== undefined) { block.parts.push(t.text); continue }
+    if (block.tag === 'tr' && (t.tag === 'td' || t.tag === 'th')) {
+      if (t.close) { block.cells.push(finish(block.parts)); block.parts = [] }
+      continue
+    }
+    if (t.tag === block.tag && t.close) {
+      const value = block.tag === 'tr' ? block.cells.filter(Boolean).join(' · ') : finish(block.parts)
+      if (value) out.push({ kind: BLOCKS[block.tag], text: value })
+      block = null
+      continue
+    }
+    block.parts.push(' ')
   }
+  if (!sawMain) throw new Error('no <main> element')
   if (out.length < 20) throw new Error('too little content: ' + out.length)
   return out
 }

@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Il tuo computer ha più di 5.000 attività; ne sono state sincronizzate solo 5.000 (prima quelle con promemoria e quelle aperte), quindi qui alcune potrebbero mancare.",
   "project.removedOnDesktop": "«{name}» non è più disponibile dal computer. Le nuove acquisizioni restano su questo telefono senza progetto finché non ne scegli uno.",
   "guest.startCapture": "Inizia ad acquisire",
-  "guest.captureLocal": "Accesso non effettuato: le acquisizioni restano su questo telefono. Accedi per archiviarle in un progetto."
+  "guest.captureLocal": "Accesso non effettuato: le acquisizioni restano su questo telefono. Accedi per archiviarle in un progetto.",
+  "login.accountHelp.register": "Gli account si creano con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, dove imposti anche una password. Poi torna a questo mini programma e accedi con numero e password. Puoi continuare a scattare foto, video e audio senza accedere.",
+  "login.accountHelp.reset": "Password dimenticata? Reimpostala con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, poi torna a questo mini programma e accedi con la nuova password. Puoi continuare ad acquisire senza accedere.",
+  "login.keepCapturing": "Non ora, continua ad acquisire",
+  "login.webHintMiniProgram": "Prima volta? Imposta prima una password, poi torna a questo mini programma per accedere."
 }

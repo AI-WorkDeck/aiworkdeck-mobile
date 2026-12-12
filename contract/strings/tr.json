@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Bilgisayarınızda 5.000’den fazla görev var; yalnızca 5.000’i eşitlendi (önce hatırlatıcılı ve açık olanlar), bu yüzden bazıları burada eksik olabilir.",
   "project.removedOnDesktop": "“{name}” artık bilgisayardan kullanılamıyor. Yeni çekimler siz bir proje seçene kadar projesiz olarak bu telefonda kalır.",
   "guest.startCapture": "Çekime başla",
-  "guest.captureLocal": "Oturum açılmadı: çekimler bu telefonda kalır. Bir projeye arşivlemek için oturum açın."
+  "guest.captureLocal": "Oturum açılmadı: çekimler bu telefonda kalır. Bir projeye arşivlemek için oturum açın.",
+  "login.accountHelp.register": "Hesaplar, bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla açılır ve parola orada belirlenir. Ardından bu mini programa dönüp numaranız ve parolanızla oturum açın. Oturum açmadan fotoğraf, video ve ses çekmeye devam edebilirsiniz.",
+  "login.accountHelp.reset": "Parolanızı mı unuttunuz? Bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla sıfırlayın, sonra bu mini programa dönüp yeni parolayla oturum açın. Oturum açmadan çekime devam edebilirsiniz.",
+  "login.keepCapturing": "Şimdi değil, çekime devam et",
+  "login.webHintMiniProgram": "İlk kez mi? Önce bir parola belirleyin, sonra oturum açmak için bu mini programa dönün."
 }

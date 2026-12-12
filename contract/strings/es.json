@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Su ordenador tiene más de 5.000 tareas; solo se sincronizaron 5.000 (primero las que tienen recordatorio y las pendientes), así que puede que falten algunas aquí.",
   "project.removedOnDesktop": "«{name}» ya no está disponible desde el ordenador. Las nuevas capturas se quedan en este teléfono sin proyecto hasta que elija uno.",
   "guest.startCapture": "Empezar a capturar",
-  "guest.captureLocal": "Sin sesión iniciada: las capturas se quedan en este teléfono. Inicia sesión para archivarlas en un proyecto."
+  "guest.captureLocal": "Sin sesión iniciada: las capturas se quedan en este teléfono. Inicia sesión para archivarlas en un proyecto.",
+  "login.accountHelp.register": "Las cuentas se crean con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, donde también defines una contraseña. Después vuelve a este miniprograma e inicia sesión con tu número y contraseña. Puedes seguir tomando fotos, vídeos y audio sin iniciar sesión.",
+  "login.accountHelp.reset": "¿Olvidaste la contraseña? Restablécela con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, vuelve a este miniprograma e inicia sesión con la nueva contraseña. Puedes seguir capturando sin iniciar sesión.",
+  "login.keepCapturing": "Ahora no, seguir capturando",
+  "login.webHintMiniProgram": "¿Primera vez? Define primero una contraseña y luego vuelve a este miniprograma para iniciar sesión."
 }

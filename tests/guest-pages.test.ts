@@ -5,7 +5,7 @@
 // before they leave the phone; guest tabs switch and explain; legal pages open in the app (1.12.3 rejected copied links).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 let storage: Record<string, unknown> = {}
 const log: string[] = []
@@ -67,7 +67,7 @@ test('signed out: every page in app.json opens with no login redirect, no reques
     if (bad.length) rows.push(path + ': ' + bad.join(' | '))
   }
   assert.deepEqual(rows, [])
-  assert.ok(pages.length >= 14)
+  assert.ok(pages.length >= 13)
 })
 
 test('signed out: account calls are refused before they leave the phone; login calls still go out', async () => {
@@ -169,9 +169,21 @@ test('sign-out clears the saved assistant conversation and selected project', ()
   assert.equal(api.getSession(), null)
 })
 
-test('WeChat review 1.12.3: the guest landing, guest card, settings, login and legal code never copy to the clipboard', () => {
-  for (const f of ['utils/legal.ts', 'components/guest-card/guest-card.ts', 'pages/personal/personal.ts', 'pages/index/index.ts',
-    'pages/settings/settings.ts', 'pages/login/login.ts', 'pages/legal/legal.ts', 'pages/gallery/gallery.ts']) {
-    assert.doesNotMatch(readFileSync(new URL('../miniprogram/' + f, import.meta.url), 'utf8'), /setClipboardData/, f)
+test('WeChat review 1.12.3: no page, component or util a visitor can reach copies to the clipboard (whole mini program)', () => {
+  // Every page is reachable signed out (see the first test), and login is reachable from every guest card, so the
+  // rule is simply: no setClipboardData anywhere in the mini program source.
+  const root = new URL('../miniprogram/', import.meta.url)
+  const hits: string[] = []
+  const walk = (dir: URL) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === 'vendor' || e.name === 'node_modules') continue
+      const u = new URL(e.name + (e.isDirectory() ? '/' : ''), dir)
+      if (e.isDirectory()) walk(u)
+      else if (/\.(ts|wxml|js)$/.test(e.name) && /setClipboardData/.test(readFileSync(u, 'utf8'))) hits.push(u.pathname.split('/miniprogram/')[1])
+    }
   }
+  walk(root)
+  assert.deepEqual(hits, [])
+  const pages: string[] = JSON.parse(readFileSync(new URL('../miniprogram/app.json', import.meta.url), 'utf8')).pages
+  assert.ok(!pages.includes('pages/account/account') && !pages.includes('pages/download/download'))
 })

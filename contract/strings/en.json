@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Your desktop has more than 5,000 tasks; only 5,000 were synced (reminders and open tasks first), so some may be missing here.",
   "project.removedOnDesktop": "“{name}” is no longer available from the desktop. New captures stay on this phone without a project until you choose one.",
   "guest.startCapture": "Start capturing",
-  "guest.captureLocal": "Not signed in: captures stay on this phone. Sign in to file them into a project."
+  "guest.captureLocal": "Not signed in: captures stay on this phone. Sign in to file them into a project.",
+  "login.accountHelp.register": "Accounts are set up with your phone number in AI WorkDeck on your computer or on the website, where you also set a password. Then come back to this mini program and sign in with your phone number and password. You can keep taking photos, videos and audio without signing in.",
+  "login.accountHelp.reset": "If you forgot your password, reset it with your phone number in AI WorkDeck on your computer or on the website, then come back to this mini program and sign in with the new password. You can keep capturing without signing in.",
+  "login.keepCapturing": "Not now, keep capturing",
+  "login.webHintMiniProgram": "First time? Set a password first, then return to this mini program and sign in with it."
 }

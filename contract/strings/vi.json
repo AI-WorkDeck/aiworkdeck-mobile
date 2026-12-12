@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "Máy tính của bạn có hơn 5.000 việc; chỉ 5.000 việc được đồng bộ (ưu tiên việc có nhắc nhở và chưa xong), nên có thể thiếu một số việc ở đây.",
   "project.removedOnDesktop": "“{name}” không còn khả dụng từ máy tính. Nội dung chụp mới sẽ ở lại trên điện thoại này, chưa thuộc dự án nào, cho đến khi bạn chọn dự án.",
   "guest.startCapture": "Bắt đầu ghi",
-  "guest.captureLocal": "Chưa đăng nhập: nội dung đã ghi chỉ ở trên điện thoại này. Đăng nhập để lưu vào dự án."
+  "guest.captureLocal": "Chưa đăng nhập: nội dung đã ghi chỉ ở trên điện thoại này. Đăng nhập để lưu vào dự án.",
+  "login.accountHelp.register": "Tài khoản được tạo bằng số điện thoại của bạn trong AI WorkDeck trên máy tính hoặc trên trang web, nơi bạn cũng đặt mật khẩu. Sau đó quay lại chương trình mini này và đăng nhập bằng số điện thoại và mật khẩu. Bạn vẫn có thể chụp ảnh, quay video và ghi âm mà không cần đăng nhập.",
+  "login.accountHelp.reset": "Quên mật khẩu? Đặt lại bằng số điện thoại trong AI WorkDeck trên máy tính hoặc trên trang web, rồi quay lại chương trình mini này và đăng nhập bằng mật khẩu mới. Bạn vẫn có thể ghi mà không cần đăng nhập.",
+  "login.keepCapturing": "Để sau, tiếp tục ghi",
+  "login.webHintMiniProgram": "Lần đầu? Hãy đặt mật khẩu trước, rồi quay lại chương trình mini này để đăng nhập."
 }

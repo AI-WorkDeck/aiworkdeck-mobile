@@ -684,5 +684,9 @@
   "personal.calendarTruncated": "電腦端事項超過 5000 筆，只同步了其中 5000 筆（有提醒和未完成的優先），這裡可能缺少部分事項。",
   "project.removedOnDesktop": "「{name}」已無法從電腦端取得。新拍的資料先留在手機上、不歸入專案，請另選專案。",
   "guest.startCapture": "開始採集",
-  "guest.captureLocal": "未登入：拍攝內容只保存在這台手機上。登入後可歸檔到專案。"
+  "guest.captureLocal": "未登入：拍攝內容只保存在這台手機上。登入後可歸檔到專案。",
+  "login.accountHelp.register": "帳號用手機號在電腦端 AI WorkDeck 或官網開通，並在那裡設定密碼；完成後回到小程式，用手機號和密碼登入。不登入也可以繼續拍照、錄影和錄音。",
+  "login.accountHelp.reset": "忘記密碼時，可在電腦端 AI WorkDeck 或官網用手機號重設密碼；完成後回到小程式，用新密碼登入。不登入也可以繼續拍照、錄影和錄音。",
+  "login.keepCapturing": "暫不登入，繼續採集",
+  "login.webHintMiniProgram": "首次使用請先設定密碼；完成後返回小程式，用密碼登入。"
 }
