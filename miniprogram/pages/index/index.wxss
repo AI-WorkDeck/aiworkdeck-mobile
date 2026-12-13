@@ -447,5 +447,5 @@ page {
 .rec__paused { color: var(--dk-fg); font-size: var(--t-small); }
 .rec--paused { max-width: 90%; flex-wrap: wrap; justify-content: center; }
 
-.personal-return { position: absolute; left: 24rpx; bottom: 190rpx; z-index: 30; width: auto; font-size: 24rpx; }
+.personal-return { position: absolute; top: 24rpx; left: 24rpx; z-index: 30; margin: 0; font-size: 24rpx; }
 

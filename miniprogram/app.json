@@ -18,6 +18,7 @@
     "backgroundTextStyle": "dark",
     "backgroundColor": "#F1EFE7",
     "navigationStyle": "custom",
+    "navigationBarBackgroundColor": "#F1EFE7",
     "navigationBarTextStyle": "black"
   },
   "permission": {
