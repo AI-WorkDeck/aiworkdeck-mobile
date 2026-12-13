@@ -208,7 +208,7 @@ export function enqueueCapture(
       // Signed out there is no project to assign it to: only capturing again helps.
       const message = t(getSession() ? 'capture.saveFailed' : 'capture.notSaved')
       try { updateItem(item.clientMediaId, it => { it.errorMessage = message }) } catch { /* Still show the failure if metadata cannot be written. */ }
-      wx.showModal({ title: t('library.unknownProject'), content: message, showCancel: false })
+      wx.showModal({ title: t('capture.notSavedTitle'), content: message, showCancel: false })
     }
     onSaved?.(saved)
   }

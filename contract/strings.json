@@ -7017,6 +7017,28 @@
     "hi": "यह कैप्चर सहेजा नहीं जा सका। कृपया इसे फिर से कैप्चर करें।",
     "ar": "تعذّر حفظ هذا الالتقاط. يُرجى التقاطه مرة أخرى."
   },
+  "capture.notSavedTitle": {
+    "zh-Hans": "未能保存",
+    "zh-Hant": "未能儲存",
+    "en": "Not saved",
+    "ja": "保存されませんでした",
+    "ko": "저장되지 않음",
+    "th": "ไม่ได้บันทึก",
+    "ms": "Tidak disimpan",
+    "id": "Tidak tersimpan",
+    "vi": "Chưa được lưu",
+    "fr": "Non enregistré",
+    "de": "Nicht gespeichert",
+    "es": "No guardado",
+    "pt-BR": "Não salvo",
+    "it": "Non salvato",
+    "ru": "Не сохранено",
+    "el": "Δεν αποθηκεύτηκε",
+    "tr": "Kaydedilmedi",
+    "nl": "Niet opgeslagen",
+    "hi": "सहेजा नहीं गया",
+    "ar": "لم يتم الحفظ"
+  },
   "camera.error.start": {
     "zh-Hans": "相机暂不可用，请重试",
     "zh-Hant": "相機暫不可用，請重試",

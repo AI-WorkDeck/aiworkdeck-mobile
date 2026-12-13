@@ -318,6 +318,7 @@
   "files.previewFailed": "Xem trước thất bại. Vui lòng thử lại.",
   "capture.saveFailed": "Không thể lưu ảnh chụp này cục bộ. Tệp tạm thời của nó có thể bị mất sau khi bạn thoát. Hãy gán nó vào một dự án và hoàn tất tải lên sớm, hoặc chụp lại.",
   "capture.notSaved": "Không thể lưu ảnh chụp này. Vui lòng chụp lại.",
+  "capture.notSavedTitle": "Chưa được lưu",
   "camera.error.start": "Camera không khả dụng. Vui lòng thử lại.",
   "files.noPreviewApp": "Không có ứng dụng nào đã cài đặt có thể xem trước định dạng này. Chưa bắt đầu chuyển tệp.",
   "files.openWith": "Mở bằng ứng dụng khác",

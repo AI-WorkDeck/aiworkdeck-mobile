@@ -318,6 +318,7 @@
   "files.previewFailed": "Preview failed. Try again.",
   "capture.saveFailed": "Could not save this capture locally. Its temporary file may be lost after you exit. Assign it to a project and finish uploading soon, or capture it again.",
   "capture.notSaved": "This capture could not be saved. Please capture it again.",
+  "capture.notSavedTitle": "Not saved",
   "camera.error.start": "Camera is unavailable. Try again.",
   "files.noPreviewApp": "No installed app can preview this format. No transfer was started.",
   "files.openWith": "Open in another app",

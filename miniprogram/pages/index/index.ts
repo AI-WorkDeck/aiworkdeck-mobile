@@ -592,7 +592,7 @@ Page({
       if (!saved) {
         this.stopRecordUi()
         const content = noFile || this.data.guest ? t('capture.notSaved') : t('capture.saveFailed')
-        wx.showModal({ title: t('rec.notice.title'), content, showCancel: false })
+        wx.showModal({ title: t('capture.notSavedTitle'), content, showCancel: false })
       } else if (this.videoPauseRequested && !this.manualStopping) {
         this.setData({ recordPaused: true, pausePending: false })
       } else if (timedOut && !this.manualStopping) {

@@ -112,3 +112,39 @@ test('a page with a dark custom header uses white status-bar text; light headers
   }
   assert.ok(dark.includes('pages/gallery/gallery'), 'library page has the dark header')
 })
+
+// Lead walk of #228 (2026-12-13): the video save-failure modal was titled rec.notice.title ("Recording status" /
+// 录音状态, reads as audio) and the queue one library.unknownProject ("Unassigned"); both now say "Not saved".
+test('save-failure modals are titled "Not saved", not "Recording status" or "Unassigned"', () => {
+  reset(false)
+  enqueueCapture('/synthetic/photo', 'image', null)
+  saves[0].fail()
+  const page = instance(capture)
+  page.onLoad()
+  page.segmentHandled = false
+  page.onVideoSegmentEnd({}, false)
+  assert.equal(modals.length, 2)
+  for (const m of modals) assert.equal(m.title, t('capture.notSavedTitle'))
+  assert.equal(t('capture.notSavedTitle'), '未能保存')
+})
+
+// Lead walk of #228: the library filter chips (全部 / 录音) had no class and inherited app.wxss's light-theme ink
+// (--fg) on the dark library background.
+test('library page: text without its own colour gets the dark-theme ink, readable on the dark background', () => {
+  const root = new URL('../miniprogram/', import.meta.url)
+  const tokens = readFileSync(new URL('styles/tokens.wxss', root), 'utf8')
+  const token = (name: string) => new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})`).exec(tokens)![1]
+  const wxss = readFileSync(new URL('pages/gallery/gallery.wxss', root), 'utf8')
+  const pageRule = /(^|\n)page\s*\{([^}]*)\}/.exec(wxss)
+  assert.ok(pageRule, 'gallery.wxss has a page rule')
+  const color = /color:\s*var\(--([\w-]+)\)/.exec(pageRule[2])
+  assert.ok(color, 'page rule sets a text colour')
+  const lum = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16)
+    const ch = [n >> 16, (n >> 8) & 255, n & 255].map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+  }
+  const fg = lum(token(color[1])), bg = lum(token('dk-bg'))
+  const ratio = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+  assert.ok(ratio >= 4.5, `--${color[1]} on --dk-bg contrast ${ratio.toFixed(2)} (needs 4.5)`)
+})

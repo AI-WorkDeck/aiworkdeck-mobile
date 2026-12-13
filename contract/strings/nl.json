@@ -318,6 +318,7 @@
   "files.previewFailed": "Voorvertoning mislukt. Probeer het opnieuw.",
   "capture.saveFailed": "Deze opname kon niet lokaal worden opgeslagen. Het tijdelijke bestand kan verloren gaan nadat je afsluit. Wijs het toe aan een project en voltooi het uploaden snel, of maak de opname opnieuw.",
   "capture.notSaved": "Deze opname kon niet worden opgeslagen. Maak de opname opnieuw.",
+  "capture.notSavedTitle": "Niet opgeslagen",
   "camera.error.start": "Camera is niet beschikbaar. Probeer het opnieuw.",
   "files.noPreviewApp": "Geen geïnstalleerde app kan dit formaat voorvertonen. Er is geen overdracht gestart.",
   "files.openWith": "Openen in andere app",

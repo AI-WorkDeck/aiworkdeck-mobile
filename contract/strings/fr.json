@@ -318,6 +318,7 @@
   "files.previewFailed": "Échec de la prévisualisation. Réessayez.",
   "capture.saveFailed": "Impossible d'enregistrer cette capture localement. Son fichier temporaire risque d'être perdu après votre déconnexion. Attribuez-la à un projet et terminez bientôt le téléversement, ou capturez-la à nouveau.",
   "capture.notSaved": "Impossible d'enregistrer cette capture. Veuillez la refaire.",
+  "capture.notSavedTitle": "Non enregistré",
   "camera.error.start": "La caméra est indisponible. Réessayez.",
   "files.noPreviewApp": "Aucune application installée ne peut prévisualiser ce format. Aucun transfert n'a été lancé.",
   "files.openWith": "Ouvrir dans une autre app",
