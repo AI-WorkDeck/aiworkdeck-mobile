@@ -587,11 +587,12 @@ Page({
     const project = this.videoProject
     const segment = this.data.recordSegment
     const generation = this.videoGeneration
-    const finish = (saved: boolean) => {
+    const finish = (saved: boolean, noFile = false) => {
       if (generation !== this.videoGeneration) return
       if (!saved) {
         this.stopRecordUi()
-        wx.showModal({ title: t('rec.notice.title'), content: t('capture.saveFailed'), showCancel: false })
+        const content = noFile || this.data.guest ? t('capture.notSaved') : t('capture.saveFailed')
+        wx.showModal({ title: t('capture.notSavedTitle'), content, showCancel: false })
       } else if (this.videoPauseRequested && !this.manualStopping) {
         this.setData({ recordPaused: true, pausePending: false })
       } else if (timedOut && !this.manualStopping) {
@@ -600,7 +601,7 @@ Page({
         this.startVideoSegment()
       } else this.stopRecordUi()
     }
-    if (!res.tempVideoPath) { finish(false); return }
+    if (!res.tempVideoPath) { finish(false, true); return }
     const videoPath = res.tempVideoPath
     const thumbPath = res.tempThumbPath
     this.saveToAlbumIfEnabled(videoPath, 'video').then(() => {

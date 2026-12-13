@@ -317,6 +317,8 @@
   "files.desktopRequired": "Fail hanya tersedia semasa desktop berada dalam talian. Akses awan dan persetujuan untuk sandaran fail awan membolehkan akses kepada fail yang telah disandarkan.",
   "files.previewFailed": "Pratonton gagal. Cuba lagi.",
   "capture.saveFailed": "Tangkapan ini tidak dapat disimpan secara setempat. Fail sementaranya mungkin hilang selepas anda keluar. Tugaskannya kepada projek dan sebelum muat naik dengan segera, atau tangkap semula.",
+  "capture.notSaved": "Tangkapan ini tidak dapat disimpan. Sila tangkap semula.",
+  "capture.notSavedTitle": "Tidak disimpan",
   "camera.error.start": "Kamera tidak tersedia. Cuba lagi.",
   "files.noPreviewApp": "Tiada aplikasi terpasang boleh memratontonkan format ini. Pemindahan tidak dimulakan.",
   "files.openWith": "Buka dalam apl lain",

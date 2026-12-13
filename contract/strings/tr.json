@@ -317,6 +317,8 @@
   "files.desktopRequired": "Dosyalara yalnızca masaüstü çevrimiçiyken erişilebilir. Bulut erişimi ve bulut dosya yedeklemeye onay vermeniz, halihazırda yedeklenmiş dosyalara erişim sağlar.",
   "files.previewFailed": "Önizleme başarısız oldu. Tekrar deneyin.",
   "capture.saveFailed": "Bu ekran görüntüsü yerel olarak kaydedilemedi. Çıkış yaptığınızda geçici dosyası kaybolabilir. Yakında bir projeye atayıp yüklemeyi tamamlayın veya yeniden çekim yapın.",
+  "capture.notSaved": "Bu çekim kaydedilemedi. Lütfen yeniden çekin.",
+  "capture.notSavedTitle": "Kaydedilmedi",
   "camera.error.start": "Kamera kullanılamıyor. Tekrar deneyin.",
   "files.noPreviewApp": "Yüklü hiçbir uygulama bu formatı önizleyemiyor. Aktarım başlatılmadı.",
   "files.openWith": "Başka bir uygulamada aç",

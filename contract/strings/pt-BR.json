@@ -317,6 +317,8 @@
   "files.desktopRequired": "Os arquivos estão disponíveis apenas enquanto o desktop estiver online. O acesso à nuvem e o consentimento para backup de arquivos na nuvem permitem o acesso aos arquivos já salvos no backup.",
   "files.previewFailed": "Falha na visualização. Tente novamente.",
   "capture.saveFailed": "Não foi possível salvar esta captura localmente. O arquivo temporário pode ser perdido após a saída. Atribua-o a um projeto e finalize o upload em breve, ou capture novamente.",
+  "capture.notSaved": "Não foi possível salvar esta captura. Capture novamente.",
+  "capture.notSavedTitle": "Não salvo",
   "camera.error.start": "A câmera está indisponível. Tente novamente.",
   "files.noPreviewApp": "Nenhum aplicativo instalado pode visualizar este formato. Nenhuma transferência foi iniciada.",
   "files.openWith": "Abrir em outro app",

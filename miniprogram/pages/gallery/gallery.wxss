@@ -3,6 +3,7 @@
 
 page {
   background: var(--dk-bg);
+  color: var(--dk-fg); /* text without its own colour (filter chips) must not inherit app.wxss's light-theme ink */
 }
 
 .page {

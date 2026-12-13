@@ -317,6 +317,8 @@
   "files.desktopRequired": "Dateien sind nur verfügbar, während der Desktop online ist. Cloud-Zugang und die Zustimmung zur Cloud-Dateisicherung ermöglichen den Zugriff auf bereits gesicherte Dateien.",
   "files.previewFailed": "Vorschau fehlgeschlagen. Bitte versuchen Sie es erneut.",
   "capture.saveFailed": "Diese Aufnahme konnte nicht lokal gespeichert werden. Die temporäre Datei kann nach dem Beenden verloren gehen. Weisen Sie sie einem Projekt zu und schließen Sie den Upload bald ab, oder erfassen Sie sie erneut.",
+  "capture.notSaved": "Diese Aufnahme konnte nicht gespeichert werden. Bitte nehmen Sie sie erneut auf.",
+  "capture.notSavedTitle": "Nicht gespeichert",
   "camera.error.start": "Kamera ist nicht verfügbar. Bitte versuchen Sie es erneut.",
   "files.noPreviewApp": "Keine installierte App kann dieses Format in der Vorschau anzeigen. Es wurde keine Übertragung gestartet.",
   "files.openWith": "In anderer App öffnen",

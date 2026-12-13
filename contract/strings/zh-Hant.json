@@ -317,6 +317,8 @@
   "files.desktopRequired": "僅當桌面端在線時才可以調取；雲端服務可用且同意檔案雲端備份後，可調取已完成備份的檔案。",
   "files.previewFailed": "預覽失敗，請重試",
   "capture.saveFailed": "影像未能儲存到本機，退出後可能遺失。請盡快歸類到專案完成上傳，或重新拍攝。",
+  "capture.notSaved": "這段影像未能儲存，請重新拍攝。",
+  "capture.notSavedTitle": "未能儲存",
   "camera.error.start": "相機暫不可用，請重試",
   "files.noPreviewApp": "未安裝可預覽此格式的應用程式，未發起傳輸",
   "files.openWith": "用其他應用程式開啟",

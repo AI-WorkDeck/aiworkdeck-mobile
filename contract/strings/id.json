@@ -317,6 +317,8 @@
   "files.desktopRequired": "File hanya tersedia selama desktop online. Akses cloud dan persetujuan pencadangan file cloud memungkinkan akses ke file yang sudah dicadangkan.",
   "files.previewFailed": "Pratinjau gagal. Coba lagi.",
   "capture.saveFailed": "Tidak dapat menyimpan tangkapan ini secara lokal. File sementaranya mungkin hilang setelah Anda keluar. Tetapkan ke proyek dan segera selesaikan pengunggahan, atau tangkap kembali.",
+  "capture.notSaved": "Tangkapan ini tidak dapat disimpan. Silakan ambil ulang.",
+  "capture.notSavedTitle": "Tidak tersimpan",
   "camera.error.start": "Kamera tidak tersedia. Coba lagi.",
   "files.noPreviewApp": "Tidak ada aplikasi terinstal yang dapat mempratinjau format ini. Transfer tidak dimulai.",
   "files.openWith": "Buka di aplikasi lain",
