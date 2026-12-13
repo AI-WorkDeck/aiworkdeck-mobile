@@ -3,7 +3,6 @@
      导航高度只用全局度量（metrics），页面不自己测量。 -->
 <view class="cap" style="padding-bottom: {{metrics.bottomInset}}px;">
 
-  <button class="personal-return" bindtap="onOpenPersonal" disabled="{{recording}}">{{personalTitle}}</button>
   <!-- 顶部信息层 -->
   <view class="top" style="padding-top: {{metrics.navTotalHeight}}px;">
     <view class="top__project tappable" bindtap="onSwitchProject">
@@ -40,6 +39,8 @@
 
   <!-- 取景区 -->
   <view class="finder">
+    <!-- 回到助理/日程等页签：取景区左上角的小按钮（1.12.4 走查：放在底部时盖住了资料库缩略图） -->
+    <button wx:if="{{!recording}}" class="personal-return" size="mini" bindtap="onOpenPersonal">{{personalTitle}}</button>
     <!-- cameraMounted 由 onShow/onHide 控制：页面被别的页盖住时把原生组件整个卸掉，
          回来再挂一个新的（dev-board#536）。bindstop 收「摄像头非正常终止」，同样靠重挂恢复。 -->
     <camera
