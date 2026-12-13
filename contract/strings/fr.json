@@ -317,6 +317,7 @@
   "files.desktopRequired": "Les fichiers sont disponibles uniquement lorsque l'ordinateur de bureau est en ligne. L’accès cloud et le consentement à la sauvegarde cloud des fichiers permettent d'accéder aux fichiers déjà sauvegardés.",
   "files.previewFailed": "Échec de la prévisualisation. Réessayez.",
   "capture.saveFailed": "Impossible d'enregistrer cette capture localement. Son fichier temporaire risque d'être perdu après votre déconnexion. Attribuez-la à un projet et terminez bientôt le téléversement, ou capturez-la à nouveau.",
+  "capture.notSaved": "Impossible d'enregistrer cette capture. Veuillez la refaire.",
   "camera.error.start": "La caméra est indisponible. Réessayez.",
   "files.noPreviewApp": "Aucune application installée ne peut prévisualiser ce format. Aucun transfert n'a été lancé.",
   "files.openWith": "Ouvrir dans une autre app",

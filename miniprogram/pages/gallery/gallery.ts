@@ -207,7 +207,7 @@ Page({
       allLabel: t('library.all'),
       audioLabel: t('library.audio'),
       phaseLabel: phaseLabels(),
-      unassignedHint: t('workspace.unassignedHint'),
+      unassignedHint: getSession() ? t('workspace.unassignedHint') : t('guest.captureLocal'),
       switchProjectHint: t('library.switchProjectHint'),
       colsLabel: colsLabelFor(this.data.cols),
       colsA11y: colsA11yFor(this.data.cols),

@@ -205,7 +205,8 @@ export function enqueueCapture(
     reported = true
     savingIds.delete(item.clientMediaId)
     if (!saved && !project && mediaType !== 'audio' && readItems().some(it => it.clientMediaId === item.clientMediaId)) {
-      const message = t('capture.saveFailed')
+      // Signed out there is no project to assign it to: only capturing again helps.
+      const message = t(getSession() ? 'capture.saveFailed' : 'capture.notSaved')
       try { updateItem(item.clientMediaId, it => { it.errorMessage = message }) } catch { /* Still show the failure if metadata cannot be written. */ }
       wx.showModal({ title: t('library.unknownProject'), content: message, showCancel: false })
     }

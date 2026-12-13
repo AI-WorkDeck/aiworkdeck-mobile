@@ -317,6 +317,7 @@
   "files.desktopRequired": "I file sono disponibili solo mentre il desktop è online. L’accesso al cloud e il consenso al backup dei file nel cloud consentono l'accesso ai file già salvati nel backup.",
   "files.previewFailed": "Anteprima non riuscita. Riprova.",
   "capture.saveFailed": "Impossibile salvare questa acquisizione localmente. Il suo file temporaneo potrebbe andare perso dopo l'uscita. Assegnala a un progetto e completa presto il caricamento, oppure acquisiscila di nuovo.",
+  "capture.notSaved": "Impossibile salvare questa acquisizione. Acquisiscila di nuovo.",
   "camera.error.start": "La fotocamera non è disponibile. Riprova.",
   "files.noPreviewApp": "Nessuna app installata può visualizzare in anteprima questo formato. Nessun trasferimento avviato.",
   "files.openWith": "Apri in un'altra app",

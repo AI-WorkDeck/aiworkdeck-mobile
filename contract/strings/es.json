@@ -317,6 +317,7 @@
   "files.desktopRequired": "Los archivos solo están disponibles mientras el escritorio esté en línea. El acceso a la nube y el consentimiento para la copia de seguridad de archivos en la nube permiten acceder a los archivos ya respaldados.",
   "files.previewFailed": "Error de vista previa. Inténtelo de nuevo.",
   "capture.saveFailed": "No se pudo guardar esta captura localmente. Su archivo temporal puede perderse después de salir. Asígnela a un proyecto y termine de subirla pronto, o captúrela de nuevo.",
+  "capture.notSaved": "No se pudo guardar esta captura. Vuelva a capturarla.",
   "camera.error.start": "La cámara no está disponible. Inténtalo de nuevo.",
   "files.noPreviewApp": "Ninguna aplicación instalada puede previsualizar este formato. No se inició ninguna transferencia.",
   "files.openWith": "Abrir en otra app",

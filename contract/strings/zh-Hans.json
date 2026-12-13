@@ -317,6 +317,7 @@
   "files.desktopRequired": "仅当桌面端在线时才可以调取；云端服务可用且同意文件云端备份后，可调取已完成备份的文件。",
   "files.previewFailed": "预览失败，请重试",
   "capture.saveFailed": "影像未能保存到本机，退出后可能丢失。请尽快归类到项目完成上传，或重新拍摄。",
+  "capture.notSaved": "这段影像未能保存，请重新拍摄。",
   "camera.error.start": "相机暂不可用，请重试",
   "files.noPreviewApp": "未安装可预览此格式的应用，未发起传输",
   "files.openWith": "用其他应用打开",
