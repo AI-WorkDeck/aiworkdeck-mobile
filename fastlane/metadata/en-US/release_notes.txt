@@ -1,3 +1,5 @@
-1. Firm review now works with more than one firm at a time: link each firm in Settings > Firm review, and the Reviews tab shows all their matters together, each labelled with its firm.
-2. With partner-network firms, you can add your title, firm and where you are admitted to the review line on the final PDF.
-3. A firm that can't be reached stays listed in Settings, so you can check again or disconnect it.
+1. Firm review works with more than one firm: link each in Settings > Firm review; the Reviews tab shows all their matters, each labelled with its firm.
+2. Your account name never shows your phone number or email; a phone-number username is masked.
+3. Personal screens follow your phone's light or dark appearance; Capture stays dark.
+4. Clearer messages in your app language: when a cloud file is gone, why; when the calendar has more than 5,000 tasks, that some are not shown.
+5. A capture project removed on your computer is cleared on the phone, so captures don't go to a project that no longer exists.
