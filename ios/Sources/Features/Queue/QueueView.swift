@@ -165,7 +165,7 @@ struct QueueView: View {
                 }
                 // 文件指纹只在详情里出现，并说明用途。
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("details.fingerprint")).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
+                    Text(tr("details.fingerprint")).font(T.F.nano()).foregroundStyle(T.L.fgMuted)
                     Text(item.manifest.sha256).font(T.F.mono(11)).textSelection(.enabled)
                         .environment(\.layoutDirection, .leftToRight)
                 }

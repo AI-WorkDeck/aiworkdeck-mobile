@@ -415,7 +415,7 @@ private fun Details(
             }
             // 文件指纹只在详情里出现，并说明用途；等宽、可选中、RTL 下也不翻转
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(tr("details.fingerprint").uppercase(), style = Fonts.nano(), color = Tk.L.fgFaint)
+                Text(tr("details.fingerprint").uppercase(), style = Fonts.nano(), color = Tk.L.fgMuted)
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     SelectionContainer { Text(item.manifest.sha256, style = Fonts.mono(Tk.Ty.micro), color = Tk.L.fg) }
                 }
