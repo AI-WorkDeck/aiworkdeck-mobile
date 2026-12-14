@@ -3,6 +3,7 @@ package com.aiworkdeck.mobile.features.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Fonts
@@ -37,11 +39,14 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
     ) {
         Text(tr("privacy.title"), style = Fonts.display(), color = Tk.L.fg)
         Text(tr("privacy.summary"), style = Fonts.body(), color = Tk.L.fg)
-        TextButton(onClick = { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }) {
-            Text(tr("login.terms"), color = Tk.L.accent)
-        }
-        TextButton(onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }) {
-            Text(tr("privacy.policy"), color = Tk.L.accent)
+        // The two documents belong together: adjacent rows, flush with the text above (as on iOS).
+        Column {
+            TextButton(onClick = { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
+                Text(tr("login.terms"), color = Tk.L.accent)
+            }
+            TextButton(onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
+                Text(tr("privacy.policy"), color = Tk.L.accent)
+            }
         }
         Button(onClick = onAccept, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent)) { Text(tr("privacy.accept")) }
         TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(tr("privacy.decline"), color = Tk.L.accent) }

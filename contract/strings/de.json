@@ -493,7 +493,7 @@
   "queue.moveAccountChanged": "Melden Sie sich mit dem Konto an, das den Verschiebevorgang gestartet hat, um fortzufahren",
   "queue.moveUnavailable": "Aktualisieren Sie den Server oder die Desktop-App, um archivierte Dateien zu verschieben",
   "privacy.title": "Lesen Sie vor dem Fortfahren unsere Datenschutzerklärung",
-  "privacy.summary": "AI WorkDeck erfasst Fotos, Videos und Audio und organisiert Projektdateien. Aufnahmen werden zunächst auf Ihrem Telefon gespeichert; beim Archivieren und Anzeigen werden ausgewählte Inhalte und Dateiinformationen verschlüsselt übertragen. Der Standort wird nur lokal aufgezeichnet und ist optional. Berechtigungen für Kamera, Mikrofon, Standort und Benachrichtigungen werden bei Bedarf angefragt; Cloud-Backups erfordern eine gesonderte Zustimmung. Die Erklärung erläutert Konten, Daten und deren Löschung.",
+  "privacy.summary": "AI WorkDeck erfasst Fotos, Videos und Audio und organisiert Projektdateien. \n\nAufnahmen werden zunächst auf Ihrem Telefon gespeichert; beim Archivieren und Anzeigen werden ausgewählte Inhalte und Dateiinformationen verschlüsselt übertragen. \n\nDer Standort wird nur lokal aufgezeichnet und ist optional. \n\nBerechtigungen für Kamera, Mikrofon, Standort und Benachrichtigungen werden bei Bedarf angefragt; Cloud-Backups erfordern eine gesonderte Zustimmung. \n\nDie Erklärung erläutert Konten, Daten und deren Löschung.",
   "privacy.policy": "Datenschutzerklärung",
   "privacy.accept": "Zustimmen und fortfahren",
   "privacy.decline": "Ablehnen und beenden",
