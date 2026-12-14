@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Για τον δικηγόρο",
   "firm.flag.open": "Εκκρεμεί",
   "firm.matter.changes": "Τι άλλαξε στην έκδοση {n}",
+  "firm.change.before": "Πριν",
+  "firm.change.after": "Μετά",
   "firm.matter.firstVersion": "Αυτή είναι η πρώτη έκδοση.",
   "firm.matter.document": "Έγγραφο",
   "firm.matter.pdf": "PDF",

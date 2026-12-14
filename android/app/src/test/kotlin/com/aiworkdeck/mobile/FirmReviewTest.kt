@@ -65,6 +65,25 @@ class FirmReviewTest {
         assertEquals(listOf(Removed("出资额1,000万日元。"), Added("出资额3,000万日元。")), FirmDiff.edits(art1, art2))
     }
 
+    @Test fun aRewordedSentenceIsOneRowWithBothVersions() {
+        fun p(t: String) = FirmDiff.Piece(t, false)
+        fun c(t: String) = FirmDiff.Piece(t, true)
+        val old = "# SAFE\n\nThe valuation cap is \$8M, with no discount.\n\nThe term is two years.\n\nGoverning law: Delaware."
+        val new = "# SAFE\n\nThe valuation cap is \$10M post-money, with no discount.\n\nThe term is three years.\n\nGoverning law: Delaware.\n\nPro rata rights apply."
+        // Two neighbouring sentences reworded: the plain script lists them, the rows pair each with its own new version.
+        assertEquals(listOf(
+            FirmDiff.Row.Changed(listOf(p("The valuation cap is "), c("\$8M"), p(", with no discount.")), listOf(p("The valuation cap is "), c("\$10M post-money"), p(", with no discount."))),
+            FirmDiff.Row.Changed(listOf(p("The term is "), c("two"), p(" years.")), listOf(p("The term is "), c("three"), p(" years."))),
+            FirmDiff.Row.Added("Pro rata rights apply."),
+        ), FirmDiff.rows(old, new))
+        assertEquals(listOf(FirmDiff.Row.Changed(listOf(p("出资额"), c("1,000"), p("万日元。")), listOf(p("出资额"), c("3,000"), p("万日元。")))),
+            FirmDiff.rows("出资额1,000万日元。", "出资额3,000万日元。"))
+        assertEquals(listOf(FirmDiff.Row.Removed("Payment is due in ten days."), FirmDiff.Row.Added("Confidentiality survives termination.")),
+            FirmDiff.rows("Payment is due in ten days.", "Confidentiality survives termination."))
+        assertEquals(emptyList<FirmDiff.Row>(), FirmDiff.rows(old, old))
+        assertEquals(12, FirmDiff.rows("", (1..20).joinToString("\n") { "Clause $it" }).size)
+    }
+
     @Test fun underscoreBlanksAreContentInTheDiff() {
         assertTrue(FirmDiff.edits("金额：______元", "金额：____元").isNotEmpty())
         assertEquals(listOf(Added("________")), FirmDiff.edits("条款", "条款\n________"))
@@ -291,7 +310,7 @@ class FirmReviewTest {
                 "firm.tab", "firm.inbox.empty", "firm.inbox.updated", "project.retry", "firm.forLawyerCount", "time.secondsAgo", "time.minutesAgo", "time.hoursAgo", "time.daysAgo",
                 "firm.matter.conversation", "firm.matter.requestedLawyer", "firm.matter.callScheduled", "firm.matter.call", "firm.matter.forLawyer",
                 "firm.matter.forLawyerEmpty", "firm.matter.flags", "firm.matter.version", "firm.matter.flagsNew", "firm.matter.changes", "firm.matter.firstVersion",
-                "firm.matter.document", "firm.matter.pdf", "firm.matter.noDraft", "firm.action.reply", "firm.action.signoff", "firm.call.confirm", "firm.call.done",
+                "firm.matter.document", "firm.matter.pdf", "firm.matter.noDraft", "firm.change.before", "firm.change.after", "firm.action.reply", "firm.action.signoff", "firm.call.confirm", "firm.call.done",
                 "firm.edit.title", "firm.edit.save", "firm.edit.note", "firm.sendBack", "firm.sendBack.confirm", "firm.reply.sent", "firm.reply.send",
                 "firm.reply.placeholder", "firm.reply.question", "firm.reply.question.text", "firm.reply.terms", "firm.reply.terms.text", "firm.reply.callTime",
                 "firm.reply.callTime.text", "firm.who.client", "firm.who.assistant", "firm.signoff.title", "firm.signoff.signer", "firm.signoff.lawyerTitle",

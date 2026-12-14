@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "वकील के लिए",
   "firm.flag.open": "अनसुलझा",
   "firm.matter.changes": "संस्करण {n} में क्या बदला",
+  "firm.change.before": "पहले",
+  "firm.change.after": "बाद में",
   "firm.matter.firstVersion": "यह पहला संस्करण है।",
   "firm.matter.document": "दस्तावेज़",
   "firm.matter.pdf": "PDF",

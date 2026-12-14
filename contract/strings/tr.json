@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Avukat için",
   "firm.flag.open": "Çözülmedi",
   "firm.matter.changes": "{n}. sürümde neler değişti",
+  "firm.change.before": "Önce",
+  "firm.change.after": "Sonra",
   "firm.matter.firstVersion": "Bu ilk sürümdür.",
   "firm.matter.document": "Belge",
   "firm.matter.pdf": "PDF",

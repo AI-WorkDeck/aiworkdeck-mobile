@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Untuk pengacara",
   "firm.flag.open": "Belum diselesaikan",
   "firm.matter.changes": "Perubahan di versi {n}",
+  "firm.change.before": "Sebelum",
+  "firm.change.after": "Sesudah",
   "firm.matter.firstVersion": "Ini adalah versi pertama.",
   "firm.matter.document": "Dokumen",
   "firm.matter.pdf": "PDF",

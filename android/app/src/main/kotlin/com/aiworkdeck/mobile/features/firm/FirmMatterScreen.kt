@@ -26,8 +26,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.aiworkdeck.mobile.design.*
@@ -54,7 +58,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
     val scope = rememberCoroutineScope()
     val link = portal.link(ref.linkID)
     var matter by remember { mutableStateOf<FirmMatter?>(null) }
-    var edits by remember { mutableStateOf<List<FirmDiff.Change>>(emptyList()) }
+    var edits by remember { mutableStateOf<List<FirmDiff.Row>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var layer by remember { mutableStateOf(Layer.None) }
     var pdfUrl by remember { mutableStateOf<String?>(null) }
@@ -68,7 +72,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
         try {
             val m = client.matter(ref.id)
             val v = m.latest; val p = m.previous
-            edits = if (v != null && p != null) withContext(Dispatchers.Default) { FirmDiff.edits(p.markdown, v.markdown) } else emptyList()
+            edits = if (v != null && p != null) withContext(Dispatchers.Default) { FirmDiff.rows(p.markdown, v.markdown) } else emptyList()
             matter = m; error = null
         } catch (e: CancellationException) { throw e } catch (e: FirmPortalError) { error = tr(e.messageKey) }
     }
@@ -221,19 +225,32 @@ private fun FlagRow(f: FirmFlag, settlement: String?) = Row(verticalAlignment = 
 }
 
 @Composable
-private fun Changes(m: FirmMatter, edits: List<FirmDiff.Change>) {
+private fun Changes(m: FirmMatter, edits: List<FirmDiff.Row>) {
     val v = m.latest ?: return
     Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2), modifier = Modifier.testTag("firm.changes")) {
         SectionTitle(tr("firm.matter.changes", mapOf("n" to v.n)))
         if (m.previous == null) { Text(tr("firm.matter.firstVersion"), style = Fonts.body(), color = Tk.L.fgMuted); return@Column }
         (v.notes?.changes ?: emptyList()).forEach { Text("• $it", style = Fonts.body(), color = Tk.L.fg) }
-        edits.take(12).forEach { e ->
+        edits.forEach { e ->
             when (e) {
-                is FirmDiff.Change.Removed -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.S.failedText, textDecoration = TextDecoration.LineThrough)
-                is FirmDiff.Change.Added -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.L.accent)
-                is FirmDiff.Change.Same -> {}
+                is FirmDiff.Row.Removed -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.S.failedText, textDecoration = TextDecoration.LineThrough)
+                is FirmDiff.Row.Added -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.L.accent)
+                // Both versions of a reworded sentence, one right under the other, differing words marked.
+                is FirmDiff.Row.Changed -> Column(Modifier.padding(vertical = Tk.Sp.s1).semantics(mergeDescendants = true) {}.testTag("firm.change"),
+                    verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+                    Text(sentence(tr("firm.change.before"), e.old, Tk.L.fgMuted, Tk.S.failedText, TextDecoration.LineThrough), style = Fonts.small())
+                    Text(sentence(tr("firm.change.after"), e.new, Tk.L.fg, Tk.L.accent, TextDecoration.Underline), style = Fonts.small())
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun sentence(label: String, pieces: List<FirmDiff.Piece>, text: Color, mark: Color, decoration: TextDecoration) = buildAnnotatedString {
+    withStyle(SpanStyle(color = Tk.L.fgMuted, fontWeight = FontWeight.SemiBold)) { append("$label  ") }
+    pieces.forEach { p ->
+        withStyle(if (p.changed) SpanStyle(color = mark, fontWeight = FontWeight.SemiBold, textDecoration = decoration) else SpanStyle(color = text)) { append(p.text) }
     }
 }
 

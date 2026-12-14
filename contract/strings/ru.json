@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Для юриста",
   "firm.flag.open": "Не решено",
   "firm.matter.changes": "Что изменилось в версии {n}",
+  "firm.change.before": "Было",
+  "firm.change.after": "Стало",
   "firm.matter.firstVersion": "Это первая версия.",
   "firm.matter.document": "Документ",
   "firm.matter.pdf": "PDF",

@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "留给律师",
   "firm.flag.open": "未处理",
   "firm.matter.changes": "第 {n} 版的改动",
+  "firm.change.before": "改前",
+  "firm.change.after": "改后",
   "firm.matter.firstVersion": "这是首个版本。",
   "firm.matter.document": "文件",
   "firm.matter.pdf": "PDF",

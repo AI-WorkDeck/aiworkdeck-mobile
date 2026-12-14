@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "للمحامي",
   "firm.flag.open": "لم يُحسم",
   "firm.matter.changes": "ما تغيّر في الإصدار {n}",
+  "firm.change.before": "قبل",
+  "firm.change.after": "بعد",
   "firm.matter.firstVersion": "هذا هو الإصدار الأول.",
   "firm.matter.document": "المستند",
   "firm.matter.pdf": "PDF",

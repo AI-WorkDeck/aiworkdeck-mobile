@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Para o advogado",
   "firm.flag.open": "Não resolvido",
   "firm.matter.changes": "O que mudou na versão {n}",
+  "firm.change.before": "Antes",
+  "firm.change.after": "Depois",
   "firm.matter.firstVersion": "Esta é a primeira versão.",
   "firm.matter.document": "Documento",
   "firm.matter.pdf": "PDF",

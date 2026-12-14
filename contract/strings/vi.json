@@ -627,6 +627,8 @@
   "firm.flag.lawyer": "Dành cho luật sư",
   "firm.flag.open": "Chưa giải quyết",
   "firm.matter.changes": "Thay đổi ở phiên bản {n}",
+  "firm.change.before": "Trước",
+  "firm.change.after": "Sau",
   "firm.matter.firstVersion": "Đây là phiên bản đầu tiên.",
   "firm.matter.document": "Tài liệu",
   "firm.matter.pdf": "PDF",
