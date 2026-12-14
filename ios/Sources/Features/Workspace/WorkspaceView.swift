@@ -112,7 +112,8 @@ struct WorkspaceView: View {
                     .toolbar {
                         if horizontalSizeClass == .compact, let onClose {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button(tr("workspace.closeProjects"), action: onClose)
+                                // Icon, so the project name and the capture button keep their room in every language.
+                                Button(action: onClose) { Label(tr("workspace.closeProjects"), systemImage: "xmark") }
                                     .accessibilityIdentifier("workspace.close")
                                     .accessibilityHidden(route != nil)
                             }
