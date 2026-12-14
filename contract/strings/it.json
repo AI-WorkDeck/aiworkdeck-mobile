@@ -629,6 +629,8 @@
   "firm.matter.changes": "Modifiche nella versione {n}",
   "firm.change.before": "Prima",
   "firm.change.after": "Dopo",
+  "firm.change.added": "Aggiunto",
+  "firm.change.removed": "Rimosso",
   "firm.matter.firstVersion": "Questa è la prima versione.",
   "firm.matter.document": "Documento",
   "firm.matter.pdf": "PDF",

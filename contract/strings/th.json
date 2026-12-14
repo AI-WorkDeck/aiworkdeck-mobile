@@ -629,6 +629,8 @@
   "firm.matter.changes": "สิ่งที่เปลี่ยนในเวอร์ชัน {n}",
   "firm.change.before": "ก่อนแก้ไข",
   "firm.change.after": "หลังแก้ไข",
+  "firm.change.added": "เพิ่ม",
+  "firm.change.removed": "ลบ",
   "firm.matter.firstVersion": "นี่คือเวอร์ชันแรก",
   "firm.matter.document": "เอกสาร",
   "firm.matter.pdf": "PDF",

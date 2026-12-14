@@ -629,6 +629,8 @@
   "firm.matter.changes": "Perubahan dalam versi {n}",
   "firm.change.before": "Sebelum",
   "firm.change.after": "Selepas",
+  "firm.change.added": "Ditambah",
+  "firm.change.removed": "Dibuang",
   "firm.matter.firstVersion": "Ini versi pertama.",
   "firm.matter.document": "Dokumen",
   "firm.matter.pdf": "PDF",

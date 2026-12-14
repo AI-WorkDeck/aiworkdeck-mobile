@@ -629,6 +629,8 @@
   "firm.matter.changes": "버전 {n}의 변경 사항",
   "firm.change.before": "변경 전",
   "firm.change.after": "변경 후",
+  "firm.change.added": "추가",
+  "firm.change.removed": "삭제",
   "firm.matter.firstVersion": "첫 번째 버전입니다.",
   "firm.matter.document": "문서",
   "firm.matter.pdf": "PDF",

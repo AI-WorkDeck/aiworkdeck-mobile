@@ -233,8 +233,8 @@ private fun Changes(m: FirmMatter, edits: List<FirmDiff.Row>) {
         (v.notes?.changes ?: emptyList()).forEach { Text("• $it", style = Fonts.body(), color = Tk.L.fg) }
         edits.forEach { e ->
             when (e) {
-                is FirmDiff.Row.Removed -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.S.failedText, textDecoration = TextDecoration.LineThrough)
-                is FirmDiff.Row.Added -> Text(FirmMarkdown.plain(e.text), style = Fonts.small(), color = Tk.L.accent)
+                is FirmDiff.Row.Removed -> Text(whole(tr("firm.change.removed"), e.text, Tk.S.failedText, TextDecoration.LineThrough), style = Fonts.small())
+                is FirmDiff.Row.Added -> Text(whole(tr("firm.change.added"), e.text, Tk.L.accent, null), style = Fonts.small())
                 // Both versions of a reworded sentence, one right under the other, differing words marked.
                 is FirmDiff.Row.Changed -> Column(Modifier.padding(vertical = Tk.Sp.s1).semantics(mergeDescendants = true) {}.testTag("firm.change"),
                     verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
@@ -244,6 +244,13 @@ private fun Changes(m: FirmMatter, edits: List<FirmDiff.Row>) {
             }
         }
     }
+}
+
+/** An added or deleted line. The word in front says which: colour alone is not enough. */
+@Composable
+private fun whole(label: String, line: String, color: Color, decoration: TextDecoration?) = buildAnnotatedString {
+    withStyle(SpanStyle(color = Tk.L.fgMuted, fontWeight = FontWeight.SemiBold)) { append("$label  ") }
+    withStyle(SpanStyle(color = color, textDecoration = decoration)) { append(FirmMarkdown.plain(line)) }
 }
 
 @Composable

@@ -629,6 +629,8 @@
   "firm.matter.changes": "第 {n} 版的變更",
   "firm.change.before": "改前",
   "firm.change.after": "改後",
+  "firm.change.added": "新增",
+  "firm.change.removed": "刪除",
   "firm.matter.firstVersion": "這是第一個版本。",
   "firm.matter.document": "文件",
   "firm.matter.pdf": "PDF",

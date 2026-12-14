@@ -629,6 +629,8 @@
   "firm.matter.changes": "バージョン{n}の変更点",
   "firm.change.before": "変更前",
   "firm.change.after": "変更後",
+  "firm.change.added": "追加",
+  "firm.change.removed": "削除",
   "firm.matter.firstVersion": "これは最初のバージョンです。",
   "firm.matter.document": "書類",
   "firm.matter.pdf": "PDF",

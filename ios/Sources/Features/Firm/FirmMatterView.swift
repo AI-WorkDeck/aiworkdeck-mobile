@@ -180,8 +180,8 @@ struct FirmMatterView: View {
                     ForEach(notes, id: \.self) { Text("• " + $0).font(T.F.body()).foregroundStyle(T.LD.fg) }
                     ForEach(Array(edits.enumerated()), id: \.offset) { _, e in
                         switch e {
-                        case .removed(let t): Text(FirmMarkdown.plain(t)).strikethrough().foregroundStyle(FirmColor.urgent).font(T.F.small())
-                        case .added(let t): Text(FirmMarkdown.plain(t)).foregroundStyle(FirmColor.accent).font(T.F.small())
+                        case .removed(let t): Text(Self.whole(tr("firm.change.removed"), t, color: FirmColor.urgent, removed: true)).font(T.F.small())
+                        case .added(let t): Text(Self.whole(tr("firm.change.added"), t, color: FirmColor.accent, removed: false)).font(T.F.small())
                         case .changed(let old, let new):
                             // Both versions of a reworded sentence, one right under the other, differing words marked.
                             VStack(alignment: .leading, spacing: T.Sp.s1) {
@@ -200,6 +200,14 @@ struct FirmMatterView: View {
             }
             .accessibilityIdentifier("firm.changes")
         }
+    }
+
+    /// An added or deleted line. The word in front says which: colour alone is not enough.
+    static func whole(_ label: String, _ line: String, color: Color, removed: Bool) -> AttributedString {
+        var text = AttributedString(FirmMarkdown.plain(line))
+        text.foregroundColor = color
+        if removed { text.strikethroughStyle = .single }
+        return sentence(label, [], text: color, mark: color, removed: removed) + text
     }
 
     static func sentence(_ label: String, _ pieces: [FirmDiff.Piece], text: Color, mark: Color, removed: Bool) -> AttributedString {

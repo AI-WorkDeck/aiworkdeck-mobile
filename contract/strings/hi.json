@@ -629,6 +629,8 @@
   "firm.matter.changes": "संस्करण {n} में क्या बदला",
   "firm.change.before": "पहले",
   "firm.change.after": "बाद में",
+  "firm.change.added": "जोड़ा गया",
+  "firm.change.removed": "हटाया गया",
   "firm.matter.firstVersion": "यह पहला संस्करण है।",
   "firm.matter.document": "दस्तावेज़",
   "firm.matter.pdf": "PDF",
