@@ -251,6 +251,8 @@
   "workspace.capture": "Çekim",
   "workspace.resumeRecording": "Kayda geri dön",
   "workspace.closeCapture": "Projeye geri dön",
+  "workspace.closeFile": "Dosyayı kapat",
+  "workspace.closeProjects": "Projeleri kapat",
   "workspace.noFiles": "Proje dosyası yok",
   "workspace.noMatches": "Eşleşen dosya yok",
   "workspace.desktopHint": "Proje dizini bulut üzerinden eşitlenir. Dosyalarını almak için kaynak bilgisayarı çevrimiçi tutun.",

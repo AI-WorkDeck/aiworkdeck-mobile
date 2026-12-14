@@ -251,6 +251,8 @@
   "workspace.capture": "Capturer",
   "workspace.resumeRecording": "Revenir à l'enregistrement",
   "workspace.closeCapture": "Retour au projet",
+  "workspace.closeFile": "Fermer le fichier",
+  "workspace.closeProjects": "Fermer les projets",
   "workspace.noFiles": "Aucun fichier de projet",
   "workspace.noMatches": "Aucun fichier correspondant",
   "workspace.desktopHint": "Le répertoire du projet se synchronise via le cloud. Gardez l'ordinateur source en ligne pour récupérer ses fichiers.",

@@ -251,6 +251,8 @@
   "workspace.capture": "Tangkap",
   "workspace.resumeRecording": "Kembali ke rakaman",
   "workspace.closeCapture": "Kembali ke projek",
+  "workspace.closeFile": "Tutup fail",
+  "workspace.closeProjects": "Tutup projek",
   "workspace.noFiles": "Tiada fail projek",
   "workspace.noMatches": "Tiada fail yang sepadan",
   "workspace.desktopHint": "Direktori projek disegerakkan melalui awan. Kekalkan komputer sumber dalam talian untuk mendapatkan failnya.",

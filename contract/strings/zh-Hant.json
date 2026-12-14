@@ -251,6 +251,8 @@
   "workspace.capture": "採集",
   "workspace.resumeRecording": "返回錄音",
   "workspace.closeCapture": "返回專案",
+  "workspace.closeFile": "關閉檔案",
+  "workspace.closeProjects": "關閉專案",
   "workspace.noFiles": "尚無專案檔案",
   "workspace.noMatches": "沒有符合的檔案",
   "workspace.desktopHint": "專案目錄在雲端同步；取用桌面檔案時，請保持來源電腦連線。",

@@ -251,6 +251,8 @@
   "workspace.capture": "Ambil",
   "workspace.resumeRecording": "Kembali ke perekaman",
   "workspace.closeCapture": "Kembali ke proyek",
+  "workspace.closeFile": "Tutup berkas",
+  "workspace.closeProjects": "Tutup proyek",
   "workspace.noFiles": "Tidak ada file proyek",
   "workspace.noMatches": "Tidak ada file yang cocok",
   "workspace.desktopHint": "Direktori proyek disinkronkan melalui cloud. Jaga komputer sumber tetap online untuk mengambil filenya.",
