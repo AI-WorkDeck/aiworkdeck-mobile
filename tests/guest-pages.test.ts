@@ -98,7 +98,7 @@ test('guest main page: lands on 采集, the four tabs switch and explain the fea
   assert.deepEqual(network(), [])
 })
 
-test('guest card: start capturing comes first; sign-in keeps a way back; legal pages open in the app, nothing is copied', async () => {
+test('guest card: capture needs no account; sign-in keeps a way back; legal pages open in the app, nothing is copied', async () => {
   reset()
   const card = { ...defs['guest-card'], ...defs['guest-card'].methods, data: structuredClone(defs['guest-card'].data), setData(v: any) { Object.assign(this.data, v) } }
   card.lifetimes.attached.call(card)
@@ -113,6 +113,19 @@ test('guest card: start capturing comes first; sign-in keeps a way back; legal p
   assert.deepEqual(card.data.links.map((l: any) => l.region), ['intl', 'intl'])
   const wxml = readFileSync(new URL('../miniprogram/components/guest-card/guest-card.wxml', import.meta.url), 'utf8')
   assert.doesNotMatch(wxml, /onRegister|item\.url/)
+})
+
+test('guest tabs: capture leads only on 采集; projects, calendar and assistant lead with their own text and sign-in, capture second', () => {
+  const card = readFileSync(new URL('../miniprogram/components/guest-card/guest-card.wxml', import.meta.url), 'utf8')
+  const branch = (start: string) => { const from = card.indexOf(start); assert.ok(from >= 0, start); return card.slice(from, card.indexOf('</block>', from)) }
+  const order = (wxml: string) => [...wxml.matchAll(/guest-card__(primary|alt) tappable" bindtap="(\w+)"/g)].map(m => m[1] + ' ' + m[2])
+  assert.deepEqual(order(branch('wx:if="{{captureFirst}}"')), ['primary onCapture', 'alt onLogin'])
+  assert.deepEqual(order(branch('wx:else')), ['primary onLogin', 'alt onCapture'])
+  assert.equal(defs['guest-card'].properties.captureFirst.value, false)
+  const page = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
+  assert.match(page, /<guest-card text="\{\{guestTexts\[tab\]\}\}" capture-first="\{\{tab === 'capture'\}\}" \/>/)
+  // The general introduction belongs to the landing tab; on the others the first text is the tab's own.
+  assert.match(page, /wx:if="\{\{tab === 'capture'\}\}" class="welcome"><text>\{\{guestTitle\}\}/)
 })
 
 test('legal page: the bundled published text, per region and kind, with no request', async () => {

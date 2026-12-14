@@ -7,7 +7,8 @@ import { legalLinks, openLegal, type LegalLink } from '../../utils/legal'
  *  account (photos, videos and audio stay on the phone), one way to sign in, and the legal pages shown in the app.
  *  Login opens with navigateTo so the user can always come back. */
 Component({
-  properties: { text: { type: String, value: '' } },
+  // captureFirst: only where the place is about capturing; elsewhere sign-in leads and capture stays second (dev-board#2337).
+  properties: { text: { type: String, value: '' }, captureFirst: { type: Boolean, value: false } },
   data: { dir: 'ltr', captureText: '', loginText: '', links: [] as LegalLink[] },
   lifetimes: { attached() { this.refresh() } },
   pageLifetimes: { show() { this.refresh() } },
