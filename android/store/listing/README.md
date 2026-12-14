@@ -13,8 +13,8 @@
 |---|---|---|---|
 | `en-US/title.txt` | App name | 30 | 11 |
 | `en-US/short_description.txt` | Short description | 80 | 77 |
-| `en-US/full_description.txt` | Full description | 4000 | 2870 |
-| `en-US/release_notes.txt` | Release notes（当前版本） | 500 | 205 |
+| `en-US/full_description.txt` | Full description | 4000 | 2607 |
+| `en-US/release_notes.txt` | Release notes（当前版本） | 500 | 231 |
 
 `zh-Hans/*` 不直接对应 Play 表单字段（Play 商店页走 `en-US` 一份语言，暂不在 Play Console
 额外配置简体中文 listing）；留着是为了给国内六家商店复用同一份文案来源，见下表。
@@ -34,3 +34,6 @@
 
 `zh-Hant/*` 是 Play Console「中文（台灣）」listing 的四个字段，字数上限同 en-US（30 / 80 / 4000 / 500），由 `scripts/store-shots/check-copy.mjs` 一并检查。
 Android 版尚未上线律所审阅与 Apple Watch，所以 zh-Hant / en-US 的安卓文案都不写这两项；iOS 文案（fastlane/metadata）照常写。
+
+**Google Play 版不写「个人助理与日程」**（2026-12-14）：国际版应用内提示这两项需要 Pro，而 Pro 目前只在中国大陆版提供，
+所以 en-US / zh-Hant 的描述与更新说明都不把它们列为可用功能。zh-Hans 供国内商店使用，照常写。
