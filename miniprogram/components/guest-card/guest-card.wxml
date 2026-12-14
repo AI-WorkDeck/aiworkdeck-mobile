@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <view class="guest-card" dir="{{dir}}">
   <text class="guest-card__text">{{text}}</text>
+  <text wx:if="{{hint}}" class="guest-card__hint">{{hint}}</text>
   <view class="guest-card__primary tappable" bindtap="onCapture"><text>{{captureText}}</text></view>
   <view class="guest-card__alt tappable" bindtap="onLogin"><text>{{loginText}}</text></view>
   <view class="guest-card__legal">
