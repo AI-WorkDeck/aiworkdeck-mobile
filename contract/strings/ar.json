@@ -251,6 +251,8 @@
   "workspace.capture": "التقاط",
   "workspace.resumeRecording": "العودة إلى التسجيل",
   "workspace.closeCapture": "العودة إلى المشروع",
+  "workspace.closeFile": "إغلاق الملف",
+  "workspace.closeProjects": "إغلاق المشاريع",
   "workspace.noFiles": "لا توجد ملفات مشروع",
   "workspace.noMatches": "لا توجد ملفات مطابقة",
   "workspace.desktopHint": "تتم مزامنة مجلد المشروع عبر السحابة. حافظ على تشغيل الكمبيوتر المصدري متصلاً بالإنترنت لاسترداد ملفاته.",

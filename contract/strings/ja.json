@@ -251,6 +251,8 @@
   "workspace.capture": "撮影",
   "workspace.resumeRecording": "録音に戻る",
   "workspace.closeCapture": "プロジェクトに戻る",
+  "workspace.closeFile": "ファイルを閉じる",
+  "workspace.closeProjects": "プロジェクトを閉じる",
   "workspace.noFiles": "プロジェクトファイルがありません",
   "workspace.noMatches": "一致するファイルはありません",
   "workspace.desktopHint": "プロジェクトディレクトリはクラウド経由で同期されます。ファイルを取得するには、元のコンピューターをオンラインにしておいてください。",

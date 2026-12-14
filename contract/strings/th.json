@@ -251,6 +251,8 @@
   "workspace.capture": "บันทึก",
   "workspace.resumeRecording": "กลับไปหน้าอัดเสียง",
   "workspace.closeCapture": "กลับไปที่โปรเจกต์",
+  "workspace.closeFile": "ปิดไฟล์",
+  "workspace.closeProjects": "ปิดโปรเจกต์",
   "workspace.noFiles": "ไม่มีไฟล์ในโปรเจกต์",
   "workspace.noMatches": "ไม่พบไฟล์ที่ตรงกัน",
   "workspace.desktopHint": "ไดเรกทอรีของโปรเจกต์ซิงก์ผ่านคลาวด์ โปรดเชื่อมต่ออินเทอร์เน็ตไว้บนคอมพิวเตอร์ต้นทางเพื่อดึงไฟล์เหล่านั้น",

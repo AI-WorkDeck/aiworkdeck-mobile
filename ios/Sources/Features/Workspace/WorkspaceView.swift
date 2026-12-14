@@ -90,7 +90,7 @@ struct WorkspaceView: View {
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(tr("common.close"), action: onClose).accessibilityIdentifier("workspace.close")
+                        Button(tr("workspace.closeProjects"), action: onClose).accessibilityIdentifier("workspace.close")
                             .accessibilityHidden(route != nil)
                     }
                 }
@@ -112,7 +112,8 @@ struct WorkspaceView: View {
                     .toolbar {
                         if horizontalSizeClass == .compact, let onClose {
                             ToolbarItem(placement: .topBarTrailing) {
-                                Button(tr("common.close"), action: onClose)
+                                // Icon, so the project name and the capture button keep their room in every language.
+                                Button(action: onClose) { Label(tr("workspace.closeProjects"), systemImage: "xmark") }
                                     .accessibilityIdentifier("workspace.close")
                                     .accessibilityHidden(route != nil)
                             }
@@ -505,7 +506,7 @@ private struct FileDownloadView: View {
             HStack {
                 Text(file.name).font(.headline).lineLimit(2)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                Button(tr("common.close"), action: onClose).disabled(busy)
+                Button(tr("workspace.closeFile"), action: onClose).disabled(busy)
                     .fixedSize().frame(minHeight: T.touchMin).layoutPriority(1)
                     .accessibilityIdentifier("workspace.closeReading")
             }.padding()

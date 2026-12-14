@@ -320,7 +320,7 @@ private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, on
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter), verticalAlignment = Alignment.CenterVertically) {
             Text(file.name, style = Fonts.heading(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            TextAction(tr("common.close"), enabled = !state.busy, onClick = onClose)
+            TextAction(tr("workspace.closeFile"), enabled = !state.busy, onClick = onClose)
         }
         Hairline(color = Tk.L.rule)
         val local = state.local

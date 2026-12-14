@@ -251,6 +251,8 @@
   "workspace.capture": "캡처",
   "workspace.resumeRecording": "녹음으로 돌아가기",
   "workspace.closeCapture": "프로젝트로 돌아가기",
+  "workspace.closeFile": "파일 닫기",
+  "workspace.closeProjects": "프로젝트 닫기",
   "workspace.noFiles": "프로젝트 파일 없음",
   "workspace.noMatches": "일치하는 파일 없음",
   "workspace.desktopHint": "프로젝트 디렉터리는 클라우드를 통해 동기화됩니다. 파일을 가져오려면 원본 컴퓨터를 온라인 상태로 유지해 주세요.",

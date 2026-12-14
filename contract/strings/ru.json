@@ -251,6 +251,8 @@
   "workspace.capture": "Съёмка",
   "workspace.resumeRecording": "Вернуться к записи",
   "workspace.closeCapture": "Назад к проекту",
+  "workspace.closeFile": "Закрыть файл",
+  "workspace.closeProjects": "Закрыть проекты",
   "workspace.noFiles": "Нет файлов проекта",
   "workspace.noMatches": "Подходящих файлов нет",
   "workspace.desktopHint": "Каталог проекта синхронизируется через облако. Держите исходный компьютер включённым, чтобы получить его файлы.",

@@ -251,6 +251,8 @@
   "workspace.capture": "Ghi chụp",
   "workspace.resumeRecording": "Quay lại ghi hình",
   "workspace.closeCapture": "Về dự án",
+  "workspace.closeFile": "Đóng tệp",
+  "workspace.closeProjects": "Đóng dự án",
   "workspace.noFiles": "Không có tệp dự án",
   "workspace.noMatches": "Không có tệp phù hợp",
   "workspace.desktopHint": "Thư mục dự án được đồng bộ qua đám mây. Hãy giữ máy tính nguồn trực tuyến để lấy tệp của nó.",

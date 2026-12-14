@@ -121,7 +121,7 @@ final class WorkspaceFlowTests: XCTestCase {
         XCTAssertTrue(unsupported.waitForExistence(timeout: 5)); unsupported.tap()
         XCTAssertTrue(app.staticTexts["workspace.unsupported"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["workspace.confirmDownload"].exists)
-        app.buttons["Close"].firstMatch.tap()
+        app.buttons["workspace.closeReading"].tap()
         app.buttons["workspace.folderUp"].tap()
         XCTAssertTrue(nested.waitForExistence(timeout: 5))
         app.buttons["workspace.folderRoot"].tap()
@@ -148,7 +148,7 @@ final class WorkspaceFlowTests: XCTestCase {
         XCTAssertEqual(confirm.label, "Open cloud file")
         confirm.tap()
         XCTAssertTrue(app.otherElements["workspace.preview"].waitForExistence(timeout: 10))
-        app.buttons["Close"].firstMatch.tap()
+        app.buttons["workspace.closeReading"].tap()
         let mixed = app.buttons["workspace.project.mixed"]
         if !mixed.isHittable { app.navigationBars.buttons["Projects"].tap() }
         XCTAssertTrue(mixed.waitForExistence(timeout: 5)); mixed.tap()
