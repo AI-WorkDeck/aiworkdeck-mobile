@@ -16,7 +16,11 @@
 - `foreground-services.md`：后台录音和用户主动传输的说明与录像要求。
 - 原位商店图标：`../icon-512.png`；英文特色图片：`../feature-graphic-1024x500-en.png`。
 
-审核专用登录信息只写入受控商店后台，不入库。自 Android 1.7.0 起 App 内不再有 App review access 入口：实际登录用专用审核账号 + 密码（Console 的登录信息须同步改为密码）。该身份已有测试余额，本次设置90天免费审核权益，至2027-01-27；未创建付费订单。后续上架审核前重新核验权限有效期。
+审核专用登录信息只写入受控商店后台，不入库。自 Android 1.7.0 起 App 内不再有 App review access 入口：实际登录用专用审核账号 + 密码（Console 的登录信息须同步改为密码）。该身份已有测试余额，未创建付费订单；2026-12-14 实测没有云端订阅权益（云端空间 0 B，云端备份关闭），原「90 天免费审核权益，至 2027-01-27」的说法不成立，已更正。
+
+审核备注须包含（助理与日程页的实际提示，2026-12-14 用签名国际包核对）：
+
+> In this edition the Assistant and Calendar screens show a notice that they need Pro, which is currently available only in the mainland China edition. All users of this edition see the same notice. No purchase is needed to review the rest of the app.
 
 ## 公开网址
 
