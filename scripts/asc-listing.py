@@ -474,7 +474,44 @@ REVIEW_FIELDS = {
 }
 
 
+REVIEW_NOTES_LIMIT = 4000
+
+
+def review_detail(tok, version_id):
+    r = call(tok, "GET", f"/appStoreVersions/{version_id}/appStoreReviewDetail")
+    if r.get("ERROR") != 404:
+        die_on_error(r, "读取审核信息")
+    return r.get("data") or None
+
+
+def attachment_names(tok, node):
+    if not node:
+        return set()
+    r = call(tok, "GET", f"/appStoreReviewDetails/{node['id']}/appStoreReviewAttachments")
+    die_on_error(r, "读取审核附件")
+    return {a["attributes"].get("fileName") for a in r.get("data", [])}
+
+
+def merge_notes(*texts):
+    """按空行分段合并，保留先出现的段落，同一段只留一次。"""
+    out = []
+    for text in texts:
+        for para in re.split(r"\n\s*\n", (text or "").replace("\r\n", "\n")):
+            para = "\n".join(line.strip() for line in para.strip().splitlines())
+            if para and para not in out:
+                out.append(para)
+    return "\n\n".join(out)
+
+
+def previous_version(tok, app_id, current_id):
+    r = call(tok, "GET", f"/apps/{app_id}/appStoreVersions?limit=10")
+    die_on_error(r, "读取 appStoreVersions")
+    return next((v for v in r["data"] if v["id"] != current_id), None)
+
+
 def cmd_review(tok, app_id):
+    """写审核信息。控制台里已有、仓库里没有的备注段落一律保留；
+    上一版带的附件新版缺了就停下，由人补上再提审（dev-board#1777）。"""
     d = os.path.join("fastlane", "metadata", "review_information")
     if not os.path.isdir(d):
         sys.exit(f"找不到 {d}")
@@ -490,8 +527,15 @@ def cmd_review(tok, app_id):
     attrs["demoAccountRequired"] = bool(attrs.get("demoAccountName"))
 
     v = version(tok, app_id)
-    existing = call(tok, "GET", f"/appStoreVersions/{v['id']}/appStoreReviewDetail")
-    node = existing.get("data") if "ERROR" not in existing else None
+    node = review_detail(tok, v["id"])
+    prev = previous_version(tok, app_id, v["id"])
+    prev_node = review_detail(tok, prev["id"]) if prev else None
+    saved = merge_notes(*((n or {}).get("attributes", {}).get("notes") for n in (prev_node, node)))
+    notes = merge_notes(saved, attrs.get("notes"))
+    if len(notes) > REVIEW_NOTES_LIMIT:
+        sys.exit(f"合并后的审核备注 {len(notes)} 字符，超过 {REVIEW_NOTES_LIMIT}，未写入；请先在控制台精简")
+    if notes:
+        attrs["notes"] = notes
     if node:
         body = {"data": {"type": "appStoreReviewDetails", "id": node["id"], "attributes": attrs}}
         die_on_error(call(tok, "PATCH", f"/appStoreReviewDetails/{node['id']}", body), "更新审核信息")
@@ -503,6 +547,9 @@ def cmd_review(tok, app_id):
     print(f"审核信息已写入：{', '.join(sorted(attrs))}")
     if missing:
         print(f"缺（ASC 提审时是必填）：{', '.join(sorted(missing))}")
+    lost = attachment_names(tok, prev_node) - attachment_names(tok, node)
+    if lost:
+        sys.exit(f"上一版有、新版没有的审核附件：{', '.join(sorted(lost))}。先在控制台补上或确认不再需要，再提审")
 
 
 # 6.9 吋（iPhone 17/16 Pro Max，1320x2868）在 ASC 里的枚举名仍是 IPHONE_67。

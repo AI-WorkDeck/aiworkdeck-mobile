@@ -126,6 +126,73 @@ class AppInfoTests(unittest.TestCase):
             asc.cmd_status("test", "app")
 
 
+class ReviewNotesTests(unittest.TestCase):
+    """The console can hold review notes and attachments that the repository does not (dev-board#1777)."""
+
+    def setUp(self):
+        self.enterContext(patch.object(asc.urllib.request, "urlopen",
+                                      side_effect=AssertionError("offline test")))
+        self.out = io.StringIO()
+        self.enterContext(contextlib.redirect_stdout(self.out))
+
+    def run_review(self, repo, old_notes, new_notes=None, old_files=(), new_files=()):
+        sent = []
+
+        def respond(tok, method, path, body=None):
+            if method == "PATCH":
+                sent.append(body["data"]["attributes"])
+                return {}
+            if path.startswith("/apps/app/appStoreVersions"):
+                return {"data": [
+                    {"id": "new", "attributes": {"appStoreState": "PREPARE_FOR_SUBMISSION", "versionString": "2"}},
+                    {"id": "old", "attributes": {"appStoreState": "READY_FOR_SALE", "versionString": "1"}}]}
+            which = "new" if "new" in path else "old"
+            if path.endswith("/appStoreReviewAttachments"):
+                return {"data": [{"attributes": {"fileName": f}} for f in (new_files if which == "new" else old_files)]}
+            return {"data": {"id": "d-" + which, "attributes": {"notes": new_notes if which == "new" else old_notes}}}
+
+        with patch.object(asc, "call", side_effect=respond), \
+                patch.object(asc.os.path, "isdir", return_value=True), \
+                patch.object(asc.os.path, "exists", side_effect=lambda p: p.endswith("notes.txt")), \
+                patch("builtins.open", mock_open(read_data=repo)):
+            try:
+                asc.cmd_review("t", "app")
+                stopped = None
+            except SystemExit as e:
+                stopped = str(e)
+        return sent, stopped
+
+    def test_console_only_paragraph_is_kept_and_new_repo_line_is_added_once(self):
+        sent, stopped = self.run_review("Sign in.\n\nTap Turn on.", "Sign in.\n\nAssessment for 1.")
+        self.assertIsNone(stopped)
+        self.assertEqual(sent[0]["notes"], "Sign in.\n\nAssessment for 1.\n\nTap Turn on.")
+
+    def test_second_run_changes_nothing(self):
+        saved = "Sign in.\n\nAssessment for 1.\n\nTap Turn on."
+        sent, _ = self.run_review("Sign in.\n\nTap Turn on.", "Sign in.", new_notes=saved)
+        self.assertEqual(sent[0]["notes"], saved)
+
+    def test_note_dropped_from_the_new_version_is_taken_from_the_previous_one(self):
+        sent, _ = self.run_review("Sign in.", "Sign in.\n\nAssessment for 1.", new_notes="Sign in.")
+        self.assertIn("Assessment for 1.", sent[0]["notes"])
+
+    def test_missing_attachment_stops_the_job(self):
+        _, stopped = self.run_review("Sign in.", "Sign in.", old_files=["report.pdf"])
+        self.assertIn("report.pdf", stopped)
+
+    def test_attachment_present_goes_on(self):
+        _, stopped = self.run_review("Sign in.", "Sign in.", old_files=["report.pdf"], new_files=["report.pdf"])
+        self.assertIsNone(stopped)
+
+    def test_notes_over_the_limit_stop_before_writing(self):
+        sent, stopped = self.run_review("x" * 3000, "y" * 3000)
+        self.assertEqual(sent, [])
+        self.assertIn("4000", stopped)
+
+    def test_note_text_is_never_printed(self):
+        self.run_review("Sign in.", "Sign in.\n\nsecret-line")
+        self.assertNotIn("secret-line", self.out.getvalue())
+
 if __name__ == "__main__":
     unittest.main()
 
