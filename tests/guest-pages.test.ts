@@ -115,6 +115,17 @@ test('guest card: start capturing comes first; sign-in keeps a way back; legal p
   assert.doesNotMatch(wxml, /onRegister|item\.url/)
 })
 
+test('guest tabs: each tab opens with its own text; what a guest can do leads, sign-in is second', () => {
+  const card = readFileSync(new URL('../miniprogram/components/guest-card/guest-card.wxml', import.meta.url), 'utf8')
+  // WeChat review 1.12.3 rejected a signed-out page that led with sign-in: capture first, on every tab.
+  assert.deepEqual([...card.matchAll(/guest-card__(text|hint|primary|alt)[^>]*?(?:bindtap="(\w+)")?>/g)].map(m => m[2] ? `${m[1]} ${m[2]}` : m[1]),
+    ['text', 'hint', 'primary onCapture', 'alt onLogin'])
+  const page = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
+  assert.match(page, /<guest-card text="\{\{guestTexts\[tab\]\}\}" hint="\{\{tab === 'capture' \? '' : guestTexts\.capture\}\}" \/>/)
+  // The general introduction belongs to the landing tab; on the others the first text is the tab's own.
+  assert.match(page, /wx:if="\{\{tab === 'capture'\}\}" class="welcome"><text>\{\{guestTitle\}\}/)
+})
+
 test('legal page: the bundled published text, per region and kind, with no request', async () => {
   for (const [region, kind, first] of [['cn', 'terms', '服务条款'], ['cn', 'privacy', 'AI WorkDeck 移动端隐私政策'], ['intl', 'terms', 'Terms of Service'], ['intl', 'privacy', 'AI WorkDeck Mobile Privacy Policy']]) {
     reset()
