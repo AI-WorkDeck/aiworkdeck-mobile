@@ -251,6 +251,8 @@
   "workspace.capture": "कैप्चर",
   "workspace.resumeRecording": "रिकॉर्डिंग पर वापस जाएँ",
   "workspace.closeCapture": "प्रोजेक्ट पर वापस जाएँ",
+  "workspace.closeFile": "फ़ाइल बंद करें",
+  "workspace.closeProjects": "प्रोजेक्ट बंद करें",
   "workspace.noFiles": "कोई प्रोजेक्ट फ़ाइल नहीं",
   "workspace.noMatches": "कोई मैचिंग फ़ाइलें नहीं",
   "workspace.desktopHint": "प्रोजेक्ट डायरेक्टरी क्लाउड के माध्यम से सिंक होती है। इसकी फ़ाइलें लेने के लिए सोर्स कंप्यूटर को ऑनलाइन रखें।",

@@ -251,6 +251,8 @@
   "workspace.capture": "Λήψη",
   "workspace.resumeRecording": "Επιστροφή στην εγγραφή",
   "workspace.closeCapture": "Πίσω στο έργο",
+  "workspace.closeFile": "Κλείσιμο αρχείου",
+  "workspace.closeProjects": "Κλείσιμο έργων",
   "workspace.noFiles": "Κανένα αρχείο έργου",
   "workspace.noMatches": "Κανένα αρχείο που να ταιριάζει",
   "workspace.desktopHint": "Ο φάκελος του έργου συγχρονίζεται μέσω του cloud. Κρατήστε τον υπολογιστή προέλευσης συνδεδεμένο στο διαδίκτυο για να ανακτήσετε τα αρχεία του.",

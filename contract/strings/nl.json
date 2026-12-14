@@ -251,6 +251,8 @@
   "workspace.capture": "Vastleggen",
   "workspace.resumeRecording": "Terug naar opname",
   "workspace.closeCapture": "Terug naar project",
+  "workspace.closeFile": "Bestand sluiten",
+  "workspace.closeProjects": "Projecten sluiten",
   "workspace.noFiles": "Geen projectbestanden",
   "workspace.noMatches": "Geen overeenkomende bestanden",
   "workspace.desktopHint": "De projectmap synchroniseert via de cloud. Houd de broncomputer online om de bestanden op te halen.",

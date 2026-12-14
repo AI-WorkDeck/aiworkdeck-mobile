@@ -251,6 +251,8 @@
   "workspace.capture": "采集",
   "workspace.resumeRecording": "返回录音",
   "workspace.closeCapture": "返回项目",
+  "workspace.closeFile": "关闭文件",
+  "workspace.closeProjects": "关闭项目",
   "workspace.noFiles": "暂无项目文件",
   "workspace.noMatches": "没有匹配的文件",
   "workspace.desktopHint": "项目目录在云端同步；取用桌面文件时，请保持来源电脑在线。",
