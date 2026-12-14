@@ -126,3 +126,12 @@ test('only the Personal TabView sets the window colour scheme, and only for Capt
     assert.doesNotMatch(read(f), /\.preferredColorScheme\(/, f)
   }
 })
+
+test('the projects screen opened over Capture follows the phone, not a fixed light scheme (dev-board#2342)', () => {
+  const app = read('Sources/App/WorkdeckApp.swift')
+  const flow = app.slice(app.indexOf('struct CaptureFlowView'))
+  const route = flow.slice(flow.indexOf('case .workspace:'), flow.indexOf('case .library:'))
+  assert.match(route, /WorkspaceView\(/)
+  assert.match(route, /\.followsSystemAppearance\(\)/)
+  assert.doesNotMatch(route, /preferredColorScheme/)
+})

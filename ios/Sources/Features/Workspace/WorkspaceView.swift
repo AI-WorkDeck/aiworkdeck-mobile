@@ -45,8 +45,8 @@ struct WorkspaceView: View {
                     }
                     ForEach(projects.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { project in
                         NavigationLink(value: project) {
-                            VStack(alignment: .leading) {
-                                Text(project.name)
+                            VStack(alignment: .leading, spacing: T.Sp.s1) {
+                                Text(project.name).foregroundStyle(T.LD.fg)
                                 // 电脑名只在项目分布在多台电脑上时才帮得上忙；内部 id 不给用户看。
                                 if Set(projects.compactMap(\.deviceName)).count > 1, let device = project.deviceName {
                                     Text(device).font(.caption).foregroundStyle(T.LD.fgMuted)
@@ -54,21 +54,28 @@ struct WorkspaceView: View {
                             }
                         }
                         .accessibilityIdentifier("workspace.project.\(project.key)")
-                        .listRowBackground(selected == project ? T.LD.selection : T.LD.surface)
+                        .listRowBackground(selected == project ? T.LD.selection : T.LD.page)
                     }
                     if !loading, error == nil, projects.isEmpty {
                         Text(tr("project.emptyHint")).foregroundStyle(T.LD.fgMuted)
                     }
                 }
-                .listRowBackground(T.LD.surface)
+                .font(T.F.body())
+                .frame(minHeight: T.touchMin)
+                // Same margin as the system title and search field above, lines included.
+                .listRowInsets(EdgeInsets(top: T.Sp.s2, leading: T.Sp.s4, bottom: T.Sp.s2, trailing: T.Sp.s4))
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                .listRowSeparatorTint(T.LD.rule)
+                .listSectionSeparator(.hidden, edges: .top)
+                .listRowBackground(T.LD.page)
             }
-            .paperList()
+            .flatList()
             .disabled(readingBusy)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("workspace.searchProjects"))
             .navigationTitle(tr("workspace.title"))
-            // The large title disappears when iPhone split navigation collapses
-            // back to portrait, shifting the list. Keep one title style.
-            .navigationBarTitleDisplayMode(.inline)
+            // A large title that collapses disappears when iPhone split navigation goes
+            // back to portrait, shifting the list. This one is large and stays in the bar.
+            .toolbarTitleDisplayMode(.inlineLarge)
             .refreshable { await load() }
             // Reserve list space above the global tabs instead of sharing their system bar.
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -83,9 +90,11 @@ struct WorkspaceView: View {
                         .accessibilityIdentifier("workspace.library")
                 }
                 .frame(minHeight: T.touchMin)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
+                .font(T.F.body())
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.vertical, T.Sp.s2)
+                .background(T.LD.bar)
+                .overlay(alignment: .top) { T.LD.rule.frame(height: 1) }
             }
             .toolbar {
                 if let onClose {

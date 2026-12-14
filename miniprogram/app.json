@@ -16,9 +16,9 @@
   ],
   "window": {
     "backgroundTextStyle": "dark",
-    "backgroundColor": "#F1EFE7",
+    "backgroundColor": "#E8EFEA",
     "navigationStyle": "custom",
-    "navigationBarBackgroundColor": "#F1EFE7",
+    "navigationBarBackgroundColor": "#E8EFEA",
     "navigationBarTextStyle": "black"
   },
   "permission": {

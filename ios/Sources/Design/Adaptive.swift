@@ -15,6 +15,8 @@ extension T {
         static let surface = pair(T.L.bg, T.D.surface)
         /// 卡片上的输入框底。深色没有 sunken 令牌，用 10% 白的 rule 做填充。
         static let field = pair(T.L.sunken, T.D.rule)
+        /// Fixed bar over the page (Mist in light, the raised surface in dark). Always with a `rule` line on its edge.
+        static let bar = pair(T.L.sunken, T.D.surface)
         /// 选中行。深色没有 accentWash 令牌，同样用 rule 填充。
         static let selection = pair(T.L.accentWash, T.D.rule)
         static let fg = pair(T.L.fg, T.D.fg)
@@ -25,7 +27,7 @@ extension T {
         static let rule = pair(T.L.rule, T.D.rule)
         static let accent = pair(T.L.accent, T.S.arrivedOnDark)
         /// Label on a filled accent button: white on the light accent, dark ink on the pale dark accent
-        /// (white on #89A8A0 is 2.57:1; #191713 on it is about 7:1).
+        /// (white on Sage #8FA89B is 2.55:1; Obsidian #0B1F1C on it is 6.72:1).
         static let onAccent = pair(.white, T.D.bg)
 
         static func pair(_ light: Color, _ dark: Color) -> Color {
@@ -38,5 +40,40 @@ extension View {
     /// 列表 / 表单铺在纸面上，不用 iOS 分组灰。行底另用 `.listRowBackground(T.LD.surface)`。
     func paperList() -> some View {
         scrollContentBackground(.hidden).background(T.LD.groupedPage)
+    }
+
+    /// R2 (dev-board#2342): one flat page, rows divided by thin lines, no cards.
+    func flatList() -> some View {
+        listStyle(.plain).scrollContentBackground(.hidden).background(T.LD.page)
+    }
+}
+
+extension View {
+    /// For a full-screen cover opened over the always-dark viewfinder: light or dark as the phone is set (dev-board#2342).
+    func followsSystemAppearance() -> some View { modifier(SystemAppearance()) }
+}
+
+/// Leaving the cover's scheme unset would inherit Capture's dark. The scene's own traits keep the phone's setting.
+private struct SystemAppearance: ViewModifier {
+    @State private var scheme = Self.system
+    @State private var registration: (any UITraitChangeRegistration)?
+
+    private static var scene: UIWindowScene? { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first }
+    private static var system: ColorScheme { scene?.traitCollection.userInterfaceStyle == .dark ? .dark : .light }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.colorScheme, scheme)
+            .preferredColorScheme(scheme)
+            .onAppear {
+                scheme = Self.system
+                registration = Self.scene?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in
+                    scheme = scene.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+                }
+            }
+            .onDisappear {
+                if let registration { Self.scene?.unregisterForTraitChanges(registration) }
+                registration = nil
+            }
     }
 }

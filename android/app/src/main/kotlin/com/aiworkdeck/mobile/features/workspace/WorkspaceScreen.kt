@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -39,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,8 +142,10 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
     }
 
     WorkdeckTheme(dark = false) {
-        Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding()) {
-            val project = selected
+        val project = selected
+        // The project list ends in a coloured bar that continues under the system navigation bar; it pads itself there.
+        val insets = if (service != null && project == null) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+        Column(Modifier.fillMaxSize().background(Tk.L.bg).windowInsetsPadding(insets)) {
             if (service == null) {
                 Column(Modifier.padding(Tk.Sp.gutter), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
                     Text(tr("files.error.closed"), style = Fonts.body(), color = Tk.L.fg)
@@ -191,12 +198,13 @@ private fun ProjectList(
     // 电脑名只在项目分布在多台电脑上时才帮得上忙；内部 id 不给用户看。
     val showsDevice = projects.mapNotNull { it.deviceName?.takeIf(String::isNotEmpty) }.toSet().size > 1
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.s3), verticalAlignment = Alignment.CenterVertically) {
             TextAction(tr("common.close"), onClick = onClose)
-            Text(tr("workspace.title"), style = Fonts.heading(), color = Tk.L.fg, maxLines = 1,
-                modifier = Modifier.weight(1f).padding(horizontal = Tk.Sp.s3))
+            Box(Modifier.weight(1f))
             IconAction(R.drawable.ic_account, tr("home.settings"), enabled = true, onClick = onSettings)
         }
+        Text(tr("workspace.title"), style = Fonts.display(), color = Tk.L.fg,
+            modifier = Modifier.padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s1, bottom = Tk.Sp.s3).semantics { heading() })
         SearchField(search, onSearch, tr("workspace.searchProjects"), Modifier.padding(horizontal = Tk.Sp.gutter))
         PullToRefreshBox(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize()) {
@@ -217,19 +225,19 @@ private fun ProjectList(
                     }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accent, modifier = Modifier.size(20.dp)) }) {
                         Text(tr("dd.title"), style = Fonts.body(), color = Tk.L.accent)
                     }
-                    Hairline(color = Tk.L.rule)
+                    Hairline(Modifier.padding(horizontal = Tk.Sp.gutter), color = Tk.L.rule)
                 }
                 items(matches, key = { it.id }) { p ->
                     RowItem(onClick = { onSelect(p) },
                         trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp)) }) {
-                        Column {
+                        Column(Modifier.padding(vertical = Tk.Sp.s2)) {
                             Text(p.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (showsDevice) p.deviceName?.takeIf(String::isNotEmpty)?.let {
-                                Text(it, style = Fonts.micro(), color = Tk.L.fgFaint, maxLines = 1)
+                                Text(it, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1)
                             }
                         }
                     }
-                    Hairline(color = Tk.L.rule)
+                    Hairline(Modifier.padding(horizontal = Tk.Sp.gutter), color = Tk.L.rule)
                 }
                 if (!loading && error == null && projects.isEmpty()) item(key = "empty") {
                     Text(tr("project.emptyHint"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.gutter))
@@ -239,7 +247,7 @@ private fun ProjectList(
             }
         }
         Hairline(color = Tk.L.rule)
-        Row(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2, vertical = Tk.Sp.s1), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(Tk.L.sunken).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s1), verticalAlignment = Alignment.CenterVertically) {
             LabeledAction(R.drawable.ic_mic, tr("workspace.quickCapture"), onQuickCapture)
             Box(Modifier.weight(1f))
             LabeledAction(R.drawable.ic_photo, tr("library.open"), onLibrary)

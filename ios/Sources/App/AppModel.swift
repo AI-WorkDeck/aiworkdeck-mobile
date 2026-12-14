@@ -374,7 +374,7 @@ final class AppModel {
         }
         if WorkspaceUITestSeed.isOn {
             if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { CaptureOrganizationStore.setEnabled(false) }
-            L10n.locale = "en"
+            L10n.locale = UserDefaults.standard.string(forKey: "AWDUITestLocale") ?? "en"
             account = Shot.account
             selectedProject = nil
             filesClient = WorkspaceUITestSeed()

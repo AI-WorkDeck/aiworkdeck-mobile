@@ -74,31 +74,31 @@ export interface Tokens {
 
 export const T: Tokens = {
   L: {
-    bg: "#FCFBF7",
-    sunken: "#F1EFE7",
-    fg: "#2B2A26",
-    fgMuted: "#6B675C",
-    fgFaint: "#A8A296",
-    rule: "#EAE7DD",
-    ruleStrong: "#DDD8CA",
-    accent: "#2E5A50",
+    bg: "#FFFFFF",
+    sunken: "#E8EFEA",
+    fg: "#0B1F1C",
+    fgMuted: "#5C6763",
+    fgFaint: "#8E9A95",
+    rule: "#E3EAE6",
+    ruleStrong: "#D2DDD7",
+    accent: "#1E4D45",
     accentWash: "#E3EDE9"
   },
   D: {
-    bg: "#191713",
-    surface: "#221F1A",
-    fg: "#EDE9DF",
-    fgMuted: "#B0AA9C",
+    bg: "#0B1F1C",
+    surface: "#112925",
+    fg: "#E8EFEA",
+    fgMuted: "#A9B8B1",
     rule: "rgba(255, 255, 255, 0.10)"
   },
   S: {
     waiting: "#8A6320",
     moving: "#3C5A73",
-    arrived: "#2E5A50",
+    arrived: "#1E4D45",
     failed: "#B5483C",
     waitingOnDark: "#D19C3D",
     movingOnDark: "#93B3C6",
-    arrivedOnDark: "#89A8A0",
+    arrivedOnDark: "#8FA89B",
     failedOnDark: "#E8938A"
   },
   Sp: {
@@ -111,7 +111,7 @@ export const T: Tokens = {
     s8: 32,
     s10: 40,
     s16: 64,
-    gutter: 20
+    gutter: 24
   },
   Ty: {
     hero: 44,

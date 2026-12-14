@@ -214,6 +214,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             "queue" -> overlay = Overlay.Queue
             "library" -> overlay = Overlay.Library
             "settings" -> overlay = Overlay.Settings
+            "files" -> overlay = Overlay.Files
             "firm" -> overlay = Overlay.Firm
             "viewer" -> {
                 overlay = Overlay.Library

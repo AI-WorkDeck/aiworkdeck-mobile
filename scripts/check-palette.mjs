@@ -22,7 +22,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadContract, outputs } from '../contract/tools/lib.mjs'
 
-const EXPECTED_SHA256 = '2eaa53a9d1a6437f587261b68ad2a372ad1aef9100c79551445089aaf5c2ba64'
+const EXPECTED_SHA256 = '5ab40fc14c8de9087ec1031be98926b11ce8b470fadb15e50ca13b642be36b35'
 
 const args = process.argv.slice(2)
 const ri = args.indexOf('--root')
@@ -34,14 +34,14 @@ const PALETTE_REL = 'design/tokens/awd-palette.json'
 /** contract/tokens.json 的每个色 → 色源 roles 里的角色。左边是本仓令牌名（公开契约，不改名），右边是语义角色。 */
 const ROLE_MAP = {
   L: {
-    bg: 'light/surface',            // 页面底：新体系里近白的暖面
-    sunken: 'light/bg',             // 凹陷区：比页面底更深一档的玉脂白
+    bg: '#FFFFFF',                  // 页面底：方向 A 的白画布（原型 canvas，色源无此角色；surface 是 #F9FBFA）
+    sunken: 'light/surface-2',      // 凹陷区与操作条：Mist
     fg: 'light/text',
     fgMuted: 'light/text-2',
     fgFaint: 'light/text-3',
     rule: 'light/border-subtle',
     ruleStrong: 'light/border',
-    accent: 'light/accent',         // 墨竹青，替掉旧藏青 #1E3A8A
+    accent: 'light/accent',         // Pine
     accentWash: 'light/accent-soft',
   },
   D: {
@@ -59,7 +59,7 @@ const ROLE_MAP = {
     failed: 'light/danger',          // 浅底 5.2、深底 3.4，浅深两处都用得起
     waitingOnDark: 'dark/warning',
     movingOnDark: 'dark/info-text',  // T.S.movingOnDark 在 HomeView 里当正文色用，info 本体只有 4.4:1
-    arrivedOnDark: 'dark/accent-text', // 竹月青，深色模式的强调文字色
+    arrivedOnDark: 'dark/accent-text', // Sage，深色模式的强调文字色
     failedOnDark: 'dark/danger-text',  // 深底的错误文字；dark/danger 只够图标、圆点、描边
   },
 }
@@ -78,6 +78,7 @@ const CONTRAST_PAIRS = {
   'dark/text-2-on-bg': ['dark/text-2', 'dark/bg'],
   'dark/accent-text-on-bg': ['dark/accent-text', 'dark/bg'],
   'dark/gold-text-on-bg': ['dark/gold-text', 'dark/bg'],
+  'dark/textOnAccent-on-accent': ['dark/text-on-accent', 'dark/accent'],
 }
 
 /** 本仓令牌自己的对比度闸门：[前景, 背景, 下限, 说明] */

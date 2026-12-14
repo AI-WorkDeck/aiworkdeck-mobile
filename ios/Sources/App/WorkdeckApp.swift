@@ -219,7 +219,7 @@ struct CaptureFlowView: View {
                         .preferredColorScheme(.light)
                 case .workspace:
                     WorkspaceView(onClose: { route = nil }, initialProject: model.selectedProject).environment(model)
-                        .preferredColorScheme(.light)
+                        .followsSystemAppearance()
                 case .library:
                     LibraryView(onClose: { route = nil })
                         .environment(model)

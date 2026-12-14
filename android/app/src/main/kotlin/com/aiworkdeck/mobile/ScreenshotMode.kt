@@ -36,7 +36,7 @@ object ScreenshotMode {
     /** `--es awdLocale en-US` 的 extra 名：截哪种语言的商店图（Q17/M44）。不给就跟系统。 */
     const val EXTRA_LOCALE: String = "awdLocale"
 
-    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings"。 */
+    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings" / "files" / "firm"。 */
     var screen: String? = null
         private set
 
