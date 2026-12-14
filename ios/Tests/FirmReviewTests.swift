@@ -115,6 +115,16 @@ final class FirmReviewTests: XCTestCase {
             .changed(old: [same("甲方应于"), diff("10"), same("日内支付运费。")], new: [same("甲方应于"), diff("15"), same("日内支付运费。")]),
         ])
         XCTAssertEqual(FirmDiff.rows(from: "甲方应于10日内支付运费。", to: "甲方应于30日内支付货款。\n甲方应于15日内支付运费。").first, .added("甲方应于30日内支付货款。"))
+        // An indemnity made mutual: the same words with the parties swapped are another clause.
+        let seller = "Seller shall indemnify Buyer for losses.", buyer = "Buyer shall indemnify Seller for losses."
+        XCTAssertEqual(FirmDiff.rows(from: seller, to: buyer + "\nSeller shall indemnify Buyer for all losses."), [
+            .added(buyer),
+            .changed(old: [same(seller)], new: [same("Seller shall indemnify Buyer for "), diff("all "), same("losses.")]),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应赔偿乙方损失。", to: "乙方应赔偿甲方损失。\n甲方应赔偿乙方全部损失。"), [
+            .added("乙方应赔偿甲方损失。"),
+            .changed(old: [same("甲方应赔偿乙方损失。")], new: [same("甲方应赔偿乙方"), diff("全部"), same("损失。")]),
+        ])
         XCTAssertEqual(FirmDiff.tokens("𠮷野"), ["𠮷", "野"])
     }
 

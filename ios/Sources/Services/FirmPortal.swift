@@ -333,7 +333,8 @@ enum FirmDiff {
     /// (a deleted clause must not take the next clause's new wording). Same rule as Android.
     static func pairs(_ a: [[String]], _ b: [[String]]) -> [(old: Int, new: Int)] {
         // A rewritten document: list it as removed and added rather than guess at pairs.
-        guard !a.isEmpty, !b.isEmpty, a.count * b.count <= 10_000 else { return [] }
+        guard !a.isEmpty, !b.isEmpty, a.count * b.count <= 10_000,
+              a.reduce(0, { $0 + $1.count }) * b.reduce(0, { $0 + $1.count }) <= 2_000_000_000 else { return [] }
         let n = a.count, m = b.count
         let fit = a.map { x in b.map { y -> Double in let s = similarity(x, y) - 0.5; return s >= 0 ? s * s + 0.0001 : -1 } }
         var best = Array(repeating: Array(repeating: 0.0, count: m + 1), count: n + 1)
@@ -369,14 +370,28 @@ enum FirmDiff {
         return out
     }
 
-    /// Share of the characters the two lines have in common, word order aside (spaces ignored).
+    /// Share of the characters the two lines have in common, in the same word order (spaces ignored): a clause with
+    /// the parties swapped is a different clause. Lines that cannot reach one half count as 0.
     static func similarity(_ a: [String], _ b: [String]) -> Double {
-        var left: [String: Int] = [:]
-        for t in a where t != " " { left[t, default: 0] += 1 }
-        var common = 0
-        for t in b where t != " " { if let n = left[t], n > 0 { left[t] = n - 1; common += t.count } }
-        let total = (a + b).filter { $0 != " " }.reduce(0) { $0 + $1.count }
-        return total == 0 ? 0 : Double(2 * common) / Double(total)
+        let a = a.filter { $0 != " " }, b = b.filter { $0 != " " }
+        let total = (a + b).reduce(0) { $0 + $1.count }
+        guard total > 0 else { return 0 }
+        // Word counts alone are an upper bound and cheap: skip the ordered comparison when even that is too low.
+        var left: [String: Int] = [:], shared = 0
+        for t in a { left[t, default: 0] += 1 }
+        for t in b { if let n = left[t], n > 0 { left[t] = n - 1; shared += t.count } }
+        guard 4 * shared >= total else { return 0 }
+        let size = b.map(\.count)
+        var row = Array(repeating: 0, count: b.count + 1)
+        for t in a {
+            var diagonal = 0
+            for j in b.indices {
+                let above = row[j + 1]
+                row[j + 1] = t == b[j] ? diagonal + size[j] : max(above, row[j])
+                diagonal = above
+            }
+        }
+        return Double(2 * row[b.count]) / Double(total)
     }
 
     static func pieces(_ a: [String], _ b: [String]) -> (old: [Piece], new: [Piece]) {

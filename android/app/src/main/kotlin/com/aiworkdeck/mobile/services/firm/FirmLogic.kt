@@ -143,7 +143,7 @@ object FirmDiff {
     fun pairs(a: List<List<String>>, b: List<List<String>>): List<Pair<Int, Int>> {
         val n = a.size; val m = b.size
         // A rewritten document: list it as removed and added rather than guess at pairs.
-        if (n == 0 || m == 0 || n.toLong() * m > 10_000) return emptyList()
+        if (n == 0 || m == 0 || n.toLong() * m > 10_000 || a.sumOf { it.size.toLong() } * b.sumOf { it.size.toLong() } > 2_000_000_000) return emptyList()
         val fit = a.map { x -> b.map { y -> (similarity(x, y) - 0.5).let { if (it >= 0) it * it + 0.0001 else -1.0 } } }
         val best = Array(n + 1) { DoubleArray(m + 1) }
         for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
@@ -181,13 +181,29 @@ object FirmDiff {
         return out
     }
 
-    /** Share of the characters the two lines have in common, word order aside (spaces ignored). */
-    fun similarity(a: List<String>, b: List<String>): Double {
-        val left = a.filter { it != " " }.groupingBy { it }.eachCount().toMutableMap()
-        var common = 0
-        for (t in b) if (t != " ") { val n = left[t] ?: 0; if (n > 0) { left[t] = n - 1; common += t.length } }
-        val total = (a + b).filter { it != " " }.sumOf { it.length }
-        return if (total == 0) 0.0 else 2.0 * common / total
+    /**
+     * Share of the characters the two lines have in common, in the same word order (spaces ignored): a clause with
+     * the parties swapped is a different clause. Lines that cannot reach one half count as 0.
+     */
+    fun similarity(first: List<String>, second: List<String>): Double {
+        val a = first.filter { it != " " }; val b = second.filter { it != " " }
+        val total = a.sumOf { it.length } + b.sumOf { it.length }
+        if (total == 0) return 0.0
+        // Word counts alone are an upper bound and cheap: skip the ordered comparison when even that is too low.
+        val left = a.groupingBy { it }.eachCount().toMutableMap()
+        var shared = 0
+        for (t in b) { val n = left[t] ?: 0; if (n > 0) { left[t] = n - 1; shared += t.length } }
+        if (4 * shared < total) return 0.0
+        val row = IntArray(b.size + 1)
+        for (t in a) {
+            var diagonal = 0
+            for (j in b.indices) {
+                val above = row[j + 1]
+                row[j + 1] = if (t == b[j]) diagonal + t.length else maxOf(above, row[j])
+                diagonal = above
+            }
+        }
+        return 2.0 * row[b.size] / total
     }
 
     fun pieces(a: List<String>, b: List<String>): Pair<List<Piece>, List<Piece>> {

@@ -104,6 +104,14 @@ class FirmReviewTest {
             FirmDiff.Row.Changed(listOf(same("甲方应于"), diff("10"), same("日内支付运费。")), listOf(same("甲方应于"), diff("15"), same("日内支付运费。"))),
         ), FirmDiff.rows("甲方应于30日内支付货款。\n甲方应于10日内支付运费。", "甲方应于15日内支付运费。"))
         assertEquals(FirmDiff.Row.Added("甲方应于30日内支付货款。"), FirmDiff.rows("甲方应于10日内支付运费。", "甲方应于30日内支付货款。\n甲方应于15日内支付运费。").first())
+        // An indemnity made mutual: the same words with the parties swapped are another clause.
+        val seller = "Seller shall indemnify Buyer for losses."; val buyer = "Buyer shall indemnify Seller for losses."
+        assertEquals(listOf(FirmDiff.Row.Added(buyer),
+            FirmDiff.Row.Changed(listOf(same(seller)), listOf(same("Seller shall indemnify Buyer for "), diff("all "), same("losses.")))),
+            FirmDiff.rows(seller, "$buyer\nSeller shall indemnify Buyer for all losses."))
+        assertEquals(listOf(FirmDiff.Row.Added("乙方应赔偿甲方损失。"),
+            FirmDiff.Row.Changed(listOf(same("甲方应赔偿乙方损失。")), listOf(same("甲方应赔偿乙方"), diff("全部"), same("损失。")))),
+            FirmDiff.rows("甲方应赔偿乙方损失。", "乙方应赔偿甲方损失。\n甲方应赔偿乙方全部损失。"))
         assertEquals(listOf("𠮷", "野"), FirmDiff.tokens("𠮷野"))
     }
 
