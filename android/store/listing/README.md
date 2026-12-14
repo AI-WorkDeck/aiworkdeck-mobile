@@ -13,7 +13,7 @@
 |---|---|---|---|
 | `en-US/title.txt` | App name | 30 | 11 |
 | `en-US/short_description.txt` | Short description | 80 | 77 |
-| `en-US/full_description.txt` | Full description | 4000 | 2267 |
+| `en-US/full_description.txt` | Full description | 4000 | 2296 |
 | `en-US/release_notes.txt` | Release notes（当前版本） | 500 | 231 |
 
 `zh-Hans/*` 不直接对应 Play 表单字段（Play 商店页走 `en-US` 一份语言，暂不在 Play Console
