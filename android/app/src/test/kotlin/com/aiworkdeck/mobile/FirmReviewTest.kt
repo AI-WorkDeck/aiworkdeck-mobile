@@ -84,6 +84,29 @@ class FirmReviewTest {
         assertEquals(12, FirmDiff.rows("", (1..20).joinToString("\n") { "Clause $it" }).size)
     }
 
+    // Independent review of mobile#236: a deleted or inserted clause next to a reworded one must not swap partners.
+    @Test fun rewordedClauseKeepsItsPartnerNextToADeletedOrInsertedOne() {
+        val quarterly = "The Company shall deliver quarterly reports to the Investor within 30 days."
+        val annual = "The Company shall deliver annual reports to the Investor within 30 days."
+        val audited = "The Company shall deliver audited annual reports to the Investor within 30 days."
+        fun same(t: String) = FirmDiff.Piece(t, false)
+        fun diff(t: String) = FirmDiff.Piece(t, true)
+        val reworded = FirmDiff.Row.Changed(
+            listOf(same("The Company shall deliver annual reports to the Investor within 30 days.")),
+            listOf(same("The Company shall deliver "), diff("audited "), same("annual reports to the Investor within 30 days.")))
+        assertEquals(listOf(FirmDiff.Row.Removed(quarterly), reworded), FirmDiff.rows("$quarterly\n$annual", audited))
+        assertEquals(listOf(FirmDiff.Row.Added(quarterly), reworded), FirmDiff.rows(annual, "$quarterly\n$audited"))
+        // Deleted first, inserted last: adding up similarities alone would shift every pair by one here.
+        val monthly = "The Company shall deliver monthly accounts to the Investor within 30 days."
+        assertEquals(listOf(FirmDiff.Row.Removed(quarterly), reworded, FirmDiff.Row.Added(monthly)), FirmDiff.rows("$quarterly\n$annual", "$audited\n$monthly"))
+        assertEquals(listOf(
+            FirmDiff.Row.Removed("甲方应于30日内支付货款。"),
+            FirmDiff.Row.Changed(listOf(same("甲方应于"), diff("10"), same("日内支付运费。")), listOf(same("甲方应于"), diff("15"), same("日内支付运费。"))),
+        ), FirmDiff.rows("甲方应于30日内支付货款。\n甲方应于10日内支付运费。", "甲方应于15日内支付运费。"))
+        assertEquals(FirmDiff.Row.Added("甲方应于30日内支付货款。"), FirmDiff.rows("甲方应于10日内支付运费。", "甲方应于30日内支付货款。\n甲方应于15日内支付运费。").first())
+        assertEquals(listOf("𠮷", "野"), FirmDiff.tokens("𠮷野"))
+    }
+
     @Test fun underscoreBlanksAreContentInTheDiff() {
         assertTrue(FirmDiff.edits("金额：______元", "金额：____元").isNotEmpty())
         assertEquals(listOf(Added("________")), FirmDiff.edits("条款", "条款\n________"))

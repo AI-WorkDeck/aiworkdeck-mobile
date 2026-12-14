@@ -299,24 +299,21 @@ enum FirmDiff {
     /// What the screen shows: a reworded sentence is one row holding both versions, so they always sit together.
     enum Row: Equatable { case changed(old: [Piece], new: [Piece]), added(String), removed(String) }
 
-    /// The edits as rows in document order, at most `limit`. Within one block of edits, a removed line is paired
-    /// with the most similar added line after the previous pair (at least half of the words in common).
+    /// The edits as rows in document order, at most `limit`. Within one block of edits, `pairs` decides which
+    /// removed line is the earlier version of which added line.
     static func rows(from old: String, to new: String, limit: Int = 12) -> [Row] {
         var out: [Row] = [], removed: [String] = [], added: [String] = []
         func flush() {
-            let bags = added.map { tokens($0) }
-            var next = 0
-            for r in removed where out.count < limit {
-                let t = tokens(r)
-                let best = (next..<added.count).map { ($0, similarity(t, bags[$0])) }.max { $0.1 < $1.1 }
-                if let best, best.1 >= 0.5 {
-                    out += added[next..<best.0].map(Row.added)
-                    let p = pieces(t, bags[best.0])
-                    out.append(.changed(old: p.old, new: p.new))
-                    next = best.0 + 1
-                } else { out.append(.removed(r)) }
+            let a = removed.map { tokens($0) }, b = added.map { tokens($0) }
+            var i = 0, j = 0
+            for p in pairs(a, b) {
+                out += removed[i..<p.old].map(Row.removed) + added[j..<p.new].map(Row.added)
+                if out.count >= limit { break }
+                let words = pieces(a[p.old], b[p.new])
+                out.append(.changed(old: words.old, new: words.new))
+                i = p.old + 1; j = p.new + 1
             }
-            out += added[next...].map(Row.added)
+            out += removed[i...].map(Row.removed) + added[j...].map(Row.added)
             removed = []; added = []
         }
         for c in changes(from: old, to: new) {
@@ -329,6 +326,29 @@ enum FirmDiff {
         }
         flush()
         return Array(out.prefix(limit))
+    }
+
+    /// The in-order pairing of removed and added lines that fits the whole block best. A pair needs half of its words
+    /// in common and counts by the square of what it has above that, so one clear match beats several doubtful ones
+    /// (a deleted clause must not take the next clause's new wording). Same rule as Android.
+    static func pairs(_ a: [[String]], _ b: [[String]]) -> [(old: Int, new: Int)] {
+        // A rewritten document: list it as removed and added rather than guess at pairs.
+        guard !a.isEmpty, !b.isEmpty, a.count * b.count <= 10_000 else { return [] }
+        let n = a.count, m = b.count
+        let fit = a.map { x in b.map { y -> Double in let s = similarity(x, y) - 0.5; return s >= 0 ? s * s + 0.0001 : -1 } }
+        var best = Array(repeating: Array(repeating: 0.0, count: m + 1), count: n + 1)
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            for j in stride(from: m - 1, through: 0, by: -1) {
+                best[i][j] = max(best[i + 1][j], best[i][j + 1], fit[i][j] < 0 ? 0 : fit[i][j] + best[i + 1][j + 1])
+            }
+        }
+        var out: [(old: Int, new: Int)] = [], i = 0, j = 0
+        while i < n, j < m {
+            if fit[i][j] >= 0, best[i][j] == fit[i][j] + best[i + 1][j + 1] { out.append((i, j)); i += 1; j += 1 }
+            else if best[i][j] == best[i + 1][j] { i += 1 }
+            else { j += 1 }
+        }
+        return out
     }
 
     /// Words and amounts ("$10M", "1,000", "post-money") stay whole; CJK characters, spaces and punctuation stand alone.

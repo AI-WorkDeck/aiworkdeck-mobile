@@ -102,27 +102,25 @@ object FirmDiff {
     }
 
     /**
-     * The edits as rows in document order, at most [limit]. Within one block of edits, a removed line is paired with
-     * the most similar added line after the previous pair (at least half of the words in common). Same rule as iOS.
+     * The edits as rows in document order, at most [limit]. Within one block of edits, [pairs] decides which removed
+     * line is the earlier version of which added line.
      */
     fun rows(old: String, new: String, limit: Int = 12): List<Row> {
         val out = mutableListOf<Row>()
         val removed = mutableListOf<String>(); val added = mutableListOf<String>()
         fun flush() {
-            val bags = added.map(::tokens)
-            var next = 0
-            for (r in removed) {
+            val a = removed.map(::tokens); val b = added.map(::tokens)
+            var i = 0; var j = 0
+            for ((o, n) in pairs(a, b)) {
+                removed.subList(i, o).forEach { out += Row.Removed(it) }
+                added.subList(j, n).forEach { out += Row.Added(it) }
                 if (out.size >= limit) break
-                val t = tokens(r)
-                val best = (next until added.size).map { it to similarity(t, bags[it]) }.maxByOrNull { it.second }
-                if (best != null && best.second >= 0.5) {
-                    added.subList(next, best.first).forEach { out += Row.Added(it) }
-                    val (o, n) = pieces(t, bags[best.first])
-                    out += Row.Changed(o, n)
-                    next = best.first + 1
-                } else out += Row.Removed(r)
+                val (before, after) = pieces(a[o], b[n])
+                out += Row.Changed(before, after)
+                i = o + 1; j = n + 1
             }
-            added.drop(next).forEach { out += Row.Added(it) }
+            removed.drop(i).forEach { out += Row.Removed(it) }
+            added.drop(j).forEach { out += Row.Added(it) }
             removed.clear(); added.clear()
         }
         for (c in changes(old, new)) {
@@ -135,6 +133,30 @@ object FirmDiff {
         }
         flush()
         return out.take(limit)
+    }
+
+    /**
+     * The in-order pairing of removed and added lines that fits the whole block best. A pair needs half of its words
+     * in common and counts by the square of what it has above that, so one clear match beats several doubtful ones
+     * (a deleted clause must not take the next clause's new wording). Same rule as iOS.
+     */
+    fun pairs(a: List<List<String>>, b: List<List<String>>): List<Pair<Int, Int>> {
+        val n = a.size; val m = b.size
+        // A rewritten document: list it as removed and added rather than guess at pairs.
+        if (n == 0 || m == 0 || n.toLong() * m > 10_000) return emptyList()
+        val fit = a.map { x -> b.map { y -> (similarity(x, y) - 0.5).let { if (it >= 0) it * it + 0.0001 else -1.0 } } }
+        val best = Array(n + 1) { DoubleArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            best[i][j] = maxOf(best[i + 1][j], best[i][j + 1], if (fit[i][j] < 0) 0.0 else fit[i][j] + best[i + 1][j + 1])
+        }
+        val out = mutableListOf<Pair<Int, Int>>()
+        var i = 0; var j = 0
+        while (i < n && j < m) {
+            if (fit[i][j] >= 0 && best[i][j] == fit[i][j] + best[i + 1][j + 1]) out += (i++ to j++)
+            else if (best[i][j] == best[i + 1][j]) i++
+            else j++
+        }
+        return out
     }
 
     /** Words and amounts ("$10M", "1,000", "post-money") stay whole; CJK characters, spaces and punctuation stand alone. */
@@ -151,7 +173,9 @@ object FirmDiff {
         for (i in text.indices) {
             if (word(i) || (text[i] in ".,'’-" && word(i - 1) && word(i + 1))) { current.append(text[i]); continue }
             if (current.isNotEmpty()) { out += current.toString(); current.clear() }
-            out += text[i].toString()
+            // A rare CJK character takes two chars: keep them together.
+            if (text[i].isLowSurrogate() && text.getOrNull(i - 1)?.isHighSurrogate() == true) out[out.size - 1] += text[i].toString()
+            else out += text[i].toString()
         }
         if (current.isNotEmpty()) out += current.toString()
         return out

@@ -94,6 +94,30 @@ final class FirmReviewTests: XCTestCase {
         XCTAssertEqual(FirmDiff.rows(from: "", to: (1...20).map { "Clause \($0)" }.joined(separator: "\n")).count, 12)
     }
 
+    /// Independent review of mobile#236: a deleted or inserted clause next to a reworded one must not swap partners.
+    func testRewordedClauseKeepsItsPartnerNextToADeletedOrInsertedOne() {
+        typealias P = FirmDiff.Piece
+        let quarterly = "The Company shall deliver quarterly reports to the Investor within 30 days."
+        let annual = "The Company shall deliver annual reports to the Investor within 30 days."
+        let audited = "The Company shall deliver audited annual reports to the Investor within 30 days."
+        func same(_ t: String) -> P { P(text: t, changed: false) }
+        func diff(_ t: String) -> P { P(text: t, changed: true) }
+        let reworded = FirmDiff.Row.changed(
+            old: [same("The Company shall deliver annual reports to the Investor within 30 days.")],
+            new: [same("The Company shall deliver "), diff("audited "), same("annual reports to the Investor within 30 days.")])
+        XCTAssertEqual(FirmDiff.rows(from: quarterly + "\n" + annual, to: audited), [.removed(quarterly), reworded])
+        XCTAssertEqual(FirmDiff.rows(from: annual, to: quarterly + "\n" + audited), [.added(quarterly), reworded])
+        // Deleted first, inserted last: adding up similarities alone would shift every pair by one here.
+        let monthly = "The Company shall deliver monthly accounts to the Investor within 30 days."
+        XCTAssertEqual(FirmDiff.rows(from: quarterly + "\n" + annual, to: audited + "\n" + monthly), [.removed(quarterly), reworded, .added(monthly)])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应于30日内支付货款。\n甲方应于10日内支付运费。", to: "甲方应于15日内支付运费。"), [
+            .removed("甲方应于30日内支付货款。"),
+            .changed(old: [same("甲方应于"), diff("10"), same("日内支付运费。")], new: [same("甲方应于"), diff("15"), same("日内支付运费。")]),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应于10日内支付运费。", to: "甲方应于30日内支付货款。\n甲方应于15日内支付运费。").first, .added("甲方应于30日内支付货款。"))
+        XCTAssertEqual(FirmDiff.tokens("𠮷野"), ["𠮷", "野"])
+    }
+
     func testOnlyAllowlistedHttpsPortalsReceiveTheSession() {
         let allowed = ["aifirm.aiworkdeck.com/all", "aifirm.aiworkdeck.com/sv", "aifirm.aiworkdeck.com/tw"]
         XCTAssertEqual(FirmPortalLink.portal(from: "https://aifirm.aiworkdeck.com/sv/", allowed: allowed), "aifirm.aiworkdeck.com/sv")
