@@ -124,6 +124,7 @@ struct HomeView: View {
                         if audioMode && !compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
                         controls
                         if audioMode && compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
+                        if audioMode { audioNotes.padding(.horizontal, T.Sp.gutter).padding(.bottom, T.Sp.s3) }
                         if !audioMode { recentCaptures }
                     }
                 }
@@ -661,9 +662,7 @@ struct HomeView: View {
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("recording.destination")
                     }
-                    if recorder.isPaused {
-                        audioPauseNotice
-                    } else {
+                    if !recorder.isPaused {
                         HStack(spacing: T.Sp.s2) {
                             if recorder.isRecording {
                                 Circle().fill(T.S.failed).frame(width: 7, height: 7)
@@ -672,33 +671,42 @@ struct HomeView: View {
                                     color: T.LD.fgMuted)
                         }
                     }
-                    if let error = recorder.lastError {
-                        Text(error).font(T.F.micro()).foregroundStyle(T.S.failed)
-                    }
-                    if recorder.canRetrySave, !recorder.isRecording {
-                        Button(tr("rec.retrySave")) { Task { await recorder.recoverPending(retry: true) } }
-                            .disabled(recorder.isBusy)
-                    }
-                    if recorder.canDiscardUnreadable, !recorder.isRecording {
-                        // 删文件不可撤销：这里是常驻按钮，误触成本高，先确认一次。
-                        Button(tr("rec.discardUnreadable"), role: .destructive) { confirmDiscardUnreadable = true }
-                            .disabled(recorder.isBusy)
-                            .confirmationDialog(tr("rec.discardUnreadable"), isPresented: $confirmDiscardUnreadable) {
-                                Button(tr("rec.discardUnreadable"), role: .destructive) { Task { await recorder.discardUnreadable() } }
-                            }
-                    }
-                    if recorder.lastSavedID != nil, !recorder.isRecording {
-                        Button(tr("rec.saved.open"), action: onOpenLibrary)
-                            .font(T.F.small()).foregroundStyle(T.LD.fg)
-                    }
-                    if recorder.isRecording && !recorder.isPaused {
-                        // 中断后不会自动开麦；强制退出只能在下次启动检查草稿。
-                        Text(tr("rec.background.limit"))
-                            .font(T.F.micro())
-                            .foregroundStyle(T.LD.fgMuted)
-                            .multilineTextAlignment(.center)
-                    }
                 }
+            }
+        }
+    }
+
+    /// Notes and actions of audio mode. R2: below the button, so a long list never pushes the button out of view.
+    private var audioNotes: some View {
+        VStack(spacing: T.Sp.s3) {
+            if recorder.isPaused && !recorder.permissionDenied {
+                audioPauseNotice
+            }
+            if let error = recorder.lastError {
+                Text(error).font(T.F.micro()).foregroundStyle(T.S.failed)
+            }
+            if recorder.canRetrySave, !recorder.isRecording {
+                Button(tr("rec.retrySave")) { Task { await recorder.recoverPending(retry: true) } }
+                    .disabled(recorder.isBusy)
+            }
+            if recorder.canDiscardUnreadable, !recorder.isRecording {
+                // 删文件不可撤销：这里是常驻按钮，误触成本高，先确认一次。
+                Button(tr("rec.discardUnreadable"), role: .destructive) { confirmDiscardUnreadable = true }
+                    .disabled(recorder.isBusy)
+                    .confirmationDialog(tr("rec.discardUnreadable"), isPresented: $confirmDiscardUnreadable) {
+                        Button(tr("rec.discardUnreadable"), role: .destructive) { Task { await recorder.discardUnreadable() } }
+                    }
+            }
+            if recorder.lastSavedID != nil, !recorder.isRecording {
+                Button(tr("rec.saved.open"), action: onOpenLibrary)
+                    .font(T.F.small()).foregroundStyle(T.LD.fg)
+            }
+            if recorder.isRecording && !recorder.isPaused {
+                // 中断后不会自动开麦；强制退出只能在下次启动检查草稿。
+                Text(tr("rec.background.limit"))
+                    .font(T.F.micro())
+                    .foregroundStyle(T.LD.fgMuted)
+                    .multilineTextAlignment(.center)
             }
         }
     }
