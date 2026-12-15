@@ -4,12 +4,12 @@ on:
   workflow_call:
   push:
     branches: [main]
-    paths: ['ios/**', 'contract/**', 'fastlane/Fastfile', 'fastlane/tests/**', 'scripts/check-ios-*.py', 'scripts/create-ios-ci-simulator.py', 'scripts/tests/test_ios_*.py', '.github/workflows/ios-auth-check.yml', '.github/workflows/appstore-build.yml']
+    paths: ['ios/**', 'contract/**', 'fastlane/Fastfile', 'fastlane/tests/**', 'scripts/check-ios-*.py', 'scripts/create-ios-ci-simulator.py', 'scripts/ios-failed-tests.py', 'scripts/tests/test_ios_*.py', '.github/workflows/ios-auth-check.yml', '.github/workflows/appstore-build.yml']
   pull_request:
     # Simulators on a PR only when it carries the `full-build` label (adding the label starts the run);
     # every push to main and the App Store gate always run them.
     types: [opened, synchronize, reopened, labeled]
-    paths: ['ios/**', 'contract/**', 'fastlane/Fastfile', 'fastlane/tests/**', 'scripts/check-ios-*.py', 'scripts/create-ios-ci-simulator.py', 'scripts/tests/test_ios_*.py', '.github/workflows/ios-auth-check.yml', '.github/workflows/appstore-build.yml']
+    paths: ['ios/**', 'contract/**', 'fastlane/Fastfile', 'fastlane/tests/**', 'scripts/check-ios-*.py', 'scripts/create-ios-ci-simulator.py', 'scripts/ios-failed-tests.py', 'scripts/tests/test_ios_*.py', '.github/workflows/ios-auth-check.yml', '.github/workflows/appstore-build.yml']
 permissions:
   contents: read
 # macOS jobs are limited per organization. A newer push to the same PR cancels the older run; pending
@@ -118,10 +118,29 @@ jobs:
               -only-testing:WorkdeckUITests/RecordingFlowTests/testTerminatedRecordingReportsRecoveryWithoutRestarting
             )
           fi
-          xcodebuild test -scheme Workdeck -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -collect-test-diagnostics never -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 -destination "platform=iOS Simulator,id=$DEVICE_ID" "${TESTS[@]}" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/auth-tests.xcresult"
+          COMMON=(-scheme Workdeck -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -collect-test-diagnostics never -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 -destination "platform=iOS Simulator,id=$DEVICE_ID" CODE_SIGNING_ALLOWED=NO)
+          # dev-board#2343: on these runners XCTest itself sometimes stalls (no queries for minutes while the app is idle);
+          # xcodebuild then restarts its runner and never runs the retry iteration of that test. Re-run only the tests
+          # that failed, once, in a fresh xcodebuild. A failure for any other reason (build, crash before tests, no
+          # bundle) is not re-run, and a test that fails again fails the job.
+          run_with_rerun() {
+            local bundle=$1; shift
+            if xcodebuild test "${COMMON[@]}" "$@" -resultBundlePath "$bundle"; then return 0; fi
+            local failed
+            if ! failed=$(python3 ../scripts/ios-failed-tests.py "$bundle"); then
+              echo "::error::The test run failed for a reason other than failing tests; nothing is re-run."
+              return 1
+            fi
+            echo "AWD CI re-run of failed tests: $(echo $failed)"
+            local only=()
+            for t in $failed; do only+=("-only-testing:$t"); done
+            xcodebuild test "${COMMON[@]}" "${only[@]}" -resultBundlePath "${bundle%.xcresult}-rerun.xcresult"
+          }
+          run_with_rerun "$RUNNER_TEMP/auth-tests.xcresult" "${TESTS[@]}"
           # Dark pass for the design-review shots (Personal tabs and Firm follow the system; POLISH M42).
           xcrun simctl ui "$DEVICE_ID" appearance dark
-          TEST_RUNNER_AWD_APPEARANCE=dark xcodebuild test -scheme Workdeck -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -collect-test-diagnostics never -destination "platform=iOS Simulator,id=$DEVICE_ID" -only-testing:WorkdeckUITests/FirmFixtureShotsTests CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/auth-tests-dark.xcresult"
+          export TEST_RUNNER_AWD_APPEARANCE=dark
+          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests
       - name: Export simulator screenshots and recordings
         if: always()
         run: |
@@ -131,6 +150,11 @@ jobs:
           if [ -d "$RUNNER_TEMP/auth-tests-dark.xcresult" ]; then
             xcrun xcresulttool export attachments --path "$RUNNER_TEMP/auth-tests-dark.xcresult" --output-path "$RUNNER_TEMP/auth-attachments/dark"
           fi
+          for rerun in auth-tests-rerun auth-tests-dark-rerun; do
+            if [ -d "$RUNNER_TEMP/$rerun.xcresult" ]; then
+              xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$rerun.xcresult" --output-path "$RUNNER_TEMP/auth-attachments/$rerun"
+            fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -143,3 +167,5 @@ jobs:
           path: |
             ${{ runner.temp }}/auth-tests.xcresult
             ${{ runner.temp }}/auth-tests-dark.xcresult
+            ${{ runner.temp }}/auth-tests-rerun.xcresult
+            ${{ runner.temp }}/auth-tests-dark-rerun.xcresult
