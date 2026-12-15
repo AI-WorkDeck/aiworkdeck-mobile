@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 
 /**
  * 字重/字体不是纯数据，手写在这里；尺寸引用 [Tk.Ty]（生成自契约）。
@@ -16,7 +17,8 @@ object Fonts {
     fun display(): TextStyle = TextStyle(fontSize = Tk.Ty.display, fontWeight = FontWeight.SemiBold)
     fun title(): TextStyle = TextStyle(fontSize = Tk.Ty.title, fontWeight = FontWeight.SemiBold)
     fun heading(): TextStyle = TextStyle(fontSize = Tk.Ty.heading, fontWeight = FontWeight.SemiBold)
-    fun body(): TextStyle = TextStyle(fontSize = Tk.Ty.body)
+    /** One step above the shared 15: at 15 sp Android text read visibly smaller than the iPhone's body (lead, R2 review). */
+    fun body(): TextStyle = TextStyle(fontSize = (Tk.Ty.body.value + 1).sp)
     fun small(): TextStyle = TextStyle(fontSize = Tk.Ty.small)
     fun micro(): TextStyle = TextStyle(fontSize = Tk.Ty.micro)
 

@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -201,15 +203,20 @@ private fun ProjectList(
     val showsDevice = projects.mapNotNull { it.deviceName?.takeIf(String::isNotEmpty) }.toSet().size > 1
     Column(Modifier.fillMaxSize()) {
         // Same header as the iPhone: large title, then "Close projects" and settings as pills on the same line.
-        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s2, bottom = Tk.Sp.s3),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+        // On a narrow phone with a long label (German at 320 dp) the pills move under the title instead of hiding it.
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s2, bottom = Tk.Sp.s3),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
+            itemVerticalAlignment = Alignment.CenterVertically) {
             Text(tr("workspace.title"), style = LargeTitle, color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { heading() })
-            PillButton(onClick = onClose, label = tr("workspace.closeProjects")) {
-                Text(tr("workspace.closeProjects"), style = Fonts.body(), color = pillText, maxLines = 1)
-            }
-            PillButton(onClick = onSettings, label = tr("home.settings"), square = true) {
-                Icon(painterResource(R.drawable.ic_tune), null, tint = pillText, modifier = Modifier.size(22.dp))
+                modifier = Modifier.padding(end = Tk.Sp.s2).semantics { heading() })
+            Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+                PillButton(onClick = onClose, label = tr("workspace.closeProjects")) {
+                    Text(tr("workspace.closeProjects"), style = Fonts.body(), color = pillText, maxLines = 1)
+                }
+                PillButton(onClick = onSettings, label = tr("home.settings"), square = true) {
+                    Icon(painterResource(R.drawable.ic_tune), null, tint = pillText, modifier = Modifier.size(22.dp))
+                }
             }
         }
         SearchField(search, onSearch, tr("workspace.searchProjects"), Modifier.padding(horizontal = Tk.Sp.gutter))
@@ -238,7 +245,7 @@ private fun ProjectList(
                     RowItem(onClick = { onSelect(p) },
                         trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp)) }) {
                         Column(Modifier.padding(vertical = Tk.Sp.s2)) {
-                            Text(p.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(p.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis) // found by name: two lines before it is cut
                             if (showsDevice) p.deviceName?.takeIf(String::isNotEmpty)?.let {
                                 Text(it, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1)
                             }
@@ -263,17 +270,17 @@ private fun ProjectList(
 }
 
 /** The iPhone's large navigation title (34 pt bold); the type scale has no step for it. */
-private val LargeTitle = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold)
+internal val LargeTitle = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold)
 
 /** Android's minimum touch target; the shared token (44) is the iPhone's. */
 private val AndroidTouch = 48.dp
 
 /** Text and icon on a header pill: accent by day, fg at night, as on the iPhone (`T.LD.pillText`). */
-private val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accent
+internal val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accent
 
 /** A filled pill, like the iPhone's toolbar buttons. */
 @Composable
-private fun PillButton(onClick: () -> Unit, label: String, square: Boolean = false, content: @Composable () -> Unit) {
+internal fun PillButton(onClick: () -> Unit, label: String, square: Boolean = false, content: @Composable () -> Unit) {
     Box(
         Modifier.heightIn(min = AndroidTouch).then(if (square) Modifier.size(AndroidTouch) else Modifier)
             .clip(CircleShape).background(Tk.L.sunken)
@@ -320,7 +327,7 @@ private fun LabeledAction(icon: Int, label: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accent, modifier = Modifier.size(20.dp))
-        Text(label, style = Fonts.small(), color = Tk.L.accent)
+        Text(label, style = Fonts.body(), color = Tk.L.accent)
     }
 }
 
