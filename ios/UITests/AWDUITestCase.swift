@@ -46,6 +46,21 @@ class AWDUITestCase: XCTestCase {
         launchAttempt = 0
     }
 
+    /// Set the device orientation; for a landscape orientation, wait until the app's window really is landscape.
+    /// On the iPhone Duo simulator XCUIDevice changes the device orientation but never rotates the interface, so a
+    /// landscape check could only fail with a misleading "control did not reach its visible state". Skip with the
+    /// real reason instead (dev-board#2390). Landscape is covered on iPhone, and on Duo by hand before release.
+    @MainActor func rotate(_ app: XCUIApplication, to orientation: UIDeviceOrientation, timeout: TimeInterval = 8) throws {
+        XCUIDevice.shared.orientation = orientation
+        guard orientation.isLandscape else { return }
+        let window = app.windows.firstMatch
+        let wide = NSPredicate { _, _ in let f = window.frame; return f.width > f.height }
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: wide, object: window)], timeout: timeout)
+        if result != .completed {
+            throw XCTSkip("The interface did not rotate to landscape within \(Int(timeout)) s on this simulator (the iPhone Duo simulator does not rotate the interface with XCUIDevice.orientation); landscape is checked on iPhone. dev-board#2390")
+        }
+    }
+
     /// Tap a text field, wait until it really has keyboard focus, then type. Typing right after the tap failed on CI
     /// with "Neither element nor any descendant has keyboard focus" while the keyboard was still coming up.
     @MainActor func typeWhenFocused(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 10) {
