@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -17,6 +18,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
 import com.aiworkdeck.mobile.R
 import com.aiworkdeck.mobile.design.Segmented
 import androidx.compose.foundation.layout.*
@@ -305,9 +308,13 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     }
     LightStatusBar()
     Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().padding(horizontal = Tk.Sp.gutter).imePadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("personal." + state.tab), style = Fonts.title(), color = Tk.L.fg)
-            TextButton(onClick = { onOpen(Overlay.Settings) }) { Text(tr("home.settings"), style = Fonts.body()) }
+        // R2 (dev-board#2342): the same header as Projects and Reviews, a large title with the account button as a pill.
+        Row(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("personal." + state.tab), style = com.aiworkdeck.mobile.features.workspace.LargeTitle, color = Tk.L.fg, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            com.aiworkdeck.mobile.features.workspace.PillButton(onClick = { onOpen(Overlay.Settings) }, label = tr("home.settings"), square = true) {
+                Icon(painterResource(R.drawable.ic_account), null, tint = com.aiworkdeck.mobile.features.workspace.pillText, modifier = Modifier.size(22.dp))
+            }
         }
         if (state.tab == "assistant") {
             state.status?.let { status ->
@@ -326,11 +333,17 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
                     }
                 }
                 items(state.messages) { message -> PersonalMessage(message.first, message.second) }
-                if (state.sources.isNotEmpty()) item { Text(tr("personal.sources"), style = Fonts.nano(), color = Tk.L.fgMuted) }
+                if (state.sources.isNotEmpty()) item { Text(tr("personal.sources"), style = Fonts.small(), color = Tk.L.fgMuted) }
                 items(state.sources) { source ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }.padding(vertical = Tk.Sp.s1)) {
-                        Text(source.projectName, style = Fonts.body(), color = Tk.L.accent)
-                        personalSourceDate(source.sourceUpdatedAt).takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted) }
+                    // R2: each source is a hairline pill with a document icon (prototype .a-src), as on the iPhone.
+                    Box(Modifier.heightIn(min = Tk.touchMin), contentAlignment = Alignment.CenterStart) {
+                        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }
+                            .padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                            Icon(painterResource(R.drawable.ic_file), null, tint = Tk.L.fg, modifier = Modifier.size(18.dp))
+                            Text(source.projectName, style = Fonts.small(), color = Tk.L.fg)
+                            personalSourceDate(source.sourceUpdatedAt).takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted) }
+                        }
                     }
                 }
                 if (state.busy) item {
@@ -353,7 +366,10 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
             // Capped at the readable width and kept at the start edge, under the left-aligned conversation.
             Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(vertical = Tk.Sp.s2), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                 OutlinedTextField(value = state.draft, onValueChange = { state.draft = it }, enabled = !state.busy && !state.loading,
-                    placeholder = { Text(tr("personal.askShort"), style = Fonts.body()) }, textStyle = Fonts.body(), shape = RoundedCornerShape(22.dp),
+                    placeholder = { Text(tr("personal.askShort"), style = Fonts.body(), color = Tk.L.fgMuted) }, textStyle = Fonts.body().copy(color = Tk.L.fg), shape = RoundedCornerShape(24.dp),
+                    // R2: filled with a hairline edge (prototype .a-field).
+                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Tk.L.sunken, unfocusedContainerColor = Tk.L.sunken, disabledContainerColor = Tk.L.sunken,
+                        focusedBorderColor = Tk.L.rule, unfocusedBorderColor = Tk.L.rule, disabledBorderColor = Tk.L.rule, cursorColor = Tk.L.accent),
                     modifier = Modifier.weight(1f), maxLines = 5)
                 val canSend = !state.busy && !state.loading && state.draft.isNotBlank() && state.status?.canUseCloud == true
                 Box(Modifier.size(Tk.touchMin + 4.dp).clip(CircleShape).background(if (canSend) Tk.L.accent else Tk.L.sunken)

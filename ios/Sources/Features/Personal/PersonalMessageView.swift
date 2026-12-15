@@ -3,25 +3,28 @@
 import SwiftUI
 
 struct PersonalMessageView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let message: PersonalMessage
     var body: some View {
         Group {
             if message.role == "assistant" {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(tr("personal.aiGenerated")).font(.caption).foregroundStyle(.secondary)
+                    Text(tr("personal.aiGenerated")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                         .accessibilityIdentifier("personal.aiGenerated")
-                    Text(message.displayedContent).textSelection(.disabled)
+                    Text(message.displayedContent).font(T.F.reading()).lineSpacing(6).foregroundStyle(T.LD.fg).textSelection(.disabled)
                     Button(tr("personal.copyMessage")) { UIPasteboard.general.string = message.copyText }
-                        .font(.caption).accessibilityIdentifier("personal.copyMessage")
+                        .font(T.F.small()).accessibilityIdentifier("personal.copyMessage")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text(message.content).textSelection(.enabled)
+                // R2: the question is a soft bubble that fits its text, on the right (as in the prototype).
+                Text(message.content).font(T.F.body()).foregroundStyle(T.LD.fg).textSelection(.enabled)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(T.LD.field, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(T.LD.rule, lineWidth: 1))
+                    .padding(.leading, 48)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        .frame(maxWidth: .infinity, alignment: message.role == "user" ? .trailing : .leading)
-        .padding(12).background(message.role == "user" ? T.L.accent.opacity(0.08) : Color.clear)
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .tint(colorScheme == .dark ? T.D.fg : T.L.accent)
+        .tint(T.LD.pillText)
     }
 }

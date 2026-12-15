@@ -51,6 +51,7 @@ enum T {
         static let hero: CGFloat = 44
         static let display: CGFloat = 30
         static let title: CGFloat = 21
+        static let reading: CGFloat = 22
         static let heading: CGFloat = 16
         static let body: CGFloat = 15
         static let small: CGFloat = 13

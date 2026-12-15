@@ -35,6 +35,7 @@ page {
   --t-hero: 44px;
   --t-display: 30px;
   --t-title: 21px;
+  --t-reading: 22px;
   --t-heading: 16px;
   --t-body: 15px;
   --t-small: 13px;

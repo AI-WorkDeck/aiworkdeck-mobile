@@ -16,6 +16,8 @@ object Fonts {
     fun hero(): TextStyle = TextStyle(fontSize = Tk.Ty.hero, fontWeight = FontWeight.Light, fontFamily = FontFamily.Monospace)
     fun display(): TextStyle = TextStyle(fontSize = Tk.Ty.display, fontWeight = FontWeight.SemiBold)
     fun title(): TextStyle = TextStyle(fontSize = Tk.Ty.title, fontWeight = FontWeight.SemiBold)
+    /** The Assistant answer: the one long reading text on a screen (prototype .a-ans, 22 at 1.45). */
+    fun reading(): TextStyle = TextStyle(fontSize = Tk.Ty.reading, lineHeight = 32.sp)
     fun heading(): TextStyle = TextStyle(fontSize = Tk.Ty.heading, fontWeight = FontWeight.SemiBold)
     /** One step above the shared 15: at 15 sp Android text read visibly smaller than the iPhone's body (lead, R2 review). */
     fun body(): TextStyle = TextStyle(fontSize = (Tk.Ty.body.value + 1).sp)
