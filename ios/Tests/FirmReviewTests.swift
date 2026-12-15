@@ -72,6 +72,62 @@ final class FirmReviewTests: XCTestCase {
         XCTAssertEqual(FirmDiff.edits(from: art1, to: art2), [.removed("出资额1,000万日元。"), .added("出资额3,000万日元。")])
     }
 
+    func testARewordedSentenceIsOneRowWithBothVersions() {
+        typealias P = FirmDiff.Piece
+        let old = "# SAFE\n\nThe valuation cap is $8M, with no discount.\n\nThe term is two years.\n\nGoverning law: Delaware."
+        let new = "# SAFE\n\nThe valuation cap is $10M post-money, with no discount.\n\nThe term is three years.\n\nGoverning law: Delaware.\n\nPro rata rights apply."
+        // Two neighbouring sentences reworded: the plain script lists them, the rows pair each with its own new version.
+        XCTAssertEqual(FirmDiff.rows(from: old, to: new), [
+            .changed(old: [P(text: "The valuation cap is ", changed: false), P(text: "$8M", changed: true), P(text: ", with no discount.", changed: false)],
+                     new: [P(text: "The valuation cap is ", changed: false), P(text: "$10M post-money", changed: true), P(text: ", with no discount.", changed: false)]),
+            .changed(old: [P(text: "The term is ", changed: false), P(text: "two", changed: true), P(text: " years.", changed: false)],
+                     new: [P(text: "The term is ", changed: false), P(text: "three", changed: true), P(text: " years.", changed: false)]),
+            .added("Pro rata rights apply."),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "出资额1,000万日元。", to: "出资额3,000万日元。"), [
+            .changed(old: [P(text: "出资额", changed: false), P(text: "1,000", changed: true), P(text: "万日元。", changed: false)],
+                     new: [P(text: "出资额", changed: false), P(text: "3,000", changed: true), P(text: "万日元。", changed: false)]),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "Payment is due in ten days.", to: "Confidentiality survives termination."),
+                       [.removed("Payment is due in ten days."), .added("Confidentiality survives termination.")])
+        XCTAssertEqual(FirmDiff.rows(from: old, to: old), [])
+        XCTAssertEqual(FirmDiff.rows(from: "", to: (1...20).map { "Clause \($0)" }.joined(separator: "\n")).count, 12)
+    }
+
+    /// Independent review of mobile#236: a deleted or inserted clause next to a reworded one must not swap partners.
+    func testRewordedClauseKeepsItsPartnerNextToADeletedOrInsertedOne() {
+        typealias P = FirmDiff.Piece
+        let quarterly = "The Company shall deliver quarterly reports to the Investor within 30 days."
+        let annual = "The Company shall deliver annual reports to the Investor within 30 days."
+        let audited = "The Company shall deliver audited annual reports to the Investor within 30 days."
+        func same(_ t: String) -> P { P(text: t, changed: false) }
+        func diff(_ t: String) -> P { P(text: t, changed: true) }
+        let reworded = FirmDiff.Row.changed(
+            old: [same("The Company shall deliver annual reports to the Investor within 30 days.")],
+            new: [same("The Company shall deliver "), diff("audited "), same("annual reports to the Investor within 30 days.")])
+        XCTAssertEqual(FirmDiff.rows(from: quarterly + "\n" + annual, to: audited), [.removed(quarterly), reworded])
+        XCTAssertEqual(FirmDiff.rows(from: annual, to: quarterly + "\n" + audited), [.added(quarterly), reworded])
+        // Deleted first, inserted last: adding up similarities alone would shift every pair by one here.
+        let monthly = "The Company shall deliver monthly accounts to the Investor within 30 days."
+        XCTAssertEqual(FirmDiff.rows(from: quarterly + "\n" + annual, to: audited + "\n" + monthly), [.removed(quarterly), reworded, .added(monthly)])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应于30日内支付货款。\n甲方应于10日内支付运费。", to: "甲方应于15日内支付运费。"), [
+            .removed("甲方应于30日内支付货款。"),
+            .changed(old: [same("甲方应于"), diff("10"), same("日内支付运费。")], new: [same("甲方应于"), diff("15"), same("日内支付运费。")]),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应于10日内支付运费。", to: "甲方应于30日内支付货款。\n甲方应于15日内支付运费。").first, .added("甲方应于30日内支付货款。"))
+        // An indemnity made mutual: the same words with the parties swapped are another clause.
+        let seller = "Seller shall indemnify Buyer for losses.", buyer = "Buyer shall indemnify Seller for losses."
+        XCTAssertEqual(FirmDiff.rows(from: seller, to: buyer + "\nSeller shall indemnify Buyer for all losses."), [
+            .added(buyer),
+            .changed(old: [same(seller)], new: [same("Seller shall indemnify Buyer for "), diff("all "), same("losses.")]),
+        ])
+        XCTAssertEqual(FirmDiff.rows(from: "甲方应赔偿乙方损失。", to: "乙方应赔偿甲方损失。\n甲方应赔偿乙方全部损失。"), [
+            .added("乙方应赔偿甲方损失。"),
+            .changed(old: [same("甲方应赔偿乙方损失。")], new: [same("甲方应赔偿乙方"), diff("全部"), same("损失。")]),
+        ])
+        XCTAssertEqual(FirmDiff.tokens("𠮷野"), ["𠮷", "野"])
+    }
+
     func testOnlyAllowlistedHttpsPortalsReceiveTheSession() {
         let allowed = ["aifirm.aiworkdeck.com/all", "aifirm.aiworkdeck.com/sv", "aifirm.aiworkdeck.com/tw"]
         XCTAssertEqual(FirmPortalLink.portal(from: "https://aifirm.aiworkdeck.com/sv/", allowed: allowed), "aifirm.aiworkdeck.com/sv")

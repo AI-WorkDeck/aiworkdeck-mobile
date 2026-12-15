@@ -91,6 +91,144 @@ object FirmDiff {
 
     /** Only what changed. */
     fun edits(old: String, new: String): List<Change> = changes(old, new).filter { it !is Change.Same }
+
+    /** A run of words inside a changed sentence; [changed] marks what differs from the other version. */
+    data class Piece(val text: String, val changed: Boolean)
+    /** What the screen shows: a reworded sentence is one row holding both versions, so they always sit together. */
+    sealed class Row {
+        data class Changed(val old: List<Piece>, val new: List<Piece>) : Row()
+        data class Added(val text: String) : Row()
+        data class Removed(val text: String) : Row()
+    }
+
+    /**
+     * The edits as rows in document order, at most [limit]. Within one block of edits, [pairs] decides which removed
+     * line is the earlier version of which added line.
+     */
+    fun rows(old: String, new: String, limit: Int = 12): List<Row> {
+        val out = mutableListOf<Row>()
+        val removed = mutableListOf<String>(); val added = mutableListOf<String>()
+        fun flush() {
+            val a = removed.map(::tokens); val b = added.map(::tokens)
+            var i = 0; var j = 0
+            for ((o, n) in pairs(a, b)) {
+                removed.subList(i, o).forEach { out += Row.Removed(it) }
+                added.subList(j, n).forEach { out += Row.Added(it) }
+                if (out.size >= limit) break
+                val (before, after) = pieces(a[o], b[n])
+                out += Row.Changed(before, after)
+                i = o + 1; j = n + 1
+            }
+            removed.drop(i).forEach { out += Row.Removed(it) }
+            added.drop(j).forEach { out += Row.Added(it) }
+            removed.clear(); added.clear()
+        }
+        for (c in changes(old, new)) {
+            when (c) {
+                is Change.Removed -> removed += c.text
+                is Change.Added -> added += c.text
+                is Change.Same -> flush()
+            }
+            if (out.size >= limit) break
+        }
+        flush()
+        return out.take(limit)
+    }
+
+    /**
+     * The in-order pairing of removed and added lines that fits the whole block best. A pair needs half of its words
+     * in common and counts by the square of what it has above that, so one clear match beats several doubtful ones
+     * (a deleted clause must not take the next clause's new wording). Same rule as iOS.
+     */
+    fun pairs(a: List<List<String>>, b: List<List<String>>): List<Pair<Int, Int>> {
+        val n = a.size; val m = b.size
+        // A rewritten document: list it as removed and added rather than guess at pairs.
+        if (n == 0 || m == 0 || n.toLong() * m > 10_000 || a.sumOf { it.size.toLong() } * b.sumOf { it.size.toLong() } > 2_000_000_000) return emptyList()
+        val fit = a.map { x -> b.map { y -> (similarity(x, y) - 0.5).let { if (it >= 0) it * it + 0.0001 else -1.0 } } }
+        val best = Array(n + 1) { DoubleArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            best[i][j] = maxOf(best[i + 1][j], best[i][j + 1], if (fit[i][j] < 0) 0.0 else fit[i][j] + best[i + 1][j + 1])
+        }
+        val out = mutableListOf<Pair<Int, Int>>()
+        var i = 0; var j = 0
+        while (i < n && j < m) {
+            if (fit[i][j] >= 0 && best[i][j] == fit[i][j] + best[i + 1][j + 1]) out += (i++ to j++)
+            else if (best[i][j] == best[i + 1][j]) i++
+            else j++
+        }
+        return out
+    }
+
+    /** Words and amounts ("$10M", "1,000", "post-money") stay whole; CJK characters, spaces and punctuation stand alone. */
+    fun tokens(text: String): List<String> {
+        fun word(i: Int): Boolean {
+            val c = text.getOrNull(i) ?: return false
+            if (c in "\$€£¥%") return true
+            // Combining marks (Hindi, Thai, Arabic) belong to the letter before them.
+            val mark = Character.getType(c).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt() }
+            return (c.isLetterOrDigit() || mark) && c.code !in 0x2E80..0x9FFF && c.code !in 0xAC00..0xD7AF
+        }
+        val out = mutableListOf<String>()
+        val current = StringBuilder()
+        for (i in text.indices) {
+            if (word(i) || (text[i] in ".,'’-" && word(i - 1) && word(i + 1))) { current.append(text[i]); continue }
+            if (current.isNotEmpty()) { out += current.toString(); current.clear() }
+            // A rare CJK character takes two chars: keep them together.
+            if (text[i].isLowSurrogate() && text.getOrNull(i - 1)?.isHighSurrogate() == true) out[out.size - 1] += text[i].toString()
+            else out += text[i].toString()
+        }
+        if (current.isNotEmpty()) out += current.toString()
+        return out
+    }
+
+    /**
+     * Share of the characters the two lines have in common, in the same word order (spaces ignored): a clause with
+     * the parties swapped is a different clause. Lines that cannot reach one half count as 0.
+     */
+    fun similarity(first: List<String>, second: List<String>): Double {
+        val a = first.filter { it != " " }; val b = second.filter { it != " " }
+        val total = a.sumOf { it.length } + b.sumOf { it.length }
+        if (total == 0) return 0.0
+        // Word counts alone are an upper bound and cheap: skip the ordered comparison when even that is too low.
+        val left = a.groupingBy { it }.eachCount().toMutableMap()
+        var shared = 0
+        for (t in b) { val n = left[t] ?: 0; if (n > 0) { left[t] = n - 1; shared += t.length } }
+        if (4 * shared < total) return 0.0
+        val row = IntArray(b.size + 1)
+        for (t in a) {
+            var diagonal = 0
+            for (j in b.indices) {
+                val above = row[j + 1]
+                row[j + 1] = if (t == b[j]) diagonal + t.length else maxOf(above, row[j])
+                diagonal = above
+            }
+        }
+        return 2.0 * row[b.size] / total
+    }
+
+    fun pieces(a: List<String>, b: List<String>): Pair<List<Piece>, List<Piece>> {
+        // Very long lines: show both in full without marking words rather than spend O(n²) on them.
+        if (a.size.toLong() * b.size > 1_000_000) return listOf(Piece(a.joinToString(""), false)) to listOf(Piece(b.joinToString(""), false))
+        val n = a.size; val m = b.size
+        val lcs = Array(n + 1) { IntArray(m + 1) }
+        for (i in n - 1 downTo 0) for (j in m - 1 downTo 0) {
+            lcs[i][j] = if (a[i] == b[j]) lcs[i + 1][j + 1] + 1 else maxOf(lcs[i + 1][j], lcs[i][j + 1])
+        }
+        val old = mutableListOf<Piece>(); val new = mutableListOf<Piece>()
+        fun add(t: String, changed: Boolean, list: MutableList<Piece>) {
+            val last = list.lastOrNull()
+            if (last?.changed == changed) list[list.size - 1] = last.copy(text = last.text + t) else list += Piece(t, changed)
+        }
+        var i = 0; var j = 0
+        while (i < n || j < m) {
+            when {
+                i < n && j < m && a[i] == b[j] -> { add(a[i++], false, old); add(b[j++], false, new) }
+                j >= m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1]) -> add(a[i++], true, old)
+                else -> add(b[j++], true, new)
+            }
+        }
+        return old to new
+    }
 }
 
 object FirmPortalLink {

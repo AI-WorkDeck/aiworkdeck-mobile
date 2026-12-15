@@ -293,6 +293,129 @@ enum FirmDiff {
     static func edits(from old: String, to new: String) -> [Change] {
         changes(from: old, to: new).filter { if case .same = $0 { false } else { true } }
     }
+
+    /// A run of words inside a changed sentence; `changed` marks what differs from the other version.
+    struct Piece: Equatable { var text: String; var changed: Bool }
+    /// What the screen shows: a reworded sentence is one row holding both versions, so they always sit together.
+    enum Row: Equatable { case changed(old: [Piece], new: [Piece]), added(String), removed(String) }
+
+    /// The edits as rows in document order, at most `limit`. Within one block of edits, `pairs` decides which
+    /// removed line is the earlier version of which added line.
+    static func rows(from old: String, to new: String, limit: Int = 12) -> [Row] {
+        var out: [Row] = [], removed: [String] = [], added: [String] = []
+        func flush() {
+            let a = removed.map { tokens($0) }, b = added.map { tokens($0) }
+            var i = 0, j = 0
+            for p in pairs(a, b) {
+                out += removed[i..<p.old].map(Row.removed) + added[j..<p.new].map(Row.added)
+                if out.count >= limit { break }
+                let words = pieces(a[p.old], b[p.new])
+                out.append(.changed(old: words.old, new: words.new))
+                i = p.old + 1; j = p.new + 1
+            }
+            out += removed[i...].map(Row.removed) + added[j...].map(Row.added)
+            removed = []; added = []
+        }
+        for c in changes(from: old, to: new) {
+            switch c {
+            case .removed(let t): removed.append(t)
+            case .added(let t): added.append(t)
+            case .same: flush()
+            }
+            if out.count >= limit { break }
+        }
+        flush()
+        return Array(out.prefix(limit))
+    }
+
+    /// The in-order pairing of removed and added lines that fits the whole block best. A pair needs half of its words
+    /// in common and counts by the square of what it has above that, so one clear match beats several doubtful ones
+    /// (a deleted clause must not take the next clause's new wording). Same rule as Android.
+    static func pairs(_ a: [[String]], _ b: [[String]]) -> [(old: Int, new: Int)] {
+        // A rewritten document: list it as removed and added rather than guess at pairs.
+        guard !a.isEmpty, !b.isEmpty, a.count * b.count <= 10_000,
+              a.reduce(0, { $0 + $1.count }) * b.reduce(0, { $0 + $1.count }) <= 2_000_000_000 else { return [] }
+        let n = a.count, m = b.count
+        let fit = a.map { x in b.map { y -> Double in let s = similarity(x, y) - 0.5; return s >= 0 ? s * s + 0.0001 : -1 } }
+        var best = Array(repeating: Array(repeating: 0.0, count: m + 1), count: n + 1)
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            for j in stride(from: m - 1, through: 0, by: -1) {
+                best[i][j] = max(best[i + 1][j], best[i][j + 1], fit[i][j] < 0 ? 0 : fit[i][j] + best[i + 1][j + 1])
+            }
+        }
+        var out: [(old: Int, new: Int)] = [], i = 0, j = 0
+        while i < n, j < m {
+            if fit[i][j] >= 0, best[i][j] == fit[i][j] + best[i + 1][j + 1] { out.append((i, j)); i += 1; j += 1 }
+            else if best[i][j] == best[i + 1][j] { i += 1 }
+            else { j += 1 }
+        }
+        return out
+    }
+
+    /// Words and amounts ("$10M", "1,000", "post-money") stay whole; CJK characters, spaces and punctuation stand alone.
+    static func tokens(_ text: String) -> [String] {
+        let chars = Array(text)
+        func word(_ i: Int) -> Bool {
+            guard chars.indices.contains(i), let u = chars[i].unicodeScalars.first else { return false }
+            if "$€£¥%".contains(chars[i]) { return true }
+            return (chars[i].isLetter || chars[i].isNumber) && !(0x2E80...0x9FFF).contains(u.value) && !(0xAC00...0xD7AF).contains(u.value)
+        }
+        var out: [String] = [], current = ""
+        for i in chars.indices {
+            if word(i) || (".,'’-".contains(chars[i]) && word(i - 1) && word(i + 1)) { current.append(chars[i]); continue }
+            if !current.isEmpty { out.append(current); current = "" }
+            out.append(String(chars[i]))
+        }
+        if !current.isEmpty { out.append(current) }
+        return out
+    }
+
+    /// Share of the characters the two lines have in common, in the same word order (spaces ignored): a clause with
+    /// the parties swapped is a different clause. Lines that cannot reach one half count as 0.
+    static func similarity(_ a: [String], _ b: [String]) -> Double {
+        let a = a.filter { $0 != " " }, b = b.filter { $0 != " " }
+        let total = (a + b).reduce(0) { $0 + $1.count }
+        guard total > 0 else { return 0 }
+        // Word counts alone are an upper bound and cheap: skip the ordered comparison when even that is too low.
+        var left: [String: Int] = [:], shared = 0
+        for t in a { left[t, default: 0] += 1 }
+        for t in b { if let n = left[t], n > 0 { left[t] = n - 1; shared += t.count } }
+        guard 4 * shared >= total else { return 0 }
+        let size = b.map(\.count)
+        var row = Array(repeating: 0, count: b.count + 1)
+        for t in a {
+            var diagonal = 0
+            for j in b.indices {
+                let above = row[j + 1]
+                row[j + 1] = t == b[j] ? diagonal + size[j] : max(above, row[j])
+                diagonal = above
+            }
+        }
+        return Double(2 * row[b.count]) / Double(total)
+    }
+
+    static func pieces(_ a: [String], _ b: [String]) -> (old: [Piece], new: [Piece]) {
+        // Very long lines: show both in full without marking words rather than spend O(n²) on them.
+        guard a.count * b.count <= 1_000_000 else { return ([Piece(text: a.joined(), changed: false)], [Piece(text: b.joined(), changed: false)]) }
+        let n = a.count, m = b.count
+        var lcs = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            for j in stride(from: m - 1, through: 0, by: -1) {
+                lcs[i][j] = a[i] == b[j] ? lcs[i + 1][j + 1] + 1 : max(lcs[i + 1][j], lcs[i][j + 1])
+            }
+        }
+        var old: [Piece] = [], new: [Piece] = []
+        func add(_ t: String, _ changed: Bool, to list: inout [Piece]) {
+            if list.last?.changed == changed { list[list.count - 1].text += t } else { list.append(Piece(text: t, changed: changed)) }
+        }
+        var i = 0, j = 0
+        while i < n || j < m {
+            if i < n, j < m, a[i] == b[j] { add(a[i], false, to: &old); add(b[j], false, to: &new); i += 1; j += 1 }
+            else if j >= m || (i < n && lcs[i + 1][j] >= lcs[i][j + 1]) { add(a[i], true, to: &old); i += 1 }
+            else { add(b[j], true, to: &new); j += 1 }
+        }
+        return (old, new)
+    }
 }
 
 // MARK: - Portal link
