@@ -27,6 +27,15 @@ class LaunchRetries(unittest.TestCase):
             json.dump([{"testIdentifier": "FirmFixtureShotsTests/testReviews()", "attachments": [att("launch retried")]}], f)
         self.assertEqual(sorted(mod.retries(root)), ["CaptureContinuityTests/testAudio()", "FirmFixtureShotsTests/testReviews()"])
 
+    def test_unexpected_manifest_shapes_count_zero_and_do_not_crash(self):
+        # #243 review nit: valid JSON that is not a list (or odd entries) must not fail the Export step.
+        for body in ({"testIdentifier": "A/b()"}, "text", 3, None, [1, "x", None, {"attachments": "no"}, {"attachments": [1, None]}]):
+            root = tempfile.mkdtemp()
+            with open(os.path.join(root, "manifest.json"), "w") as f:
+                json.dump(body, f)
+            self.assertEqual(mod.retries(root), [], body)
+            self.assertEqual(mod.main(["x", root]), 0)
+
     def test_missing_directory_counts_zero(self):
         self.assertEqual(mod.main(["x", "/no/such/dir"]), 0)
 
