@@ -1,6 +1,6 @@
 import XCTest
 
-final class CrossScreenRotationTests: XCTestCase {
+final class CrossScreenRotationTests: AWDUITestCase {
     override func tearDown() async throws {
         await MainActor.run {
             XCUIApplication().terminate()
@@ -76,7 +76,7 @@ final class CrossScreenRotationTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-libraryViewMode", "grid"]
-        app.launch()
+        launchReady(app)
         openPersonalProjects(app)
         XCTAssertTrue(app.buttons["workspace.project.alpha"].waitForExistence(timeout: 10))
         return app

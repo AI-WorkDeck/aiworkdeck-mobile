@@ -2,13 +2,13 @@ import XCTest
 
 /// Window poses are exercised in Device Hub. These tests verify the same reader
 /// state while its list is hidden/shown and another full-screen flow covers it.
-final class DuoWorkspaceContinuityTests: XCTestCase {
+final class DuoWorkspaceContinuityTests: AWDUITestCase {
     @MainActor
     func testConfirmedDownloadSurvivesListNavigationAndCaptureCover() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDWorkspaceSlowDownload"]
-        app.launch()
+        launchReady(app)
         openPersonalProjects(app)
         let alpha = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 15)); alpha.tap()

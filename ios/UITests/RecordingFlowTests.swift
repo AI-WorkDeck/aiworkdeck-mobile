@@ -1,6 +1,6 @@
 import XCTest
 
-final class RecordingFlowTests: XCTestCase {
+final class RecordingFlowTests: AWDUITestCase {
     @MainActor
     func testPausedAudioIsObviousAndCanResumeAndPauseAgain() {
         checkPausedCapture(argument: "-AWDPauseRecordingUITest", resume: "Resume audio", stop: "Stop recording")
@@ -16,7 +16,7 @@ final class RecordingFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDRecordingUITest", argument]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         let paused = app.staticTexts["recording.paused"]
         XCTAssertTrue(paused.waitForExistence(timeout: 15))
@@ -46,7 +46,7 @@ final class RecordingFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDRecordingUITest", "-AWDSilenceReminderUITest"]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         let alert = app.alerts["Stop recording?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 15))
@@ -66,7 +66,7 @@ final class RecordingFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-libraryViewMode", "grid"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         openPersonalCapture(app)
         startAudioRecordingWithOneTap(app)
@@ -112,7 +112,7 @@ final class RecordingFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDRecordingUITest"]
-        app.launch()
+        launchReady(app)
         // Earlier crash-path runs deliberately retain failed drafts.
         let earlierNotice = app.alerts["Recording status"]
         if earlierNotice.waitForExistence(timeout: 2) { earlierNotice.buttons["Close"].tap() }
@@ -120,7 +120,7 @@ final class RecordingFlowTests: XCTestCase {
         startAudioRecordingWithOneTap(app)
         Thread.sleep(forTimeInterval: 3)
         app.terminate()
-        app.launch()
+        launchReady(app)
         let notice = app.alerts["Recording status"]
         // Notification authorization can arrive after recording starts and
         // survive the relaunch, covering the app's recovery notice.
@@ -148,7 +148,7 @@ final class RecordingFlowTests: XCTestCase {
         app.terminate()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-AWDRecordingUITest"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         openPersonalCapture(app)
         startAudioRecordingWithOneTap(app)

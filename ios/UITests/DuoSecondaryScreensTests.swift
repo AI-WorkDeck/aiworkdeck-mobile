@@ -2,13 +2,13 @@ import XCTest
 
 /// Run on the device's actual current posture. Device Hub owns Duo's hinge and
 /// orientation; XCUIDevice.orientation does not drive those on the 27.1 runtime.
-final class DuoSecondaryScreensTests: XCTestCase {
+final class DuoSecondaryScreensTests: AWDUITestCase {
     @MainActor
     private func launch(screen: Int) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDScreenshotMode", "-AWDScreenshotScreen", String(screen), "-libraryViewMode", "grid"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         return app
     }

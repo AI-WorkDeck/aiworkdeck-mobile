@@ -4,7 +4,7 @@ import XCTest
 
 /// Reviews tab screenshots for design review, with the in-process fixture (`-AWDFirmFixture`: a fictional firm,
 /// synthetic matters, no server). The full journey against a real local portal is FirmReviewFlowTests.
-final class FirmFixtureShotsTests: XCTestCase {
+final class FirmFixtureShotsTests: AWDUITestCase {
     override func tearDown() async throws {
         await MainActor.run { XCUIApplication().terminate() }
         try await super.tearDown()
@@ -64,7 +64,7 @@ final class FirmFixtureShotsTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDFirmUITest", "-AWDFirmFixture"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 15))
 
@@ -74,7 +74,7 @@ final class FirmFixtureShotsTests: XCTestCase {
         while app.buttons["firm.leave"].waitForExistence(timeout: 3) { app.buttons["firm.leave"].firstMatch.tap() }
         let link = app.textFields["firm.join.link"]
         XCTAssertTrue(link.waitForExistence(timeout: 10))
-        link.tap(); link.typeText("https://aifirm.aiworkdeck.com/all")
+        typeWhenFocused(link, "https://aifirm.aiworkdeck.com/all")
         app.buttons["firm.join.connect"].tap()
         let status = app.staticTexts["firm.join.status"]
         XCTAssertTrue(status.waitForExistence(timeout: 15))

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import XCTest
 
-final class PersonalWorkspaceFlowTests: XCTestCase {
+final class PersonalWorkspaceFlowTests: AWDUITestCase {
     override func tearDown() async throws {
         await MainActor.run {
             XCUIApplication().terminate()
@@ -16,7 +16,7 @@ final class PersonalWorkspaceFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest"] + extraArguments
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 15))
         return app
@@ -27,7 +27,7 @@ final class PersonalWorkspaceFlowTests: XCTestCase {
         personalTab(app, .assistant).tap()
         let input = app.textFields["personal.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 12))
-        input.tap(); input.typeText("Synthetic question")
+        typeWhenFocused(input, "Synthetic question")
         app.buttons["personal.send"].tap()
         XCTAssertTrue(app.staticTexts["personal.aiGenerated"].waitForExistence(timeout: 10))
         let answer = app.staticTexts["Review the evidence checklist today. The source is Alpha project."]
@@ -42,7 +42,7 @@ final class PersonalWorkspaceFlowTests: XCTestCase {
         app.buttons["personal.reportConversation"].tap()
         let reason = app.descendants(matching: .any).matching(identifier: "personal.reportReason").firstMatch
         XCTAssertTrue(reason.waitForExistence(timeout: 10))
-        reason.tap(); reason.typeText("Synthetic content issue")
+        typeWhenFocused(reason, "Synthetic content issue")
         app.buttons["personal.reportSend"].tap()
         let retry = app.buttons["personal.reportRetry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 10))
@@ -125,7 +125,7 @@ final class PersonalWorkspaceFlowTests: XCTestCase {
         let input = app.textFields["personal.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 12))
         capture("Personal assistant empty input", app)
-        input.tap(); input.typeText("What needs attention today?")
+        typeWhenFocused(input, "What needs attention today?")
         capture("Personal assistant composed input", app)
         app.buttons["personal.send"].tap()
         XCTAssertTrue(app.staticTexts["Review the evidence checklist today. The source is Alpha project."].waitForExistence(timeout: 8))

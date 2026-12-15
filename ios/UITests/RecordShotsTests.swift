@@ -4,7 +4,7 @@ import XCTest
 
 /// Pictures of Capture's audio mode (R2 Record restyle, dev-board#2342): recording, paused and idle after saving,
 /// in English and Chinese, in the system appearance of the run. Found by identifier so it works in any language.
-final class RecordShotsTests: XCTestCase {
+final class RecordShotsTests: AWDUITestCase {
     @MainActor
     func testRecordLooks() {
         continueAfterFailure = false
@@ -13,7 +13,7 @@ final class RecordShotsTests: XCTestCase {
         for language in ["en", "zh-Hans"] {
             let app = XCUIApplication()
             app.launchArguments = ["-AWDRecordingUITest", "-AWDUITestLocale", language]
-            app.launch()
+            launchReady(app)
             // Capture is the launch tab; the shared helper finds tabs by their English label, so it is used only for English.
             if language == "en" { openPersonalCapture(app) }
             let start = app.buttons["capture.recordAudio"]

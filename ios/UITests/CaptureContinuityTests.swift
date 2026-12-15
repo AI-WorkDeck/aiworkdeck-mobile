@@ -1,6 +1,6 @@
 import XCTest
 
-final class CaptureContinuityTests: XCTestCase {
+final class CaptureContinuityTests: AWDUITestCase {
     override func tearDown() async throws {
         await MainActor.run {
             XCUIApplication().terminate()
@@ -15,7 +15,7 @@ final class CaptureContinuityTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDRecordingUITest"]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         startAudioRecordingWithOneTap(app)
         let shutter = app.buttons["capture.shutter"]

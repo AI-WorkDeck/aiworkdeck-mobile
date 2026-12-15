@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import XCTest
 
-final class ModalDismissalTests: XCTestCase {
+final class ModalDismissalTests: AWDUITestCase {
     override func tearDown() async throws {
         await MainActor.run {
             XCUIApplication().terminate()
@@ -20,7 +20,7 @@ final class ModalDismissalTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 20))
         for (entry, close) in [("capture.queue", "queue.close"), ("capture.project", "projectPicker.back"), ("capture.settings", "settings.close")] {

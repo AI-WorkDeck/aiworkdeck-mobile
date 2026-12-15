@@ -1,7 +1,7 @@
 import XCTest
 
 /// UI-only, synthetic input. This never submits a password or requests a code.
-final class LoginFlowTests: XCTestCase {
+final class LoginFlowTests: AWDUITestCase {
     @MainActor
     func testPasswordEntryAndReviewSwitch() {
         continueAfterFailure = false
@@ -9,7 +9,7 @@ final class LoginFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = ["-AWDLoginUITest"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         let identity = app.textFields["login.identity"]
         let password = app.secureTextFields["login.password"]
@@ -41,7 +41,7 @@ final class LoginFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = ["-AWDLoginUITest", "-AWDPrivacyConsentUITest"]
-        app.launch()
+        launchReady(app)
         let accept = app.buttons["privacy.accept"]
         XCTAssertTrue(accept.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["privacy.policy"].exists)

@@ -1,6 +1,6 @@
 import XCTest
 
-final class WorkspaceFlowTests: XCTestCase {
+final class WorkspaceFlowTests: AWDUITestCase {
     override func tearDown() async throws {
         // XCTest can abort a failing method before its Swift defer runs.
         await MainActor.run { XCUIDevice.shared.orientation = .portrait }
@@ -14,7 +14,7 @@ final class WorkspaceFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest"]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
         let original = app.buttons["capture.shutter"].frame
@@ -76,7 +76,7 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDConsentUITest", "-AWDConsentFailureUITest"]
-        app.launch()
+        launchReady(app)
         let decline = app.buttons["backup.decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 10)); decline.tap()
         let close = app.buttons["Close"].firstMatch
@@ -96,7 +96,7 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDConsentUITest"]
-        app.launch()
+        launchReady(app)
         let decline = app.buttons["backup.decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["backup.enable"].exists)
@@ -111,7 +111,7 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDFolderUITest"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         app.buttons["workspace.project.alpha"].tap()
         openDocuments(app)
@@ -136,7 +136,7 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDCloudCatalogUITest"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         let cloud = app.buttons["workspace.project.cloud-only"]
         XCTAssertTrue(cloud.waitForExistence(timeout: 10)); cloud.tap()
@@ -169,7 +169,7 @@ final class WorkspaceFlowTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-AWDLoginUITest", "-accountRegion", "cn"]
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         let identity = app.textFields["login.identity"]
         XCTAssertTrue(identity.waitForExistence(timeout: 10))
@@ -238,7 +238,7 @@ final class WorkspaceFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         let alpha = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
@@ -262,14 +262,14 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         let alpha = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 10))
         alpha.tap()
         let search = app.textFields["workspace.fileSearch"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap(); search.typeText("document-12")
+        typeWhenFocused(search, "document-12")
         let file = app.buttons["workspace.file.12"]
         XCTAssertTrue(file.waitForExistence(timeout: 5))
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -306,7 +306,7 @@ final class WorkspaceFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDWorkspaceDelayed"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         let alpha = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
@@ -331,7 +331,7 @@ final class WorkspaceFlowTests: XCTestCase {
     func testOfflineFilesStillOfferLocalRecords() {
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDWorkspaceOffline"]
-        app.launch()
+        launchReady(app)
         openProjects(app)
         let alpha = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
