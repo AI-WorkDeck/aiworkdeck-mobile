@@ -2,8 +2,9 @@ import XCTest
 
 final class CrossScreenRotationTests: AWDUITestCase {
     override func tearDown() async throws {
+        // No explicit terminate here (dev-board#2343): on CI it twice hung in XCTest's terminate for the whole time
+        // allowance. The next launch() already replaces a running app (terminate_running_process).
         await MainActor.run {
-            XCUIApplication().terminate()
             XCUIDevice.shared.orientation = .portrait
         }
         try await super.tearDown()

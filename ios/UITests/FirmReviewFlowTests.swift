@@ -8,10 +8,8 @@ import XCTest
 final class FirmReviewFlowTests: AWDUITestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
-    override func tearDown() async throws {
-        await MainActor.run { XCUIApplication().terminate() }
-        try await super.tearDown()
-    }
+    // No tearDown terminate (dev-board#2343): on CI it twice hung in XCTest's terminate for the whole time allowance.
+    // The next launch() already replaces a running app (terminate_running_process).
 
     @MainActor private func launch() throws -> XCUIApplication {
         guard let base = env["AWD_FIRM_PORTAL_BASE"], env["AWD_FIRM_TRIAL_CODE"] != nil else {

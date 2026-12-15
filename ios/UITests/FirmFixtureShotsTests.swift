@@ -5,10 +5,8 @@ import XCTest
 /// Reviews tab screenshots for design review, with the in-process fixture (`-AWDFirmFixture`: a fictional firm,
 /// synthetic matters, no server). The full journey against a real local portal is FirmReviewFlowTests.
 final class FirmFixtureShotsTests: AWDUITestCase {
-    override func tearDown() async throws {
-        await MainActor.run { XCUIApplication().terminate() }
-        try await super.tearDown()
-    }
+    // No tearDown terminate (dev-board#2343): on CI it twice hung in XCTest's terminate for the whole time allowance.
+    // The next launch() already replaces a running app (terminate_running_process).
 
     @MainActor private func shot(_ name: String, _ app: XCUIApplication) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
