@@ -23,12 +23,18 @@ def retries(root: str) -> list[str]:
                 manifest = json.load(f)
         except (OSError, json.JSONDecodeError):
             continue
+        # A summary must never fail the job: skip a manifest or entry that is not the expected shape.
+        if not isinstance(manifest, list):
+            continue
         for test in manifest:
+            if not isinstance(test, dict):
+                continue
             ident = test.get("testIdentifier", "")
             if ident.startswith("AWDUITestCaseSelfTests/"):
                 continue
-            for attachment in test.get("attachments", []):
-                if attachment.get("suggestedHumanReadableName", "").startswith("launch retried"):
+            attachments = test.get("attachments", [])
+            for attachment in attachments if isinstance(attachments, list) else []:
+                if isinstance(attachment, dict) and str(attachment.get("suggestedHumanReadableName", "")).startswith("launch retried"):
                     found.append(ident)
     return found
 
