@@ -100,9 +100,9 @@ private fun MatterRow(matter: FirmMatterSummary, firm: String?, heading: String?
     ) {
         firm?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted, maxLines = 1) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(FirmText.title(matter.client, matter.company, matter.template?.text ?: heading), style = Fonts.heading(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(FirmText.title(matter.client, matter.company, matter.template?.text ?: heading), style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             FirmText.instant(matter.updatedAt)?.let { FirmTabs.agoKey(it) }?.let { (key, n) ->
-                Text(tr(key, mapOf("n" to n)), style = Fonts.micro(), color = Tk.L.fgMuted)
+                Text(tr(key, mapOf("n" to n)), style = Fonts.small(), color = Tk.L.fgMuted)
             }
         }
         matter.template?.text?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }

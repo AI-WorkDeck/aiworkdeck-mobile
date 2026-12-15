@@ -21,7 +21,7 @@ final class FirmFixtureShotsTests: XCTestCase {
     @MainActor func testReviewsInboxAndMatter() throws {
         let app = try launchJoined()
         let tab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reviews"))
-            .containing(NSPredicate(format: "identifier IN %@", ["signature"])).firstMatch
+            .containing(NSPredicate(format: "identifier IN %@", ["doc.text", "doc.text.fill", "text.document", "text.document.fill"])).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 15)); tab.tap()
         let review = app.buttons["firm.row.mtr-review"]
         XCTAssertTrue(review.waitForExistence(timeout: 15))
@@ -39,7 +39,7 @@ final class FirmFixtureShotsTests: XCTestCase {
         do {
             let app = try launchJoined()
             let reviews = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reviews"))
-                .containing(NSPredicate(format: "identifier IN %@", ["signature"])).firstMatch
+                .containing(NSPredicate(format: "identifier IN %@", ["doc.text", "doc.text.fill", "text.document", "text.document.fill"])).firstMatch
             for (name, tab) in [("Calendar", personalTab(app, .calendar)), ("Assistant", personalTab(app, .assistant)),
                                 ("Reviews", reviews), ("Capture", personalTab(app, .capture))] {
                 XCTAssertTrue(tab.waitForExistence(timeout: 15), name); tab.tap()

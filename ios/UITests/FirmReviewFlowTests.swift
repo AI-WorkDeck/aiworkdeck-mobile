@@ -34,7 +34,7 @@ final class FirmReviewFlowTests: XCTestCase {
 
     private var reviewsTab: (XCUIApplication) -> XCUIElement = { app in
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Reviews"))
-            .containing(NSPredicate(format: "identifier IN %@", ["signature"])).firstMatch
+            .containing(NSPredicate(format: "identifier IN %@", ["doc.text", "doc.text.fill", "text.document", "text.document.fill"])).firstMatch
     }
 
     @MainActor private func join(_ app: XCUIApplication) {

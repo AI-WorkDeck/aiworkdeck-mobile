@@ -199,7 +199,7 @@ struct PersonalWorkspaceView: View {
             AssistantView(model: model).tabItem { Label(tr("personal.assistant"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
             // Firm review appears only for an account its firm has approved (docs/specs/2026-11-19-firm-review.md).
             if firm.access == .approved {
-                FirmInboxView().tabItem { Label(tr("firm.tab"), systemImage: "signature") }.tag("firm")
+                FirmInboxView().tabItem { Label(tr("firm.tab"), systemImage: "doc.text") }.tag("firm")
                     .badge(firm.needsYouCount)
             }
         }
