@@ -36,14 +36,14 @@ class AWDUITestCase: XCTestCase {
     /// `app.launch()` with one retry for the XCTest "no process ID" race described above.
     @MainActor func launchReady(_ app: XCUIApplication) {
         lostProcess = false
+        // Reset even when a recorded failure unwinds out of launch() (continueAfterFailure = false).
+        defer { launchAttempt = 0 }
         launchAttempt = 1
         app.launch()
-        launchAttempt = 0
         guard lostProcess else { return }
         app.terminate()
         launchAttempt = 2
         app.launch()
-        launchAttempt = 0
     }
 
     /// Set the device orientation; for a landscape orientation, wait until the app's window really is landscape.
@@ -63,7 +63,8 @@ class AWDUITestCase: XCTestCase {
 
     /// Tap a text field, wait until it really has keyboard focus, then type. Typing right after the tap failed on CI
     /// with "Neither element nor any descendant has keyboard focus" while the keyboard was still coming up.
-    @MainActor func typeWhenFocused(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 10) {
+    /// 20 s: on the CI runners a single XCTest idle check can take about 6 s (dev-board#2343 run 5).
+    @MainActor func typeWhenFocused(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 20) {
         element.tap()
         let focused = NSPredicate(format: "hasKeyboardFocus == true")
         let wait = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: focused, object: element)], timeout: timeout)
