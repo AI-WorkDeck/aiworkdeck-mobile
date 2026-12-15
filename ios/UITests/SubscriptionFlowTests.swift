@@ -5,7 +5,7 @@ import StoreKitTest
 
 /// Real local StoreKit purchases with an explicitly synthetic API transport; no real charge or account.
 /// The app follows the phone's language (X48), so these tests pin it to zh-Hans: they assert Chinese result text.
-final class SubscriptionFlowTests: XCTestCase {
+final class SubscriptionFlowTests: AWDUITestCase {
     /// Sales open but the Apple Account storefront has no product: name the region instead of a generic error.
     @MainActor
     func testMissingProductNamesAppStoreRegion() throws {
@@ -16,7 +16,7 @@ final class SubscriptionFlowTests: XCTestCase {
         session.locale = Locale(identifier: "zh_CN")
         let app = XCUIApplication()
         app.launchArguments = ["-AWDSubscriptionUITest", "-AWDSubscriptionMissingProduct", "-AppleLanguages", "(zh-Hans)"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         let message = app.staticTexts["subscription.unavailable"]
         XCTAssertTrue(message.waitForExistence(timeout: 20))
@@ -39,7 +39,7 @@ final class SubscriptionFlowTests: XCTestCase {
         defer { session.clearTransactions() }
         let app = XCUIApplication()
         app.launchArguments = ["-AWDSubscriptionUITest", "-AppleLanguages", "(zh-Hans)"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         let buy = app.buttons["subscription.buy"]
         XCTAssertTrue(buy.waitForExistence(timeout: 20))
@@ -56,7 +56,7 @@ final class SubscriptionFlowTests: XCTestCase {
         XCTAssertEqual(result.label, "好")
         XCTAssertEqual(session.allTransactions().count, 1)
         app.terminate()
-        app.launch()
+        launchReady(app)
         let relaunchedBuy = app.buttons["subscription.buy"]
         XCTAssertTrue(relaunchedBuy.waitForExistence(timeout: 20))
         XCTAssertTrue(relaunchedBuy.label.contains("149.00"), "Consumed intro offer must fall back to ¥149.00: \(relaunchedBuy.label)")
@@ -90,7 +90,7 @@ final class SubscriptionFlowTests: XCTestCase {
             return
         }
         XCTAssertGreaterThanOrEqual(session.allTransactions().count, 2)
-        app.terminate(); app.launch()
+        app.terminate(); launchReady(app)
         XCTAssertTrue(app.buttons["subscription.buy"].waitForExistence(timeout: 20))
         app.buttons["subscription.restore"].tap()
         let restoredRenewal = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "好"), object: result)
@@ -113,7 +113,7 @@ final class SubscriptionFlowTests: XCTestCase {
             $0.identifier == latestRenewal.identifier
         }).autoRenewingEnabled)
         try session.expireSubscription(productIdentifier: "pro.monthly.cny.149")
-        app.terminate(); app.launch()
+        app.terminate(); launchReady(app)
         XCTAssertTrue(app.buttons["subscription.buy"].waitForExistence(timeout: 20))
         app.buttons["subscription.restore"].tap()
         let expired = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "没有未完成的购买"), object: result)
@@ -128,7 +128,7 @@ final class SubscriptionFlowTests: XCTestCase {
         defer { session.clearTransactions() }
         let app = XCUIApplication()
         app.launchArguments = ["-AWDSubscriptionUITest", "-AWDSubscriptionConfirmFailure", "-AppleLanguages", "(zh-Hans)"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         XCTAssertTrue(app.buttons["subscription.buy"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["subscription.buy"].isHittable)
@@ -140,7 +140,7 @@ final class SubscriptionFlowTests: XCTestCase {
         XCTAssertEqual(session.allTransactions().count, 1)
         app.terminate()
         app.launchArguments = ["-AWDSubscriptionUITest", "-AppleLanguages", "(zh-Hans)"]
-        app.launch()
+        launchReady(app)
         XCTAssertTrue(app.buttons["subscription.buy"].waitForExistence(timeout: 20))
         app.buttons["subscription.restore"].tap()
         let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "好"), object: result)

@@ -3,7 +3,7 @@
 import XCTest
 
 /// Pictures of the projects list in English, Chinese and German (long button labels), in the system appearance of the run (dev-board#2342). Made-up names only.
-final class MattersShotsTests: XCTestCase {
+final class MattersShotsTests: AWDUITestCase {
     /// The run sets the system appearance (`simctl ui <device> appearance`) and passes it as AWD_APPEARANCE,
     /// as in FirmFixtureShotsTests.
     @MainActor
@@ -13,7 +13,7 @@ final class MattersShotsTests: XCTestCase {
         for language in ["en", "zh-Hans", "de"] {
             let app = XCUIApplication()
             app.launchArguments = ["-AWDWorkspaceUITest", "-AWDWorkspaceDemoNames", "-AWDUITestLocale", language]
-            app.launch()
+            launchReady(app)
             openProjects(app, first: "workspace.project.hc-a")
             XCTAssertTrue(app.buttons["workspace.quickCapture"].waitForExistence(timeout: 15))
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

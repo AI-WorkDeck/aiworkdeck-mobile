@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import XCTest
 
-final class CaptureOrganizationFlowTests: XCTestCase {
+final class CaptureOrganizationFlowTests: AWDUITestCase {
     @MainActor func testDefaultOffCanEnableAndDisableFromCaptureSettings() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDOrganizeUITest"]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         let settings = app.buttons["capture.settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()

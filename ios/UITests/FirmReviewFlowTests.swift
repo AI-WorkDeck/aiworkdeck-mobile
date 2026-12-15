@@ -5,13 +5,11 @@ import XCTest
 /// Firm review end to end against a LOCAL copy of the portal server with synthetic matters
 /// (docs/specs/2026-11-19-firm-review.md). Skipped unless AWD_FIRM_PORTAL_BASE and AWD_FIRM_TRIAL_CODE are set
 /// for the test run, so CI without a local portal does not fail.
-final class FirmReviewFlowTests: XCTestCase {
+final class FirmReviewFlowTests: AWDUITestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
-    override func tearDown() async throws {
-        await MainActor.run { XCUIApplication().terminate() }
-        try await super.tearDown()
-    }
+    // No tearDown terminate (dev-board#2343): on CI it twice hung in XCTest's terminate for the whole time allowance.
+    // The next launch() already replaces a running app (terminate_running_process).
 
     @MainActor private func launch() throws -> XCUIApplication {
         guard let base = env["AWD_FIRM_PORTAL_BASE"], env["AWD_FIRM_TRIAL_CODE"] != nil else {
@@ -21,7 +19,7 @@ final class FirmReviewFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDFirmUITest", "-AWDFirmPortalBase", base]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 15))
         return app
@@ -46,7 +44,7 @@ final class FirmReviewFlowTests: XCTestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 10))
         shot("01-join", app)
         // A link from another host is refused before anything is sent.
-        link.tap(); link.typeText("https://evil.example/sv/v2/")
+        typeWhenFocused(link, "https://evil.example/sv/v2/")
         app.buttons["firm.join.connect"].tap()
         XCTAssertTrue(app.staticTexts["firm.join.error"].waitForExistence(timeout: 5))
         link.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
@@ -54,7 +52,7 @@ final class FirmReviewFlowTests: XCTestCase {
         link.typeText("https://aifirm.aiworkdeck.com/sv/")
         app.buttons["Use a trial code"].tap()
         let code = app.secureTextFields["firm.join.trial"]
-        XCTAssertTrue(code.waitForExistence(timeout: 5)); code.tap(); code.typeText(env["AWD_FIRM_TRIAL_CODE"]!)
+        XCTAssertTrue(code.waitForExistence(timeout: 5)); typeWhenFocused(code, env["AWD_FIRM_TRIAL_CODE"]!)
         app.buttons["firm.join.connect"].tap()
         let status = app.staticTexts["firm.join.status"]
         if !status.waitForExistence(timeout: 15) { shot("02-missing", app) }
@@ -147,7 +145,7 @@ final class FirmReviewFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDFirmUITest"]
-        app.launch()
+        launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 15))
 
@@ -161,7 +159,7 @@ final class FirmReviewFlowTests: XCTestCase {
             link.typeText("https://ai-firm.aiworkdeck.com/\(office)/")
             app.buttons["Use a trial code"].tap()
             let field = app.secureTextFields["firm.join.trial"]
-            XCTAssertTrue(field.waitForExistence(timeout: 5)); field.tap(); field.typeText(code)
+            XCTAssertTrue(field.waitForExistence(timeout: 5)); typeWhenFocused(field, code)
             app.buttons["firm.join.connect"].tap()
             XCTAssertTrue(app.textFields["firm.join.link"].waitForExistence(timeout: 15))
             XCTAssertFalse(app.staticTexts["firm.join.error"].exists)

@@ -1,21 +1,22 @@
 import XCTest
 
-final class CaptureContinuityTests: XCTestCase {
+final class CaptureContinuityTests: AWDUITestCase {
     override func tearDown() async throws {
+        // No explicit terminate here (dev-board#2343): on CI it twice hung in XCTest's terminate for the whole time
+        // allowance. The next launch() already replaces a running app (terminate_running_process).
         await MainActor.run {
-            XCUIApplication().terminate()
             XCUIDevice.shared.orientation = .portrait
         }
         try await super.tearDown()
     }
 
     @MainActor
-    func testAudioKeepsDestinationAndElapsedTimeThroughRotation() {
+    func testAudioKeepsDestinationAndElapsedTimeThroughRotation() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-AWDRecordingUITest"]
-        app.launch()
+        launchReady(app)
         openPersonalCapture(app)
         startAudioRecordingWithOneTap(app)
         let shutter = app.buttons["capture.shutter"]
@@ -24,7 +25,7 @@ final class CaptureContinuityTests: XCTestCase {
         var elapsed = seconds(app.staticTexts["recording.elapsed"].label)
         XCTAssertGreaterThanOrEqual(elapsed, 0)
         for orientation: UIDeviceOrientation in [.landscapeLeft, .portrait, .landscapeRight, .portrait] {
-            XCUIDevice.shared.orientation = orientation
+            try rotate(app, to: orientation)
             guard waitForReadyControl(ReadyControl(element: shutter, identifier: "capture.shutter", label: "Stop recording"),
                                       in: app, portrait: orientation == .portrait, timeout: 15) != nil else { return }
             XCTAssertEqual(destination.label, "Huachuang Tech Series A diligence")
@@ -40,7 +41,7 @@ final class CaptureContinuityTests: XCTestCase {
         app.buttons["capture.pause"].tap()
         XCTAssertEqual(shutter.label, "Resume audio")
         let pausedElapsed = app.staticTexts["recording.elapsed"].label
-        XCUIDevice.shared.orientation = .landscapeLeft
+        try rotate(app, to: .landscapeLeft)
         guard waitForReadyControl(ReadyControl(element: shutter, identifier: "capture.shutter", label: "Resume audio"),
                                   in: app, portrait: false, timeout: 15) != nil else { return }
         XCTAssertEqual(app.staticTexts["recording.elapsed"].label, pausedElapsed)

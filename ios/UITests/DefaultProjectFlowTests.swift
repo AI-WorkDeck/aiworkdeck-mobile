@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import XCTest
 
-final class DefaultProjectFlowTests: XCTestCase {
+final class DefaultProjectFlowTests: AWDUITestCase {
     @MainActor func testTemporaryProjectOpensFilesAndReturnsToCaptureWithSameDestination() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.project"].waitForExistence(timeout: 15))
@@ -28,7 +28,7 @@ final class DefaultProjectFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         dismissEarlierRecordingNotice(in: app)
         XCTAssertTrue(app.buttons["capture.project"].waitForExistence(timeout: 15))
@@ -43,13 +43,13 @@ final class DefaultProjectFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDCopyConversationUITest"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         dismissEarlierRecordingNotice(in: app)
         personalTab(app, .assistant).tap()
         let input = app.textFields["personal.input"]
         XCTAssertTrue(input.waitForExistence(timeout: 15))
-        input.tap(); input.typeText("Keep this original conversation")
+        typeWhenFocused(input, "Keep this original conversation")
         app.buttons["personal.send"].tap()
         let answer = app.staticTexts["Review the evidence checklist today. The source is Alpha project."]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
@@ -69,12 +69,12 @@ final class DefaultProjectFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDDesktopCopyUITest"]
-        app.launch()
+        launchReady(app)
         defer { app.terminate() }
         dismissEarlierRecordingNotice(in: app)
         personalTab(app, .assistant).tap()
         let input = app.textFields["personal.input"]
-        XCTAssertTrue(input.waitForExistence(timeout: 15)); input.tap(); input.typeText("Copy this to my computer")
+        XCTAssertTrue(input.waitForExistence(timeout: 15)); typeWhenFocused(input, "Copy this to my computer")
         app.buttons["personal.send"].tap()
         XCTAssertTrue(app.staticTexts["Review the evidence checklist today. The source is Alpha project."].waitForExistence(timeout: 10))
         app.buttons.matching(NSPredicate(format: "label == %@", "Assistant"))
