@@ -26,6 +26,8 @@ extension T {
         static let fgFaint = pair(T.L.fgFaint, T.D.fgMuted)
         static let rule = pair(T.L.rule, T.D.rule)
         static let accent = pair(T.L.accent, T.S.arrivedOnDark)
+        /// Text on a filled toolbar pill. The dark accent on the dark pill is about 4.4:1, under 4.5, so dark uses fg.
+        static let pillText = pair(T.L.accent, T.D.fg)
         /// Label on a filled accent button: white on the light accent, dark ink on the pale dark accent
         /// (white on Sage #8FA89B is 2.55:1; Obsidian #0B1F1C on it is 6.72:1).
         static let onAccent = pair(.white, T.D.bg)

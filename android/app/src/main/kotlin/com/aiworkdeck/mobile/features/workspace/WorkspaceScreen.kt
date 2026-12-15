@@ -23,8 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -45,8 +45,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.AppModel
@@ -198,13 +200,18 @@ private fun ProjectList(
     // 电脑名只在项目分布在多台电脑上时才帮得上忙；内部 id 不给用户看。
     val showsDevice = projects.mapNotNull { it.deviceName?.takeIf(String::isNotEmpty) }.toSet().size > 1
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.s3), verticalAlignment = Alignment.CenterVertically) {
-            TextAction(tr("common.close"), onClick = onClose)
-            Box(Modifier.weight(1f))
-            IconAction(R.drawable.ic_account, tr("home.settings"), enabled = true, onClick = onSettings)
+        // Same header as the iPhone: large title, then "Close projects" and settings as pills on the same line.
+        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s2, bottom = Tk.Sp.s3),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+            Text(tr("workspace.title"), style = LargeTitle, color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() })
+            PillButton(onClick = onClose, label = tr("workspace.closeProjects")) {
+                Text(tr("workspace.closeProjects"), style = Fonts.body(), color = pillText, maxLines = 1)
+            }
+            PillButton(onClick = onSettings, label = tr("home.settings"), square = true) {
+                Icon(painterResource(R.drawable.ic_tune), null, tint = pillText, modifier = Modifier.size(22.dp))
+            }
         }
-        Text(tr("workspace.title"), style = Fonts.display(), color = Tk.L.fg,
-            modifier = Modifier.padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s1, bottom = Tk.Sp.s3).semantics { heading() })
         SearchField(search, onSearch, tr("workspace.searchProjects"), Modifier.padding(horizontal = Tk.Sp.gutter))
         PullToRefreshBox(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize()) {
@@ -255,16 +262,45 @@ private fun ProjectList(
     }
 }
 
+/** The iPhone's large navigation title (34 pt bold); the type scale has no step for it. */
+private val LargeTitle = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold)
+
+/** Android's minimum touch target; the shared token (44) is the iPhone's. */
+private val AndroidTouch = 48.dp
+
+/** Text and icon on a header pill: accent by day, fg at night, as on the iPhone (`T.LD.pillText`). */
+private val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accent
+
+/** A filled pill, like the iPhone's toolbar buttons. */
+@Composable
+private fun PillButton(onClick: () -> Unit, label: String, square: Boolean = false, content: @Composable () -> Unit) {
+    Box(
+        Modifier.heightIn(min = AndroidTouch).then(if (square) Modifier.size(AndroidTouch) else Modifier)
+            .clip(CircleShape).background(Tk.L.sunken)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = if (square) 0.dp else Tk.Sp.s4),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Rounded search field with a search icon, as on the iPhone. */
 @Composable
 internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    OutlinedTextField(
+    TextField(
         value = value, onValueChange = onChange, singleLine = true,
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(placeholder, style = Fonts.body(), color = Tk.L.fgMuted) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, tint = Tk.L.fgMuted, modifier = Modifier.size(22.dp)) },
+        textStyle = Fonts.body().copy(color = Tk.L.fg),
+        shape = CircleShape,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
-        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Tk.L.accent, unfocusedBorderColor = Tk.L.rule, cursorColor = Tk.L.accent),
-        modifier = modifier.fillMaxWidth().padding(bottom = Tk.Sp.s2),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Tk.L.sunken, unfocusedContainerColor = Tk.L.sunken,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Tk.L.accent,
+        ),
+        modifier = modifier.fillMaxWidth().heightIn(min = AndroidTouch).padding(bottom = Tk.Sp.s2),
     )
 }
 

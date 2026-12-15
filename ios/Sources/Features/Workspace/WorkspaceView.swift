@@ -99,12 +99,12 @@ struct WorkspaceView: View {
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(tr("workspace.closeProjects"), action: onClose).accessibilityIdentifier("workspace.close")
+                        Button(tr("workspace.closeProjects"), action: onClose).accessibilityIdentifier("workspace.close").tint(T.LD.pillText)
                             .accessibilityHidden(route != nil)
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { route = .settings } label: { Image(systemName: "slider.horizontal.3") }
+                    Button { route = .settings } label: { Image(systemName: "slider.horizontal.3") }.tint(T.LD.pillText)
                         .accessibilityLabel(tr("home.settings"))
                         .accessibilityHidden(route != nil)
                 }
