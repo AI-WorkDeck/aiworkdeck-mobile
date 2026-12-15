@@ -28,8 +28,10 @@ extension T {
         static let accent = pair(T.L.accent, T.S.arrivedOnDark)
         /// Text on a filled toolbar pill. The dark accent on the dark pill is about 4.4:1, under 4.5, so dark uses fg.
         static let pillText = pair(T.L.accent, T.D.fg)
+        /// Error text: danger on light (5.3:1), danger-text on dark (7.5:1). S.failed alone is 3.3:1 on the dark page (#239 review M2).
+        static let failedText = pair(T.S.failed, T.S.failedOnDark)
         /// Label on a filled accent button: white on the light accent, dark ink on the pale dark accent
-        /// (white on Sage #8FA89B is 2.55:1; Obsidian #0B1F1C on it is 6.72:1).
+        /// (white on Sage #93B9AA is 2.15:1; the dark page #151A19 on it is 8.18:1).
         static let onAccent = pair(.white, T.D.bg)
 
         static func pair(_ light: Color, _ dark: Color) -> Color {

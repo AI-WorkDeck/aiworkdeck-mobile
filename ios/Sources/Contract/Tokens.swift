@@ -7,8 +7,8 @@ enum T {
         static let bg = Color(hex: 0xFFFFFF)
         static let sunken = Color(hex: 0xE8EFEA)
         static let fg = Color(hex: 0x0B1F1C)
-        static let fgMuted = Color(hex: 0x5C6763)
-        static let fgFaint = Color(hex: 0x8E9A95)
+        static let fgMuted = Color(hex: 0x465250)
+        static let fgFaint = Color(hex: 0x5C6763)
         static let rule = Color(hex: 0xE3EAE6)
         static let ruleStrong = Color(hex: 0xD2DDD7)
         static let accent = Color(hex: 0x1E4D45)
@@ -16,10 +16,10 @@ enum T {
     }
 
     enum D {
-        static let bg = Color(hex: 0x0B1F1C)
-        static let surface = Color(hex: 0x112925)
-        static let fg = Color(hex: 0xE8EFEA)
-        static let fgMuted = Color(hex: 0xA9B8B1)
+        static let bg = Color(hex: 0x151A19)
+        static let surface = Color(hex: 0x1C2221)
+        static let fg = Color(hex: 0xE6EBE9)
+        static let fgMuted = Color(hex: 0xB5BFBB)
         static let rule = Color(.sRGB, red: 1.000, green: 1.000, blue: 1.000, opacity: 0.10)
     }
 
@@ -30,7 +30,7 @@ enum T {
         static let failed = Color(hex: 0xB5483C)
         static let waitingOnDark = Color(hex: 0xD19C3D)
         static let movingOnDark = Color(hex: 0x93B3C6)
-        static let arrivedOnDark = Color(hex: 0x8FA89B)
+        static let arrivedOnDark = Color(hex: 0x93B9AA)
         static let failedOnDark = Color(hex: 0xE8938A)
     }
 

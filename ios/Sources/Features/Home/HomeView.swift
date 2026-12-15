@@ -124,7 +124,7 @@ struct HomeView: View {
                         if audioMode && !compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
                         controls
                         if audioMode && compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
-                        if audioMode { audioNotes.padding(.horizontal, T.Sp.gutter).padding(.bottom, T.Sp.s3) }
+                        if audioMode && !recorder.permissionDenied { audioNotes.padding(.horizontal, T.Sp.gutter).padding(.bottom, T.Sp.s3) }
                         if !audioMode { recentCaptures }
                     }
                 }
@@ -135,6 +135,8 @@ struct HomeView: View {
         }
         .background(T.LD.page.ignoresSafeArea())
         .onChange(of: audioMode, initial: true) { _, value in model.captureAudioMode = value }
+        // Set again on appear: after a tab round trip audioMode has not changed, so onChange would not fire (#239 review L5).
+        .onAppear { model.captureAudioMode = audioMode }
         .onDisappear { model.captureAudioMode = false }
         .fullScreenCover(item: $recentViewer) { target in
             ViewerView(items: target.items, index: target.index, onClose: { recentViewer = nil })
@@ -374,7 +376,7 @@ struct HomeView: View {
                             else { Task { await camera.toggleRecording() } }
                         }
                         .font(T.F.small())
-                        .foregroundStyle(T.S.failed)
+                        .foregroundStyle(T.LD.failedText)
                         .frame(minHeight: T.touchMin)
                         .disabled(recorder.isBusy)
                         .accessibilityIdentifier("capture.stopPaused")
@@ -662,7 +664,10 @@ struct HomeView: View {
                             .multilineTextAlignment(.center)
                             .accessibilityIdentifier("recording.destination")
                     }
-                    if !recorder.isPaused {
+                    if recorder.isPaused {
+                        // Above the button, so the paused state is seen with the clock on every screen size (#239 review, Duo).
+                        audioPauseNotice
+                    } else {
                         HStack(spacing: T.Sp.s2) {
                             if recorder.isRecording {
                                 Circle().fill(T.S.failed).frame(width: 7, height: 7)
@@ -679,11 +684,8 @@ struct HomeView: View {
     /// Notes and actions of audio mode. R2: below the button, so a long list never pushes the button out of view.
     private var audioNotes: some View {
         VStack(spacing: T.Sp.s3) {
-            if recorder.isPaused && !recorder.permissionDenied {
-                audioPauseNotice
-            }
             if let error = recorder.lastError {
-                Text(error).font(T.F.micro()).foregroundStyle(T.S.failed)
+                Text(error).font(T.F.micro()).foregroundStyle(T.LD.failedText)
             }
             if recorder.canRetrySave, !recorder.isRecording {
                 Button(tr("rec.retrySave")) { Task { await recorder.recoverPending(retry: true) } }

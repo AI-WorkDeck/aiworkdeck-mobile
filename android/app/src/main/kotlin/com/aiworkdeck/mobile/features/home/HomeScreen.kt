@@ -608,7 +608,8 @@ private fun Controls(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-                        Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
+                        // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
+                        if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
                     }
                     Text(statusLabel, style = Fonts.nano(), color = ink(0.55f), textAlign = TextAlign.Center)
                     Text(pauseLabel, style = Fonts.small(), color = if (canPause) ink() else ink(0.4f), textAlign = TextAlign.Center,
@@ -643,7 +644,8 @@ private fun Controls(
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2, Alignment.CenterHorizontally),
             ) {
                 if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-                Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
+                // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
+                if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
                 Text(statusLabel, style = Fonts.nano(), color = ink(0.55f))
                 if (paused) Text(tr("rec.silence.stop"), style = Fonts.small(), color = Tk.S.failedText,
                     modifier = Modifier.padding(start = Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable(role = Role.Button, onClick = onStop).wrapContentHeight())

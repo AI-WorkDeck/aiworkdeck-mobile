@@ -22,7 +22,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadContract, outputs } from '../contract/tools/lib.mjs'
 
-const EXPECTED_SHA256 = '5ab40fc14c8de9087ec1031be98926b11ce8b470fadb15e50ca13b642be36b35'
+const EXPECTED_SHA256 = 'bb7cdc8549148f591f2d558c1ea1d55487b224cb3acbdf06c85cfea001f08c95'
 
 const args = process.argv.slice(2)
 const ri = args.indexOf('--root')
@@ -79,6 +79,16 @@ const CONTRAST_PAIRS = {
   'dark/accent-text-on-bg': ['dark/accent-text', 'dark/bg'],
   'dark/gold-text-on-bg': ['dark/gold-text', 'dark/bg'],
   'dark/textOnAccent-on-accent': ['dark/text-on-accent', 'dark/accent'],
+  // v3.1.0 (desktop bf08effb3, GM 12-15): the text-3 step and the third surface are declared too.
+  'light/text-3-on-bg': ['light/text-3', 'light/bg'],
+  'light/text-3-on-surface-2': ['light/text-3', 'light/surface-2'],
+  'light/text-3-on-surface-3': ['light/text-3', 'light/surface-3'],
+  'light/textOnMint-on-mint': ['light/text-on-mint', 'light/mint'],
+  'dark/text-3-on-bg': ['dark/text-3', 'dark/bg'],
+  'dark/text-3-on-surface-2': ['dark/text-3', 'dark/surface-2'],
+  'dark/text-3-on-surface-3': ['dark/text-3', 'dark/surface-3'],
+  'dark/accent-text-on-surface-3': ['dark/accent-text', 'dark/surface-3'],
+  'dark/textOnMint-on-mint': ['dark/text-on-mint', 'dark/mint'],
 }
 
 /** 本仓令牌自己的对比度闸门：[前景, 背景, 下限, 说明] */
@@ -87,6 +97,9 @@ const TOKEN_GATES = [
   ['L.fg', 'L.sunken', 4.5, '凹陷区正文'],
   ['L.fgMuted', 'L.bg', 4.5, '浅底次级文字'],
   ['L.fgMuted', 'L.sunken', 4.5, '凹陷区次级文字'],
+  // v3.1.0: text-3 reaches 4.5 too (desktop bf08effb3), so the faintest text step is gated like the others.
+  ['L.fgFaint', 'L.bg', 4.5, '浅底最淡文字'],
+  ['L.fgFaint', 'L.sunken', 4.5, '凹陷区最淡文字'],
   ['L.accent', 'L.bg', 4.5, '浅底强调'],
   ['#FFFFFF', 'L.accent', 4.5, '强调面上的白字'],
   ['D.fg', 'D.bg', 4.5, '深底正文'],
@@ -286,7 +299,6 @@ for (const [fg, bg, floor, why] of TOKEN_GATES) {
   if (got < floor) problems.push(`本仓闸门不过：${why}  ${fg} on ${bg} = ${round2(got)} < ${floor}`)
   else ok(`${why.padEnd(16)} ${fg} on ${bg} = ${round2(got)} ≥ ${floor} ✓`)
 }
-notes.push('L.fgFaint（最淡一档文字）对浅底约 2.5:1，是装饰层不是信息层，沿旧体系不设闸门')
 
 // ---------- 结果 ----------
 console.log('')

@@ -7,18 +7,18 @@ object T {
         const val bg: Long = 0xFFFFFFFFL
         const val sunken: Long = 0xFFE8EFEAL
         const val fg: Long = 0xFF0B1F1CL
-        const val fgMuted: Long = 0xFF5C6763L
-        const val fgFaint: Long = 0xFF8E9A95L
+        const val fgMuted: Long = 0xFF465250L
+        const val fgFaint: Long = 0xFF5C6763L
         const val rule: Long = 0xFFE3EAE6L
         const val ruleStrong: Long = 0xFFD2DDD7L
         const val accent: Long = 0xFF1E4D45L
         const val accentWash: Long = 0xFFE3EDE9L
     }
     object D {
-        const val bg: Long = 0xFF0B1F1CL
-        const val surface: Long = 0xFF112925L
-        const val fg: Long = 0xFFE8EFEAL
-        const val fgMuted: Long = 0xFFA9B8B1L
+        const val bg: Long = 0xFF151A19L
+        const val surface: Long = 0xFF1C2221L
+        const val fg: Long = 0xFFE6EBE9L
+        const val fgMuted: Long = 0xFFB5BFBBL
         const val rule: Long = 0x1AFFFFFFL
     }
     object S {
@@ -28,7 +28,7 @@ object T {
         const val failed: Long = 0xFFB5483CL
         const val waitingOnDark: Long = 0xFFD19C3DL
         const val movingOnDark: Long = 0xFF93B3C6L
-        const val arrivedOnDark: Long = 0xFF8FA89BL
+        const val arrivedOnDark: Long = 0xFF93B9AAL
         const val failedOnDark: Long = 0xFFE8938AL
     }
     object Sp {

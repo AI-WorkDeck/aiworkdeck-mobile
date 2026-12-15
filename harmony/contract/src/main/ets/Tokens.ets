@@ -79,18 +79,18 @@ export const T: Tokens = {
     bg: "#FFFFFF",
     sunken: "#E8EFEA",
     fg: "#0B1F1C",
-    fgMuted: "#5C6763",
-    fgFaint: "#8E9A95",
+    fgMuted: "#465250",
+    fgFaint: "#5C6763",
     rule: "#E3EAE6",
     ruleStrong: "#D2DDD7",
     accent: "#1E4D45",
     accentWash: "#E3EDE9"
   },
   D: {
-    bg: "#0B1F1C",
-    surface: "#112925",
-    fg: "#E8EFEA",
-    fgMuted: "#A9B8B1",
+    bg: "#151A19",
+    surface: "#1C2221",
+    fg: "#E6EBE9",
+    fgMuted: "#B5BFBB",
     rule: "rgba(255, 255, 255, 0.10)"
   },
   S: {
@@ -100,7 +100,7 @@ export const T: Tokens = {
     failed: "#B5483C",
     waitingOnDark: "#D19C3D",
     movingOnDark: "#93B3C6",
-    arrivedOnDark: "#8FA89B",
+    arrivedOnDark: "#93B9AA",
     failedOnDark: "#E8938A"
   },
   Sp: {

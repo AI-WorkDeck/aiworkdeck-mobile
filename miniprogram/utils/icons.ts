@@ -49,11 +49,11 @@ const P = {
 // 改名代价不划算），但 NAVY 这个名字现在承载的已经不是藏青，而是Pine #1E4D45——
 // 名字留着别改，看到时别被字面意思带偏。
 const NAVY = '#1E4D45'
-const SLATE = '#5C6763'
+const SLATE = '#465250'
 const WHITE = '#FFFFFF'
 const AMBER = '#B8842B'
 const GREEN = '#4C7A52'
-const FAINT = '#8E9A95'
+const FAINT = '#5C6763'
 
 export const Icon = {
   cameraWhite: svg(P.camera, WHITE, 28),

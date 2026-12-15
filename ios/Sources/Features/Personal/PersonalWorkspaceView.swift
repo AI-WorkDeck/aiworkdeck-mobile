@@ -268,7 +268,7 @@ private struct AssistantView: View {
                                 // R2: each source is a hairline pill with a document icon (prototype .a-src).
                                 Button { source = item } label: {
                                     HStack(spacing: 8) {
-                                        Image(systemName: "doc.text").font(T.F.small())
+                                        Image(systemName: "doc.text").font(T.F.small()).accessibilityHidden(true)
                                         Text(item.projectName).font(T.F.small()).foregroundStyle(T.LD.fg)
                                         if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
                                     }
