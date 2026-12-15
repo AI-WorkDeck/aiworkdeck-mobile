@@ -34,7 +34,7 @@ struct WorkspaceView: View {
                 Group {
                     if loading { ProgressView().accessibilityIdentifier("workspace.loading") }
                     if let error {
-                        Text(error).foregroundStyle(T.S.failed)
+                        Text(error).foregroundStyle(T.LD.failedText)
                         Button(tr("project.retry")) { Task { await load() } }
                     }
                     if AccountRegion.current == .cn {
@@ -418,7 +418,7 @@ struct ProjectContentsView: View {
             }
             if loading { ProgressView(tr("workspace.loading")).padding() }
             if let error {
-                Text(error).foregroundStyle(T.S.failed).padding()
+                Text(error).foregroundStyle(T.LD.failedText).padding()
                 Button(tr("project.retry")) { Task { await load() } }.padding(.horizontal)
             }
             ScrollView {
@@ -530,7 +530,7 @@ private struct FileDownloadView: View {
                             Text(file.path).font(.subheadline).foregroundStyle(T.LD.fgMuted)
                             if !file.supportsPreview { Text(tr("workspace.unsupportedPreview")).accessibilityIdentifier("workspace.unsupported") }
                             if busy { ProgressView(tr((project.isCloud || file.source == "backup" || file.source == "cloud") ? "workspace.cloudDownload" : "workspace.downloading")) }
-                            if let error { Text(error).foregroundStyle(T.S.failed) }
+                            if let error { Text(error).foregroundStyle(T.LD.failedText) }
                             if let quote, !approved {
                                 if let amount = quote.monetaryEstimate {
                                     Text(tr("postpaid.estimate", ["amount": amount]))

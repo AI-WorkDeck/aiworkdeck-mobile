@@ -282,7 +282,7 @@ private struct AssistantView: View {
                         if model.busy { ProgressView(tr("personal.processing")) }
                     }
                 }
-                if let error = model.error { Text(error).font(.caption).foregroundStyle(T.S.failed); Button(tr("project.retry")) { Task { if model.pending != nil { await model.send() } else { await model.load() } } }.disabled(model.busy) }
+                if let error = model.error { Text(error).font(.caption).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { if model.pending != nil { await model.send() } else { await model.load() } } }.disabled(model.busy) }
                 if let copy = model.desktopCopy {
                     VStack(alignment: .leading) {
                         Text(tr(copy.statusKey)).font(.caption).accessibilityIdentifier("personal.copyStatus")
@@ -388,7 +388,7 @@ private struct PersonalCalendarView: View {
                             Task { if value { notificationError = !((await reminders.allow())); reminders.replace(model.calendar?.events ?? []) } else { reminders.clear() } }
                         }))
                         if !CalendarRemotePush.shared.registered { Text(tr("personal.remindersHint")).font(.caption).foregroundStyle(T.LD.fgMuted) }
-                        if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.S.failed) }
+                        if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.LD.failedText) }
                         if model.calendar?.isTruncated == true { Text(tr("personal.calendarTruncated")).font(.caption).foregroundStyle(T.LD.fgMuted) }
                         if events.isEmpty { Text(tr("personal.noEvents")).foregroundStyle(T.LD.fgMuted) }
                         ForEach(events) { event in
@@ -401,7 +401,7 @@ private struct PersonalCalendarView: View {
                             }.id(event.id)
                         }
                     }
-                    if let error = model.calendarError { Text(error).foregroundStyle(T.S.failed); Button(tr("project.retry")) { Task { await model.load() } } }
+                    if let error = model.calendarError { Text(error).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { await model.load() } } }
                     if model.loading { ProgressView() }
                     if let sync = PersonalDates.display(model.calendar?.syncedAt) { Text(sync).font(.caption2).foregroundStyle(T.LD.fgMuted) }
                 }

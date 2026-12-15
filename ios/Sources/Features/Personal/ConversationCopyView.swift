@@ -17,7 +17,7 @@ struct ConversationCopyView: View {
             List {
                 Text(tr("personal.copy.hint")).font(.footnote)
                 if upgrade { Text(tr("personal.copy.upgrade")).font(.footnote) }
-                if let error { Text(error).foregroundStyle(T.S.failed) }
+                if let error { Text(error).foregroundStyle(T.LD.failedText) }
                 if loading { ProgressView() }
                 if !loading && targets.isEmpty && !upgrade { Text(tr("project.emptyTitle")) }
                 ForEach(targets) { target in
