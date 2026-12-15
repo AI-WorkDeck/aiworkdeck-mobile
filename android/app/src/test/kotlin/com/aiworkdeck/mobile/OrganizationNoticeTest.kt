@@ -30,6 +30,7 @@ class OrganizationNoticeTest {
     @Test fun noticeNeverReplacesAnotherState() {
         assertEquals(tr("organize.ready"), CaptureOrganization("ready", notice = sentence).caption)
         assertEquals(tr("organize.review"), CaptureOrganization("needs_review", notice = sentence).caption)
+        assertEquals(tr("organize.unknown"), CaptureOrganization("unknown", notice = sentence).caption)
     }
 
     @Test fun storedResultRoundTripKeepsTheNotice() {

@@ -108,10 +108,16 @@ export function setCaptureOrganizationEnabled(enabled: boolean): void {
 }
 /** notice: the server's own sentence for a refusal the user can act on (dev-board#2377), in the request language. Absent on other failures. */
 export interface CaptureOrganization { state: string; originalName?: string; fileName?: string; archiveName?: string; tags?: string[]; notice?: string }
-export function captureOrganizationCaption(result: CaptureOrganization): string {
-  const key = result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
+function organizationKey(result: CaptureOrganization): string {
+  return result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
+}
+/** The server's notice when it replaces organize.notApplied, else ''. */
+export function captureOrganizationNotice(result: CaptureOrganization): string {
   const notice = typeof result.notice === 'string' ? result.notice.trim() : ''
-  return key === 'notApplied' && notice ? notice : t('organize.' + key)
+  return organizationKey(result) === 'notApplied' ? notice : ''
+}
+export function captureOrganizationCaption(result: CaptureOrganization): string {
+  return captureOrganizationNotice(result) || t('organize.' + organizationKey(result))
 }
 
 function clearFilePreviews(): void {

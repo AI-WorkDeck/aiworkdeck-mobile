@@ -264,7 +264,8 @@ export struct Queue {
         }
 
         // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人
-        if (r.organization.length > 0) { Text(r.organization).fontSize(Tk.Ty.nano).fontColor(Tk.L.fgFaint) }
+        // fgMuted: the notice is an instruction to act on, so it must be readable (>= 4.5:1), not the faint step (dev-board#2377).
+        if (r.organization.length > 0) { Text(r.organization).fontSize(Tk.Ty.nano).fontColor(Tk.L.fgMuted) }
         if (r.error.length > 0) {
           Text(r.error)
             .fontSize(Tk.Ty.nano)

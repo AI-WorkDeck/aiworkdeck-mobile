@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { captureOrganizationEnabled, setCaptureOrganizationEnabled, setSession, uploadMedia, captureOrganizationCaption } from '../miniprogram/utils/api.ts'
+import { captureOrganizationEnabled, setCaptureOrganizationEnabled, setSession, uploadMedia, captureOrganizationCaption, captureOrganizationNotice } from '../miniprogram/utils/api.ts'
 // @ts-ignore ArkTS decoder is loaded by the project test loader.
 import { decodeUploadResult, organizationNotice, organizationCaptionKey } from '../harmony/entry/src/main/ets/services/ApiTypes.ets'
 
@@ -89,6 +89,11 @@ test('mini program shows organization.notice for a failed result and keeps the g
   assert.notEqual(generic, NOTICE)
   assert.equal(captureOrganizationCaption({ state: 'failed', tags: [], notice: '  ' }), generic)
   assert.notEqual(captureOrganizationCaption({ state: 'ready', tags: [], notice: NOTICE }), NOTICE)
+  assert.notEqual(captureOrganizationCaption({ state: 'unknown', tags: [], notice: NOTICE }), NOTICE)
+  // The queue puts the notice on its own line, never into the one-line name slot.
+  assert.equal(captureOrganizationNotice(refused!), NOTICE)
+  assert.equal(captureOrganizationNotice({ state: 'unknown', tags: [], notice: NOTICE }), '')
+  assert.equal(captureOrganizationNotice({ state: 'failed', tags: [] }), '')
 })
 
 test('Harmony decodes organization.notice and uses it only in place of notApplied', () => {
@@ -99,4 +104,5 @@ test('Harmony decodes organization.notice and uses it only in place of notApplie
   assert.equal(organizationNotice(old), undefined)
   assert.equal(organizationCaptionKey(old), 'notApplied')
   assert.equal(organizationNotice({ state: 'ready', tags: [], notice: NOTICE }), undefined)
+  assert.equal(organizationNotice({ state: 'unknown', tags: [], notice: NOTICE }), undefined)
 })

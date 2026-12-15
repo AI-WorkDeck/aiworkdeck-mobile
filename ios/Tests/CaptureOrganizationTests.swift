@@ -43,6 +43,7 @@ final class CaptureOrganizationTests: XCTestCase {
         XCTAssertEqual(without.caption, tr("organize.notApplied"))
         XCTAssertEqual(CaptureOrganization(state: "failed", notice: "  ").caption, tr("organize.notApplied"))
         XCTAssertEqual(CaptureOrganization(state: "ready", notice: sentence).caption, tr("organize.ready"))
+        XCTAssertEqual(CaptureOrganization(state: "unknown", notice: sentence).caption, tr("organize.unknown"))
         let scope = UUID().uuidString, id = UUID()
         CaptureOrganizationStore.save(withNotice, id: id, scope: scope)
         defer { CaptureOrganizationStore.removeResults(ids: [id]) }

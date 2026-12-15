@@ -30,6 +30,7 @@
           </view>
           <view class="item__body">
             <view class="item__name">{{item.fileName}}</view>
+            <view class="item__notice" wx:if="{{item.notice}}">{{item.notice}}</view>
             <view class="item__meta">{{item.time}}</view>
             <view class="item__status">{{item.statusText}}</view>
             <view class="item__error" wx:if="{{item.errorText}}">{{item.errorText}}</view>

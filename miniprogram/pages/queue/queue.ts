@@ -1,6 +1,6 @@
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
-import { getSelectedProject, captureOrganizationCaption, personalAccountScope, getSession } from '../../utils/api'
+import { getSelectedProject, captureOrganizationCaption, captureOrganizationNotice, personalAccountScope, getSession } from '../../utils/api'
 import { listItems, otherPendingCount, subscribe, pollStatus, retry, isAssigned, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseOf, projectId, stateText } from '../../utils/phase'
 import { thumbFor, markThumbBroken } from '../../utils/thumbs'
@@ -22,6 +22,8 @@ interface DisplayItem {
   kind: 'doc' | 'scene' | 'audio'
   kindIcon: string
   fileName: string
+  /** The server's sentence for a refused sorting (dev-board#2377), on its own wrapping line; '' when absent. */
+  notice: string
   time: string
   statusText: string
   waitingText: string
@@ -83,12 +85,16 @@ function kindIcon(mediaType: QueueItem['mediaType']): string {
 }
 
 function toDisplayItem(item: QueueItem): DisplayItem {
+  const organization = item.organization && item.organizationScope === personalAccountScope() ? item.organization : undefined
+  const notice = organization ? captureOrganizationNotice(organization) : ''
   return {
     clientMediaId: item.clientMediaId,
     thumb: thumbFor(item),
     kind: kindOf(item.mediaType),
     kindIcon: kindIcon(item.mediaType),
-    fileName: item.organization && item.organizationScope === personalAccountScope() ? [captureOrganizationCaption(item.organization), item.organization.state === 'ready' ? item.organization.archiveName ?? item.organization.fileName ?? item.fileName : item.fileName, ...(item.organization.tags ?? [])].filter(Boolean).join(' · ') : item.fileName,
+    // A notice is a full sentence: it gets its own wrapping line instead of the one-line name slot.
+    fileName: organization ? [notice ? '' : captureOrganizationCaption(organization), organization.state === 'ready' ? organization.archiveName ?? organization.fileName ?? item.fileName : item.fileName, ...(organization.tags ?? [])].filter(Boolean).join(' · ') : item.fileName,
+    notice,
     time: formatTime(item.createdAt),
     statusText: item.state === 'uploading' ? t('organize.uploading') : stateText(item.state),
     waitingText: waitingText(item),
