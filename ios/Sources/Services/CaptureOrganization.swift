@@ -9,7 +9,13 @@ struct CaptureOrganization: Codable, Sendable {
     var fileName: String? = nil
     var archiveName: String? = nil
     var tags: [String] = []
-    var caption: String { tr("organize." + (state == "ready" ? "ready" : state == "needs_review" ? "review" : state == "unknown" ? "unknown" : "notApplied")) }
+    /// Server's own sentence for a refusal the user can act on (dev-board#2377), already in the request language. Absent on other failures.
+    var notice: String? = nil
+    var caption: String {
+        let key = state == "ready" ? "ready" : state == "needs_review" ? "review" : state == "unknown" ? "unknown" : "notApplied"
+        if key == "notApplied", let notice = notice?.trimmingCharacters(in: .whitespacesAndNewlines), !notice.isEmpty { return notice }
+        return tr("organize." + key)
+    }
 }
 
 enum CaptureOrganizationStore {

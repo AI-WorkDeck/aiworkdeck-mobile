@@ -95,6 +95,15 @@
   white-space: nowrap;
 }
 
+/* dev-board#2377: the server's notice wraps in full under the name (secondary text, >= 4.5:1). */
+.item__notice {
+  font-size: var(--t-micro);
+  color: var(--fg-muted);
+  line-height: 1.4;
+  white-space: normal;
+  word-break: break-word;
+}
+
 .item__meta {
   font-size: var(--t-micro);
   color: var(--fg-muted);

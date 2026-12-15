@@ -1,6 +1,6 @@
 import { fileUri } from '@kit.CoreFileKit'
 import { Prefs } from '../services/Prefs'
-import { CaptureOrganization } from '../services/ApiTypes'
+import { CaptureOrganization, organizationCaptionKey, organizationNotice } from '../services/ApiTypes'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { AppModel } from '../AppModel'
 import { StatusDot } from '../design/Components'
@@ -264,7 +264,8 @@ export struct Queue {
         }
 
         // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人
-        if (r.organization.length > 0) { Text(r.organization).fontSize(Tk.Ty.nano).fontColor(Tk.L.fgFaint) }
+        // fgMuted: the notice is an instruction to act on, so it must be readable (>= 4.5:1), not the faint step (dev-board#2377).
+        if (r.organization.length > 0) { Text(r.organization).fontSize(Tk.Ty.nano).fontColor(Tk.L.fgMuted) }
         if (r.error.length > 0) {
           Text(r.error)
             .fontSize(Tk.Ty.nano)
@@ -388,8 +389,7 @@ export struct Queue {
     const result: CaptureOrganization | undefined = ServiceLocator.prefs.organizationResult(this.organizationScope, item.manifest.clientMediaId)
     let organization: string = ''
     if (result !== undefined) {
-      const key: string = result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
-      organization = tr('organize.' + key)
+      organization = organizationNotice(result) ?? tr('organize.' + organizationCaptionKey(result))
       if (result.state === 'ready') organization += ' · ' + (result.archiveName ?? result.fileName ?? '')
       if (result.tags.length > 0) organization += ' · ' + result.tags.join(' · ')
     }
