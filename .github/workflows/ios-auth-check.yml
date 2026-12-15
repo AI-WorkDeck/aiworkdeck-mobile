@@ -118,14 +118,16 @@ jobs:
               -only-testing:WorkdeckUITests/RecordingFlowTests/testTerminatedRecordingReportsRecoveryWithoutRestarting
             )
           fi
-          COMMON=(-scheme Workdeck -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 -collect-test-diagnostics never -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 -destination "platform=iOS Simulator,id=$DEVICE_ID" CODE_SIGNING_ALLOWED=NO)
+          # The first run may retry a failed test inside xcodebuild; the re-run below gets exactly one attempt.
+          RETRY=(-retry-tests-on-failure -test-iterations 2)
+          COMMON=(-scheme Workdeck -parallel-testing-enabled NO -collect-test-diagnostics never -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 -destination "platform=iOS Simulator,id=$DEVICE_ID" CODE_SIGNING_ALLOWED=NO)
           # dev-board#2343: on these runners XCTest itself sometimes stalls (no queries for minutes while the app is idle);
           # xcodebuild then restarts its runner and never runs the retry iteration of that test. Re-run only the tests
           # that failed, once, in a fresh xcodebuild. A failure for any other reason (build, crash before tests, no
           # bundle) is not re-run, and a test that fails again fails the job.
           run_with_rerun() {
             local bundle=$1; shift
-            if xcodebuild test "${COMMON[@]}" "$@" -resultBundlePath "$bundle"; then return 0; fi
+            if xcodebuild test "${COMMON[@]}" "${RETRY[@]}" "$@" -resultBundlePath "$bundle"; then return 0; fi
             local failed
             if ! failed=$(python3 ../scripts/ios-failed-tests.py "$bundle"); then
               echo "::error::The test run failed for a reason other than failing tests; nothing is re-run."
