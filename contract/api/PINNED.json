@@ -1,6 +1,6 @@
 {
-  "serverCommit": "786771c573eba45c0129e84236c8643b77d4f2e4",
+  "serverCommit": "3b2dd6c86c2526f8bec9779841c3774acbbb3b35",
   "sha256": "384bae3b0393bf79072357c28d47aa802c237af271e08e6c1a767224f9c29c7c",
-  "pulledAt": "2026-12-15T03:09:06.428Z",
-  "note": "钉自 AI-WorkDeck/aiworkdeck 786771c57（PR #2336 头，dev-board#2377，尚未合并）的 backend/src/main/resources/openapi/mobile-v1.yaml（干净工作区原样取回，相对上次钉版 af939a74b 只多 organization.notice 一行）。#2336 合并后照合并 commit 重跑 contract/tools/pull-api.mjs 重新钉版。"
+  "pulledAt": "2026-12-15T03:42:03.927Z",
+  "note": "钉自 AI-WorkDeck/aiworkdeck master 3b2dd6c86（#2336 合并，dev-board#2377）的 backend/src/main/resources/openapi/mobile-v1.yaml（干净工作区原样取回），照 serverCommit 可复现。"
 }
