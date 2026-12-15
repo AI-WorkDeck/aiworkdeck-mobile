@@ -46,6 +46,9 @@ object ScreenshotMode {
     var enabled: Boolean = false
         private set
 
+    /** Stand-in session for the projects screen, which is opened only with a session. Never sent: the list is [projects]. */
+    const val SESSION: String = "screenshot-session"
+
     /** 取景区要贴的那张现场照；脚本没灌图时为 null，界面退回原来的相机预览。 */
     var stage: File? = null
         private set

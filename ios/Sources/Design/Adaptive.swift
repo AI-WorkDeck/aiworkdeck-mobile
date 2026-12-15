@@ -53,13 +53,17 @@ extension View {
     func followsSystemAppearance() -> some View { modifier(SystemAppearance()) }
 }
 
-/// Leaving the cover's scheme unset would inherit Capture's dark. The scene's own traits keep the phone's setting.
+/// Leaving the cover's scheme unset would inherit Capture's dark, and so would the window scene's traits.
+/// The screen's traits are not overridden by any window: they are the phone's setting. They are read when the
+/// cover opens, when the app comes back to the front (the switch is in Settings or Control Center) and on any
+/// trait change the scene reports.
 private struct SystemAppearance: ViewModifier {
+    @Environment(\.scenePhase) private var phase
     @State private var scheme = Self.system
     @State private var registration: (any UITraitChangeRegistration)?
 
     private static var scene: UIWindowScene? { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first }
-    private static var system: ColorScheme { scene?.traitCollection.userInterfaceStyle == .dark ? .dark : .light }
+    private static var system: ColorScheme { scene?.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light }
 
     func body(content: Content) -> some View {
         content
@@ -67,10 +71,11 @@ private struct SystemAppearance: ViewModifier {
             .preferredColorScheme(scheme)
             .onAppear {
                 scheme = Self.system
-                registration = Self.scene?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in
-                    scheme = scene.traitCollection.userInterfaceStyle == .dark ? .dark : .light
+                registration = Self.scene?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (_: UIWindowScene, _) in
+                    scheme = Self.system
                 }
             }
+            .onChange(of: phase) { _, now in if now == .active { scheme = Self.system } }
             .onDisappear {
                 if let registration { Self.scene?.unregisterForTraitChanges(registration) }
                 registration = nil

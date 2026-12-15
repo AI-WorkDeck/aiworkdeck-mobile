@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import XCTest
 
-/// Pictures of the projects list in English and Chinese, in the system appearance of the run (dev-board#2342). Made-up names only.
+/// Pictures of the projects list in English, Chinese and German (long button labels), in the system appearance of the run (dev-board#2342). Made-up names only.
 final class MattersShotsTests: XCTestCase {
     /// The run sets the system appearance (`simctl ui <device> appearance`) and passes it as AWD_APPEARANCE,
     /// as in FirmFixtureShotsTests.
@@ -10,7 +10,7 @@ final class MattersShotsTests: XCTestCase {
     func testProjectListLooks() {
         continueAfterFailure = false
         let appearance = ProcessInfo.processInfo.environment["AWD_APPEARANCE"] ?? "light"
-        for language in ["en", "zh-Hans"] {
+        for language in ["en", "zh-Hans", "de"] {
             let app = XCUIApplication()
             app.launchArguments = ["-AWDWorkspaceUITest", "-AWDWorkspaceDemoNames", "-AWDUITestLocale", language]
             app.launch()
