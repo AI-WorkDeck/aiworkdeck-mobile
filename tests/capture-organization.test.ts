@@ -4,7 +4,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, setSession, uploadMedia, captureOrganizationCaption } from '../miniprogram/utils/api.ts'
 // @ts-ignore ArkTS decoder is loaded by the project test loader.
-import { decodeUploadResult } from '../harmony/entry/src/main/ets/services/ApiTypes.ets'
+import { decodeUploadResult, organizationNotice, organizationCaptionKey } from '../harmony/entry/src/main/ets/services/ApiTypes.ets'
 
 const previous = (globalThis as any).wx
 afterEach(() => { (globalThis as any).wx = previous })
@@ -75,4 +75,28 @@ test('Harmony decodes optional organization without breaking old upload replies'
   const actual = decodeUploadResult({ code: 0, organization }, 'synthetic').organization
   assert.equal(actual.archiveName, organization.archiveName)
   assert.deepEqual(actual.tags, ['License'])
+})
+
+// dev-board#2377: a refusal under the zero-retention default model carries organization.notice; clients show it as is.
+const NOTICE = 'Photo sorting is off because the Default Model keeps no data. Choose another model in Settings.'
+test('mini program shows organization.notice for a failed result and keeps the generic text otherwise', async () => {
+  fixture({ code: 0, organization: { state: 'failed', originalName: 'original.m4a', tags: [], notice: NOTICE } })
+  setCaptureOrganizationEnabled(true)
+  const refused = await uploadMedia(capture)
+  assert.equal(refused?.notice, NOTICE)
+  assert.equal(captureOrganizationCaption(refused!), NOTICE)
+  const generic = captureOrganizationCaption({ state: 'failed', tags: [] })
+  assert.notEqual(generic, NOTICE)
+  assert.equal(captureOrganizationCaption({ state: 'failed', tags: [], notice: '  ' }), generic)
+  assert.notEqual(captureOrganizationCaption({ state: 'ready', tags: [], notice: NOTICE }), NOTICE)
+})
+
+test('Harmony decodes organization.notice and uses it only in place of notApplied', () => {
+  const refused = decodeUploadResult({ code: 0, organization: { state: 'failed', tags: [], notice: NOTICE } }, 'synthetic').organization
+  assert.equal(organizationNotice(refused), NOTICE)
+  const old = decodeUploadResult({ code: 0, organization: { state: 'failed', tags: [] } }, 'synthetic').organization
+  assert.equal(old.notice, undefined)
+  assert.equal(organizationNotice(old), undefined)
+  assert.equal(organizationCaptionKey(old), 'notApplied')
+  assert.equal(organizationNotice({ state: 'ready', tags: [], notice: NOTICE }), undefined)
 })

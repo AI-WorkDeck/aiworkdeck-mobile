@@ -1,6 +1,6 @@
 import { fileUri } from '@kit.CoreFileKit'
 import { Prefs } from '../services/Prefs'
-import { CaptureOrganization } from '../services/ApiTypes'
+import { CaptureOrganization, organizationCaptionKey, organizationNotice } from '../services/ApiTypes'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { AppModel } from '../AppModel'
 import { StatusDot } from '../design/Components'
@@ -388,8 +388,7 @@ export struct Queue {
     const result: CaptureOrganization | undefined = ServiceLocator.prefs.organizationResult(this.organizationScope, item.manifest.clientMediaId)
     let organization: string = ''
     if (result !== undefined) {
-      const key: string = result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
-      organization = tr('organize.' + key)
+      organization = organizationNotice(result) ?? tr('organize.' + organizationCaptionKey(result))
       if (result.state === 'ready') organization += ' · ' + (result.archiveName ?? result.fileName ?? '')
       if (result.tags.length > 0) organization += ' · ' + result.tags.join(' · ')
     }

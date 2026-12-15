@@ -63,6 +63,17 @@ export interface CaptureOrganization {
   fileName?: string
   archiveName?: string
   tags: string[]
+  /** Server's own sentence for a refusal the user can act on (dev-board#2377), in the request language. Absent on other failures. */
+  notice?: string
+}
+
+/** The string key for a result, and the server's notice when it replaces organize.notApplied. */
+export function organizationCaptionKey(result: CaptureOrganization): string {
+  return result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
+}
+export function organizationNotice(result: CaptureOrganization): string | undefined {
+  const notice: string = (result.notice ?? '').trim()
+  return organizationCaptionKey(result) === 'notApplied' && notice.length > 0 ? notice : undefined
 }
 
 export function decodeCaptureOrganization(value: Object | null | undefined): CaptureOrganization | undefined {
@@ -72,7 +83,7 @@ export function decodeCaptureOrganization(value: Object | null | undefined): Cap
   if (state === undefined) return undefined
   const tags: string[] = []
   for (const tag of asArray(o['tags']) ?? []) { if (typeof tag === 'string') tags.push(tag as string) }
-  return { state: state, originalName: getString(o, 'originalName'), fileName: getString(o, 'fileName'), archiveName: getString(o, 'archiveName'), tags: tags }
+  return { state: state, originalName: getString(o, 'originalName'), fileName: getString(o, 'fileName'), archiveName: getString(o, 'archiveName'), tags: tags, notice: getString(o, 'notice') }
 }
 
 export interface UploadResult {

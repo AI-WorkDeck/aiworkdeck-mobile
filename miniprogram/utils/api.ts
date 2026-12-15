@@ -106,9 +106,12 @@ export function setCaptureOrganizationEnabled(enabled: boolean): void {
   if (enabled && scope) wx.setStorageSync('awd.captureOrganize', scope)
   else wx.removeStorageSync('awd.captureOrganize')
 }
-export interface CaptureOrganization { state: string; originalName?: string; fileName?: string; archiveName?: string; tags?: string[] }
+/** notice: the server's own sentence for a refusal the user can act on (dev-board#2377), in the request language. Absent on other failures. */
+export interface CaptureOrganization { state: string; originalName?: string; fileName?: string; archiveName?: string; tags?: string[]; notice?: string }
 export function captureOrganizationCaption(result: CaptureOrganization): string {
-  return t('organize.' + (result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'))
+  const key = result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'
+  const notice = typeof result.notice === 'string' ? result.notice.trim() : ''
+  return key === 'notApplied' && notice ? notice : t('organize.' + key)
 }
 
 function clearFilePreviews(): void {

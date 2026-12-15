@@ -87,10 +87,13 @@ enum class EnvelopeKind {
 }
 
 @Serializable
-data class CaptureOrganization(val state: String, val originalName: String? = null, val fileName: String? = null, val archiveName: String? = null, val tags: List<String> = emptyList()) {
-    val caption: String get() = com.aiworkdeck.mobile.design.tr("organize." + when (state) {
-        "ready" -> "ready"; "needs_review" -> "review"; "unknown" -> "unknown"; else -> "notApplied"
-    })
+data class CaptureOrganization(val state: String, val originalName: String? = null, val fileName: String? = null, val archiveName: String? = null, val tags: List<String> = emptyList(),
+                               /** Server's own sentence for a refusal the user can act on (dev-board#2377), in the request language. Absent on other failures. */
+                               val notice: String? = null) {
+    val caption: String get() {
+        val key = when (state) { "ready" -> "ready"; "needs_review" -> "review"; "unknown" -> "unknown"; else -> "notApplied" }
+        return notice?.trim()?.takeIf { key == "notApplied" && it.isNotEmpty() } ?: com.aiworkdeck.mobile.design.tr("organize.$key")
+    }
 }
 
 @Serializable
