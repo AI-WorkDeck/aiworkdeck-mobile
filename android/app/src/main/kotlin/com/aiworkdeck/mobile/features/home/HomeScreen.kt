@@ -40,6 +40,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +73,7 @@ import com.aiworkdeck.mobile.Overlay
 import com.aiworkdeck.mobile.ScreenshotMode
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.Hairline
+import com.aiworkdeck.mobile.design.LocalNightPaper
 import com.aiworkdeck.mobile.design.StatusDot
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.tr
@@ -104,7 +108,7 @@ private enum class CapMode { photo, video, audio }
  * 但这一屏留在组合里——模式、录制计时等状态切回来还在。
  * [onBusy]：正在录像或拍照时为 true，外壳据此锁住底部栏，免得切走把录像切断。
  */
-fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Unit = {}, onOpen: (Overlay) -> Unit) {
+fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Unit = {}, onAudioMode: (Boolean) -> Unit = {}, onOpen: (Overlay) -> Unit) {
     val context = LocalContext.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val landscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -345,7 +349,11 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
     }
 
     val capturing = camera.isRecording || RecordingState.isRecording
-    Column(Modifier.fillMaxSize().background(Tk.D.bg).safeDrawingPadding()) {
+    // R2 (dev-board#2342): audio mode is a page that follows the system setting; the camera modes stay dark.
+    val audio = mode == CapMode.audio
+    LaunchedEffect(audio) { onAudioMode(audio) }
+    CompositionLocalProvider(LocalAudioPage provides audio) {
+    Column(Modifier.fillMaxSize().background(if (audio) Tk.L.bg else Tk.D.bg).safeDrawingPadding()) {
         TopBar(
             projectName = project?.name ?: tr("project.none"),
             enabled = !camera.isRecording,
@@ -358,7 +366,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
 
         val viewfinder: @Composable (Modifier) -> Unit = { size -> Box(
             size.padding(horizontal = Tk.Sp.s2)
-                .clip(RoundedCornerShape(2.dp)).background(Color.Black).border(1.dp, Tk.D.rule, RoundedCornerShape(2.dp)),
+                .then(if (audio) Modifier else Modifier.clip(RoundedCornerShape(2.dp)).background(Color.Black).border(1.dp, Tk.D.rule, RoundedCornerShape(2.dp))),
             contentAlignment = Alignment.Center,
         ) {
             val coordLine = if (!hasLocation) tr("home.location.enable") else if (loc == null && locUnavailable) tr("home.gps.unavailable") else null
@@ -366,16 +374,16 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
                 .then(if (!hasLocation) Modifier.clickable(onClick = ::requestLocation) else Modifier)
             when {
                 mode == CapMode.audio -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AudioStage(hasMic, RecordingState.isRecording, RecordingState.isPaused, elapsed, context)
-                    if (RecordingState.isRecording && RecordingState.backgroundAlertsUnavailable) Text(tr("rec.silence.backgroundUnavailable"), color = Color.White, modifier = Modifier.padding(Tk.Sp.s3))
-                    if (RecordingState.analysisUnavailable) Text(tr("rec.silence.unavailable"), color = Color.White, modifier = Modifier.padding(Tk.Sp.s3))
+                    AudioStage(hasMic, RecordingState.isRecording, RecordingState.isPaused, elapsed, project?.name ?: tr("project.none"), context)
+                    if (RecordingState.isRecording && RecordingState.backgroundAlertsUnavailable) Text(tr("rec.silence.backgroundUnavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
+                    if (RecordingState.analysisUnavailable) Text(tr("rec.silence.unavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
                     RecordingState.message?.let { message ->
-                        Text(message, style = Fonts.small(), color = Color.White, textAlign = TextAlign.Center,
+                        Text(message, style = Fonts.small(), color = ink(), textAlign = TextAlign.Center,
                             modifier = Modifier.padding(Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable { onOpen(Overlay.Library) }.wrapContentHeight())
                     }
                     // 只有真失败过才给重试；保存成功的提示旁边不该挂着「重试保存」
                     if (RecordingState.canRetrySave && !RecordingState.isRecording) androidx.compose.material3.TextButton(onClick = { model.retryRecordingDrafts() }, enabled = !RecordingState.isSaving) {
-                        Text(tr("rec.retrySave"), color = Tk.D.fg)
+                        Text(tr("rec.retrySave"), color = ink())
                     }
                     if (RecordingState.canDiscardUnreadable && !RecordingState.isRecording) androidx.compose.material3.TextButton(onClick = { confirmDiscard = true }, enabled = !RecordingState.isSaving) {
                         Text(tr("rec.discardUnreadable"), color = Tk.S.failedText)
@@ -401,8 +409,9 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
                     Watermark(now = now, projectName = project?.name ?: tr("project.none"), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
                 }
             }
-            if (recording && paused) Text(tr("rec.pause.remember"), color = Color.White, textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(Tk.Sp.s4).background(Color.Black.copy(alpha = 0.85f)).padding(Tk.Sp.s4))
+            if (recording && paused) Text(tr("rec.pause.remember"), color = if (audio) Tk.L.fg else Color.White, textAlign = TextAlign.Center,
+                modifier = Modifier.align(if (audio) Alignment.BottomCenter else Alignment.Center).padding(Tk.Sp.s4)
+                    .then(if (audio) Modifier else Modifier.background(Color.Black.copy(alpha = 0.85f))).padding(Tk.Sp.s4))
             // 快门白闪：唯一的「拍到了」即时反馈，比任何提示都快
             if (flash) Box(Modifier.fillMaxSize().background(Color.White))
         } }
@@ -452,7 +461,22 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
             if (!landscape) RecentStrip(items.take(8), onOpenLibrary = { onOpen(Overlay.Library) })
         }
     }
+    }
 }
+
+private val LocalAudioPage = staticCompositionLocalOf { false }
+
+/** White over the viewfinder; in audio mode the page's ink, light or dark as the phone is set. Strong alphas map to fg, the rest to fgMuted. */
+@Composable @ReadOnlyComposable
+private fun ink(alpha: Float = 1f): Color =
+    if (LocalAudioPage.current) (if (alpha >= 0.7f) Tk.L.fg else Tk.L.fgMuted) else Color.White.copy(alpha = alpha)
+
+@Composable @ReadOnlyComposable
+private fun pageRule(): Color = if (LocalAudioPage.current) Tk.L.rule else Tk.D.rule
+
+/** The surface under the controls is dark: always over the viewfinder, in audio mode only when the phone is dark. */
+@Composable @ReadOnlyComposable
+private fun onDarkPage(): Boolean = !LocalAudioPage.current || LocalNightPaper.current
 
 /** Width of the end-edge control column in phone landscape (M36): fits the shutter, two mode labels and a 2-line foot. */
 private val SIDE_CONTROLS_WIDTH = 232.dp
@@ -480,8 +504,8 @@ private fun TopBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
             ) {
-                Text(projectName, style = Fonts.body(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp))
+                Text(projectName, style = Fonts.body(), color = ink(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = ink(), modifier = Modifier.size(20.dp))
             }
         }
         if (hasProject) IconAction(R.drawable.ic_folder, tr("workspace.files"), enabled, onFiles)
@@ -497,30 +521,31 @@ private fun IconAction(icon: Int, label: String, enabled: Boolean, onClick: () -
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = if (enabled) Tk.D.fg else Tk.D.fgMuted, modifier = Modifier.size(26.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = if (enabled) ink() else ink(0.55f), modifier = Modifier.size(26.dp))
     }
 }
 
 // MARK: - 舞台
 
-/** 录音模式没有取景画面：深色底，等宽计时器就是全部的界面。 */
+/** 录音模式没有取景画面。R2 (prototype .c-time / .c-to): a large clock, where the recording is saved, then the state line. */
 @Composable
-private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, elapsed: Long, context: Context) {
+private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, elapsed: Long, projectName: String, context: Context) {
     if (!hasMic) {
         PermissionStage(tr("home.permission.mic"), tr("home.permission.micHint"), context)
         return
     }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-        Text(WatermarkFormat.duration(elapsed), style = Fonts.hero(), color = Color.White)
+    Column(Modifier.padding(horizontal = Tk.Sp.gutter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+        Text(WatermarkFormat.duration(elapsed), style = Fonts.clock(), color = Tk.L.fg, maxLines = 1)
+        Text(tr("home.audio.savingTo", mapOf("project" to projectName)), style = Fonts.body(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-            if (recording) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
+            if (recording && !paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
             Text(
                 (if (paused) tr("rec.pause.status") else if (recording) tr("home.recording.audio") else tr("home.audio.hint")).uppercase(),
-                style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f),
+                style = Fonts.nano(), color = Tk.L.fgMuted,
             )
         }
         // 录音中说一句「退后台也在录」：用户开会时最怕的就是切出去一下就断了
-        if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.nano(), color = Color.White.copy(alpha = 0.45f))
+        if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.nano(), color = Tk.L.fgMuted)
     }
 }
 
@@ -532,8 +557,8 @@ private fun PermissionStage(title: String, hint: String, context: Context) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
     ) {
-        Text(title, style = Fonts.heading(), color = Color.White, textAlign = TextAlign.Center)
-        Text(hint, style = Fonts.small(), color = Color.White.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+        Text(title, style = Fonts.heading(), color = ink(), textAlign = TextAlign.Center)
+        Text(hint, style = Fonts.small(), color = ink(0.7f), textAlign = TextAlign.Center)
         Text(
             tr("home.permission.open"), style = Fonts.small(), color = Tk.S.movingOnDark,
             modifier = Modifier.heightIn(min = Tk.touchMin).clickable { openAppSettings(context) }.wrapContentHeight(),
@@ -583,10 +608,11 @@ private fun Controls(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-                        Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = Color.White)
+                        // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
+                        if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
                     }
-                    Text(statusLabel, style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f), textAlign = TextAlign.Center)
-                    Text(pauseLabel, style = Fonts.small(), color = if (canPause) Color.White else Color.White.copy(alpha = 0.4f), textAlign = TextAlign.Center,
+                    Text(statusLabel, style = Fonts.nano(), color = ink(0.55f), textAlign = TextAlign.Center)
+                    Text(pauseLabel, style = Fonts.small(), color = if (canPause) ink() else ink(0.4f), textAlign = TextAlign.Center,
                         modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = canPause, role = Role.Button, onClick = onTogglePause).wrapContentHeight())
                     if (paused) Text(tr("rec.silence.stop"), style = Fonts.small(), color = Tk.S.failedText,
                         modifier = Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button, onClick = onStop).wrapContentHeight())
@@ -601,8 +627,8 @@ private fun Controls(
             Shutter(mode, recording, onShoot)
             LibraryEntry(recent, onOpenLibrary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (desktopOnline) Tk.S.arrivedOnDark else Color.White.copy(alpha = 0.3f)))
-                Text(desktopLine, style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)))
+                Text(desktopLine, style = Fonts.nano(), color = ink(0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         return
@@ -618,13 +644,14 @@ private fun Controls(
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2, Alignment.CenterHorizontally),
             ) {
                 if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-                Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = Color.White)
-                Text(statusLabel, style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f))
+                // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
+                if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
+                Text(statusLabel, style = Fonts.nano(), color = ink(0.55f))
                 if (paused) Text(tr("rec.silence.stop"), style = Fonts.small(), color = Tk.S.failedText,
                     modifier = Modifier.padding(start = Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable(role = Role.Button, onClick = onStop).wrapContentHeight())
                 Text(
                     pauseLabel,
-                    style = Fonts.small(), color = if (canPause) Color.White else Color.White.copy(alpha = 0.4f),
+                    style = Fonts.small(), color = if (canPause) ink() else ink(0.4f),
                     modifier = Modifier.padding(start = Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable(enabled = canPause, role = Role.Button, onClick = onTogglePause).wrapContentHeight(),
                 )
             }
@@ -649,18 +676,18 @@ private fun Controls(
             }
         }
 
-        Hairline(color = Tk.D.rule)
+        Hairline(color = pageRule())
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
             Box(
                 Modifier.size(5.dp).clip(CircleShape)
-                    .background(if (desktopOnline) Tk.S.arrivedOnDark else Color.White.copy(alpha = 0.3f)),
+                    .background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)),
             )
             Text(
                 desktopLine,
-                style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Fonts.nano(), color = ink(0.55f), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Text(tr("home.stampFeatures"), style = Fonts.nano(), color = Color.White.copy(alpha = 0.4f), maxLines = 1)
+            Text(tr("home.stampFeatures"), style = Fonts.nano(), color = ink(0.4f), maxLines = 1)
         }
     }
 }
@@ -674,10 +701,10 @@ private fun AudioEntry(onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
     ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        Box(Modifier.size(48.dp).clip(CircleShape).background(ink(0.12f)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = ink(), modifier = Modifier.size(24.dp))
         }
-        Text(label, style = Fonts.nano(), color = Color.White)
+        Text(label, style = Fonts.nano(), color = ink())
     }
 }
 
@@ -685,12 +712,12 @@ private fun AudioEntry(onClick: () -> Unit) {
 @Composable
 private fun RecentStrip(items: List<CaptureItem>, onOpenLibrary: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-        Text(tr("home.recent"), style = Fonts.nano(), color = Color.White.copy(alpha = 0.55f))
-        if (items.isEmpty()) Text(tr("home.recent.empty"), style = Fonts.micro(), color = Color.White.copy(alpha = 0.55f))
+        Text(tr("home.recent"), style = Fonts.nano(), color = ink(0.55f))
+        if (items.isEmpty()) Text(tr("home.recent.empty"), style = Fonts.micro(), color = ink(0.55f))
         else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
             for (item in items) Box(Modifier.size(56.dp).clip(RoundedCornerShape(2.dp)).clickable(role = Role.Button, onClickLabel = tr("library.open"), onClick = onOpenLibrary)) {
                 Thumb(item)
-                StatusDot(item.state, onDark = true, size = 5.dp, modifier = Modifier.align(Alignment.BottomEnd).padding(Tk.Sp.s1))
+                StatusDot(item.state, onDark = onDarkPage(), size = 5.dp, modifier = Modifier.align(Alignment.BottomEnd).padding(Tk.Sp.s1))
             }
         }
     }
@@ -706,16 +733,16 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label, style = Fonts.small(),
-            color = if (selected) Color.White else Color.White.copy(alpha = 0.45f),
+            color = if (selected) ink() else ink(0.45f),
         )
         Box(
             Modifier.size(3.dp).clip(CircleShape)
-                .background(if (selected) Color.White else Color.Transparent),
+                .background(if (selected) ink() else Color.Transparent),
         )
     }
 }
 
-/** 快门。照片单击即拍；录像/录音单击切换开始与停止，录制中变红方块。 */
+/** 快门。照片单击即拍；录像/录音单击切换开始与停止，录制中变红方块。R2: in audio mode one round accent button (prototype .c-btn). */
 @Composable
 private fun Shutter(mode: CapMode, recording: Boolean, onClick: () -> Unit) {
     val label = when {
@@ -724,6 +751,17 @@ private fun Shutter(mode: CapMode, recording: Boolean, onClick: () -> Unit) {
         mode == CapMode.photo -> tr("home.shutter.photo")
         mode == CapMode.video -> tr("home.shutter.startVideo")
         else -> tr("home.shutter.startAudio")
+    }
+    if (LocalAudioPage.current) {
+        Box(
+            Modifier.size(100.dp).border(1.dp, Tk.L.rule, CircleShape).padding(8.dp).clip(CircleShape).background(Tk.L.accent)
+                .clickable(onClick = onClick).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (recording) Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Tk.L.onAccent))
+            else Box(Modifier.size(28.dp).clip(CircleShape).background(Tk.L.onAccent))
+        }
+        return
     }
     Box(
         Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
@@ -751,21 +789,21 @@ private fun LibraryEntry(item: CaptureItem?, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Box(Modifier.size(Tk.touchMin)) {
-            if (item == null) Box(Modifier.fillMaxSize().border(1.dp, Tk.D.rule), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_photo), contentDescription = null, tint = Color.White.copy(alpha = 0.3f), modifier = Modifier.size(16.dp))
+            if (item == null) Box(Modifier.fillMaxSize().border(1.dp, pageRule()), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_photo), contentDescription = null, tint = ink(0.3f), modifier = Modifier.size(16.dp))
             } else {
                 Thumb(item)
-                StatusDot(item.state, onDark = true, size = 4.dp, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
+                StatusDot(item.state, onDark = onDarkPage(), size = 4.dp, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
             }
         }
-        Text(label, style = Fonts.nano(), color = Color.White.copy(alpha = 0.75f))
+        Text(label, style = Fonts.nano(), color = ink(0.75f))
     }
 }
 
 @Composable
 private fun Thumb(item: CaptureItem) {
-    if (item.kind == MediaKind.audio) Box(Modifier.fillMaxSize().background(Tk.D.surface), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = Color.White.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+    if (item.kind == MediaKind.audio) Box(Modifier.fillMaxSize().background(if (LocalAudioPage.current) Tk.L.sunken else Tk.D.surface), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = ink(0.6f), modifier = Modifier.size(18.dp))
     } else AsyncImage(model = item.localFile, contentDescription = tr("home.thumb"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
 }
 

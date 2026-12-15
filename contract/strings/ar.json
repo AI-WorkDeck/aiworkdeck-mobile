@@ -93,6 +93,7 @@
   "home.mode.audio": "صوت",
   "home.recording.video": "جارٍ التسجيل",
   "home.recording.audio": "جارٍ التسجيل",
+  "home.audio.savingTo": "الحفظ في {project}",
   "home.audio.hint": "انقر لبدء التسجيل",
   "home.shutter.photo": "التقاط صورة",
   "home.shutter.startVideo": "بدء التسجيل",

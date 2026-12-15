@@ -93,6 +93,7 @@
   "home.mode.audio": "Ήχος",
   "home.recording.video": "Εγγραφή",
   "home.recording.audio": "Εγγραφή",
+  "home.audio.savingTo": "Αποθήκευση σε {project}",
   "home.audio.hint": "Πατήστε για έναρξη εγγραφής",
   "home.shutter.photo": "Λήψη φωτογραφίας",
   "home.shutter.startVideo": "Έναρξη εγγραφής",

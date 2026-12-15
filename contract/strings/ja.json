@@ -93,6 +93,7 @@
   "home.mode.audio": "音声",
   "home.recording.video": "録音",
   "home.recording.audio": "録音",
+  "home.audio.savingTo": "保存先：{project}",
   "home.audio.hint": "タップして録音を開始",
   "home.shutter.photo": "写真を撮る",
   "home.shutter.startVideo": "録音を開始",

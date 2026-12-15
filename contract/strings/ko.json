@@ -93,6 +93,7 @@
   "home.mode.audio": "오디오",
   "home.recording.video": "녹음 중",
   "home.recording.audio": "녹음 중",
+  "home.audio.savingTo": "저장 위치: {project}",
   "home.audio.hint": "탭하여 녹음 시작",
   "home.shutter.photo": "사진 촬영",
   "home.shutter.startVideo": "녹음 시작",

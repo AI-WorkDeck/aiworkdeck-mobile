@@ -88,7 +88,7 @@ struct PersonalAssistantReportView: View {
                 }
                 if model.busy { ProgressView(tr("common.loading")) }
                 if let error = model.error {
-                    Text(error).foregroundStyle(T.S.failed).accessibilityIdentifier("personal.reportError")
+                    Text(error).foregroundStyle(T.LD.failedText).accessibilityIdentifier("personal.reportError")
                     Button(tr("project.retry")) { Task { if model.reportID == nil { await model.submit() } else { await model.refresh() } } }
                         .disabled(model.busy).accessibilityIdentifier("personal.reportRetry")
                 }

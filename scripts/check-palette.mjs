@@ -22,7 +22,7 @@ import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadContract, outputs } from '../contract/tools/lib.mjs'
 
-const EXPECTED_SHA256 = '2eaa53a9d1a6437f587261b68ad2a372ad1aef9100c79551445089aaf5c2ba64'
+const EXPECTED_SHA256 = 'bb7cdc8549148f591f2d558c1ea1d55487b224cb3acbdf06c85cfea001f08c95'
 
 const args = process.argv.slice(2)
 const ri = args.indexOf('--root')
@@ -34,14 +34,14 @@ const PALETTE_REL = 'design/tokens/awd-palette.json'
 /** contract/tokens.json 的每个色 → 色源 roles 里的角色。左边是本仓令牌名（公开契约，不改名），右边是语义角色。 */
 const ROLE_MAP = {
   L: {
-    bg: 'light/surface',            // 页面底：新体系里近白的暖面
-    sunken: 'light/bg',             // 凹陷区：比页面底更深一档的玉脂白
+    bg: '#FFFFFF',                  // 页面底：方向 A 的白画布（原型 canvas，色源无此角色；surface 是 #F9FBFA）
+    sunken: 'light/surface-2',      // 凹陷区与操作条：Mist
     fg: 'light/text',
     fgMuted: 'light/text-2',
     fgFaint: 'light/text-3',
     rule: 'light/border-subtle',
     ruleStrong: 'light/border',
-    accent: 'light/accent',         // 墨竹青，替掉旧藏青 #1E3A8A
+    accent: 'light/accent',         // Pine
     accentWash: 'light/accent-soft',
   },
   D: {
@@ -59,7 +59,7 @@ const ROLE_MAP = {
     failed: 'light/danger',          // 浅底 5.2、深底 3.4，浅深两处都用得起
     waitingOnDark: 'dark/warning',
     movingOnDark: 'dark/info-text',  // T.S.movingOnDark 在 HomeView 里当正文色用，info 本体只有 4.4:1
-    arrivedOnDark: 'dark/accent-text', // 竹月青，深色模式的强调文字色
+    arrivedOnDark: 'dark/accent-text', // Sage，深色模式的强调文字色
     failedOnDark: 'dark/danger-text',  // 深底的错误文字；dark/danger 只够图标、圆点、描边
   },
 }
@@ -78,6 +78,17 @@ const CONTRAST_PAIRS = {
   'dark/text-2-on-bg': ['dark/text-2', 'dark/bg'],
   'dark/accent-text-on-bg': ['dark/accent-text', 'dark/bg'],
   'dark/gold-text-on-bg': ['dark/gold-text', 'dark/bg'],
+  'dark/textOnAccent-on-accent': ['dark/text-on-accent', 'dark/accent'],
+  // v3.1.0 (desktop bf08effb3, GM 12-15): the text-3 step and the third surface are declared too.
+  'light/text-3-on-bg': ['light/text-3', 'light/bg'],
+  'light/text-3-on-surface-2': ['light/text-3', 'light/surface-2'],
+  'light/text-3-on-surface-3': ['light/text-3', 'light/surface-3'],
+  'light/textOnMint-on-mint': ['light/text-on-mint', 'light/mint'],
+  'dark/text-3-on-bg': ['dark/text-3', 'dark/bg'],
+  'dark/text-3-on-surface-2': ['dark/text-3', 'dark/surface-2'],
+  'dark/text-3-on-surface-3': ['dark/text-3', 'dark/surface-3'],
+  'dark/accent-text-on-surface-3': ['dark/accent-text', 'dark/surface-3'],
+  'dark/textOnMint-on-mint': ['dark/text-on-mint', 'dark/mint'],
 }
 
 /** 本仓令牌自己的对比度闸门：[前景, 背景, 下限, 说明] */
@@ -86,6 +97,9 @@ const TOKEN_GATES = [
   ['L.fg', 'L.sunken', 4.5, '凹陷区正文'],
   ['L.fgMuted', 'L.bg', 4.5, '浅底次级文字'],
   ['L.fgMuted', 'L.sunken', 4.5, '凹陷区次级文字'],
+  // v3.1.0: text-3 reaches 4.5 too (desktop bf08effb3), so the faintest text step is gated like the others.
+  ['L.fgFaint', 'L.bg', 4.5, '浅底最淡文字'],
+  ['L.fgFaint', 'L.sunken', 4.5, '凹陷区最淡文字'],
   ['L.accent', 'L.bg', 4.5, '浅底强调'],
   ['#FFFFFF', 'L.accent', 4.5, '强调面上的白字'],
   ['D.fg', 'D.bg', 4.5, '深底正文'],
@@ -285,7 +299,6 @@ for (const [fg, bg, floor, why] of TOKEN_GATES) {
   if (got < floor) problems.push(`本仓闸门不过：${why}  ${fg} on ${bg} = ${round2(got)} < ${floor}`)
   else ok(`${why.padEnd(16)} ${fg} on ${bg} = ${round2(got)} ≥ ${floor} ✓`)
 }
-notes.push('L.fgFaint（最淡一档文字）对浅底约 2.5:1，是装饰层不是信息层，沿旧体系不设闸门')
 
 // ---------- 结果 ----------
 console.log('')

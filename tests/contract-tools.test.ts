@@ -91,7 +91,7 @@ test('gen：每个生成物都带 GENERATED 头且落在约定路径', () => {
 test('gen：wxss 间距 ×2 出 rpx，字号 px，旧变量名保留', () => {
   const wxss = outputs(loadContract(ROOT)).get('miniprogram/styles/tokens.wxss')!
   assert.match(wxss, /--s4: 32rpx;/)
-  assert.match(wxss, /--gutter: 40rpx;/)
+  assert.match(wxss, /--gutter: 48rpx;/)
   assert.match(wxss, /--t-body: 15px;/)
   assert.match(wxss, /--st-moving: #3C5A73;/)
   assert.match(wxss, /--dk-rule: rgba\(255, 255, 255, 0\.10\);/)
@@ -102,9 +102,9 @@ test('gen：wxss 间距 ×2 出 rpx，字号 px，旧变量名保留', () => {
 test('gen：Swift 令牌保留 T.L/T.D/T.S/T.Sp 调用面', () => {
   const swift = outputs(loadContract(ROOT)).get('ios/Sources/Contract/Tokens.swift')!
   assert.match(swift, /enum T \{/)
-  assert.match(swift, /static let accent = Color\(hex: 0x2E5A50\)/)
+  assert.match(swift, /static let accent = Color\(hex: 0x1E4D45\)/)
   assert.match(swift, /static let rule = Color\(\.sRGB, red: 1\.000, green: 1\.000, blue: 1\.000, opacity: 0\.10\)/)
-  assert.match(swift, /static let gutter: CGFloat = 20/)
+  assert.match(swift, /static let gutter: CGFloat = 24/)
   assert.match(swift, /static let body: CGFloat = 15/)
   assert.match(swift, /static let touchMin: CGFloat = 44/)
 })

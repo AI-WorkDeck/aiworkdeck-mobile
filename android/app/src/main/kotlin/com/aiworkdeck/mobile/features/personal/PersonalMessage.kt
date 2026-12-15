@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -30,8 +31,8 @@ internal fun PersonalMessage(role: String, content: String) {
         val label = tr("personal.aiGenerated")
         val shown = stripEmoji(content)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-            Text(label, style = Fonts.nano(), color = Tk.L.fgMuted)
-            SelectionContainer { Text(shown, style = Fonts.body().copy(lineHeight = 24.sp), color = Tk.L.fg) }
+            Text(label, style = Fonts.small(), color = Tk.L.fgMuted)
+            SelectionContainer { Text(shown, style = Fonts.reading(), color = Tk.L.fg) }
             Text(tr("personal.copyMessage"), style = Fonts.small(), color = Tk.L.accent,
                 modifier = Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button) {
                     context.getSystemService(ClipboardManager::class.java)
@@ -42,7 +43,9 @@ internal fun PersonalMessage(role: String, content: String) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             SelectionContainer {
                 Text(content, style = Fonts.body(), color = Tk.L.fg,
-                    modifier = Modifier.widthIn(max = 520.dp).clip(RoundedCornerShape(10.dp)).background(Tk.L.accentWash).padding(Tk.Sp.s3))
+                    // R2: a soft bubble that fits its text, on the right (as in the prototype and the iPhone).
+                    modifier = Modifier.padding(start = 48.dp).widthIn(max = 520.dp).clip(RoundedCornerShape(20.dp)).background(Tk.L.sunken)
+                        .border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp)).padding(horizontal = Tk.Sp.s4, vertical = 10.dp))
             }
         }
     }

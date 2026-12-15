@@ -13,6 +13,8 @@ final class AppModel {
         archivePath: tr("archive.path", ["date": AppModel.today])
     )
     var items: [CaptureItem] = []
+    /// Capture is in audio mode: the screen follows the phone's light or dark setting instead of the viewfinder's dark (R2, dev-board#2342).
+    var captureAudioMode = false
 
     /// 当前项目的键。图集与计数只看它。
     var currentProjectID: String { selectedProject?.id ?? LibraryProject.unknownID }
@@ -374,7 +376,7 @@ final class AppModel {
         }
         if WorkspaceUITestSeed.isOn {
             if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { CaptureOrganizationStore.setEnabled(false) }
-            L10n.locale = "en"
+            L10n.locale = UserDefaults.standard.string(forKey: "AWDUITestLocale") ?? "en"
             account = Shot.account
             selectedProject = nil
             filesClient = WorkspaceUITestSeed()
@@ -385,7 +387,7 @@ final class AppModel {
         }
 
         if ProcessInfo.processInfo.arguments.contains("-AWDRecordingUITest") {
-            L10n.locale = "en"
+            L10n.locale = UserDefaults.standard.string(forKey: "AWDUITestLocale") ?? "en"
             account = Shot.account
             selectedProject = Shot.project
             project = Shot.field

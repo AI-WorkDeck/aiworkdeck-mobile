@@ -93,6 +93,7 @@
   "home.mode.audio": "Áudio",
   "home.recording.video": "Gravando",
   "home.recording.audio": "Gravando",
+  "home.audio.savingTo": "Salvando em {project}",
   "home.audio.hint": "Toque para iniciar a gravação",
   "home.shutter.photo": "Tirar foto",
   "home.shutter.startVideo": "Iniciar gravação",

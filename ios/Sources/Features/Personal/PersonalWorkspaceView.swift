@@ -199,13 +199,13 @@ struct PersonalWorkspaceView: View {
             AssistantView(model: model).tabItem { Label(tr("personal.assistant"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
             // Firm review appears only for an account its firm has approved (docs/specs/2026-11-19-firm-review.md).
             if firm.access == .approved {
-                FirmInboxView().tabItem { Label(tr("firm.tab"), systemImage: "signature") }.tag("firm")
+                FirmInboxView().tabItem { Label(tr("firm.tab"), systemImage: "doc.text") }.tag("firm")
                     .badge(firm.needsYouCount)
             }
         }
         .tint(T.LD.accent)
-        // Status bar and tab bar go dark with the viewfinder only; the other tabs follow the system (POLISH M42).
-        .preferredColorScheme(model.selectedTab == "capture" ? .dark : nil)
+        // Status bar and tab bar go dark with the viewfinder only; the other tabs, and Capture's audio mode, follow the system (POLISH M42, R2).
+        .preferredColorScheme(model.selectedTab == "capture" && !account.captureAudioMode ? .dark : nil)
         .task { await model.load() }
         .task(id: account.account?.id) { await firm.restore(userID: account.account?.id) }
         .onChange(of: reminders.selectedEventID, initial: true) { _, value in
@@ -256,22 +256,33 @@ private struct AssistantView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 20) {
                         if model.messages.isEmpty {
-                            Text(tr("personal.ask")).font(.title3).padding(.vertical, 32)
-                            if let status = model.status { Text(tr("personal.summaries", ["count": String(status.summaryCount)])).font(.caption).foregroundStyle(T.LD.fgMuted) }
+                            Text(tr("personal.ask")).font(.title3).foregroundStyle(T.LD.fg).padding(.vertical, 32)
+                            if let status = model.status { Text(tr("personal.summaries", ["count": String(status.summaryCount)])).font(T.F.small()).foregroundStyle(T.LD.fgMuted) }
                         }
                         ForEach(model.messages) { message in
                             PersonalMessageView(message: message)
                         }
                         if !model.sources.isEmpty {
-                            Text(tr("personal.sources")).font(.caption).foregroundStyle(T.LD.fgMuted)
+                            Text(tr("personal.sources")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                             ForEach(model.sources, id: \.self) { item in
-                                Button { source = item } label: { VStack(alignment: .leading) { Text(item.projectName); if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(.caption2) } } }
+                                // R2: each source is a hairline pill with a document icon (prototype .a-src).
+                                Button { source = item } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: "doc.text").font(T.F.small()).accessibilityHidden(true)
+                                        Text(item.projectName).font(T.F.small()).foregroundStyle(T.LD.fg)
+                                        if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
+                                    }
+                                    .padding(.horizontal, 16).frame(minHeight: 40)
+                                    .overlay(Capsule().stroke(T.LD.rule, lineWidth: 1))
+                                    .contentShape(Capsule())
+                                }
+                                .frame(minHeight: 44)
                             }
                         }
                         if model.busy { ProgressView(tr("personal.processing")) }
                     }
                 }
-                if let error = model.error { Text(error).font(.caption).foregroundStyle(T.S.failed); Button(tr("project.retry")) { Task { if model.pending != nil { await model.send() } else { await model.load() } } }.disabled(model.busy) }
+                if let error = model.error { Text(error).font(.caption).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { if model.pending != nil { await model.send() } else { await model.load() } } }.disabled(model.busy) }
                 if let copy = model.desktopCopy {
                     VStack(alignment: .leading) {
                         Text(tr(copy.statusKey)).font(.caption).accessibilityIdentifier("personal.copyStatus")
@@ -286,11 +297,13 @@ private struct AssistantView: View {
                         .foregroundStyle(colorScheme == .dark ? T.D.fg : T.L.fg)
                         .lineLimit(1...5).focused($inputFocused).disabled(model.busy).accessibilityIdentifier("personal.input")
                     Button(tr("personal.send")) { inputFocused = false; Task { await model.send() } }.disabled(model.busy || model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.status?.enabled != true || model.status?.canUseCloud != true).accessibilityIdentifier("personal.send")
-                }.padding(12).background(colorScheme == .dark ? T.D.surface : T.L.bg)
-                    .tint(colorScheme == .dark ? T.D.fg : T.L.accent)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                }.padding(.horizontal, 16).padding(.vertical, 12)
+                    // R2: a rounded field with a hairline edge (prototype .a-field).
+                    .background(T.LD.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(T.LD.rule, lineWidth: 1))
+                    .tint(T.LD.pillText)
             }
-            .padding().background(T.LD.groupedPage).navigationTitle(tr("personal.assistant")).navigationBarTitleDisplayMode(.inline)
+            .padding().background(T.LD.page).navigationTitle(tr("personal.assistant")).toolbarTitleDisplayMode(.inlineLarge)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { AccountAvatar() }
@@ -311,7 +324,7 @@ private struct AssistantView: View {
                         Button(tr("personal.newChat")) { model.newConversation() }.disabled(model.busy || model.copyBusy || model.pending != nil)
                         if model.status?.enabled == true { Button(tr("personal.turnOff")) { Task { await model.configure("assistant", enabled: false) } }.disabled(model.loading || model.busy) }
                     } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(tr("personal.assistant")) }
-                    .accessibilityIdentifier("personal.actions")
+                    .accessibilityIdentifier("personal.actions").tint(T.LD.pillText)
                 }
             }
             .alert(tr("personal.assistant"), isPresented: $showConsent) {
@@ -375,7 +388,7 @@ private struct PersonalCalendarView: View {
                             Task { if value { notificationError = !((await reminders.allow())); reminders.replace(model.calendar?.events ?? []) } else { reminders.clear() } }
                         }))
                         if !CalendarRemotePush.shared.registered { Text(tr("personal.remindersHint")).font(.caption).foregroundStyle(T.LD.fgMuted) }
-                        if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.S.failed) }
+                        if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.LD.failedText) }
                         if model.calendar?.isTruncated == true { Text(tr("personal.calendarTruncated")).font(.caption).foregroundStyle(T.LD.fgMuted) }
                         if events.isEmpty { Text(tr("personal.noEvents")).foregroundStyle(T.LD.fgMuted) }
                         ForEach(events) { event in
@@ -388,7 +401,7 @@ private struct PersonalCalendarView: View {
                             }.id(event.id)
                         }
                     }
-                    if let error = model.calendarError { Text(error).foregroundStyle(T.S.failed); Button(tr("project.retry")) { Task { await model.load() } } }
+                    if let error = model.calendarError { Text(error).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { await model.load() } } }
                     if model.loading { ProgressView() }
                     if let sync = PersonalDates.display(model.calendar?.syncedAt) { Text(sync).font(.caption2).foregroundStyle(T.LD.fgMuted) }
                 }

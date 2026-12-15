@@ -81,6 +81,8 @@ object Tk {
         val hero: TextUnit = T.Ty.hero.sp
         val display: TextUnit = T.Ty.display.sp
         val title: TextUnit = T.Ty.title.sp
+        val reading: TextUnit = T.Ty.reading.sp
+        val clock: TextUnit = T.Ty.clock.sp
         val heading: TextUnit = T.Ty.heading.sp
         val body: TextUnit = T.Ty.body.sp
         val small: TextUnit = T.Ty.small.sp

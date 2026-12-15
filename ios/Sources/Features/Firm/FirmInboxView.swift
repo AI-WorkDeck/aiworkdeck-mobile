@@ -36,18 +36,23 @@ struct FirmInboxView: View {
                                 FirmMatterRow(matter: m, firm: portal.links.count > 1 ? portal.link(m.linkID)?.firmName : nil, heading: portal.link(m.linkID)?.headings[m.id])
                             }
                                 .accessibilityIdentifier("firm.row." + m.id)
-                                .listRowBackground(T.LD.surface)
+                                // R2 (dev-board#2342): one flat page, rows divided by thin lines at the page margin.
+                                .listRowInsets(EdgeInsets(top: T.Sp.s2, leading: T.Sp.s4, bottom: T.Sp.s2, trailing: T.Sp.s4))
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                                .listRowSeparatorTint(T.LD.rule)
+                                .listRowBackground(T.LD.page)
                         }
                     } header: {
-                        Text(tr(Self.titleKey(group)))
+                        Text(tr(Self.titleKey(group))).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                            .textCase(nil).padding(.top, T.Sp.s4)
                     }
+                    .listSectionSeparator(.hidden, edges: .top)
                 }
                 if let error = portal.loadError {
                     Text(error).font(T.F.small()).foregroundStyle(FirmColor.urgent).listRowBackground(Color.clear)
                 }
             }
-            .listStyle(.insetGrouped)
-            .paperList()
+            .flatList()
             .navigationTitle(tr("firm.tab"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -95,7 +100,7 @@ struct FirmMatterRow: View {
             if let firm { Text(firm).font(T.F.micro()).foregroundStyle(T.LD.fgMuted).lineLimit(1) }
             HStack(alignment: .firstTextBaseline) {
                 Text(FirmText.title(matter.client, matter.company, matter.template?.text ?? heading))
-                    .font(T.F.heading()).foregroundStyle(T.LD.fg).lineLimit(1)
+                    .font(T.F.heading()).foregroundStyle(T.LD.fg).lineLimit(2)
                 Spacer(minLength: T.Sp.s2)
                 Text(FirmText.ago(matter.updatedAt)).font(T.F.micro()).foregroundStyle(T.LD.fgMuted)
             }
@@ -180,7 +185,7 @@ enum FirmText {
 enum FirmColor {
     static let accent = T.LD.accent
     static let waiting = T.LD.pair(T.S.waiting, T.S.waitingOnDark)
-    static let urgent = T.LD.pair(T.S.failed, Color(hex: 0xE07A6E))
+    static let urgent = T.LD.pair(T.S.failed, T.S.failedOnDark)
     static let card = T.LD.surface
     static let background = T.LD.groupedPage
     static let field = T.LD.field

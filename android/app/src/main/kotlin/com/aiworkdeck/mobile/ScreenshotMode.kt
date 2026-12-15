@@ -36,7 +36,7 @@ object ScreenshotMode {
     /** `--es awdLocale en-US` 的 extra 名：截哪种语言的商店图（Q17/M44）。不给就跟系统。 */
     const val EXTRA_LOCALE: String = "awdLocale"
 
-    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings"。 */
+    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings" / "files" / "firm"。 */
     var screen: String? = null
         private set
 
@@ -45,6 +45,9 @@ object ScreenshotMode {
 
     var enabled: Boolean = false
         private set
+
+    /** Stand-in session for the projects screen, which is opened only with a session. Never sent: the list is [projects]. */
+    const val SESSION: String = "screenshot-session"
 
     /** 取景区要贴的那张现场照；脚本没灌图时为 null，界面退回原来的相机预览。 */
     var stage: File? = null

@@ -93,6 +93,7 @@
   "home.mode.audio": "Audio",
   "home.recording.video": "Merekam",
   "home.recording.audio": "Merekam",
+  "home.audio.savingTo": "Menyimpan ke {project}",
   "home.audio.hint": "Ketuk untuk mulai merekam",
   "home.shutter.photo": "Ambil foto",
   "home.shutter.startVideo": "Mulai merekam",

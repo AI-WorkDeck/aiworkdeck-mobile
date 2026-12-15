@@ -18,12 +18,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.repeatOnLifecycle
 import com.aiworkdeck.mobile.design.*
-import com.aiworkdeck.mobile.features.auth.Eyebrow
 import com.aiworkdeck.mobile.services.firm.FirmInbox
 import com.aiworkdeck.mobile.services.firm.FirmMatterSummary
 import com.aiworkdeck.mobile.services.firm.FirmPortal
@@ -52,20 +54,24 @@ fun FirmInboxScreen(portal: FirmPortal, onOpenSettings: () -> Unit, onOpenMatter
     val names = approved.associate { (l, s) -> l.portalID to (s.me?.firm?.text?.takeIf { it.isNotEmpty() } ?: l.portalID) }
     LightStatusBar()
     Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().padding(horizontal = Tk.Sp.gutter)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("firm.tab"), style = Fonts.title(), color = Tk.L.fg)
-            TextButton(onClick = onOpenSettings) { Text(tr("home.settings"), style = Fonts.body()) }
+        // R2 (dev-board#2342): the iPhone's header, a large title with the account button as a pill.
+        Row(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("firm.tab"), style = com.aiworkdeck.mobile.features.workspace.LargeTitle, color = Tk.L.fg, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            com.aiworkdeck.mobile.features.workspace.PillButton(onClick = onOpenSettings, label = tr("home.settings"), square = true) {
+                Icon(painterResource(com.aiworkdeck.mobile.R.drawable.ic_account), null, tint = com.aiworkdeck.mobile.features.workspace.pillText, modifier = Modifier.size(22.dp))
+            }
         }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; portal.refresh(); refreshing = false } }, modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize().testTag("firm.inbox"), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2), contentPadding = PaddingValues(vertical = Tk.Sp.s4)) {
+            LazyColumn(Modifier.fillMaxSize().testTag("firm.inbox"), contentPadding = PaddingValues(bottom = Tk.Sp.s4)) {
                 when (FirmInbox.placeholder(matters.isNotEmpty(), listed = approved.all { it.second.listed }, failed = error != null)) {
                     FirmInbox.Placeholder.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = Tk.Sp.s10).testTag("firm.inbox.loading"), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accent) } }
                     FirmInbox.Placeholder.empty -> item { Text(tr("firm.inbox.empty"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.fillMaxWidth().padding(vertical = Tk.Sp.s10).testTag("firm.inbox.empty")) }
                     null -> {}
                 }
                 for ((group, items) in FirmInbox.grouped(matters)) {
-                    item(key = "h-" + group.name) { Eyebrow(tr(FirmInbox.titleKey(group)), Modifier.padding(top = Tk.Sp.s4)) }
-                    items(items, key = { it.uid }) { m -> MatterRow(m, if (approved.size > 1) names[m.linkID] else null, headings[m.linkID]?.get(m.id)) { onOpenMatter(m) } }
+                    item(key = "h-" + group.name) { Text(tr(FirmInbox.titleKey(group)), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s6, bottom = Tk.Sp.s1).semantics { heading() }) }
+                    items(items, key = { it.uid }) { m -> MatterRow(m, if (approved.size > 1) names[m.linkID] else null, headings[m.linkID]?.get(m.id)) { onOpenMatter(m) }; Hairline(color = Tk.L.rule) }
                 }
                 // Errors say what happened, when the list was last good, and offer Retry (desktop AwdInlineError pattern).
                 error?.let { key -> item {
@@ -87,20 +93,23 @@ fun FirmInboxScreen(portal: FirmPortal, onOpenSettings: () -> Unit, onOpenMatter
 @Composable
 private fun MatterRow(matter: FirmMatterSummary, firm: String?, heading: String?, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.Sp.s3)).background(Tk.L.sunken).clickable(onClick = onClick)
-            .padding(Tk.Sp.s4).testTag("firm.row." + matter.id),
+        // Flat row on the page, divided by a hairline: no card (R2).
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
+            .padding(vertical = Tk.Sp.s3).testTag("firm.row." + matter.id),
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
     ) {
         firm?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted, maxLines = 1) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(FirmText.title(matter.client, matter.company, matter.template?.text ?: heading), style = Fonts.heading(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(FirmText.title(matter.client, matter.company, matter.template?.text ?: heading), style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             FirmText.instant(matter.updatedAt)?.let { FirmTabs.agoKey(it) }?.let { (key, n) ->
-                Text(tr(key, mapOf("n" to n)), style = Fonts.micro(), color = Tk.L.fgMuted)
+                Text(tr(key, mapOf("n" to n)), style = Fonts.small(), color = Tk.L.fgMuted)
             }
         }
         matter.template?.text?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-            FirmInbox.reason(matter)?.let { Chip(tr(FirmInbox.reasonKey(it)), if (it == "call_requested") Tk.S.failed else Tk.S.waiting) }
+            // At night the day inks on the dark page were under 4.5:1 (amber 2.9:1); use the on-dark tokens, as the iPhone does.
+            val night = LocalOnDark.current
+            FirmInbox.reason(matter)?.let { Chip(tr(FirmInbox.reasonKey(it)), if (it == "call_requested") Tk.S.failedText else if (night) Tk.S.waitingOnDark else Tk.S.waiting) }
             matter.forLawyerCount?.takeIf { it > 0 }?.let { Chip(tr("firm.forLawyerCount", mapOf("count" to it)), Tk.L.accent) }
         }
     }
@@ -108,5 +117,5 @@ private fun MatterRow(matter: FirmMatterSummary, firm: String?, heading: String?
 
 @Composable
 private fun Chip(text: String, color: Color) {
-    Text(text, style = Fonts.micro().copy(fontWeight = FontWeight.Medium), color = color, modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = Tk.Sp.s2, vertical = 2.dp))
+    Text(text, style = Fonts.micro().copy(fontWeight = FontWeight.Medium), color = color, modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.06f)).padding(horizontal = Tk.Sp.s2, vertical = 2.dp))
 }

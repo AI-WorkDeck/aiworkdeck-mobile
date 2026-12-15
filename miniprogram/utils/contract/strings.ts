@@ -2219,6 +2219,28 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "hi": "रिकॉर्डिंग",
     "ar": "جارٍ التسجيل"
   },
+  "home.audio.savingTo": {
+    "zh-Hans": "保存到 {project}",
+    "zh-Hant": "儲存到 {project}",
+    "en": "Saving to {project}",
+    "ja": "保存先：{project}",
+    "ko": "저장 위치: {project}",
+    "th": "บันทึกไปที่ {project}",
+    "ms": "Menyimpan ke {project}",
+    "id": "Menyimpan ke {project}",
+    "vi": "Đang lưu vào {project}",
+    "fr": "Enregistrement dans {project}",
+    "de": "Wird gespeichert in {project}",
+    "es": "Guardando en {project}",
+    "pt-BR": "Salvando em {project}",
+    "it": "Salvataggio in {project}",
+    "ru": "Сохраняется в {project}",
+    "el": "Αποθήκευση σε {project}",
+    "tr": "{project} içine kaydediliyor",
+    "nl": "Opslaan in {project}",
+    "hi": "{project} में सहेजा जा रहा है",
+    "ar": "الحفظ في {project}"
+  },
   "home.audio.hint": {
     "zh-Hans": "按下开始录音",
     "zh-Hant": "按下開始錄音",

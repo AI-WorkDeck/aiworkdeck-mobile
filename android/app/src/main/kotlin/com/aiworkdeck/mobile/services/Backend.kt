@@ -232,7 +232,8 @@ class Backend(
     }
     fun projectFiles(root: File): ProjectFilesService {
         val url = baseUrl
-        val id = session.current() ?: throw Unauthorized()
+        // Screenshot mode (debug builds only) has no session; the projects list it shows is local demo data.
+        val id = session.current() ?: com.aiworkdeck.mobile.ScreenshotMode.SESSION.takeIf { com.aiworkdeck.mobile.ScreenshotMode.enabled } ?: throw Unauthorized()
         return ProjectFilesService(url, id, languageProvider(), root, client) { baseUrl == url && session.current() == id }
     }
 

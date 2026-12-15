@@ -93,6 +93,7 @@
   "home.mode.audio": "Аудио",
   "home.recording.video": "Запись",
   "home.recording.audio": "Запись",
+  "home.audio.savingTo": "Сохраняется в {project}",
   "home.audio.hint": "Нажмите, чтобы начать запись",
   "home.shutter.photo": "Сделать фото",
   "home.shutter.startVideo": "Начать запись",

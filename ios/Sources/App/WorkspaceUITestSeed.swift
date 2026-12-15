@@ -15,7 +15,7 @@ actor WorkspaceUITestSeed: ProjectFilesServing {
     }
     func persistentCloudWritable() async -> Bool { !ProcessInfo.processInfo.arguments.contains("-AWDNoCloudStorageUITest") }
     func defaultProject() async throws -> RelayProject {
-        RelayProject(deviceId: "cloud", deviceName: nil, key: "temporary", name: "Temporary project", projectUid: "temporary-uid", isDefault: true)
+        RelayProject(deviceId: "cloud", deviceName: nil, key: "temporary", name: tr("project.none"), projectUid: "temporary-uid", isDefault: true)
     }
     func projects() async throws -> [RelayProject] {
         if ProcessInfo.processInfo.arguments.contains("-AWDDesktopCopyUITest") {
@@ -25,6 +25,8 @@ actor WorkspaceUITestSeed: ProjectFilesServing {
                 ProjectLocation(kind: "desktop", deviceId: "mac-old", deviceName: "Old Mac", key: "old", online: false)
             ])]
         }
+        // Made-up names in the interface language, for screenshots.
+        if ProcessInfo.processInfo.arguments.contains("-AWDWorkspaceDemoNames") { return Shot.projects }
         if ProcessInfo.processInfo.arguments.contains("-AWDCopyConversationUITest") {
             return [RelayProject(deviceId: "cloud", deviceName: nil, key: "12", name: "Formal cloud project", projectUid: "formal-uid", locations: [ProjectLocation(kind: "cloud", deviceId: "cloud", deviceName: nil, key: "12", online: true)], isDefault: false, projectType: "FORMAL"),
                     RelayProject(deviceId: "desktop", deviceName: nil, key: "999", name: "Desktop only")]

@@ -177,6 +177,10 @@ private struct RootView: View {
 
 struct CaptureFlowView: View {
     @Environment(AppModel.self) private var model
+    /// The scheme above this view: the phone's setting whenever the window is not forced dark (audio mode).
+    @Environment(\.colorScheme) private var inherited
+    /// Dark for the viewfinder; in audio mode the phone's own setting (R2, dev-board#2342).
+    private var scheme: ColorScheme { model.captureAudioMode ? inherited : .dark }
     var onClose: (() -> Void)? = nil
     var isActive = true
     @State private var route: Route?
@@ -202,7 +206,7 @@ struct CaptureFlowView: View {
             }
             capture
         }
-        .background(T.D.bg)
+        .background(T.LD.page)
         .accessibilityHidden(obscured)
         .allowsHitTesting(!obscured)
         .fullScreenCover(item: $route) { r in
@@ -219,7 +223,7 @@ struct CaptureFlowView: View {
                         .preferredColorScheme(.light)
                 case .workspace:
                     WorkspaceView(onClose: { route = nil }, initialProject: model.selectedProject).environment(model)
-                        .preferredColorScheme(.light)
+                        .followsSystemAppearance()
                 case .library:
                     LibraryView(onClose: { route = nil })
                         .environment(model)
@@ -239,8 +243,8 @@ struct CaptureFlowView: View {
         // window-wide, so inside the Personal TabView it forced Assistant, Calendar and Reviews dark too (POLISH M42).
         // The TabView sets the window dark only while Capture is selected; as Workspace's full-screen cover this
         // view is its own presentation and may set it.
-        .environment(\.colorScheme, .dark)
-        .preferredColorScheme(onClose == nil ? nil : .dark)
+        .environment(\.colorScheme, scheme)
+        .preferredColorScheme(onClose == nil || model.captureAudioMode ? nil : .dark)
         .onDisappear {
             if !CameraService.shared.isRecording { CameraService.shared.stop() }
             LocationStamper.shared.end()
@@ -259,6 +263,6 @@ struct CaptureFlowView: View {
             projectContents: { AnyView(CaptureProjectContentsView(project: $0)) }
         )
         .environment(model)
-        .environment(\.colorScheme, .dark)
+        .environment(\.colorScheme, scheme)
     }
 }

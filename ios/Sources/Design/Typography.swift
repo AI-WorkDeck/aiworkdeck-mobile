@@ -9,6 +9,10 @@ extension T {
         static func hero() -> Font { scaled(T.Ty.hero, .largeTitle, .light).monospaced() }
         static func display() -> Font { scaled(T.Ty.display, .title, .semibold) }
         static func title() -> Font { scaled(T.Ty.title, .title2, .semibold) }
+        /// The Assistant answer: the one long reading text on a screen (prototype .a-ans, 22 at 1.45).
+        static func reading() -> Font { scaled(T.Ty.reading, .title2) }
+        /// The recording clock in Capture's audio mode (prototype .c-time, 84 thin).
+        static func clock() -> Font { scaled(T.Ty.clock, .largeTitle, .thin) }
         static func heading() -> Font { scaled(T.Ty.heading, .headline, .semibold) }
         static func body() -> Font { scaled(T.Ty.body, .body) }
         static func small() -> Font { scaled(T.Ty.small, .footnote) }
