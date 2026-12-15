@@ -12,6 +12,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -24,9 +25,21 @@ class ThemeSwitchDeviceTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    private fun shell(command: String) { instrumentation.uiAutomation.executeShellCommand(command).close() }
+    private fun shell(command: String): String =
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
 
-    @After fun lightAgain() { shell("cmd uimode night no") }
+    /** The device's night mode before the test ("Night mode: yes" / "no"), restored afterwards. */
+    private var nightBefore = "no"
+    @org.junit.Before fun rememberNight() { nightBefore = if (shell("cmd uimode night").contains("yes")) "yes" else "no" }
+    @After fun restoreNight() { shell("cmd uimode night $nightBefore") }
+
+    /** Relative luminance (0 black .. 1 white) of the screen at the start gutter, half way down: the page background there. */
+    private fun pageLuminance(): Double {
+        val shot = instrumentation.uiAutomation.takeScreenshot() ?: return -1.0
+        val c = shot.getPixel(8, shot.height / 2)
+        fun lin(v: Int): Double { val x = v / 255.0; return if (x <= 0.04045) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(android.graphics.Color.red(c)) + 0.7152 * lin(android.graphics.Color.green(c)) + 0.0722 * lin(android.graphics.Color.blue(c))
+    }
 
     @Test fun darkModeSwitchKeepsTabAndAssistantDraft() {
         shell("cmd uimode night no")
@@ -48,10 +61,20 @@ class ThemeSwitchDeviceTest {
             compose.onNodeWithText("draft line").assertExists()
             var before: MainActivity? = null
             scenario.onActivity { before = it }
+            val light = pageLuminance()
+            assertTrue("The page starts light (luminance $light)", light > 0.8)
 
             shell("cmd uimode night yes")
-            Thread.sleep(4_000)
-            compose.waitForIdle()
+            // With uiMode in configChanges the app redraws itself: the page must actually turn dark (#242 review).
+            var dark = 1.0
+            val deadline = System.currentTimeMillis() + 15_000
+            while (System.currentTimeMillis() < deadline) {
+                compose.waitForIdle()
+                dark = pageLuminance()
+                if (dark in 0.0..0.1) break
+                Thread.sleep(250)
+            }
+            assertTrue("The page follows the system to dark (luminance $dark)", dark in 0.0..0.1)
 
             scenario.onActivity { assertSame("The Activity must not be recreated by a theme switch", before, it) }
             compose.onNodeWithText("draft line").assertExists()
