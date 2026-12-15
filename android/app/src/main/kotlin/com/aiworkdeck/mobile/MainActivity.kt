@@ -189,6 +189,8 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var returnOverlay by remember { mutableStateOf(Overlay.None) }
     var personalFileProject by remember { mutableStateOf<com.aiworkdeck.mobile.model.RelayProject?>(null) }
     var captureBusy by remember { mutableStateOf(false) }
+    /** Capture is in audio mode: that page follows the system setting, so the chrome is not forced dark (R2, dev-board#2342). */
+    var captureAudio by remember { mutableStateOf(false) }
     var firmMatter by remember { mutableStateOf<com.aiworkdeck.mobile.services.firm.FirmMatterSummary?>(null) }
     val personal = remember(isSignedIn) { if (isSignedIn) PersonalWorkspaceState() else null }
     // Firm review: restore linked portals per account; the Reviews tab appears once any firm approves.
@@ -235,7 +237,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     }
 
     // 系统栏图标颜色跟着当前屏走：取景器深色要白图标，其余浅色屏要深图标
-    val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None
+    val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
     // 资料库与查看器是深色全屏浮层，系统栏也要白图标
     val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library)
     // Normal screens follow the system dark mode, so they want light icons then too
@@ -263,14 +265,14 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                     val rail = windowLayout.navRail
                     val selectTab: (MainTab) -> Unit = { tab = it }
                     Row(Modifier.fillMaxSize()) {
-                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
+                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         // 底栏模式下底栏自己垫系统导航条；侧栏模式下内容自己垫
                         Box(Modifier.weight(1f).then(if (rail) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars))) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
-                                HomeScreen(model, active = captureActive, onBusy = { captureBusy = it },
+                                HomeScreen(model, active = captureActive, onBusy = { captureBusy = it }, onAudioMode = { captureAudio = it },
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
@@ -279,7 +281,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
                                 onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files })
                         }
-                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
+                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
                     }
                     }
                     if (overlay == Overlay.Queue) {

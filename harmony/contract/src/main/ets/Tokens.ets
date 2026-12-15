@@ -49,6 +49,7 @@ export interface TokensTy {
   display: number
   title: number
   reading: number
+  clock: number
   heading: number
   body: number
   small: number
@@ -119,6 +120,7 @@ export const T: Tokens = {
     display: 30,
     title: 21,
     reading: 22,
+    clock: 84,
     heading: 16,
     body: 15,
     small: 13,

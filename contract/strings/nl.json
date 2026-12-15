@@ -93,6 +93,7 @@
   "home.mode.audio": "Audio",
   "home.recording.video": "Opnemen",
   "home.recording.audio": "Opnemen",
+  "home.audio.savingTo": "Opslaan in {project}",
   "home.audio.hint": "Tik om te starten met opnemen",
   "home.shutter.photo": "Foto maken",
   "home.shutter.startVideo": "Opname starten",

@@ -93,6 +93,7 @@
   "home.mode.audio": "Ses",
   "home.recording.video": "Kayıt",
   "home.recording.audio": "Kayıt",
+  "home.audio.savingTo": "{project} içine kaydediliyor",
   "home.audio.hint": "Kaydı başlatmak için dokunun",
   "home.shutter.photo": "Fotoğraf çek",
   "home.shutter.startVideo": "Kaydı başlat",

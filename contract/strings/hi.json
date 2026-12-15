@@ -93,6 +93,7 @@
   "home.mode.audio": "ऑडियो",
   "home.recording.video": "रिकॉर्डिंग",
   "home.recording.audio": "रिकॉर्डिंग",
+  "home.audio.savingTo": "{project} में सहेजा जा रहा है",
   "home.audio.hint": "रिकॉर्डिंग शुरू करने के लिए टैप करें",
   "home.shutter.photo": "फ़ोटो लें",
   "home.shutter.startVideo": "रिकॉर्डिंग शुरू करें",

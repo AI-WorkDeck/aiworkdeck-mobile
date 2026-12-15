@@ -93,6 +93,7 @@
   "home.mode.audio": "เสียง",
   "home.recording.video": "กำลังบันทึก",
   "home.recording.audio": "กำลังบันทึก",
+  "home.audio.savingTo": "บันทึกไปที่ {project}",
   "home.audio.hint": "แตะเพื่อเริ่มบันทึก",
   "home.shutter.photo": "ถ่ายรูป",
   "home.shutter.startVideo": "เริ่มบันทึก",

@@ -340,7 +340,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
                         Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp))
                             .clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }
                             .padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                            Icon(painterResource(R.drawable.ic_file), null, tint = Tk.L.fg, modifier = Modifier.size(18.dp))
+                            Icon(painterResource(R.drawable.ic_file_outline), null, tint = Tk.L.fg, modifier = Modifier.size(18.dp))
                             Text(source.projectName, style = Fonts.small(), color = Tk.L.fg)
                             personalSourceDate(source.sourceUpdatedAt).takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted) }
                         }

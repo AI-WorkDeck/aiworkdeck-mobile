@@ -93,6 +93,7 @@
   "home.mode.audio": "錄音",
   "home.recording.video": "錄影中",
   "home.recording.audio": "錄音中",
+  "home.audio.savingTo": "儲存到 {project}",
   "home.audio.hint": "按下開始錄音",
   "home.shutter.photo": "拍照",
   "home.shutter.startVideo": "開始錄影",

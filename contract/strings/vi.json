@@ -93,6 +93,7 @@
   "home.mode.audio": "Âm thanh",
   "home.recording.video": "Đang ghi",
   "home.recording.audio": "Đang ghi",
+  "home.audio.savingTo": "Đang lưu vào {project}",
   "home.audio.hint": "Chạm để bắt đầu ghi",
   "home.shutter.photo": "Chụp ảnh",
   "home.shutter.startVideo": "Bắt đầu ghi",

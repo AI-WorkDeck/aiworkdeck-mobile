@@ -12,6 +12,11 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Dark over the viewfinder; the phone's setting in audio mode (CaptureFlowView sets it, R2).
+    @Environment(\.colorScheme) private var colorScheme
+    /// Phone landscape: too short for the large clock above the button, so the controls stay first (R2).
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var compactHeight: Bool { verticalSizeClass == .compact }
 
     /// 有全屏浮层（队列/影像/设置）压在上面时停相机省电；录像中除外，不能断录。
     let paused: Bool
@@ -49,6 +54,13 @@ struct HomeView: View {
     }
 
     private var audioMode: Bool { mode == .audio || recorder.isRecording }
+    private var onDark: Bool { colorScheme == .dark }
+
+    /// White over the viewfinder; in audio mode the page's ink (R2, dev-board#2342). Strong opacities map to fg, the rest to fgMuted.
+    private func ink(_ opacity: Double = 1) -> Color {
+        audioMode ? (opacity >= 0.7 ? T.LD.fg : T.LD.fgMuted) : .white.opacity(opacity)
+    }
+    private var waitingTint: Color { onDark ? T.S.waitingOnDark : T.S.waiting }
     private var capturing: Bool { camera.isRecording || camera.isStartingRecording || recorder.isRecording || recorder.isBusy }
     private var destination: FieldProject {
         if let draft = recorder.activeDraft {
@@ -107,8 +119,11 @@ struct HomeView: View {
                 .clipped()
                 ScrollView {
                     VStack(spacing: 0) {
+                        // R2: in audio mode the clock and its destination come first, then the button (prototype order);
+                        // in phone landscape the button stays first so it is never pushed off the screen.
+                        if audioMode && !compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
                         controls
-                        if audioMode { audioStage.padding(.horizontal, T.Sp.gutter) }
+                        if audioMode && compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
                         if !audioMode { recentCaptures }
                     }
                 }
@@ -117,7 +132,9 @@ struct HomeView: View {
             }
         }
         }
-        .background(T.D.bg.ignoresSafeArea())
+        .background(T.LD.page.ignoresSafeArea())
+        .onChange(of: audioMode, initial: true) { _, value in model.captureAudioMode = value }
+        .onDisappear { model.captureAudioMode = false }
         .fullScreenCover(item: $recentViewer) { target in
             ViewerView(items: target.items, index: target.index, onClose: { recentViewer = nil })
         }
@@ -223,7 +240,7 @@ struct HomeView: View {
                 .accessibilityIdentifier("capture.settings")
                 .accessibilityHidden(paused)
         }
-        .foregroundStyle(T.D.fg)
+        .foregroundStyle(T.LD.fg)
         .padding(.horizontal, T.Sp.gutter)
         .padding(.vertical, T.Sp.s1)
     }
@@ -336,18 +353,20 @@ struct HomeView: View {
             if camera.isRecording || recorder.isRecording {
                 HStack(spacing: T.Sp.s1) {
                     if capturePaused {
-                        Image(systemName: "pause.fill").foregroundStyle(T.S.waitingOnDark)
+                        Image(systemName: "pause.fill").foregroundStyle(waitingTint)
                     } else {
                         Circle().fill(T.S.failed).frame(width: 7, height: 7)
                     }
-                    Text(timeString(camera.isRecording ? camera.recordingSeconds
-                                                       : recorder.recordingSeconds))
-                        .font(T.F.mono(13, .medium))
-                        .accessibilityIdentifier("recording.elapsed")
-                        .foregroundStyle(.white)
+                    // Audio shows its time on the large clock above (R2); video keeps it here over the viewfinder.
+                    if !recorder.isRecording {
+                        Text(timeString(camera.recordingSeconds))
+                            .font(T.F.mono(13, .medium))
+                            .accessibilityIdentifier("recording.elapsed")
+                            .foregroundStyle(.white)
+                    }
                     Text(capturePaused ? tr("rec.pause.status") : camera.isRecording ? tr("home.recording.video") : tr("home.recording.audio"))
                         .font(T.F.nano())
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(ink(0.55))
                     if capturePaused {
                         Button(tr("rec.silence.stop")) {
                             if recorder.isRecording { Task { await recorder.stop() } }
@@ -365,7 +384,7 @@ struct HomeView: View {
                                 .frame(minHeight: T.touchMin)
                                 .padding(.leading, T.Sp.s3)
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(ink())
                         .disabled(recorder.isBusy || camera.isChangingRecordingPause)
                         .accessibilityIdentifier("capture.pause")
                     }
@@ -383,21 +402,21 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            Hairline(color: T.D.rule)
+            Hairline(color: T.LD.rule)
 
             HStack {
                 HStack(spacing: T.Sp.s1) {
-                    BreathingDot(isOn: model.link.isOnline, color: T.S.arrivedOnDark)
+                    BreathingDot(isOn: model.link.isOnline, color: onDark ? T.S.arrivedOnDark : T.S.arrived)
                     Text(linkCaption)
                         .font(T.F.nano())
                         .tracking(0.4)
-                        .foregroundStyle(.white.opacity(0.5))
+                        .foregroundStyle(ink(0.5))
                 }
                 Spacer()
                 Text(tr("home.stampFeatures"))
                     .font(T.F.nano())
                     .tracking(0.4)
-                    .foregroundStyle(.white.opacity(0.35))
+                    .foregroundStyle(ink(0.35))
             }
         }
         .padding(.horizontal, T.Sp.gutter)
@@ -426,9 +445,9 @@ struct HomeView: View {
                 Text(label)
                     .font(.system(size: 13, weight: mode == m ? .semibold : .regular))
                     .tracking(1)
-                    .foregroundStyle(mode == m ? .white : .white.opacity(0.45))
+                    .foregroundStyle(mode == m ? ink() : ink(0.45))
                 Circle()
-                    .fill(.white)
+                    .fill(ink())
                     .frame(width: 3, height: 3)
                     .opacity(mode == m ? 1 : 0)
             }
@@ -447,23 +466,23 @@ struct HomeView: View {
             VStack(spacing: 3) {
                 Group {
                     if let last = destinationItems.first {
-                        EvidenceThumb(item: last, onDark: true)
+                        EvidenceThumb(item: last, onDark: onDark)
                             .overlay(alignment: .topLeading) {
-                                StatusDot(state: last.state, size: 4, onDark: true)
+                                StatusDot(state: last.state, size: 4, onDark: onDark)
                                     .padding(3)
                             }
                     } else {
                         RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .stroke(T.D.rule, lineWidth: 1)
+                            .stroke(T.LD.rule, lineWidth: 1)
                             .overlay {
                                 Image(systemName: "photo")
                                     .font(.system(size: 13))
-                                    .foregroundStyle(.white.opacity(0.3))
+                                    .foregroundStyle(ink(0.3))
                             }
                     }
                 }
                 .frame(width: 44, height: 44)
-                Text(tr("library.open")).font(T.F.nano()).foregroundStyle(.white.opacity(0.7))
+                Text(tr("library.open")).font(T.F.nano()).foregroundStyle(ink(0.7))
             }
         }
         .buttonStyle(.plain)
@@ -485,10 +504,10 @@ struct HomeView: View {
                 Image(systemName: "mic.fill")
                     .font(.system(size: 22))
                     .frame(width: 48, height: 48)
-                    .background(.white.opacity(0.12), in: Circle())
+                    .background(audioMode ? T.LD.field : .white.opacity(0.12), in: Circle())
                 Text(tr("home.shutter.startAudio")).font(T.F.nano())
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(ink())
             .frame(minWidth: T.touchMin, minHeight: T.touchMin)
             .contentShape(Rectangle())
         }
@@ -536,6 +555,7 @@ struct HomeView: View {
                 Task { await recorder.start(project: project, location: stamper.last) }
             }
         } label: {
+            if audioMode { audioShutterFace } else {
             ZStack {
                 Circle().stroke(.white.opacity(0.9), lineWidth: 2).frame(width: 74, height: 74)
                 if capturePaused {
@@ -552,11 +572,29 @@ struct HomeView: View {
             }
             .frame(width: 76, height: 76)
             .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .disabled(recorder.isBusy || camera.isCapturingPhoto || camera.isStartingRecording || (capturePaused && camera.isChangingRecordingPause))
         .accessibilityIdentifier("capture.shutter")
         .accessibilityLabel(shutterLabel)
+    }
+
+    /// R2 (prototype .c-btn): one round accent button with a thin ring; a dot to start, a square to stop, play when paused.
+    private var audioShutterFace: some View {
+        ZStack {
+            Circle().stroke(T.LD.rule, lineWidth: 1).frame(width: 100, height: 100)
+            Circle().fill(T.LD.accent).frame(width: 84, height: 84)
+            if capturePaused {
+                Image(systemName: "play.fill").font(T.F.display()).foregroundStyle(T.LD.onAccent)
+            } else if recorder.isRecording {
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(T.LD.onAccent).frame(width: 26, height: 26)
+            } else {
+                Circle().fill(T.LD.onAccent).frame(width: 28, height: 28)
+            }
+        }
+        .frame(width: 100, height: 100)
+        .contentShape(Circle())
     }
 
     private var shutterLabel: String {
@@ -607,13 +645,21 @@ struct HomeView: View {
             } else {
                 VStack(spacing: T.Sp.s3) {
                     if recorder.isBusy && !recorder.isRecording {
-                        ProgressView(tr("common.loading")).tint(.white)
-                    } else if !recorder.isRecording {
+                        ProgressView(tr("common.loading")).tint(T.LD.fg)
+                    } else {
+                        // R2 (prototype .c-time / .c-to): a large clock and where the recording is saved.
                         Text(timeString(recorder.recordingSeconds))
                             .accessibilityIdentifier("recording.elapsed")
-                            .font(T.F.title())
+                            .font(compactHeight ? T.F.title() : T.F.clock())
                             .monospacedDigit()
-                            .foregroundStyle(.white)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                            .foregroundStyle(T.LD.fg)
+                            .padding(.top, compactHeight ? 0 : T.Sp.s4)
+                        Text(tr("home.audio.savingTo", ["project": destination.name]))
+                            .font(T.F.body())
+                            .foregroundStyle(T.LD.fgMuted)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("recording.destination")
                     }
                     if recorder.isPaused {
                         audioPauseNotice
@@ -623,7 +669,7 @@ struct HomeView: View {
                                 Circle().fill(T.S.failed).frame(width: 7, height: 7)
                             }
                             Eyebrow(text: recorder.isRecording ? tr("home.recording.audio") : tr("home.audio.hint"),
-                                    color: .white.opacity(0.55))
+                                    color: T.LD.fgMuted)
                         }
                     }
                     if let error = recorder.lastError {
@@ -643,13 +689,13 @@ struct HomeView: View {
                     }
                     if recorder.lastSavedID != nil, !recorder.isRecording {
                         Button(tr("rec.saved.open"), action: onOpenLibrary)
-                            .font(T.F.small()).foregroundStyle(.white)
+                            .font(T.F.small()).foregroundStyle(T.LD.fg)
                     }
                     if recorder.isRecording && !recorder.isPaused {
                         // 中断后不会自动开麦；强制退出只能在下次启动检查草稿。
                         Text(tr("rec.background.limit"))
                             .font(T.F.micro())
-                            .foregroundStyle(.white.opacity(0.45))
+                            .foregroundStyle(T.LD.fgMuted)
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -665,23 +711,23 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Sp.s3) {
                     Text(tr("workspace.records"))
-                        .font(T.F.heading()).foregroundStyle(T.D.fg)
+                        .font(T.F.heading()).foregroundStyle(T.LD.fg)
                     if destinationItems.isEmpty {
                         Text(tr("home.recent.empty"))
-                            .font(T.F.small()).foregroundStyle(T.D.fgMuted)
+                            .font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                     }
                     ForEach(destinationItems) { item in
                         Button { openRecent(item) } label: {
                             HStack(spacing: T.Sp.s3) {
-                                EvidenceThumb(item: item, onDark: true).frame(width: 44, height: 44)
+                                EvidenceThumb(item: item, onDark: onDark).frame(width: 44, height: 44)
                                 VStack(alignment: .leading, spacing: T.Sp.s1) {
                                     Text(RelativeTime.clock(item.capturedAt)).font(T.F.mono(13))
-                                    Text(item.state.caption).font(T.F.small()).foregroundStyle(T.D.fgMuted)
+                                    Text(item.state.caption).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                                 }
                                 Spacer()
                                 Image(systemName: "chevron.right")
                             }
-                            .foregroundStyle(T.D.fg)
+                            .foregroundStyle(T.LD.fg)
                             .frame(minHeight: T.touchMin)
                             .contentShape(Rectangle())
                         }
@@ -735,9 +781,9 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: T.Sp.s1) {
                 Text(tr("rec.pause.status"))
                     .font(T.F.small())
-                    .foregroundStyle(T.S.waitingOnDark)
+                    .foregroundStyle(waitingTint)
                     .accessibilityIdentifier("recording.paused")
-                Text(tr("rec.pause.remember")).font(T.F.small()).foregroundStyle(.white)
+                Text(tr("rec.pause.remember")).font(T.F.small()).foregroundStyle(T.LD.fg)
             }
             Spacer(minLength: 0)
             Button(action: toggleCapturePause) {
@@ -794,10 +840,10 @@ struct HomeView: View {
         VStack(spacing: T.Sp.s3) {
             Text(title)
                 .font(T.F.heading())
-                .foregroundStyle(.white)
+                .foregroundStyle(ink())
             Text(hint)
                 .font(T.F.small())
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(ink(0.6))
                 .multilineTextAlignment(.center)
             Button(tr("home.permission.open")) {
                 if let u = URL(string: UIApplication.openSettingsURLString) {

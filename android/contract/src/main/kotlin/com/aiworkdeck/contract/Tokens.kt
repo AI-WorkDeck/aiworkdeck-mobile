@@ -48,6 +48,7 @@ object T {
         const val display: Int = 30
         const val title: Int = 21
         const val reading: Int = 22
+        const val clock: Int = 84
         const val heading: Int = 16
         const val body: Int = 15
         const val small: Int = 13
