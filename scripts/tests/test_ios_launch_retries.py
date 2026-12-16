@@ -36,6 +36,21 @@ class LaunchRetries(unittest.TestCase):
             self.assertEqual(mod.retries(root), [], body)
             self.assertEqual(mod.main(["x", root]), 0)
 
+    def test_any_unreadable_manifest_reports_unknown_and_exits_zero(self):
+        # #245 review: a non-string testIdentifier or a non-UTF-8 manifest must not fail the Export step.
+        import contextlib
+        import io
+        for raw in (b'[{"testIdentifier": 5, "attachments": [{"suggestedHumanReadableName": "launch retried_0"}]}]',
+                    b"\xff\xfe[]"):
+            root = tempfile.mkdtemp()
+            with open(os.path.join(root, "manifest.json"), "wb") as f:
+                f.write(raw)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = mod.main(["x", root])
+            self.assertEqual(code, 0, raw)
+            self.assertIn("Launch retries: unknown (manifest unreadable", out.getvalue(), raw)
+
     def test_missing_directory_counts_zero(self):
         self.assertEqual(mod.main(["x", "/no/such/dir"]), 0)
 

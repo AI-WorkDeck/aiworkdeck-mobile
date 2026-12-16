@@ -41,7 +41,11 @@ def retries(root: str) -> list[str]:
 
 def main(argv: list[str]) -> int:
     root = argv[1] if len(argv) > 1 else "."
-    found = retries(root) if os.path.isdir(root) else []
+    try:
+        found = retries(root) if os.path.isdir(root) else []
+    except Exception as error:  # noqa: BLE001 - the summary must never fail the Export step (#245 review)
+        print(f"### Launch retries: unknown (manifest unreadable: {type(error).__name__})")
+        return 0
     print(f"### Launch retries (XCTest lost the app): {len(found)}")
     for ident in found:
         print(f"- {ident}")
