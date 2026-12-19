@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -127,8 +129,9 @@ fun PrimaryButton(
 
 /** Spec 2.5 secondary: the primary's shape on `raised` with an `fg` label. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    CapsuleButton(text, onClick, modifier, enabled, busy, compact = false, fill = Tk.L.raised, content = Tk.L.fg)
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false,
+                    compact: Boolean = false, fill: Color = Tk.L.raised, content: Color = Tk.L.fg) =
+    CapsuleButton(text, onClick, modifier, enabled, busy, compact = compact, fill = fill, content = content)
 
 @Composable
 private fun CapsuleButton(
@@ -143,11 +146,13 @@ private fun CapsuleButton(
             .clip(CircleShape)
             .background(fill)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (compact) Tk.Sp.s4 else Tk.Sp.s5),
+            .padding(horizontal = if (compact) Tk.Sp.s4 else Tk.Sp.s5, vertical = if (compact) 0.dp else Tk.Sp.s2),
         contentAlignment = Alignment.Center,
     ) {
         // The label stays laid out (invisible) under the ring, so the button keeps its width while busy.
-        Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content, maxLines = 1,
+        // Non-compact primary/secondary capsules wrap up to 2 lines so long German labels never clip at 2.0x font scale.
+        Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content,
+            maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (busy) 0f else 1f))
         if (busy) CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
     }
@@ -168,9 +173,9 @@ fun RowItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Tk.touchMin)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
+            .heightIn(min = RowMin)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
     ) {

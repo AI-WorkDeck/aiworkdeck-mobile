@@ -31,14 +31,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.aiworkdeck.mobile.design.Fonts
-import com.aiworkdeck.mobile.design.Hairline
+import androidx.activity.compose.BackHandler
+import com.aiworkdeck.mobile.design.CheckRow
+import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.PrimaryButton
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.auth.Eyebrow
-import com.aiworkdeck.mobile.features.queue.TextAction
-import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.PlayPurchaseOutcome
 import com.aiworkdeck.mobile.services.PlayTier
@@ -55,15 +59,19 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
     val accountScope = remember { ServiceLocator.backend.personalAccountScope() }
 
     var tiers by remember { mutableStateOf<List<PlayTier>>(emptyList()) }
+    var selected by remember { mutableStateOf<PlayTier?>(null) }
     var loading by remember { mutableStateOf(true) }
     var storeUnavailable by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
+    var buying by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    val busy = buying || restoring
     var hint by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         try {
-            val loaded = coordinator.loadTiers()
+            val loaded = if (com.aiworkdeck.mobile.ScreenshotMode.demo) com.aiworkdeck.mobile.ScreenshotMode.demoPlayTiers else coordinator.loadTiers()
             tiers = loaded
+            selected = loaded.getOrNull(1) ?: loaded.firstOrNull()
             storeUnavailable = loaded.isEmpty()
         } catch (e: CancellationException) {
             throw e
@@ -74,110 +82,76 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
         }
     }
 
-    LightStatusBar()
-    WorkdeckTheme(dark = false) {
-        Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth()) {
-            Column {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-                ) {
-                    Box(
-                        Modifier.size(Tk.touchMin).noRipple { if (!busy) onClose() }
-                            .semantics { contentDescription = tr("common.close") },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", style = Fonts.body(), color = Tk.L.fg) }
-                    Text(tr("recharge.title"), style = Fonts.heading(), color = Tk.L.fg)
+    fun purchase(tier: PlayTier) {
+        if (busy || activity == null) return
+        buying = true
+        hint = tr("recharge.paying")
+        scope.launch {
+            try {
+                hint = when (coordinator.purchase(activity, tier, accountScope)) {
+                    is PlayPurchaseOutcome.Paid -> tr("recharge.success")
+                    PlayPurchaseOutcome.Cancelled -> tr("recharge.cancelled")
+                    PlayPurchaseOutcome.PendingLong -> tr("recharge.pendingLong")
+                    PlayPurchaseOutcome.Failed -> tr("recharge.failed")
                 }
-                Hairline(color = Tk.L.rule)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiError) {
+                hint = tr(playRechargeErrorKey(e.kind))
+            } catch (_: Exception) {
+                hint = tr("recharge.failed")
+            } finally {
+                buying = false
             }
+        }
+    }
 
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s16),
-                verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-            ) {
-                Eyebrow(tr("recharge.pick"), Modifier.padding(top = Tk.Sp.s6))
+    fun restore() {
+        if (busy) return
+        restoring = true
+        hint = ""
+        scope.launch {
+            try {
+                val landed = coordinator.replayUnconsumed(accountScope)
+                hint = if (landed > 0) tr("recharge.success") else tr("recharge.ios.restoreNone")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                hint = tr("recharge.failed")
+            } finally {
+                restoring = false
+            }
+        }
+    }
 
+    // Spec 5: a grouped page; the store's prices as rows in one card with a check on the chosen one; the one primary
+    // button pinned at the bottom with the result line above it; restore as a text button.
+    LightStatusBar()
+    BackHandler(enabled = busy) {}
+    WorkdeckTheme(dark = false) {
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
+            SheetTopBar(tr("recharge.title"), onClose = { if (!busy) onClose() }, modifier = Modifier.readableWidth())
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s4)) {
                 when {
-                    loading -> Text(tr("recharge.ios.priceLoading"), style = Fonts.small(), color = Tk.L.fgFaint)
-                    storeUnavailable || tiers.isEmpty() -> Text(
-                        tr("recharge.play.storeUnavailable"),
-                        style = Fonts.small(),
-                        color = Tk.L.fgFaint,
-                    )
-                    else -> {
-                        for (tier in tiers) {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).noRipple {
-                                    if (busy || activity == null) return@noRipple
-                                    busy = true
-                                    hint = tr("recharge.ios.pending")
-                                    scope.launch {
-                                        try {
-                                            hint = when (coordinator.purchase(activity, tier, accountScope)) {
-                                                is PlayPurchaseOutcome.Paid -> tr("recharge.success")
-                                                PlayPurchaseOutcome.Cancelled -> tr("recharge.cancelled")
-                                                PlayPurchaseOutcome.PendingLong -> tr("recharge.pendingLong")
-                                                PlayPurchaseOutcome.Failed -> tr("recharge.failed")
-                                            }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: ApiError) {
-                                            hint = tr(playRechargeErrorKey(e.kind))
-                                        } catch (_: Exception) {
-                                            hint = tr("recharge.failed")
-                                        } finally {
-                                            busy = false
-                                        }
-                                    }
-                                },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    tr("recharge.tier", mapOf("amount" to tier.formattedPrice)),
-                                    style = Fonts.body(),
-                                    color = if (busy) Tk.L.fgMuted else Tk.L.fg,
-                                )
-                                Text(
-                                    tr("recharge.entry"),
-                                    style = Fonts.small(),
-                                    color = if (busy) Tk.L.fgFaint else Tk.L.accentText,
-                                )
-                            }
+                    loading -> Column(Modifier.padding(top = Tk.Sp.s6)) {
+                        Text(tr("recharge.pick"), style = Fonts.small(), color = Tk.L.fgFaint, modifier = Modifier.padding(start = Tk.Sp.s4, bottom = Tk.Sp.s2))
+                        LoadingLine()
+                    }
+                    storeUnavailable || tiers.isEmpty() -> StatusLine(tr("recharge.play.storeUnavailable"), modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
+                    else -> GroupedSection(label = tr("recharge.pick")) {
+                        for (tier in tiers) row {
+                            CheckRow(tr("recharge.tier", mapOf("amount" to tier.formattedPrice)), selected = tier == selected, enabled = !busy,
+                                onClick = { selected = tier })
                         }
                     }
                 }
-
-                if (hint.isNotEmpty()) {
-                    Text(
-                        hint,
-                        style = Fonts.nano(),
-                        color = Tk.L.fgFaint,
-                        modifier = Modifier.padding(top = Tk.Sp.s2),
-                    )
-                }
-
-                Hairline(color = Tk.L.rule, modifier = Modifier.padding(vertical = Tk.Sp.s4))
-
-                TextAction(tr("recharge.ios.restore"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
-                    if (busy) return@TextAction
-                    busy = true
-                    hint = tr("recharge.ios.pending")
-                    scope.launch {
-                        try {
-                            val landed = coordinator.replayUnconsumed(accountScope)
-                            hint = if (landed > 0) tr("recharge.success") else tr("recharge.ios.restoreNone")
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            hint = tr("recharge.failed")
-                        } finally {
-                            busy = false
-                        }
-                    }
+                TextLinkButton(tr("recharge.ios.restore"), onClick = ::restore, enabled = !busy, modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+                if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
+            }
+            Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                selected?.takeIf { !storeUnavailable }?.let { tier ->
+                    PrimaryButton(tr("recharge.entry"), onClick = { purchase(tier) }, enabled = activity != null && !restoring, busy = buying)
                 }
             }
         }

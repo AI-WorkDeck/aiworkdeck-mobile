@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.OverlayHost
 import com.aiworkdeck.mobile.features.auth.LoginScreen
 import com.aiworkdeck.mobile.features.auth.ProjectPickerScreen
 import com.aiworkdeck.mobile.features.home.HomeScreen
@@ -143,6 +144,10 @@ class MainActivity : ComponentActivity() {
             locale = intent.getStringExtra(ScreenshotMode.EXTRA_LOCALE),
             demo = intent.getBooleanExtra(ScreenshotMode.EXTRA_DEMO, false),
             assistant = intent.getStringExtra(ScreenshotMode.EXTRA_ASSISTANT),
+            sheet = intent.getStringExtra(ScreenshotMode.EXTRA_SHEET),
+            calendar = intent.getStringExtra(ScreenshotMode.EXTRA_CALENDAR),
+            firmFixture = intent.getBooleanExtra(ScreenshotMode.EXTRA_FIRM_FIXTURE, false),
+            name = intent.getStringExtra(ScreenshotMode.EXTRA_NAME),
         )
         // Debug-only staging host for account traffic; a different host means the stored session belongs elsewhere.
         if (com.aiworkdeck.mobile.services.DebugAccountBase.apply(this, intent.getStringExtra(com.aiworkdeck.mobile.services.DebugAccountBase.EXTRA))) ServiceLocator.backend.logout()
@@ -152,6 +157,8 @@ class MainActivity : ComponentActivity() {
                 ServiceLocator.firm = com.aiworkdeck.mobile.services.firm.FirmSeed.portal(base,
                     com.aiworkdeck.mobile.services.firm.MemoryFirmTrialStore(), com.aiworkdeck.mobile.services.firm.MemoryFirmSettings())
             }
+        // Debug-only in-process firm portal for review shots (FirmFixture): inbox, matter and sign-off without a server.
+        if (ScreenshotMode.enabled && ScreenshotMode.firmFixture) com.aiworkdeck.mobile.services.firm.FirmFixture.portal()?.let { ServiceLocator.firm = it }
         calendarEventId = intent.getStringExtra("calendarEventId")
         setContent {
             var accepted by remember { mutableStateOf(ServiceLocator.prefs.hasPrivacyConsent) }
@@ -235,6 +242,8 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             "settings" -> overlay = Overlay.Settings
             "files" -> overlay = Overlay.Files
             "firm" -> overlay = Overlay.Firm
+            "backup" -> overlay = Overlay.Backup
+            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> tab = MainTab.firm
             "assistant" -> tab = MainTab.assistant
             "calendar" -> tab = MainTab.calendar
             "viewer" -> {
@@ -245,6 +254,11 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
         }
     }
 
+    // Review shots: open the fixture's matter (and, through ScreenshotMode.screen, one of its layers) once the inbox loaded.
+    LaunchedEffect(firmOverview) {
+        if (ScreenshotMode.enabled && firmMatter == null && ScreenshotMode.screen in setOf("matter", "signoff", "reply", "edit", "conversation"))
+            firmOverview.flatMap { it.second.matters }.firstOrNull { it.id == "mtr-review" }?.let { firmMatter = it }
+    }
     LaunchedEffect(isSignedIn) {
         if (!isSignedIn) { tab = MainTab.capture; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
         else if (!ScreenshotMode.enabled) {
@@ -299,7 +313,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
-                                onOpenSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onOpenMatter = { firmMatter = it })
+                                onOpenSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onOpenMatter = { firmMatter = it }, account = account)
                             if ((tab == MainTab.calendar || tab == MainTab.assistant) && personal != null) PersonalWorkspaceScreen(personal, tab.name, notificationEventId,
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
                                 onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account)
@@ -308,28 +322,28 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             modifier = Modifier.onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } })
                     }
                     }
-                    if (overlay == Overlay.Queue) {
-                        QueueScreen(model, onClose = { overlay = returnOverlay })
-                    }
-                    if (overlay == Overlay.Settings) {
-                        SettingsScreen(model, onClose = { overlay = returnOverlay }, onOpen = { overlay = it })
-                    }
-                    if (overlay == Overlay.Projects) {
+                    // Overlays arrive and leave with the motion tokens instead of popping (spec 1.3, X9).
+                    OverlayHost(overlay == Overlay.Queue) { QueueScreen(model, onClose = { overlay = returnOverlay }) }
+                    OverlayHost(overlay == Overlay.Settings) { SettingsScreen(model, onClose = { overlay = returnOverlay }, onOpen = { overlay = it }) }
+                    OverlayHost(overlay == Overlay.Projects) {
                         ProjectPickerScreen(model, onClose = { overlay = returnOverlay }, onSelect = { model.selectProject(it); overlay = returnOverlay },
                             onNone = { model.captureWithoutProject(); overlay = returnOverlay },
                             onBrowse = { personalFileProject = null; overlay = Overlay.Files })
                     }
-                    if (overlay == Overlay.Files) {
+                    OverlayHost(overlay == Overlay.Files) {
                         // 采集顶栏/选项目页进来是整个工作区（先落在当前项目）；日程里点项目进来只看那一个项目
                         WorkspaceScreen(model, initialProject = personalFileProject ?: project, browse = personalFileProject == null,
                             onClose = { overlay = returnOverlay }, onOpen = { returnOverlay = Overlay.None; overlay = it })
                     }
-                    if (overlay == Overlay.Backup) BackupConsentScreen(onClose = { overlay = returnOverlay })
+                    OverlayHost(overlay == Overlay.Backup) { BackupConsentScreen(onClose = { overlay = returnOverlay }) }
                     // A matter is a focused task: it covers the tab bar, with its own action bar (iOS hides the tab bar).
-                    firmMatter?.takeIf { tab == MainTab.firm && overlay == Overlay.None }?.let { m ->
-                        com.aiworkdeck.mobile.features.firm.FirmMatterScreen(ServiceLocator.firm, m, onClose = { firmMatter = null })
+                    // It is pushed over the inbox: in from the trailing edge, out the same way.
+                    var shownMatter by remember { mutableStateOf(firmMatter) }
+                    if (firmMatter != null) shownMatter = firmMatter
+                    OverlayHost(firmMatter != null && tab == MainTab.firm && overlay == Overlay.None, push = true) {
+                        shownMatter?.let { m -> com.aiworkdeck.mobile.features.firm.FirmMatterScreen(ServiceLocator.firm, m, onClose = { firmMatter = null }) }
                     }
-                    if (overlay == Overlay.Firm) com.aiworkdeck.mobile.features.firm.FirmJoinScreen(ServiceLocator.firm, onClose = { overlay = Overlay.Settings })
+                    OverlayHost(overlay == Overlay.Firm) { com.aiworkdeck.mobile.features.firm.FirmJoinScreen(ServiceLocator.firm, onClose = { overlay = Overlay.Settings }) }
                     if (overlay == Overlay.Library) {
                         LibraryScreen(
                             model = model,

@@ -23,7 +23,7 @@ fun BackupConsentScreen(onClose: () -> Unit) {
     var disable by remember { mutableStateOf(false) }
     suspend fun load() {
         busy = true; error = null
-        try { consent = backend.backupConsent() }
+        try { consent = if (com.aiworkdeck.mobile.ScreenshotMode.demo) com.aiworkdeck.mobile.ScreenshotMode.demoBackup else backend.backupConsent() }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { error = tr("backup.error") }
         finally { busy = false }
@@ -40,23 +40,34 @@ fun BackupConsentScreen(onClose: () -> Unit) {
     val closable = consent?.decided != false || error != null
     androidx.activity.compose.BackHandler(enabled = !busy) { if (closable) onClose() }
     LightStatusBar()
+    // Spec 5 (first-run consent): `page`, 20 margins, the title as display, the message, one primary button and the
+    // way out as a text button under it. Only the round X closes it, and only once a choice exists.
     WorkdeckTheme(dark = false) {
-        Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth().verticalScroll(rememberScrollState()).padding(Tk.Sp.gutter), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-            Text(tr("backup.title"), style = Fonts.title(), color = Tk.L.fg)
-            Text(tr("backup.message"), style = Fonts.body(), color = Tk.L.fg)
-            consent?.let { state ->
-                Text(tr(if (state.enabled) "backup.enabled" else "backup.disabled"), style = Fonts.small(), color = Tk.L.fgMuted)
-                if (!state.canWriteCloud) Text(tr(if (state.cloudAccess?.frozen == true) "postpaid.restricted" else "backup.subscriptionRequired"), style = Fonts.small(), color = if (state.cloudAccess?.frozen == true) Tk.S.failedText else Tk.L.fgMuted)
-                if (state.enabled) TextButton(onClick = { disable = true }, enabled = !busy) { Text(tr("backup.disable"), color = Tk.S.failedText) }
-                else if (state.canWriteCloud) com.aiworkdeck.mobile.design.PrimaryButton(tr("backup.enable"), onClick = { save(true) }, enabled = !busy)
-                if (!state.decided) TextButton(onClick = { save(false) }, enabled = !busy) { Text(tr("backup.decline"), color = Tk.L.accentText) }
+        Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding()) {
+            SheetTopBar("", onClose = if (closable) ({ if (!busy) onClose() }) else null, modifier = Modifier.readableWidth())
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s5),
+                verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+                Text(tr("backup.title"), style = Fonts.display(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s2))
+                Text(tr("backup.message"), style = Fonts.lead(), color = Tk.L.fg)
+                consent?.let { state ->
+                    val frozen = state.cloudAccess?.frozen == true
+                    // The current state, and why it cannot be turned on, are what the user acts on: kept as one quiet line each.
+                    Text(tr(if (state.enabled) "backup.enabled" else "backup.disabled"), style = Fonts.body(), color = Tk.L.fgMuted)
+                    if (!state.canWriteCloud) Text(tr(if (frozen) "postpaid.restricted" else "backup.subscriptionRequired"), style = Fonts.body(),
+                        color = if (frozen) Tk.L.danger else Tk.L.fgMuted)
+                }
+                if (consent == null && busy) LoadingLine(Modifier.padding(top = Tk.Sp.s4))
+                error?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }), actionsEnabled = !busy) }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
-            error?.let { Text(it, color = Tk.S.failedText); TextButton(onClick = { scope.launch { load() } }, enabled = !busy) { Text(tr("project.retry"), color = Tk.L.accentText) } }
-            if (closable) TextButton(onClick = onClose, enabled = !busy) { Text(tr("common.close"), color = Tk.L.accentText) }
+            consent?.let { state ->
+                Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+                    if (state.enabled) SecondaryButton(tr("backup.disable"), onClick = { disable = true }, enabled = !busy)
+                    else if (state.canWriteCloud) PrimaryButton(tr("backup.enable"), onClick = { save(true) }, busy = busy)
+                    if (!state.decided) TextLinkButton(tr("backup.decline"), onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
-        if (disable) AlertDialog(onDismissRequest = { disable = false }, containerColor = Tk.L.bg, titleContentColor = Tk.L.fg, textContentColor = Tk.L.fg, title = { Text(tr("backup.disable"), color = Tk.L.accentText) }, text = { Text(tr("backup.disableMessage")) },
-            confirmButton = { TextButton(onClick = { disable = false; save(false) }) { Text(tr("backup.disable"), color = Tk.L.accentText) } },
-            dismissButton = { TextButton(onClick = { disable = false }) { Text(tr("common.cancel"), color = Tk.L.accentText) } })
+        if (disable) ConfirmDialog(tr("backup.disable"), tr("backup.disableMessage"), confirm = tr("backup.disable"), destructive = true,
+            onConfirm = { disable = false; save(false) }, onDismiss = { disable = false })
     }
 }

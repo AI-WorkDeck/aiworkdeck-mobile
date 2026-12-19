@@ -7,6 +7,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import com.aiworkdeck.mobile.design.GateState
+import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.OverlayHost
+import com.aiworkdeck.mobile.design.RoundIconButton
+import com.aiworkdeck.mobile.design.RowMin
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
+import com.aiworkdeck.mobile.design.ValueRow
+import com.aiworkdeck.mobile.design.arrive
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,7 +83,6 @@ import com.aiworkdeck.mobile.design.LocalWindowLayout
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.auth.Eyebrow
 import com.aiworkdeck.mobile.features.auth.ProjectPickerScreen
 import com.aiworkdeck.mobile.features.library.EvidenceThumb
 import com.aiworkdeck.mobile.features.library.LibraryTime
@@ -127,8 +139,9 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
 
     LightStatusBar()
     WorkdeckTheme(dark = false) {
-        Box(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding()) {
-            val wide = LocalWindowLayout.current.splitPanes
+        val wide = LocalWindowLayout.current.splitPanes
+        // The detail is a grouped page; on a phone it fills the screen, so the status-bar strip takes its colour too.
+        Box(Modifier.fillMaxSize().background(if (!wide && selected != null) Tk.L.groupedPage else Tk.L.page).safeDrawingPadding()) {
             val list: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     TopBar(
@@ -139,9 +152,13 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     // LazyColumn's content isn't composable: read the theme-aware colours here
                     val onDark = LocalOnDark.current
                     val unassignedTint = Tk.L.fgMuted
+                    error?.let { message ->
+                        StatusLine(message, error = true, actions = listOf(tr("common.ok") to { error = null }),
+                            modifier = Modifier.padding(horizontal = Tk.Sp.s5))
+                    }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
+                        contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4),
                     ) {
                         val rows = RowCallbacks(
                             selectedId = selectedId, expiry = expiry, progress = progress,
@@ -157,7 +174,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                 }
             }
             val detail: @Composable (Modifier, Boolean) -> Unit = { modifier, showBack ->
-                Column(modifier) {
+                Column(modifier.background(Tk.L.groupedPage)) {
                     DetailBar(showBack = showBack, onBack = { selectedId = null })
                     if (selected != null) {
                         Details(
@@ -193,7 +210,9 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             BackHandler(enabled = !wide && selected != null && actionItem == null) { selectedId = null }
         }
 
-        actionItem?.let { item ->
+        var shownAction by remember { mutableStateOf(actionItem) }
+        if (actionItem != null) shownAction = actionItem
+        OverlayHost(actionItem != null) { shownAction?.let { item ->
             BackHandler { actionId = null }
             ProjectPickerScreen(
                 model, onClose = { actionId = null }, markCurrent = false, onNone = { actionId = null },
@@ -210,14 +229,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     }
                 },
             )
-        }
-        error?.let { message ->
-            AlertDialog(
-                onDismissRequest = { error = null },
-                text = { Text(message) },
-                confirmButton = { TextButton(onClick = { error = null }) { Text(tr("common.ok")) } },
-            )
-        }
+        } }
     }
 }
 
@@ -238,8 +250,8 @@ private fun LazyListScope.section(title: String, items: List<CaptureItem>, tint:
             Modifier.fillMaxWidth().padding(top = Tk.Sp.s6, bottom = Tk.Sp.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Eyebrow(title, Modifier.weight(1f))
-            Text(items.size.toString(), style = Fonts.mono(Tk.Ty.small), color = tint)
+            Text(title, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(items.size.toString(), style = Fonts.tabular(Fonts.small()), color = tint)
         }
     }
     items(items, key = { it.id }) { item ->
@@ -264,57 +276,44 @@ private fun QueueRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().background(if (selected) Tk.L.accentText.copy(alpha = 0.08f) else Color.Transparent),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.R.sm)).background(if (selected) Tk.L.accentWash else Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
     ) {
         Box(Modifier.weight(1f)) {
             Row(
-                Modifier.fillMaxWidth()
+                Modifier.fillMaxWidth().heightIn(min = RowMin)
                     .combinedClickable(onClick = onSelect, onLongClick = { menuOpen = true })
                     .semantics { this.selected = selected }
                     .padding(vertical = Tk.Sp.s3),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
             ) {
-                EvidenceThumb(item, onDark = false, modifier = Modifier.size(44.dp))
+                EvidenceThumb(item, onDark = false, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(Tk.R.sm)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
-                    ) {
-                        StatusDot(item.queueState)
-                        Text(item.queueCaption, style = Fonts.small(), color = Tk.L.fg)
-                        Text(LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.small), color = Tk.L.fgFaint)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                        StatusDot(item.queueState, size = 6.dp)
+                        Text(item.queueCaption, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(LibraryTime.clock(item.capturedAt), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
                     }
-                    Text(
-                        item.project?.name ?: tr("library.unknownProject"), style = Fonts.nano(), color = Tk.L.fgMuted,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.state == TransferState.uploading) ProgressLine(progress)
-                    // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方
-                    // 重试还是该找人。
-                    item.queueError?.takeIf { it.isNotEmpty() }?.let {
-                        Text(it, style = Fonts.nano(), color = Tk.S.failedText)
-                    }
+                    // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人。
+                    item.queueError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.danger) }
                     // 中转区不是网盘：到期未被桌面端取走就会被清理。只在还剩不到 3 天时说话。
                     if (item.state == TransferState.uploaded && expiresSoon(expiresAt, Instant.now())) {
-                        expiryDate(expiresAt)?.let {
-                            Text(tr("queue.expiresOn", mapOf("date" to it)), style = Fonts.nano(), color = if (LocalOnDark.current) Tk.S.waitingOnDark else Tk.S.waiting)
-                        }
+                        expiryDate(expiresAt)?.let { Text(tr("queue.expiresOn", mapOf("date" to it)), style = Fonts.small(), color = Tk.L.warning) }
                     }
                 }
-                Icon(
-                    painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint,
-                    modifier = Modifier.size(16.dp).align(Alignment.CenterVertically),
-                )
+                Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
+                tonalElevation = 0.dp, shadowElevation = 6.dp) {
                 ProjectMenuItems(item) { copy -> menuOpen = false; onAction(copy) }
             }
         }
-        if (item.state == TransferState.failed && item.archiveMove == null) {
-            TextAction(tr("project.retry"), color = Tk.L.accentText, onClick = onRetry)
-        }
+        if (item.state == TransferState.failed && item.archiveMove == null) TextLinkButton(tr("project.retry"), onRetry)
     }
 }
 
@@ -323,13 +322,13 @@ private fun QueueRow(
 private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
     if (item.canMoveToProject || item.canRequestArchiveMove) {
         DropdownMenuItem(
-            text = { Text(tr("library.move"), style = Fonts.body()) },
+            text = { Text(tr("library.move"), style = Fonts.lead(), color = Tk.L.fg) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
             onClick = { onAction(false) },
         )
     }
     DropdownMenuItem(
-        text = { Text(tr("queue.copy"), style = Fonts.body()) },
+        text = { Text(tr("queue.copy"), style = Fonts.lead(), color = Tk.L.fg) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), contentDescription = null) },
         enabled = !item.moveBlocksMutation,
         onClick = { onAction(true) },
@@ -339,17 +338,15 @@ private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
 @Composable
 private fun ProgressLine(progress: Double) {
     // 进度条永远给一点起始宽度：0% 的条看起来像卡死了，实际是刚开始
-    Box(Modifier.fillMaxWidth().padding(top = 2.dp).height(2.dp).background(Tk.L.sunken)) {
-        Box(Modifier.fillMaxWidth(progress.toFloat().coerceIn(0.05f, 1f)).height(2.dp).background(if (LocalOnDark.current) Tk.S.movingOnDark else Tk.S.moving))
+    Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.track)) {
+        Box(Modifier.fillMaxWidth(progress.toFloat().coerceIn(0.05f, 1f)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (LocalOnDark.current) Tk.S.movingOnDark else Tk.S.moving))
     }
 }
 
 @Composable
 private fun Empty() {
-    Column(Modifier.padding(top = Tk.Sp.s16), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-        Text(tr("library.empty"), style = Fonts.body(), color = Tk.L.fg)
-        Text(tr("queue.emptyHint"), style = Fonts.micro(), color = Tk.L.fgFaint)
-    }
+    // Spec 2.7: the empty block in the lower part of the page, title and one sentence; no icon.
+    GateState(tr("library.empty"), tr("queue.emptyHint"), primary = null, modifier = Modifier.padding(top = 160.dp).arrive())
 }
 
 /** 一件的详情。镜像 iOS `QueueView.details`。 */
@@ -364,79 +361,66 @@ private fun Details(
     onAction: (Boolean) -> Unit,
 ) {
     val move = item.archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tk.Sp.gutter),
-        verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4),
-    ) {
-        Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
-            EvidenceThumb(item, onDark = false, modifier = Modifier.fillMaxWidth().height(180.dp), iconSize = 40.dp)
-            Text(if (move != null) item.queueCaption else item.state.detail, style = Fonts.heading(), color = Tk.L.fg)
-            Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.small(), color = Tk.L.fgMuted)
-            Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fg)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
-                if (item.canMoveToProject || item.canRequestArchiveMove) {
-                    IconAction(R.drawable.ic_folder, tr("library.move")) { onAction(false) }
-                }
-                IconAction(R.drawable.ic_content_copy, tr("queue.copy"), enabled = !item.moveBlocksMutation) { onAction(true) }
-            }
-            if (item.moveBlocksMutation) Text(tr("queue.moveHint"), style = Fonts.micro(), color = Tk.L.fgMuted)
-
-            if (move != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                    Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null, tint = Tk.L.fgMuted, modifier = Modifier.size(16.dp))
-                    Text(move.target.name, style = Fonts.body(), color = Tk.L.fg)
-                }
-                val accountChanged = move.accountBinding != currentBinding
-                if (accountChanged) Text(tr("queue.moveAccountChanged"), style = Fonts.small(), color = Tk.S.failedText)
-                move.lastError?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }
-                // 等目标的事务可能熬过中转有效期：显式重试同一个请求
-                IconAction(null, tr("queue.moveRetry"), enabled = !accountChanged, onClick = onRetry)
-            }
-
-            Text(LibraryTime.full(item.capturedAt), style = Fonts.small(), color = Tk.L.fg)
-            if (item.state == TransferState.uploading) {
+    // Spec 5 (P5): a detail page on `groupedPage`: the picture, what is happening and where the file is, then the facts
+    // as rows in cards, the actions as rows, the one primary action (Retry) when it applies, the fingerprint last.
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
+        Column(Modifier.widthIn(max = 640.dp)) {
+            EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
+            Text(if (move != null) item.queueCaption else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
+                modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
+            Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
+                modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))
+            if (item.state == TransferState.uploading) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
                 ProgressLine(progress)
-                Text(tr("organize.uploading"), style = Fonts.small(), color = Tk.L.fgMuted)
+                Text(tr("organize.uploading"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
+            }
+            GroupedSection {
+                row { ValueRow(tr("project.eyebrow"), item.project?.name ?: tr("library.unknownProject")) }
+                row { ValueRow(tr("details.capturedAt"), LibraryTime.full(item.capturedAt)) }
+                if (item.state == TransferState.uploaded) expiryDate(expiresAt)?.let { d -> row { ValueRow(tr("queue.expiresOn", mapOf("date" to d)), null) } }
+                move?.let { m -> row {
+                    Row(Modifier.fillMaxWidth().heightIn(min = RowMin).padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                        Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = null, tint = Tk.L.fgMuted, modifier = Modifier.size(18.dp))
+                        Text(m.target.name, style = Fonts.lead(), color = Tk.L.fg)
+                    }
+                } }
+            }
+            move?.let { m ->
+                val accountChanged = m.accountBinding != currentBinding
+                if (accountChanged) StatusLine(tr("queue.moveAccountChanged"), error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s4))
+                m.lastError?.let { StatusLine(it, error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
+                // 等目标的事务可能熬过中转有效期：显式重试同一个请求
+                GroupedSection { row { ValueRow(tr("queue.moveRetry"), onClick = if (accountChanged) null else onRetry, titleColor = if (accountChanged) Tk.L.fgFaint else Tk.L.accentText, chevron = false) } }
             }
             organization?.let { result ->
-                Text(result.caption, style = Fonts.small(), color = Tk.L.fg)
-                if (result.state == "ready") (result.archiveName ?: result.fileName)?.let {
-                    SelectionContainer { Text(it, style = Fonts.small(), color = Tk.L.fg) }
-                }
-                if (result.tags.isNotEmpty()) Text(result.tags.joinToString(" · "), style = Fonts.small(), color = Tk.L.fgMuted)
+                GroupedSection { row {
+                    Column(Modifier.fillMaxWidth().padding(Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+                        Text(result.caption, style = Fonts.lead(), color = Tk.L.fg)
+                        if (result.state == "ready") (result.archiveName ?: result.fileName)?.let {
+                            SelectionContainer { Text(it, style = Fonts.body(), color = Tk.L.fg) }
+                        }
+                        if (result.tags.isNotEmpty()) Text(result.tags.joinToString(" · "), style = Fonts.body(), color = Tk.L.fgMuted)
+                    }
+                } }
+            }
+            GroupedSection(footnote = if (item.moveBlocksMutation) tr("queue.moveHint") else null) {
+                if (item.canMoveToProject || item.canRequestArchiveMove) row { ValueRow(tr("library.move"), onClick = { onAction(false) }) }
+                row { ValueRow(tr("queue.copy"), onClick = if (item.moveBlocksMutation) null else ({ onAction(true) }),
+                    titleColor = if (item.moveBlocksMutation) Tk.L.fgFaint else Tk.L.fg, chevron = !item.moveBlocksMutation) }
             }
             if (item.state == TransferState.failed && item.archiveMove == null) {
-                item.lastError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }
-                PrimaryButton(tr("project.retry"), onClick = onRetry)
+                item.lastError?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, error = true, modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4)) }
+                PrimaryButton(tr("project.retry"), onClick = onRetry, modifier = Modifier.padding(top = Tk.Sp.s3))
             }
-            if (item.state == TransferState.uploaded) {
-                expiryDate(expiresAt)?.let { Text(tr("queue.expiresOn", mapOf("date" to it)), style = Fonts.small(), color = Tk.L.fg) }
-            }
-            // 文件指纹只在详情里出现，并说明用途；等宽、可选中、RTL 下也不翻转
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(tr("details.fingerprint").uppercase(), style = Fonts.nano(), color = Tk.L.fgMuted)
+            // 文件指纹只在详情里出现；等宽、可选中、RTL 下也不翻转
+            Text(tr("details.fingerprint"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(start = Tk.Sp.s4, top = Tk.Sp.s6, bottom = Tk.Sp.s2))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.card).padding(Tk.Sp.s4)) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    SelectionContainer { Text(item.manifest.sha256, style = Fonts.mono(Tk.Ty.micro), color = Tk.L.fg) }
+                    SelectionContainer { Text(item.manifest.sha256, style = Fonts.mono(Tk.Ty.small), color = Tk.L.fg) }
                 }
             }
         }
-    }
-}
-
-/** 次级动作：图标 + 强调色文字，不做实心按钮（这套视觉里实心按钮只给主动作）。 */
-@Composable
-private fun IconAction(icon: Int?, text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = if (enabled) Tk.L.accentText else Tk.L.fgFaint
-    Row(
-        Modifier.heightIn(min = Tk.touchMin)
-            .clickable(enabled = enabled, onClick = onClick, interactionSource = remember { MutableInteractionSource() }, indication = null)
-            .semantics(mergeDescendants = true) { role = Role.Button },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
-    ) {
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-        Text(text, style = Fonts.small(), color = color)
     }
 }
 
@@ -450,37 +434,13 @@ private fun expiryDate(expiresAt: String?): String? {
 
 @Composable
 private fun TopBar(canRetryAll: Boolean, onRetryAll: () -> Unit, onClose: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-        ) {
-            BarIcon(R.drawable.ic_close, tr("common.close"), onClose)
-            Column(Modifier.weight(1f)) {
-                Text(tr("queue.title"), style = Fonts.heading(), color = Tk.L.fg)
-                Text(tr("queue.allProjects"), style = Fonts.nano(), color = Tk.L.fgFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (canRetryAll) TextAction(tr("queue.retryAll"), color = Tk.L.accentText, onClick = onRetryAll)
-        }
-        Hairline(color = Tk.L.rule)
-    }
+    SheetTopBar(tr("queue.title"), onClose = onClose, trailing = if (canRetryAll) ({ TextLinkButton(tr("queue.retryAll"), onRetryAll) }) else null)
 }
 
 @Composable
 private fun DetailBar(showBack: Boolean, onBack: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).padding(start = Tk.Sp.s2, end = Tk.Sp.gutter),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-        ) {
-            if (showBack) BarIcon(R.drawable.ic_chevron_left, tr("common.back"), onBack)
-            else Box(Modifier.width(Tk.Sp.s2))
-            Text(tr("queue.details"), style = Fonts.heading(), color = Tk.L.fg)
-        }
-        Hairline(color = Tk.L.rule)
-    }
+    SheetTopBar(tr("queue.details"), onClose = null,
+        leading = if (showBack) ({ RoundIconButton(R.drawable.ic_back, tr("common.back"), onBack, filled = false) }) else null)
 }
 
 @Composable

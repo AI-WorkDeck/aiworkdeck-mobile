@@ -17,19 +17,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.aiworkdeck.mobile.design.*
-import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.services.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Currency
-import androidx.compose.material3.Icon
-import androidx.compose.ui.res.painterResource
-import com.aiworkdeck.mobile.R
 import androidx.compose.foundation.layout.size
 
 private fun amount(cents: Long, currency: String): String = NumberFormat.getCurrencyInstance().apply { this.currency = Currency.getInstance(currency) }.format(BigDecimal.valueOf(cents, 2))
@@ -45,7 +39,7 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
     var state by remember { mutableStateOf<PostpaidState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "postpaid") }
     suspend fun load(accept: Boolean = false, resume: Boolean = false) {
         if (busy) return
         busy = true; failed = false
@@ -83,7 +77,10 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
     }
 }
 
-/** 后付费详情：数字一行一项（名称左、值右），条款放最后当脚注，动作按钮只在能做时出现。 */
+/**
+ * 后付费详情 (spec 5): a grouped page. The figures as rows in one card (name left, value right), the rates under it,
+ * the terms as the footnote; the one action (repay or accept) pinned at the bottom, resume as a secondary button.
+ */
 @Composable
 private fun PostpaidDetail(
     state: PostpaidState?, busy: Boolean, failed: Boolean, canRepay: Boolean,
@@ -91,88 +88,55 @@ private fun PostpaidDetail(
 ) {
     var confirm by remember { mutableStateOf(false) }
     var confirmResume by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        LightStatusBar()
-        WorkdeckTheme(dark = false) {
-            Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth()) {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-                    ) {
-                        Box(
-                            Modifier.size(Tk.touchMin).noRipple(onClose).semantics { contentDescription = tr("common.close") },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("✕", style = Fonts.body(), color = Tk.L.fg) }
-                        Text(tr("postpaid.title"), style = Fonts.heading(), color = Tk.L.fg)
+    FullScreenLayer(onDismiss = onClose) { close ->
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
+            SheetTopBar(tr("postpaid.title"), onClose = close, modifier = Modifier.readableWidth())
+            if (busy) LoadingLine(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4))
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth()
+                    .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s6),
+            ) {
+                if (failed) StatusLine(tr("balance.unavailable"), error = true, actions = listOf(tr("project.retry") to { reload(false, false) }),
+                    actionsEnabled = !busy, modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
+                if (state != null) {
+                    val b = state.billing
+                    if (state.cloudAccess.cleanupState == "complete") StatusLine(tr("postpaid.cleared"), error = true, modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
+                    else if (b.accepted && !state.cloudAccess.canUse) StatusLine(tr("postpaid.restricted"), error = true, modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
+                    val locale = java.util.Locale.forLanguageTag(L10n.locale)
+                    GroupedSection {
+                        row { ValueRow(tr("postpaid.limit"), amount(b.creditLimitCents, b.cashCurrency)) }
+                        row { ValueRow(tr("postpaid.available"), amount(b.availableCreditCents, b.cashCurrency)) }
+                        row { ValueRow(tr("postpaid.debt"), amount(b.debtCents, b.cashCurrency), valueColor = if (b.debtCents > 0) Tk.L.danger else Tk.L.fgMuted) }
+                        b.remindAt?.let { row { ValueRow(tr("postpaid.remind"), formatDateTime(it, locale)) } }
+                        b.cleanupAt?.let { row { ValueRow(tr("postpaid.cleanup"), formatDateTime(it, locale)) } }
                     }
-                    Hairline(color = Tk.L.rule)
-                }
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s10),
-                    verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-                ) {
-                    if (state != null) {
-                        val b = state.billing
-                        if (state.cloudAccess.cleanupState == "complete") Notice(tr("postpaid.cleared"))
-                        else if (b.accepted && !state.cloudAccess.canUse) Notice(tr("postpaid.restricted"))
-
-                        Spacer(Modifier.height(Tk.Sp.s2))
-                        DetailRow(tr("postpaid.limit"), amount(b.creditLimitCents, b.cashCurrency))
-                        DetailRow(tr("postpaid.available"), amount(b.availableCreditCents, b.cashCurrency))
-                        DetailRow(tr("postpaid.debt"), amount(b.debtCents, b.cashCurrency), alert = b.debtCents > 0)
-                        val locale = java.util.Locale.forLanguageTag(L10n.locale)
-                        b.remindAt?.let { DetailRow(tr("postpaid.remind"), formatDateTime(it, locale)) }
-                        b.cleanupAt?.let { DetailRow(tr("postpaid.cleanup"), formatDateTime(it, locale)) }
-                        Hairline(color = Tk.L.rule, modifier = Modifier.padding(vertical = Tk.Sp.s2))
-                        Text(tr("postpaid.storageRate", mapOf("amount" to amount(b.storagePrice.cashCentsPerGiBMonth, b.storagePrice.cashCurrency))), style = Fonts.small(), color = Tk.L.fg)
-                        b.egressPrice?.let { Text(tr("postpaid.egressRate", mapOf("amount" to amount(it.cashCentsPerGiB, it.cashCurrency))), style = Fonts.small(), color = Tk.L.fg) }
-                        Text(tr("postpaid.notice"), style = Fonts.nano(), color = Tk.L.fgFaint, modifier = Modifier.padding(top = Tk.Sp.s2))
-                        if (!canRepay) Text(tr("postpaid.channelUnavailable"), style = Fonts.nano(), color = Tk.L.fgFaint)
-
-                        Column(Modifier.padding(top = Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                            if (canRepay && b.debtCents > 0) PrimaryButton(tr("postpaid.repay"), onClick = repay, enabled = !busy)
-                            if (canRepay && !b.accepted && b.acceptEnabled && b.egressPrice != null) PrimaryButton(tr("postpaid.accept"), onClick = { confirm = true }, enabled = !busy)
-                            if (b.accepted && (state.cloudAccess.frozen != true || b.debtCents == 0L)) {
-                                TextButton(onClick = { confirmResume = true }, enabled = !busy) { Text(tr("postpaid.resume"), style = Fonts.small(), color = Tk.L.accentText) }
-                            }
-                        }
-                    }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s4), color = Tk.L.accentText, trackColor = Tk.L.rule)
-                    if (failed) {
-                        Notice(tr("balance.unavailable"))
-                        TextButton(onClick = { reload(false, false) }, enabled = !busy) { Text(tr("project.retry"), style = Fonts.small(), color = Tk.L.accentText) }
+                    // Rates and the terms stay word for word: they are what the user agrees to.
+                    Column(Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+                        Text(tr("postpaid.storageRate", mapOf("amount" to amount(b.storagePrice.cashCentsPerGiBMonth, b.storagePrice.cashCurrency))), style = Fonts.body(), color = Tk.L.fgMuted)
+                        b.egressPrice?.let { Text(tr("postpaid.egressRate", mapOf("amount" to amount(it.cashCentsPerGiB, it.cashCurrency))), style = Fonts.body(), color = Tk.L.fgMuted) }
+                        Text(tr("postpaid.notice"), style = Fonts.small(), color = Tk.L.fgFaint, modifier = Modifier.padding(top = Tk.Sp.s3))
+                        if (!canRepay) Text(tr("postpaid.channelUnavailable"), style = Fonts.small(), color = Tk.L.fgFaint)
                     }
                 }
             }
-            if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(tr("postpaid.accept")) }, text = { Text(tr("postpaid.notice")) },
-                confirmButton = { TextButton(onClick = { confirm = false; reload(true, false) }) { Text(tr("postpaid.accept")) } },
-                dismissButton = { TextButton(onClick = { confirm = false }) { Text(tr("common.cancel")) } })
-            if (confirmResume) AlertDialog(onDismissRequest = { confirmResume = false }, title = { Text(tr("postpaid.resume")) }, text = { Text(tr("postpaid.resumeNotice")) },
-                confirmButton = { TextButton(onClick = { confirmResume = false; reload(false, true) }) { Text(tr("postpaid.resume")) } },
-                dismissButton = { TextButton(onClick = { confirmResume = false }) { Text(tr("common.cancel")) } })
+            if (state != null) {
+                val b = state.billing
+                val canResume = b.accepted && (state.cloudAccess.frozen != true || b.debtCents == 0L)
+                val primary: Pair<String, () -> Unit>? = when {
+                    canRepay && b.debtCents > 0 -> tr("postpaid.repay") to repay
+                    canRepay && !b.accepted && b.acceptEnabled && b.egressPrice != null -> tr("postpaid.accept") to { confirm = true }
+                    else -> null
+                }
+                if (primary != null || canResume) Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3),
+                    verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+                    primary?.let { (label, action) -> PrimaryButton(label, onClick = action, enabled = !busy) }
+                    if (canResume) SecondaryButton(tr("postpaid.resume"), onClick = { confirmResume = true }, enabled = !busy)
+                }
+            }
         }
+        if (confirm) ConfirmDialog(tr("postpaid.accept"), tr("postpaid.notice"), confirm = tr("postpaid.accept"),
+            onConfirm = { confirm = false; reload(true, false) }, onDismiss = { confirm = false })
+        if (confirmResume) ConfirmDialog(tr("postpaid.resume"), tr("postpaid.resumeNotice"), confirm = tr("postpaid.resume"),
+            onConfirm = { confirmResume = false; reload(false, true) }, onDismiss = { confirmResume = false })
     }
-}
-
-@Composable
-private fun DetailRow(key: String, value: String, alert: Boolean = false) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-    ) {
-        Text(key, style = Fonts.small(), color = Tk.L.fg, maxLines = 1)
-        Text(
-            value, style = Fonts.small(), color = if (alert) Tk.S.failedText else Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-@Composable
-private fun Notice(text: String, color: Color = Tk.S.failedText) {
-    Text(text, style = Fonts.small(), color = color, modifier = Modifier.padding(top = Tk.Sp.s4))
 }
