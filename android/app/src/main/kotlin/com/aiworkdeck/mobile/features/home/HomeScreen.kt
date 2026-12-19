@@ -656,7 +656,7 @@ private fun Controls(
                 LibraryEntry(recent, onOpenLibrary)
             }
             Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {
                 if (!recording) AudioEntry(onRecordAudio)
             }
         }
@@ -685,7 +685,7 @@ private fun AudioEntry(onClick: () -> Unit) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(ink(0.12f)), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = ink(), modifier = Modifier.size(24.dp))
         }
-        Text(label, style = Fonts.small(), color = ink())
+        Text(label, style = Fonts.small(), color = ink(), textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

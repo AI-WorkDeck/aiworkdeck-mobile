@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -129,8 +130,8 @@ private fun TopBar(item: CaptureItem, index: Int, total: Int, onDetails: () -> U
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 StatusDot(item.state, onDark = true)
-                Text(item.state.caption, style = Fonts.small(), color = Tk.D.fg)
-                Text(LibraryTime.precise(item.capturedAt), style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted)
+                Text(item.state.caption, style = Fonts.small(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(LibraryTime.precise(item.capturedAt), style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted, maxLines = 1, softWrap = false)
             }
             // 第二行写明类型（照片 / 录像 / 录音）：录音没有画面，播放器是一整片黑，靠这里说清它是声音
             Text(LibraryTime.day(item.capturedAt) + " · " + kindLabel(item.kind), style = Fonts.small(), color = Tk.D.fgMuted)

@@ -307,24 +307,50 @@ fun usageFraction(used: Long?, limit: Long?): Float? =
 
 /**
  * Spec 2.6: a round close button at the leading edge and the inline title (lead, semibold, fg) centred. The close
- * button reads `common.close` to accessibility services. [trailing] is the slot for one more round control.
+ * button reads `common.close` to accessibility services. [trailing] is the slot for trailing controls; the title stays
+ * centred whenever it fits between leading and trailing without overlap, otherwise fits cleanly in the remaining span.
  */
 @Composable
 fun SheetTopBar(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null,
                 trailing: (@Composable () -> Unit)? = null, closeTag: String? = null) {
-    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
-        Box(Modifier.align(Alignment.CenterStart)) {
-            when {
-                leading != null -> leading()
-                onClose != null -> RoundIconButton(
-                    R.drawable.ic_close, tr("common.close"), onClose,
-                    modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier,
-                )
-            }
+    val gap = with(LocalDensity.current) { Tk.Sp.s2.roundToPx() }
+    val minHeight = with(LocalDensity.current) { 56.dp.roundToPx() }
+    Layout(
+        contents = listOf(
+            {
+                when {
+                    leading != null -> leading()
+                    onClose != null -> RoundIconButton(
+                        R.drawable.ic_close, tr("common.close"), onClose,
+                        modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier,
+                    )
+                }
+            },
+            {
+                Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            },
+            { trailing?.invoke() },
+        ),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2),
+    ) { (leadList, titleList, trailList), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val lp = leadList.firstOrNull()?.measure(loose)
+        val trp = trailList.firstOrNull()?.measure(loose)
+        val leftBound = if (lp != null) lp.width + gap else 0
+        val rightBound = width - (if (trp != null) trp.width + gap else 0)
+        val avail = maxOf(0, rightBound - leftBound)
+        val tp = titleList.first().measure(Constraints(minWidth = 0, maxWidth = avail, minHeight = 0, maxHeight = loose.maxHeight))
+        val height = maxOf(minHeight, lp?.height ?: 0, tp.height, trp?.height ?: 0)
+        val centeredX = (width - tp.width) / 2
+        val titleX = if (centeredX >= leftBound && centeredX + tp.width <= rightBound) centeredX
+            else leftBound + maxOf(0, (avail - tp.width) / 2)
+        layout(width, height) {
+            lp?.placeRelative(0, (height - lp.height) / 2)
+            tp.placeRelative(titleX, (height - tp.height) / 2)
+            trp?.placeRelative(width - trp.width, (height - trp.height) / 2)
         }
-        Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp).semantics { heading() })
-        trailing?.let { Box(Modifier.align(Alignment.CenterEnd)) { it() } }
     }
 }
 
