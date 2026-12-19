@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -94,14 +95,25 @@ fun avatarInitials(name: String?): String? {
     return out.uppercase()
 }
 
-/** Decoded account photos for this process, keyed by the server's avatarUrl; a failed load is not retried. */
+/**
+ * Decoded account photos for this process, keyed by account scope + avatarUrl. Only successful decodes are cached
+ * (transient offline failures retry next time) and the cache is bounded to 32 entries.
+ */
 private object AvatarCache {
-    val images = HashMap<String, ImageBitmap?>()
-    suspend fun load(url: String): ImageBitmap? {
-        if (images.containsKey(url)) return images[url]
-        val bytes = runCatching { ServiceLocator.backend.avatarBytes(url) }.getOrNull()
-        val image = bytes?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-        images[url] = image
+    private const val MAX_ENTRIES = 32
+    private val images = LinkedHashMap<String, ImageBitmap>(16, 0.75f, true)
+    suspend fun load(scope: String, url: String): ImageBitmap? {
+        val key = "$scope\u0000$url"
+        synchronized(images) { images[key] }?.let { return it }
+        val bytes = runCatching { ServiceLocator.backend.avatarBytes(url) }.getOrNull() ?: return null
+        val image = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } ?: return null
+        synchronized(images) {
+            images[key] = image
+            while (images.size > MAX_ENTRIES) {
+                val oldest = images.entries.iterator().next().key
+                images.remove(oldest)
+            }
+        }
         return image
     }
 }
@@ -113,8 +125,9 @@ private object AvatarCache {
 @Composable
 fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier) {
     val url = avatarUrl?.trim()?.takeIf { it.isNotEmpty() }
-    var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(url) { if (url != null && !com.aiworkdeck.mobile.ScreenshotMode.enabled) image = AvatarCache.load(url) }
+    val scope = if (com.aiworkdeck.mobile.ScreenshotMode.enabled) "" else runCatching { ServiceLocator.backend.personalAccountScope().orEmpty() }.getOrDefault("")
+    var image by remember(scope, url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(scope, url) { if (url != null && !com.aiworkdeck.mobile.ScreenshotMode.enabled) image = AvatarCache.load(scope, url) }
     val initials = remember(name) { avatarInitials(name) }
     Box(modifier.size(size).clip(CircleShape).background(Tk.L.accent), contentAlignment = Alignment.Center) {
         val photo = image
@@ -296,12 +309,15 @@ fun usageFraction(used: Long?, limit: Long?): Float? =
  */
 @Composable
 fun SheetTopBar(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null,
-                trailing: (@Composable () -> Unit)? = null) {
+                trailing: (@Composable () -> Unit)? = null, closeTag: String? = null) {
     Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
         Box(Modifier.align(Alignment.CenterStart)) {
             when {
                 leading != null -> leading()
-                onClose != null -> RoundIconButton(R.drawable.ic_close, tr("common.close"), onClose)
+                onClose != null -> RoundIconButton(
+                    R.drawable.ic_close, tr("common.close"), onClose,
+                    modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier,
+                )
             }
         }
         Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
