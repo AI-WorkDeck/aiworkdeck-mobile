@@ -306,18 +306,27 @@ struct HomeView: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(Self.stamp(ctx.date))
                     .font(T.F.mono(12, .medium))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(.white.opacity(0.92))
             }
             Text(destination.name)
                 .font(T.F.micro())
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.white.opacity(0.84))
                 .lineLimit(1)
             Text(coordLine)
                 .font(T.F.mono(10))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.white.opacity(0.82))
         }
-        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
-        .padding(T.Sp.s3)
+        .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, T.Sp.s6)
+        .padding([.horizontal, .bottom], T.Sp.s3)
+        .background(
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.58)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -457,6 +466,7 @@ struct HomeView: View {
         HStack(spacing: T.Sp.s8) {
             modeButton(tr("home.mode.photo"), .photo)
             modeButton(tr("home.mode.video"), .video)
+            if audioMode { modeButton(tr("home.mode.audio"), .audio) }
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 28)
@@ -494,8 +504,10 @@ struct HomeView: View {
                     if let last = destinationItems.first {
                         EvidenceThumb(item: last, onDark: onDark)
                             .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
-                            .overlay(alignment: .topLeading) {
-                                StatusDot(state: last.state, size: 4, onDark: onDark)
+                            .overlay(alignment: .topTrailing) {
+                                StatusDot(state: last.state, size: 5, onDark: true)
+                                    .padding(1.5)
+                                    .background(.black.opacity(0.55), in: Circle())
                                     .padding(3)
                             }
                     } else {
@@ -539,9 +551,9 @@ struct HomeView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(capturing || camera.isCapturingPhoto)
-        .opacity(capturing ? 0 : 1)
-        .accessibilityHidden(capturing)
+        .disabled(capturing || audioMode || camera.isCapturingPhoto)
+        .opacity(capturing || audioMode ? 0 : 1)
+        .accessibilityHidden(capturing || audioMode)
         .accessibilityIdentifier("capture.recordAudio")
     }
 
@@ -795,8 +807,11 @@ struct HomeView: View {
                                 EvidenceThumb(item: item, onDark: true)
                                     .frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
-                                    .overlay(alignment: .bottomTrailing) {
-                                        StatusDot(state: item.state, size: 5, onDark: true).padding(T.Sp.s1)
+                                    .overlay(alignment: .topTrailing) {
+                                        StatusDot(state: item.state, size: 5, onDark: true)
+                                            .padding(1.5)
+                                            .background(.black.opacity(0.55), in: Circle())
+                                            .padding(4)
                                     }
                             }
                             .buttonStyle(PressFeedbackStyle())

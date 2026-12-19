@@ -235,25 +235,39 @@ struct LibraryView: View {
                 .aspectRatio(1, contentMode: .fill)
                 .overlay(alignment: .topTrailing) {
                     StatusDot(state: item.state, onDark: true)
-                        .padding(8)
+                        .padding(2)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .padding(6)
+                }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.62)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 34)
+                    .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottomLeading) {
                     Text(RelativeTime.clock(item.capturedAt))
                         .font(T.F.small())
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                        .foregroundStyle(.white.opacity(0.92))
+                        .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
                         .padding(T.Sp.s2)
                 }
                 .overlay(alignment: .bottom) {
                     if item.state == .uploading {
                         // 进度直接画在图上。单独开一栏进度条会把注意力从影像上拉走。
                         GeometryReader { geo in
-                            Rectangle()
-                                .fill(T.S.movingOnDark)
-                                .frame(width: geo.size.width * item.progress, height: 2)
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(.black.opacity(0.45))
+                                Rectangle()
+                                    .fill(T.S.arrivedOnDark)
+                                    .frame(width: max(geo.size.width * item.progress, geo.size.width * 0.05), height: 3)
+                            }
                         }
-                        .frame(height: 2)
+                        .frame(height: 3)
                     }
                 }
                 .overlay { if selecting { selectionMark(checked) } }

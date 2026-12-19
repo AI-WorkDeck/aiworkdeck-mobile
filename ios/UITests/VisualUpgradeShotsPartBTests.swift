@@ -180,7 +180,7 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
             pause.tap()
             if wait(app.staticTexts["recording.paused"], "recording.paused", 10) { shot("22-recording-paused") }
             tap(app.buttons["capture.stopPaused"], "capture.stopPaused")
-            if wait(app.buttons["capture.recordAudio"], "recordAudio after stop") { shot("23-recording-saved-audio-mode") }
+            if wait(app.buttons["capture.mode.photo"], "mode.photo after stop") { shot("23-recording-saved-audio-mode") }
             if tap(app.buttons["capture.queue"], "capture.queue") {
                 let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.item.'")).firstMatch
                 if wait(item, "queue.item") {
