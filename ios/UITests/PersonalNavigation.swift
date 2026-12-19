@@ -126,7 +126,13 @@ extension XCTestCase {
             return ControlSnapshotState.isReady(window: current.frame, matches: target.states(in: alert),
                 portrait: nil, label: label, hitTest: { close.isHittable })
         }
-        let ready = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: condition, object: app)], timeout: 5)
+        var ready = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: condition, object: app)], timeout: 5)
+        // At accessibility text sizes the alert's buttons scroll and Close starts below the visible part of the
+        // alert (seen on CI and locally with AccessibilityXXXL): scroll the alert, then require the same readiness.
+        for _ in 0..<3 where ready != .completed {
+            notice.swipeUp()
+            ready = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: condition, object: app)], timeout: 5)
+        }
         XCTAssertEqual(ready, .completed, "Recording notice close control did not become ready")
         guard ready == .completed else { return }
         close.tap()
