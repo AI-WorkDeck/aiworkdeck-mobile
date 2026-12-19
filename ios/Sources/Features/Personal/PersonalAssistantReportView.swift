@@ -54,52 +54,91 @@ final class PersonalAssistantReportModel: Identifiable {
     }
 }
 
+/// Report an AI answer (AS9). Visual upgrade round 2: grouped page, the reason in a card with the privacy notice under
+/// it, Send as the one primary button; after sending, the status and any human response in a card.
 struct PersonalAssistantReportView: View {
     @Bindable var model: PersonalAssistantReportModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     var body: some View {
         NavigationStack {
-            Form {
-                if model.reportID != nil {
-                    Text(tr("personal.report.sent")).accessibilityIdentifier("personal.reportSent")
-                    if let progress = model.progress {
-                        Text(tr(progress.status == "RESOLVED" ? "personal.report.resolved" : "personal.report.processing"))
-                            .accessibilityIdentifier("personal.reportStatus")
-                        if let response = progress.reporterResponse, !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(tr("personal.report.response")).font(.headline)
-                            Text(response).accessibilityIdentifier("personal.reportResponse")
-                            if let time = progress.responsePublishedAt {
-                                Text(tr("personal.report.responsePublishedAt", ["time": PersonalDates.display(time) ?? time])).font(.caption)
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
+                    if model.reportID != nil {
+                        GroupedSection {
+                            CardText(text: tr("personal.report.sent"), font: T.F.lead(), color: T.LD.fg)
+                                .accessibilityIdentifier("personal.reportSent")
+                            if let progress = model.progress {
+                                CardText(text: tr(progress.status == "RESOLVED" ? "personal.report.resolved" : "personal.report.processing"))
+                                    .accessibilityIdentifier("personal.reportStatus")
                             }
-                        } else { Text(tr("personal.report.noResponse")) }
+                        }
+                        if let progress = model.progress {
+                            if let response = progress.reporterResponse, !response.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                GroupedSection(label: tr("personal.report.response"),
+                                               footnote: progress.responsePublishedAt.map { tr("personal.report.responsePublishedAt", ["time": PersonalDates.display($0) ?? $0]) }) {
+                                    CardText(text: response, font: T.F.lead(), color: T.LD.fg)
+                                        .accessibilityIdentifier("personal.reportResponse")
+                                }
+                            } else {
+                                Text(tr("personal.report.noResponse")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                    .padding(.horizontal, T.Sp.s4)
+                            }
+                        }
+                    } else {
+                        GroupedSection(footnote: tr("personal.report.privacy")) {
+                            TextField(tr("personal.report.reason"), text: $model.description,
+                                      prompt: Text(tr("personal.report.reason")).foregroundStyle(T.LD.fgFaint), axis: .vertical)
+                                .lineLimit(4...10)
+                                .font(T.F.lead()).foregroundStyle(T.LD.fg).tint(T.LD.accentText)
+                                .padding(T.Sp.s4)
+                                .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                                .disabled(model.busy)
+                                .accessibilityIdentifier("personal.reportReason")
+                                .onChange(of: model.description) { _, value in
+                                    if value.count > 2000 { model.description = String(value.prefix(2000)) }
+                                }
+                        }
                     }
-                    Button(tr("personal.report.refreshProgress")) { Task { await model.refresh() } }
+                    if let error = model.error {
+                        HStack(alignment: .firstTextBaseline, spacing: T.Sp.s2) {
+                            Text(error).font(T.F.small()).foregroundStyle(T.LD.danger)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("personal.reportError")
+                            Button(tr("project.retry")) { Task { if model.reportID == nil { await model.submit() } else { await model.refresh() } } }
+                                .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                                .disabled(model.busy).accessibilityIdentifier("personal.reportRetry")
+                        }
+                        .padding(.horizontal, T.Sp.s4)
+                        .transition(.opacity)
+                    }
+                }
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s6)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+                .animation(T.A.arrive, value: model.reportID)
+                .animation(T.A.arrive, value: model.error)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(T.LD.groupedPage.ignoresSafeArea())
+            .pinnedActions(on: T.LD.groupedPage) {
+                if model.reportID != nil {
+                    Button { Task { await model.refresh() } } label: { RingLabel(title: tr("personal.report.refreshProgress"), busy: model.busy) }
+                        .buttonStyle(TextButtonStyle())
                         .disabled(model.busy).accessibilityIdentifier("personal.reportRefresh")
                 } else {
-                    Text(tr("personal.report.privacy")).font(.callout)
-                    TextField(tr("personal.report.reason"), text: $model.description, axis: .vertical)
-                        .lineLimit(3...8).disabled(model.busy).accessibilityIdentifier("personal.reportReason")
-                        .onChange(of: model.description) { _, value in
-                            if value.count > 2000 { model.description = String(value.prefix(2000)) }
-                        }
-                    Button(tr("personal.send")) { Task { await model.submit() } }
+                    Button { Task { await model.submit() } } label: { BusyLabel(title: tr("personal.send"), busy: model.busy) }
+                        .buttonStyle(PrimaryButtonStyle())
                         .disabled(!model.canSubmit).accessibilityIdentifier("personal.reportSend")
-                }
-                if model.busy { ProgressView(tr("common.loading")) }
-                if let error = model.error {
-                    Text(error).foregroundStyle(T.LD.failedText).accessibilityIdentifier("personal.reportError")
-                    Button(tr("project.retry")) { Task { if model.reportID == nil { await model.submit() } else { await model.refresh() } } }
-                        .disabled(model.busy).accessibilityIdentifier("personal.reportRetry")
                 }
             }
             .navigationTitle(tr("personal.report.conversation")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(tr("common.close")) { dismiss() }.disabled(model.busy).accessibilityIdentifier("personal.reportClose")
+                ToolbarItem(placement: .topBarLeading) {
+                    SheetCloseButton { dismiss() }.disabled(model.busy).accessibilityIdentifier("personal.reportClose")
                 }
             }
-            .tint(colorScheme == .dark ? T.D.fg : T.L.accent)
             .interactiveDismissDisabled(model.busy)
             .task { if model.reportID != nil { await model.refresh() } }
         }

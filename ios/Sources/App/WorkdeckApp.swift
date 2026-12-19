@@ -50,15 +50,14 @@ private struct RootView: View {
         Group {
             if !model.didRestore {
                 // 恢复会话前先给一张与主界面同色的空屏，避免登录页闪一下再跳走
-                Color(T.L.bg).ignoresSafeArea()
+                T.LD.page.ignoresSafeArea()
             } else if isScreenshotting {
                 // 上架截图：用启动参数直接落到第 n 屏，不靠坐标点击一层层点进去
                 screenshotStage
             } else if !model.isSignedIn {
-                // 外壳浅色。取景首页与影像浏览自己强制深色，不跟随系统——
-                // 那两处的深色是功能性的，不是主题偏好。
+                // Login follows the phone's appearance (visual upgrade round 2). The viewfinder and the library
+                // force dark themselves: that dark is functional, not a theme preference.
                 LoginView().environment(model)
-                    .preferredColorScheme(.light)
             } else {
                 PersonalWorkspaceView().environment(model).id(model.accountGeneration)
             }
@@ -67,7 +66,8 @@ private struct RootView: View {
             if model.didRestore { await model.refreshBackupConsent() }
         }
         .sheet(isPresented: Binding(get: { model.showBackupPrompt }, set: { model.showBackupPrompt = $0 })) {
-            BackupConsentView().environment(model)
+            // Opened over Capture, whose window is dark by function: the prompt follows the phone instead.
+            BackupConsentView().environment(model).followsSystemAppearance()
         }
         // 未登录时不弹：恢复照常在后台做，提醒留到登录后，别盖在登录页上。
         .alert(tr("rec.notice.title"), isPresented: Binding(
@@ -137,7 +137,7 @@ private struct RootView: View {
     private var screenshotStage: some View {
 #if DEBUG
         if SubscriptionUITestSeed.isOn {
-            SubscriptionView()
+            if SubscriptionUITestSeed.recharge { RechargeView(onClose: {}) } else { SubscriptionView() }
         } else {
         switch Shot.screen {
         case 3:
@@ -147,7 +147,7 @@ private struct RootView: View {
         case 5:
             screenshotViewer
         case 7:
-            SettingsView(onClose: {}).environment(model).preferredColorScheme(.light)
+            SettingsView(onClose: {}).environment(model).followsSystemAppearance()
         case 8:
             ProjectPickerView().environment(model).followsSystemAppearance()
         default:

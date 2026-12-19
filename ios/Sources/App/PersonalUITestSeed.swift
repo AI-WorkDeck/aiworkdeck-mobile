@@ -56,8 +56,22 @@ private final class PersonalUITestProtocol: URLProtocol {
                      "subscriptionActive": !args.contains("-AWDAssistantNoAccess"), "backupEnabled": true, "summaryCount": 2]
         } else if path.hasSuffix("calendar/events") {
             let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-            value = ["enabled": true, "subscriptionActive": true, "events": [
-                ["id": "synthetic-event", "deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "title": "Review evidence checklist", "dueDate": formatter.string(from: Date()), "dueTime": "14:30", "timeZone": "Asia/Shanghai", "remindAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600)), "status": "OPEN", "files": [["fileId": 7, "fileName": "evidence.pdf"]]]]]
+            let args = ProcessInfo.processInfo.arguments
+            let day = { (offset: Double) in formatter.string(from: Date().addingTimeInterval(offset * 86_400)) }
+            var events: [[String: Any]] = [
+                ["id": "synthetic-event", "deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "title": "Review evidence checklist", "dueDate": day(0), "dueTime": "14:30", "timeZone": "Asia/Shanghai", "remindAt": ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600)), "status": "OPEN", "files": [["fileId": 7, "fileName": "evidence.pdf"]]]]
+            // Visual upgrade pictures: -AWDCalendarRich adds events over the next days, -AWDCalendarEmpty leaves today
+            // empty with one event next week, -AWDCalendarGate is not turned on yet.
+            if args.contains("-AWDCalendarRich") {
+                events += [
+                    ["id": "synthetic-event-2", "deviceId": "synthetic-desktop", "projectKey": "beta", "projectName": "Beta project", "title": "Call the client about the missing exhibits", "dueDate": day(0), "dueTime": "17:00", "timeZone": "Asia/Shanghai", "status": "OPEN", "files": [] as [Any]],
+                    ["id": "synthetic-event-3", "deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "title": "File the reply brief", "dueDate": day(1), "dueTime": "09:00", "timeZone": "Asia/Shanghai", "status": "OPEN", "files": [] as [Any]],
+                    ["id": "synthetic-event-4", "deviceId": "synthetic-desktop", "projectKey": "beta", "projectName": "Beta project", "title": "Hearing preparation", "dueDate": day(2), "timeZone": "Europe/London", "status": "OPEN", "files": [] as [Any]]]
+            }
+            if args.contains("-AWDCalendarEmpty") {
+                events = [["id": "synthetic-event-later", "deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "title": "Review evidence checklist", "dueDate": day(6), "dueTime": "10:00", "timeZone": "Asia/Shanghai", "status": "OPEN", "files": [] as [Any]]]
+            }
+            value = ["enabled": !args.contains("-AWDCalendarGate"), "subscriptionActive": true, "events": args.contains("-AWDCalendarGate") ? [] : events]
         } else if path.hasSuffix("/copy-to-desktop") {
             var data = request.httpBody ?? Data()
             if let stream = request.httpBodyStream { stream.open(); defer { stream.close() }; var bytes = [UInt8](repeating: 0, count: 1024); while stream.hasBytesAvailable { let n = stream.read(&bytes, maxLength: bytes.count); if n <= 0 { break }; data.append(bytes, count: n) } }

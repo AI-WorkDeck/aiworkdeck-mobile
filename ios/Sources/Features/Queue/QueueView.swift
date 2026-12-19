@@ -237,7 +237,7 @@ struct QueueView: View {
             }
             if let move {
                 VStack(alignment: .leading, spacing: T.Sp.s2) {
-                    Label(move.target.name, systemImage: "arrow.right")
+                    Label(move.target.name, systemImage: "arrow.forward")
                         .font(T.F.lead()).foregroundStyle(T.LD.fg)
                         .accessibilityIdentifier("queue.moveTarget")
                     if move.accountBinding != ArchiveMoveAccount.current?.binding {
@@ -359,9 +359,9 @@ struct QueueView: View {
         return f.string(from: d)
     }
 
-    /// Nothing in the queue: the empty block, centred. The queue spans every project, so it does not say "this project".
+    /// Nothing in the queue: the empty block (spec 2.7), aligned with Android (`library.empty` + `queue.emptyHint`).
     private var empty: some View {
-        GateState(message: tr("home.recent.empty")) { EmptyView() }
+        GateState(title: tr("library.empty"), message: tr("queue.emptyHint")) { EmptyView() }
     }
 
     @ViewBuilder

@@ -16,15 +16,19 @@ struct FirmInboxView: View {
             List {
                 switch FirmInbox.placeholder(hasMatters: !portal.matters.isEmpty, listed: portal.listed, failed: portal.loadError != nil) {
                 case .loading:
-                    ProgressView()
-                        .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, T.Sp.s10)
+                    LoadingSlot()
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                         .accessibilityIdentifier("firm.inbox.loading")
                 case .empty:
+                    // The empty block of the kit: one plain sentence at the top-leading edge of the list.
                     Text(tr("firm.inbox.empty"))
-                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
-                        .frame(maxWidth: .infinity, alignment: .center).padding(.vertical, T.Sp.s10)
+                        .font(T.F.lead()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, T.Sp.s6)
+                        .listRowInsets(EdgeInsets(top: 0, leading: T.Sp.s5, bottom: 0, trailing: T.Sp.s5))
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                         .accessibilityIdentifier("firm.inbox.empty")
                 case nil:
                     EmptyView()
@@ -44,12 +48,14 @@ struct FirmInboxView: View {
                         }
                     } header: {
                         Text(tr(Self.titleKey(group))).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
-                            .textCase(nil).padding(.top, T.Sp.s4)
+                            .textCase(nil).padding(.top, T.Sp.s3)
                     }
                     .listSectionSeparator(.hidden, edges: .top)
                 }
                 if let error = portal.loadError {
-                    Text(error).font(T.F.small()).foregroundStyle(FirmColor.urgent).listRowBackground(Color.clear)
+                    StatusLine(text: error, isError: true, retry: { Task { await portal.refresh() } })
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
             }
             .flatList()
@@ -94,18 +100,21 @@ struct FirmMatterRow: View {
     var firm: String? = nil
     /// The draft's first heading when the matter has no client, company or template (FirmLink.headings).
     var heading: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Sp.s1) {
-            if let firm { Text(firm).font(T.F.micro()).foregroundStyle(T.LD.fgMuted).lineLimit(1) }
-            HStack(alignment: .firstTextBaseline) {
+            if let firm { Text(firm).font(T.F.small()).foregroundStyle(T.LD.fgMuted).lineLimit(1) }
+            // At the accessibility text sizes the time moves under the name, so the name is not cut short.
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: T.Sp.s1)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
                 Text(FirmText.title(matter.client, matter.company, matter.template?.text ?? heading))
-                    .font(T.F.heading()).foregroundStyle(T.LD.fg).lineLimit(2)
-                Spacer(minLength: T.Sp.s2)
-                Text(FirmText.ago(matter.updatedAt)).font(T.F.micro()).foregroundStyle(T.LD.fgMuted)
+                    .font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: T.Sp.s2) }
+                Text(FirmText.ago(matter.updatedAt)).font(T.F.small()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
             }
             if let doc = matter.template?.text, !doc.isEmpty {
-                Text(doc).font(T.F.small()).foregroundStyle(T.LD.fgMuted).lineLimit(1)
+                Text(doc).font(T.F.body()).foregroundStyle(T.LD.fgMuted).lineLimit(1)
             }
             HStack(spacing: T.Sp.s2) {
                 if let reason = FirmInbox.reason(matter) {
@@ -125,8 +134,8 @@ struct FirmChip: View {
     let text: String
     let color: Color
     var body: some View {
-        Text(text).font(T.F.nano()).foregroundStyle(color)
-            .padding(.horizontal, T.Sp.s2).padding(.vertical, 3)
+        Text(text).font(T.F.small()).foregroundStyle(color)
+            .padding(.horizontal, T.Sp.s2).padding(.vertical, 2)
             // A light tint over the card surface, not the page: at 10% on the sunken page the amber and red inks
             // fell to 4.1-4.5:1 (X review of #200); 6% over the surface keeps them at 4.7:1 or more.
             .background(color.opacity(0.06), in: Capsule())
