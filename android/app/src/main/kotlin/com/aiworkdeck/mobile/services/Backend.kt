@@ -14,6 +14,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
@@ -153,6 +154,52 @@ class Backend(
         val id = result["data"]?.jsonObject?.get("id")?.jsonPrimitive?.longOrNull
         if (id == null || id <= 0) throw Unauthorized()
         return id
+    }
+
+    /**
+     * The signed-in account (/api/auth/me): name, username and photo for the account sheet and the avatar
+     * (visual upgrade spec 4, code-map 5.3). Fields the server leaves out read as empty, never as a failure.
+     */
+    suspend fun me(): AccountUser {
+        val data = envelope(execute(Request.Builder().url(baseUrl + "/api/auth/me").get()))["data"] as? JsonObject
+            ?: throw ApiError(1, tr("error.badResponse"))
+        fun text(key: String) = (data[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        val id = (data["id"] as? JsonPrimitive)?.longOrNull
+        if (id == null || id <= 0) throw Unauthorized()
+        return AccountUser(id = id, username = text("username").orEmpty(), displayName = text("displayName").orEmpty(),
+            avatarUrl = text("avatarUrl"), role = text("role"))
+    }
+
+    /**
+     * The account photo's bytes, or null. A path on this server is resolved against it and sent with the session
+     * only when scheme, host and port all match (and never across redirects); a photo on any other origin is
+     * fetched without credentials. Photos over 2 MB are rejected without buffering the full body.
+     */
+    suspend fun avatarBytes(raw: String): ByteArray? = withContext(Dispatchers.IO) {
+        val origin = baseUrl
+        val originUrl = origin.toHttpUrlOrNull()
+        val url = resolveAvatarUrl(raw, origin)?.toHttpUrlOrNull() ?: return@withContext null
+        val sameOrigin = originUrl != null && url.scheme == originUrl.scheme && url.host == originUrl.host && url.port == originUrl.port
+        val b = Request.Builder().url(url).get()
+        if (sameOrigin) session.current()?.let { b.header("X-Session-Id", it) }
+        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else client
+        callClient.newCall(b.build()).execute().use { resp ->
+            val body = resp.body ?: return@use null
+            if (!resp.isSuccessful || body.contentLength() > AVATAR_MAX_BYTES) return@use null
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            body.byteStream().use { stream ->
+                var total = 0
+                while (true) {
+                    val n = stream.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > AVATAR_MAX_BYTES) return@use null
+                    out.write(buf, 0, n)
+                }
+            }
+            out.toByteArray()
+        }
     }
 
     override suspend fun registerMove(move: ArchiveMove, account: ArchiveMoveAccount): ArchiveMoveReply =
@@ -368,6 +415,17 @@ class Backend(
             text
         }
     }
+}
+
+private const val AVATAR_MAX_BYTES = 2L * 1024 * 1024
+
+/** avatarUrl as the server sends it: an absolute http(s) URL as is, a path on [base] joined to it, anything else null. */
+fun resolveAvatarUrl(raw: String?, base: String): String? {
+    val v = raw?.trim().orEmpty()
+    if (v.isEmpty()) return null
+    if (v.startsWith("https://") || v.startsWith("http://")) return v
+    if (v.startsWith("/") && !v.startsWith("//")) return base.trimEnd('/') + v
+    return null
 }
 
 /** 带进度回调的文件体。 */

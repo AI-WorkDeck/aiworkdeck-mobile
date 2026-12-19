@@ -61,3 +61,11 @@ fun relativeShortKey(sinceMs: Long, nowMs: Long): Pair<String, Long> {
         else -> "time.daysAgo" to s / 86400
     }
 }
+
+/**
+ * The account behind [snapshot]'s session (Backend.accountSnapshot), or null when it cannot be read or the session
+ * changed while the request was in flight: the caller then keeps what it shows. Never throws except cancellation.
+ */
+suspend fun restoredAccount(snapshot: com.aiworkdeck.mobile.services.Backend): com.aiworkdeck.mobile.services.AccountUser? = try {
+    snapshot.me().takeIf { snapshot.personalAccountScope() != null }
+} catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
