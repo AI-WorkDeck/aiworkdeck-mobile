@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Tôi có những dự án nào?",
   "personal.thinkingLong": "Vẫn đang tìm, vui lòng chờ",
   "personal.notSent": "Chưa gửi được",
-  "personal.copied": "Đã sao chép"
+  "personal.copied": "Đã sao chép",
+  "details.recordedAt": "Thời điểm ghi âm",
+  "personal.turnOffAssistant": "Tắt trợ lý",
+  "personal.turnOffCalendar": "Tắt đồng bộ lịch"
 }

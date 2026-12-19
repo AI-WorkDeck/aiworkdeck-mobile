@@ -372,10 +372,12 @@ fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit, modifier: Mod
 /** Spec 2.5 text button: lead in accentText (or [color]), at least the touch height, with a ripple. */
 @Composable
 fun TextLinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
-                   color: Color = Tk.L.accentText, small: Boolean = false) {
+                   color: Color = Tk.L.accentText, small: Boolean = false, underlined: Boolean = false) {
+    val base = if (small) Fonts.small() else Fonts.lead()
+    val style = if (underlined) base.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline) else base
     Box(modifier.heightIn(min = TouchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
         .padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
-        Text(text, style = if (small) Fonts.small() else Fonts.lead(), color = if (enabled) color else Tk.L.fgFaint, textAlign = TextAlign.Center)
+        Text(text, style = style, color = if (enabled) color else Tk.L.fgFaint, textAlign = TextAlign.Center)
     }
 }
 
@@ -554,19 +556,21 @@ fun ConfirmDialog(
     }
 }
 
-/** Overlays arriving and leaving (spec 1.3): opaque vertical slide in `base`, out in `fast` (no alpha text-bleed); fades only with reduced motion. */
+/** Overlays arriving and leaving (spec 1.3): gentle vertical lift + fade in `base`/`fast`, keeping content clear of the 3-button nav bar. */
 @Composable
 fun overlayEnter(): androidx.compose.animation.EnterTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
     else androidx.compose.animation.slideInVertically(
-        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it / 16 } +
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.baseMs))
 }
 
 @Composable
 fun overlayExit(): androidx.compose.animation.ExitTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
     else androidx.compose.animation.slideOutVertically(
-        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it / 16 } +
+        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
 }
 
 /** A screen pushed on top of a list (a matter over the inbox): opaque horizontal slide from trailing edge, back out the same way. */

@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Welche Projekte habe ich?",
   "personal.thinkingLong": "Wird noch gesucht",
   "personal.notSent": "Nicht gesendet",
-  "personal.copied": "Kopiert"
+  "personal.copied": "Kopiert",
+  "details.recordedAt": "Aufgenommen",
+  "personal.turnOffAssistant": "Assistent deaktivieren",
+  "personal.turnOffCalendar": "Kalendersync deaktivieren"
 }

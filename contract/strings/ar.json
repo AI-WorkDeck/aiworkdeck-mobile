@@ -703,5 +703,8 @@
   "personal.suggest.projects": "ما مشاريعي؟",
   "personal.thinkingLong": "ما زال البحث جاريًا",
   "personal.notSent": "لم يُرسَل",
-  "personal.copied": "تم النسخ"
+  "personal.copied": "تم النسخ",
+  "details.recordedAt": "وقت التسجيل",
+  "personal.turnOffAssistant": "إيقاف المساعد",
+  "personal.turnOffCalendar": "إيقاف مزامنة التقويم"
 }

@@ -137,8 +137,9 @@ fun LibraryScreen(
     // Tablet / unfolded / landscape split: the project list sits beside the grid, as on iPad (M17 step 5).
     val pane = libraryProjectPane(LocalWindowLayout.current, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) &&
         fixedProject == null && projects.size > 1
-    WorkdeckTheme(dark = true) {
-        Box(Modifier.fillMaxSize().background(Tk.D.bg).safeDrawingPadding()) {
+    WorkdeckTheme(dark = false) {
+        val onDark = com.aiworkdeck.mobile.design.LocalOnDark.current
+        Box(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding()) {
           Row(Modifier.fillMaxSize()) {
             if (pane) ProjectPane(
                 projects = projects.map { p -> Triple(p.id, p.name, LibraryGrouping.itemsIn(all, p.id, current).size) },
@@ -154,9 +155,8 @@ fun LibraryScreen(
                         .padding(top = barHeight + 160.dp),
                     verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
                 ) {
-                    // Spec 2.7 on the dark library: the title and one sentence, lower on the page; no icon.
-                    Text(tr("library.empty"), style = Fonts.title(), color = Tk.D.fg)
-                    Text(tr("library.emptyHint"), style = Fonts.body(), color = Tk.D.fgMuted)
+                    Text(tr("library.empty"), style = Fonts.title(), color = Tk.L.fg)
+                    Text(tr("library.emptyHint"), style = Fonts.body(), color = Tk.L.fgMuted)
                     if (otherPending > 0) OtherPending(otherPending)
                 }
             } else if (isGrid) {
@@ -176,6 +176,7 @@ fun LibraryScreen(
                         items(day.items, key = { it.id }) { item ->
                             Cell(
                                 item = item,
+                                onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
                                 onMove = { movingId = item.id },
@@ -210,6 +211,7 @@ fun LibraryScreen(
                         items(day.items, key = { it.id }) { item ->
                             ListRow(
                                 item = item,
+                                onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
                                 onMove = { movingId = item.id },
@@ -222,7 +224,7 @@ fun LibraryScreen(
                                     }
                                 },
                             )
-                            Hairline(color = Tk.D.rule)
+                            Hairline(color = Tk.L.rule)
                         }
                     }
                     if (otherPending > 0) {
@@ -238,7 +240,7 @@ fun LibraryScreen(
             }
           }
 
-            GlassBar(Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged {
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Tk.L.page).onSizeChanged {
                 barHeight = with(density) { it.height.toDp() }
             }) {
                 Column {
@@ -267,7 +269,7 @@ fun LibraryScreen(
                         audioOnly, onChange = { audioOnly = it; selected = emptySet() },
                         modifier = Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
                     )
-                    Hairline(color = Tk.D.rule)
+                    Hairline(color = Tk.L.rule)
                 }
             }
 
@@ -340,17 +342,17 @@ private fun ProjectPane(projects: List<Triple<String, String, Int>>, viewingId: 
                 val on = id == viewingId
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = Tk.touchMin)
-                        .background(if (on) Tk.D.fg.copy(alpha = 0.10f) else Color.Transparent)
+                        .background(if (on) Tk.L.accentWash else Color.Transparent)
                         .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onPick(id) }
                         .padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(name, style = Fonts.body(), color = if (on) Tk.D.fg else Tk.D.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(count.toString(), style = Fonts.small(), color = Tk.D.fgMuted)
+                    Text(name, style = Fonts.body(), color = if (on) Tk.L.fg else Tk.L.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(count.toString(), style = Fonts.small(), color = Tk.L.fgMuted)
                 }
             }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(Tk.D.rule))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Tk.L.rule))
     }
 }
 
@@ -378,7 +380,7 @@ private fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
         ) {
-            // The sheet bar's round X at the leading edge (spec 2.6), on the dark surface step.
+            // The sheet bar's round X at the leading edge (spec 2.6).
             if (!embedded) ToolIcon(R.drawable.ic_close, tr("common.close"), onClose, round = true)
 
             // 项目名就是切换入口。只切看的对象，不动拍摄目标。
@@ -393,27 +395,27 @@ private fun TopBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        viewingName, style = Fonts.lead(androidx.compose.ui.text.font.FontWeight.SemiBold), color = Tk.D.fg,
+                        viewingName, style = Fonts.lead(androidx.compose.ui.text.font.FontWeight.SemiBold), color = Tk.L.fg,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
                     )
-                    if (!embedded) Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.D.fgMuted, modifier = Modifier.size(16.dp))
+                    if (!embedded) Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.L.fgMuted, modifier = Modifier.size(16.dp))
                 }
                 DropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false },
                     shape = RoundedCornerShape(Tk.R.md),
-                    containerColor = Tk.D.surface2,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Tk.D.rule),
+                    containerColor = Tk.L.card,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.ruleStrong),
                     tonalElevation = 0.dp,
                     shadowElevation = 8.dp,
                 ) {
                     for ((id, name) in projects) {
                         val current = name == viewingName
                         DropdownMenuItem(
-                            text = { Text(name, style = Fonts.lead(), color = Tk.D.fg) },
+                            text = { Text(name, style = Fonts.lead(), color = Tk.L.fg) },
                             trailingIcon = if (current) {
-                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.S.arrivedOnDark, modifier = Modifier.size(18.dp)) }
+                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(18.dp)) }
                             } else null,
                             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
                             modifier = Modifier.semantics { selected = current },
@@ -444,13 +446,13 @@ private fun TopBar(
                 Text(
                     if (selecting) tr("common.cancel") else tr("library.select"),
                     style = Fonts.lead(),
-                    color = if (canSelect) Tk.D.fg else Tk.D.fgMuted,
+                    color = if (canSelect) Tk.L.fg else Tk.L.fgMuted,
                 )
             }
         }
         // 计数单独一行：它会因为「含 N 失败」后缀变长，和右侧工具挤在一行会把顶栏撑成三行
-        TallyRow(tally, onDark = true, modifier = Modifier.padding(start = Tk.Sp.gutter, bottom = Tk.Sp.s2), hideZero = true)
-        Hairline(color = Tk.D.rule)
+        TallyRow(tally, onDark = com.aiworkdeck.mobile.design.LocalOnDark.current, modifier = Modifier.padding(start = Tk.Sp.gutter, bottom = Tk.Sp.s2), hideZero = true)
+        Hairline(color = Tk.L.rule)
     }
 }
 
@@ -460,27 +462,21 @@ private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit, round: Boole
         Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(if (round) Tk.D.surface2 else Color.Transparent), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (round) Tk.L.raised else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = Tk.L.fg, modifier = Modifier.size(20.dp))
         }
     }
 }
 
-/** 全部 / 录音 两档（iOS 的分段选择器）。选中档垫一块 surface，读屏念「已选中」。 */
+/** 全部 / 录音 两档（iOS 的分段选择器）。 */
 @Composable
 private fun FilterSegments(audioOnly: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    // The kit's segmented control in the dark surface steps: a capsule track with the chosen segment raised.
-    Row(modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clip(CircleShape).background(Tk.D.surface2).padding(3.dp)) {
-        for ((value, label) in listOf(false to tr("library.all"), true to tr("library.audio"))) {
-            val on = value == audioOnly
-            Box(
-                Modifier.weight(1f).heightIn(min = Tk.touchMin - 6.dp).clip(CircleShape).background(if (on) Tk.D.surface3 else Color.Transparent)
-                    .clickable(role = Role.Tab) { onChange(value) }.semantics { selected = on },
-                contentAlignment = Alignment.Center,
-            ) { Text(label, style = Fonts.body().copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal),
-                color = if (on) Tk.D.fg else Tk.D.fgMuted, maxLines = 1) }
-        }
-    }
+    com.aiworkdeck.mobile.design.Segmented(
+        options = listOf(false to tr("library.all"), true to tr("library.audio")),
+        selected = audioOnly,
+        modifier = modifier.fillMaxWidth(),
+        onSelect = { onChange(it) },
+    )
 }
 
 // MARK: - 段头与格子
@@ -488,23 +484,25 @@ private fun FilterSegments(audioOnly: Boolean, onChange: (Boolean) -> Unit, modi
 @Composable
 private fun DayHeader(day: DaySection) {
     Box(
-        Modifier.fillMaxWidth().background(Tk.D.bg)
+        Modifier.fillMaxWidth().background(Tk.L.page)
             .padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
     ) {
-        Text(day.title, style = Fonts.small(), color = Color.White.copy(alpha = 0.6f))
+        Text(day.title, style = Fonts.small(), color = Tk.L.fgMuted)
     }
 }
 
 /**
  * 一格。缩略图 + 状态点 + 时刻；上传中的把进度直接画在图底边——单开一栏进度条会把注意力
- * 从影像上拉走。录音没有画面，用音符占位。
+ * 从影像上拉走。录音没有画面，用声波占位。
  */
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun Cell(item: CaptureItem, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onTap: () -> Unit) {
+private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onTap: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
+    val isAudio = item.kind == MediaKind.audio
     Box(
-        Modifier.aspectRatio(1f).background(Tk.D.surface)
+        Modifier.aspectRatio(1f).background(Tk.L.raised)
+            .then(if (isAudio) Modifier.border(1.dp, Tk.L.rule) else Modifier)
             .combinedClickable(onClick = onTap, onLongClick = { if (!selecting && canMove(item)) menuOpen = true })
             .clearAndSetSemantics {
                 contentDescription = cellLabel(item); role = Role.Button
@@ -512,27 +510,29 @@ private fun Cell(item: CaptureItem, selecting: Boolean, checked: Boolean, onMove
             },
     ) {
         MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
-        EvidenceThumb(item, onDark = true, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
+        EvidenceThumb(item, onDark = onDark, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp)
-                .clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(2.dp),
+                .clip(CircleShape).background(if (isAudio && !onDark) Tk.L.page.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.6f)).padding(2.dp),
         ) {
-            StatusDot(item.state, onDark = true, size = 6.dp)
+            StatusDot(item.state, onDark = if (isAudio) onDark else true, size = 6.dp)
         }
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
-        )
+        if (!isAudio) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
+            )
+        }
         Text(
             LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
-            color = Color.White.copy(alpha = 0.92f),
+            color = if (isAudio) Tk.L.fgMuted else Color.White.copy(alpha = 0.92f),
             modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp, vertical = 5.dp),
         )
         if (item.state == TransferState.uploading) {
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.Black.copy(alpha = 0.45f))) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(if (isAudio && !onDark) Tk.L.track else Color.Black.copy(alpha = 0.45f))) {
                 Box(
                     Modifier.fillMaxWidth(item.progress.toFloat().coerceIn(0.05f, 1f))
-                        .height(3.dp).background(Tk.S.arrivedOnDark),
+                        .height(3.dp).background(if (isAudio && !onDark) Tk.L.accent else Tk.S.arrivedOnDark),
                 )
             }
         }
@@ -548,8 +548,8 @@ private fun Cell(item: CaptureItem, selecting: Boolean, checked: Boolean, onMove
 private fun SelectionTick(checked: Boolean, modifier: Modifier = Modifier) {
     Box(
         modifier.size(18.dp).clip(CircleShape)
-            .background(if (checked) Tk.S.movingOnDark else Color.Transparent)
-            .border(1.5.dp, if (checked) Tk.S.movingOnDark else Color.White.copy(alpha = 0.8f), CircleShape),
+            .background(if (checked) Tk.L.accent else Color.Transparent)
+            .border(1.5.dp, if (checked) Tk.L.accent else Color.White.copy(alpha = 0.85f), CircleShape),
     )
 }
 
@@ -557,7 +557,7 @@ private fun SelectionTick(checked: Boolean, modifier: Modifier = Modifier) {
  * 列表一行。格子上时刻只到分，这里到秒：切到列表就是为了核对，取证核对的是那一下。
  */
 @Composable
-private fun ListRow(item: CaptureItem, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onAssign: () -> Unit, onTap: () -> Unit) {
+private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onAssign: () -> Unit, onTap: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
     RowItem(
@@ -569,7 +569,7 @@ private fun ListRow(item: CaptureItem, selecting: Boolean, checked: Boolean, onM
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
             ) {
                 if (selecting) SelectionTick(checked)
-                EvidenceThumb(item, onDark = true, modifier = Modifier.size(72.dp))
+                EvidenceThumb(item, onDark = onDark, modifier = Modifier.size(72.dp).clip(RoundedCornerShape(Tk.R.sm)))
             }
         },
     ) {
@@ -578,18 +578,18 @@ private fun ListRow(item: CaptureItem, selecting: Boolean, checked: Boolean, onM
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
             ) {
-                StatusDot(item.state, onDark = true)
-                Text(item.state.caption, style = Fonts.small(), color = Tk.D.fg)
+                StatusDot(item.state, onDark = onDark)
+                Text(item.state.caption, style = Fonts.small(), color = Tk.L.fg)
                 Text(
                     LibraryTime.precise(item.capturedAt), style = Fonts.mono(Tk.Ty.small),
-                    color = Tk.D.fgMuted,
+                    color = Tk.L.fgMuted,
                 )
             }
-            Text(kindLabel(item.kind), style = Fonts.small(), color = Tk.D.fgMuted)
+            Text(kindLabel(item.kind), style = Fonts.small(), color = Tk.L.fgMuted)
             if (item.state == TransferState.failed) item.lastError?.takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = Fonts.small(), color = Tk.S.failedText)
+                Text(it, style = Fonts.small(), color = Tk.L.danger)
             }
-            if (item.project == null && item.state == TransferState.waiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.S.arrivedOnDark, small = true)
+            if (item.project == null && item.state == TransferState.waiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.L.accentText, small = true)
         }
     }
 }
@@ -602,10 +602,19 @@ private fun cellLabel(item: CaptureItem) = listOf(kindLabel(item.kind), LibraryT
 
 @Composable
 private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Unit) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(Tk.R.md),
+        containerColor = Tk.L.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.ruleStrong),
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp,
+    ) {
         DropdownMenuItem(
-            text = { Text(tr("library.move"), style = Fonts.body()) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+            text = { Text(tr("library.move"), style = Fonts.body(), color = Tk.L.fg) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Tk.L.fg) },
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = onMove,
         )
     }
@@ -616,12 +625,13 @@ private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Uni
 /** 别的项目里还没落盘的件不能完全藏起来——「没显示」和「没有」是两回事。 */
 @Composable
 private fun OtherPending(n: Int) {
-    Text(tr("library.otherPending", mapOf("n" to n)), style = Fonts.small(), color = Tk.D.fgMuted)
+    Text(tr("library.otherPending", mapOf("n" to n)), style = Fonts.small(), color = Tk.L.fgMuted)
 }
 
 @Composable
 private fun DeleteDock(count: Int, modifier: Modifier = Modifier, onDelete: () -> Unit) {
-    GlassBar(modifier.fillMaxWidth().wrapContentHeight()) {
+    Column(modifier.fillMaxWidth().background(Tk.L.page)) {
+        Hairline(color = Tk.L.rule)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
             verticalAlignment = Alignment.CenterVertically,
@@ -630,10 +640,11 @@ private fun DeleteDock(count: Int, modifier: Modifier = Modifier, onDelete: () -
             // 一件都没选时按钮是灰的：这行字说清楚为什么灰，别让人以为坏了
             Text(
                 if (count == 0) tr("library.selectHint") else tr("library.selectedCount", mapOf("n" to count)),
-                style = Fonts.small(), color = Tk.D.fgMuted,
+                style = Fonts.small(), color = Tk.L.fgMuted,
             )
             Box(
                 Modifier.heightIn(min = Tk.touchMin)
+                    .clip(RoundedCornerShape(Tk.R.sm))
                     .background(if (count > 0) Tk.S.failed else Tk.S.failed.copy(alpha = 0.4f))
                     .clickable(enabled = count > 0, onClick = onDelete)
                     .padding(horizontal = Tk.Sp.s4),

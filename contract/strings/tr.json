@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Hangi projelerim var?",
   "personal.thinkingLong": "Hâlâ aranıyor",
   "personal.notSent": "Gönderilmedi",
-  "personal.copied": "Kopyalandı"
+  "personal.copied": "Kopyalandı",
+  "details.recordedAt": "Kayıt zamanı",
+  "personal.turnOffAssistant": "Asistanı kapat",
+  "personal.turnOffCalendar": "Takvim eşitlemeyi kapat"
 }

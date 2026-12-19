@@ -44,10 +44,10 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
         ) {
             Text(tr("privacy.title"), style = Fonts.display(), color = Tk.L.fg)
             Text(tr("privacy.summary"), style = Fonts.lead().copy(lineHeight = 1.45.em), color = Tk.L.fg)
-            // The two documents belong together: one row of text buttons, flush with the text above.
+            // The two documents belong together: one row of underlined text buttons, flush with the text above.
             FlowRow(Modifier.fillMaxWidth().offset(x = -Tk.Sp.s2), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                TextLinkButton(tr("login.terms"), { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) })
-                TextLinkButton(tr("privacy.policy"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) })
+                TextLinkButton(tr("login.terms"), { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }, underlined = true)
+                TextLinkButton(tr("privacy.policy"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, underlined = true)
             }
         }
         Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {

@@ -17,7 +17,7 @@
   "subscription.available": "订阅可用额度",
   "subscription.weekly": "本周已用",
   "subscription.monthly": "本期已用",
-  "subscription.credits": "{amount} credits",
+  "subscription.credits": "{amount} 额度",
   "settings.persistent": "云端存储",
   "settings.quotaUnavailable": "已用 {used} · 额度暂不可用",
   "phase.uploading": "上传中",
@@ -703,5 +703,8 @@
   "personal.suggest.projects": "我有哪些项目？",
   "personal.thinkingLong": "还在查，请稍等",
   "personal.notSent": "没发出去",
-  "personal.copied": "已复制"
+  "personal.copied": "已复制",
+  "details.recordedAt": "录制时间",
+  "personal.turnOffAssistant": "停用助理",
+  "personal.turnOffCalendar": "停用日程同步"
 }

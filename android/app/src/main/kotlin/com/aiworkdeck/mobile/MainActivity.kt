@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
             calendar = intent.getStringExtra(ScreenshotMode.EXTRA_CALENDAR),
             firmFixture = intent.getBooleanExtra(ScreenshotMode.EXTRA_FIRM_FIXTURE, false),
             name = intent.getStringExtra(ScreenshotMode.EXTRA_NAME),
+            walkthrough = intent.getBooleanExtra(ScreenshotMode.EXTRA_WALKTHROUGH, false),
         )
         // Debug-only staging host for account traffic; a different host means the stored session belongs elsewhere.
         if (com.aiworkdeck.mobile.services.DebugAccountBase.apply(this, intent.getStringExtra(com.aiworkdeck.mobile.services.DebugAccountBase.EXTRA))) ServiceLocator.backend.logout()
@@ -175,9 +176,11 @@ class MainActivity : ComponentActivity() {
         if (ScreenshotMode.enabled && ScreenshotMode.firmFixture) com.aiworkdeck.mobile.services.firm.FirmFixture.portal()?.let { ServiceLocator.firm = it }
         calendarEventId = intent.getStringExtra("calendarEventId")
         setContent {
-            var accepted by remember { mutableStateOf(ServiceLocator.prefs.hasPrivacyConsent) }
-            if (accepted) {
+            var accepted by remember { mutableStateOf(!ScreenshotMode.walkthrough && ServiceLocator.prefs.hasPrivacyConsent) }
+            if (accepted || ScreenshotMode.walkthrough) {
                 LaunchedEffect(Unit) { model.bootstrap() }
+            }
+            if (accepted) {
                 Root(model, calendarEventId)
             } else {
                 val consentLightBars = !androidx.compose.foundation.isSystemInDarkTheme()
@@ -297,9 +300,9 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     }
 
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    // 系统栏图标颜色跟着当前屏走：取景器与资料库深色要白图标，其余浅色屏要深图标；系统深色模式始终白图标
+    // 系统栏图标颜色跟着当前屏走：深色取景器与全屏查看器要白图标，其余浅色屏（含浅色资料库）要深图标；系统深色模式始终白图标
     val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
-    val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library)
+    val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library && viewer != null)
     val lightBars = !darkBars && !systemDark
     val view = androidx.compose.ui.platform.LocalView.current
     fun applySystemBars(light: Boolean) {

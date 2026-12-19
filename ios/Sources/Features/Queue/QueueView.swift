@@ -157,7 +157,7 @@ struct QueueView: View {
 
                 GroupedSection(footnote: expiry(item)) {
                     ValueRow(title: tr("project.eyebrow"), value: item.project?.name ?? tr("library.unknownProject"))
-                    ValueRow(title: tr("details.capturedAt"),
+                    ValueRow(title: tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                              value: item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
                     if let organization = CaptureOrganizationStore.result(id: item.effectiveClientMediaId) {
                         organizationRow(organization)

@@ -68,6 +68,11 @@ object ScreenshotMode {
     const val EXTRA_CALENDAR: String = "awdCalendar"
     const val EXTRA_FIRM_FIXTURE: String = "awdFirmFixture"
 
+    /** `--ez awdWalkthrough true`: single-process debug walkthrough (Privacy -> Login -> Assistant -> ...). */
+    const val EXTRA_WALKTHROUGH: String = "awdWalkthrough"
+    var walkthrough: Boolean = false
+        private set
+
     /** `--es awdName <name>`: the review seed's display name, e.g. a long Chinese name for the Account header. */
     const val EXTRA_NAME: String = "awdName"
     var demoName: String? = null
@@ -188,9 +193,10 @@ object ScreenshotMode {
     fun archiveDate(): String = if (enabled) ARCHIVE_DATE else LocalDate.now().toString()
 
     fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null, demo: Boolean = false, assistant: String? = null,
-                  sheet: String? = null, calendar: String? = null, firmFixture: Boolean = false, name: String? = null) {
+                  sheet: String? = null, calendar: String? = null, firmFixture: Boolean = false, name: String? = null, walkthrough: Boolean = false) {
         if (!BuildConfig.DEBUG || !on) return
         enabled = true
+        this.walkthrough = walkthrough
         this.sheet = sheet
         demoName = name?.takeIf { it.isNotBlank() }
         calendarState = calendar

@@ -703,5 +703,8 @@
   "personal.suggest.projects": "自分の案件は?",
   "personal.thinkingLong": "まだ調べています",
   "personal.notSent": "送信できませんでした",
-  "personal.copied": "コピーしました"
+  "personal.copied": "コピーしました",
+  "details.recordedAt": "録音日時",
+  "personal.turnOffAssistant": "アシスタントをオフ",
+  "personal.turnOffCalendar": "予定の同期をオフ"
 }

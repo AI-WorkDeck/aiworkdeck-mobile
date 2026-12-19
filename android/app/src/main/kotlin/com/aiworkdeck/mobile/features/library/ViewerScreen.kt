@@ -152,7 +152,7 @@ private fun Details(item: CaptureItem) {
         ) {
             Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.heading(), color = Tk.D.fg)
             Text(item.state.detail + " · " + item.state.whereItIs, style = Fonts.small(), color = Tk.D.fgMuted)
-            DetailRow(tr("details.capturedAt"), LibraryTime.full(item.capturedAt))
+            DetailRow(tr(if (item.kind == MediaKind.audio) "details.recordedAt" else "details.capturedAt"), LibraryTime.full(item.capturedAt))
             val m = item.manifest
             if (m.latitude != null && m.longitude != null) {
                 DetailRow(tr("details.location"), String.format(Locale.ROOT, "%.5f, %.5f", m.latitude, m.longitude) +

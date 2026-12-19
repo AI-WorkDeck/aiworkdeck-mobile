@@ -142,6 +142,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         }
     }
     var showLanguagePicker by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "language") }
+    var showDiagnostics by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "delete") }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
@@ -267,7 +268,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     val firmLinks by firm.overview.collectAsState(initial = emptyList())
                     LaunchedEffect(Unit) { if (firm.scope == null) firm.restore() }
                     val value = com.aiworkdeck.mobile.services.firm.FirmStatus.settings(firmLinks.map { (l, s) -> s.access to (s.me?.firm?.text?.takeIf { it.isNotEmpty() } ?: l.portalID) })
-                    GroupedSection {
+                    GroupedSection(label = tr("firm.tab")) {
                         row {
                             ValueRow(tr("firm.settings.title"), when (value) {
                                 is com.aiworkdeck.mobile.services.firm.FirmStatus.SettingsValue.Text -> value.text
@@ -299,10 +300,8 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 }
 
                 GroupedSection(label = tr("settings.about")) {
-                    row { ValueRow(tr("settings.version"), BuildConfig.VERSION_NAME) }
-                    row { ValueRow(tr("settings.package"), BuildConfig.APPLICATION_ID) }
+                    row { ValueRow(tr("settings.version"), BuildConfig.VERSION_NAME, onClick = { showDiagnostics = true }, chevron = false) }
                     row { ValueRow(tr("settings.help"), HELP_EMAIL, onClick = { uriHandler.openUri("mailto:$HELP_EMAIL") }, valueColor = Tk.L.accentText, chevron = false) }
-                    row { ValueRow(tr("settings.server"), Uri.parse(com.aiworkdeck.mobile.services.DebugAccountBase.base ?: region.baseUrl).host ?: DASH) }
                     row { ValueRow(tr("privacy.policy"), onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }) }
                     if (BuildConfig.FLAVOR == "cn") row {
                         ValueRow(ContractCapabilities.androidAppFiling, onClick = { uriHandler.openUri("https://beian.miit.gov.cn/") })
@@ -345,6 +344,18 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         }
 
         if (showLanguagePicker) LanguageSheet(region, onDismiss = { showLanguagePicker = false })
+
+        if (showDiagnostics) {
+            KitSheet(tr("settings.about"), onDismiss = { showDiagnostics = false }) {
+                Column(Modifier.padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
+                    GroupedSection {
+                        row { ValueRow(tr("settings.version"), BuildConfig.VERSION_NAME) }
+                        row { ValueRow(tr("settings.package"), BuildConfig.APPLICATION_ID) }
+                        row { ValueRow(tr("settings.server"), Uri.parse(com.aiworkdeck.mobile.services.DebugAccountBase.base ?: region.baseUrl).host ?: DASH) }
+                    }
+                }
+            }
+        }
 
         // 注销进行中：整屏遮住，免得在等服务端时又点了别的（与 iOS 同）
         if (deleting) Box(Modifier.fillMaxSize().background(Tk.L.groupedPage.copy(alpha = 0.94f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
