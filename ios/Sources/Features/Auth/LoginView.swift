@@ -43,58 +43,76 @@ struct LoginView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: T.Sp.s4) {
-                HStack {
-                    if ContractCapabilities.intlAccount {
-                        Picker(tr("login.region.a11y"), selection: $region) {
-                            ForEach(AccountRegion.allCases, id: \.self) { r in Text(tr(r.labelKey)).tag(r) }
-                        }.pickerStyle(.segmented).disabled(busy)
+            VStack(alignment: .leading, spacing: 0) {
+                // Region and language are quiet menus on one line above the title, not controls competing with it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: T.Sp.s3) {
+                        if ContractCapabilities.intlAccount { regionMenu }
+                        Spacer(minLength: T.Sp.s3)
+                        languageMenu
                     }
-                    Spacer()
-                    Picker(tr("settings.language"), selection: Binding(
-                        get: { L10n.preference },
-                        set: { L10n.selectLanguage($0, region: region) }
-                    )) {
-                        Text(tr("settings.languageFollowSystem")).tag(L10n.systemPreference)
-                        ForEach(L10n.supportedLocales) { loc in
-                            Text(loc.nativeName).tag(loc.code)
-                        }
+                    VStack(alignment: .leading, spacing: 0) {
+                        if ContractCapabilities.intlAccount { regionMenu }
+                        languageMenu
                     }
-                    .pickerStyle(.menu)
-                    .disabled(busy)
-                    .accessibilityIdentifier("login.language")
                 }
-                Text(tr("login.title")).font(T.F.display()).foregroundStyle(T.L.fg)
-                Text(tr("login.passwordHint")).font(T.F.micro()).foregroundStyle(T.L.fgMuted)
+                .padding(.bottom, T.Sp.s5)
+                PageHeading(text: tr("login.title"))
+                    .padding(.bottom, T.Sp.s6)
                 if LoginMethod.available(in: region).count > 1 {
                     Picker(tr("login.title"), selection: $method) {
                         Text(tr("login.phone")).tag(LoginMethod.phone)
                         Text(tr("login.email")).tag(LoginMethod.email)
-                    }.pickerStyle(.segmented).disabled(busy)
+                    }
+                    .pickerStyle(.segmented).disabled(busy)
+                    .padding(.bottom, T.Sp.s4)
                 }
-                TextField(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder"), text: $identity)
-                    .keyboardType(method == .phone ? .phonePad : .emailAddress)
-                    .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .disabled(busy).accessibilityIdentifier("login.identity")
-                Hairline()
-                SecureField(tr("login.passwordPlaceholder"), text: $password)
-                    .textContentType(.password).disabled(busy).accessibilityIdentifier("login.password")
-                Hairline()
+                VStack(spacing: T.Sp.s3) {
+                    TextField(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder"), text: $identity,
+                              prompt: Text(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder")).foregroundStyle(T.LD.fgFaint))
+                        .keyboardType(method == .phone ? .phonePad : .emailAddress)
+                        .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .fieldBox()
+                        .disabled(busy).accessibilityIdentifier("login.identity")
+                    SecureField(tr("login.passwordPlaceholder"), text: $password,
+                                prompt: Text(tr("login.passwordPlaceholder")).foregroundStyle(T.LD.fgFaint))
+                        .textContentType(.password)
+                        .fieldBox()
+                        .disabled(busy).accessibilityIdentifier("login.password")
+                }
                 agreementRow
-                if let error { Text(error).font(T.F.micro()).foregroundStyle(T.S.failed).accessibilityIdentifier("login.error") }
+                    .padding(.top, T.Sp.s3)
+                if let error {
+                    StatusLine(text: error, isError: true)
+                        .accessibilityIdentifier("login.error")
+                        .padding(.top, T.Sp.s1)
+                        .transition(.opacity)
+                }
                 Button { Task { await signIn() } } label: {
-                    HStack { Text(tr(busy ? "login.working" : "login.title")); Spacer(); if busy { ProgressView() } }
-                        .frame(minHeight: T.touchMin)
-                }.disabled(busy || identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                    .accessibilityIdentifier("login.submit")
-                Button(tr("login.register")) { openAccountFlow("register") }.frame(minHeight: T.touchMin).disabled(busy).accessibilityIdentifier("login.register")
-                Button(tr("login.forgotPassword")) { openAccountFlow("reset") }.frame(minHeight: T.touchMin).disabled(busy).accessibilityIdentifier("login.reset")
+                    BusyLabel(title: tr("login.title"), busy: busy)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(busy || identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
+                .accessibilityIdentifier("login.submit")
+                .padding(.top, T.Sp.s5)
+                // Account setup happens on the website: two text buttons, then the one line that says how.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: T.Sp.s5) { accountLinks }
+                    VStack(alignment: .leading, spacing: 0) { accountLinks }
+                }
+                .padding(.top, T.Sp.s3)
                 Text(tr(region == .cn && method == .email ? "login.legacyEmailHint" : "login.webHint"))
-                    .font(T.F.micro()).foregroundStyle(T.L.fgMuted)
-            }.padding(T.Sp.gutter)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
-        }.background(T.L.bg)
+                    .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, T.Sp.s5)
+            .padding(.top, T.Sp.s3)
+            .padding(.bottom, T.Sp.s8)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .animation(T.A.arrive, value: error)
+        }
+        .background(T.LD.page.ignoresSafeArea())
         .accessibilityIdentifier("login.scroll")
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: region) { _, value in
@@ -105,11 +123,65 @@ struct LoginView: View {
         .onChange(of: method) { _, _ in clearInputs() }
     }
 
+    private var regionMenu: some View {
+        Menu {
+            Picker(tr("login.region.a11y"), selection: $region) {
+                ForEach(AccountRegion.allCases, id: \.self) { r in Text(tr(r.labelKey)).tag(r) }
+            }
+        } label: {
+            menuLabel(tr(region.labelKey))
+        }
+        .disabled(busy)
+        .accessibilityLabel(tr("login.region.a11y"))
+        .accessibilityValue(tr(region.labelKey))
+        .accessibilityIdentifier("login.region")
+    }
+
+    /// The same menu as the account sheet's language row: follow the phone, or one of the 20 languages.
+    private var languageMenu: some View {
+        Menu {
+            Picker(tr("settings.language"), selection: Binding(
+                get: { L10n.preference },
+                set: { L10n.selectLanguage($0, region: region) }
+            )) {
+                Text(tr("settings.languageFollowSystem")).tag(L10n.systemPreference)
+                ForEach(L10n.supportedLocales) { loc in
+                    Text(loc.nativeName).tag(loc.code)
+                }
+            }
+        } label: {
+            menuLabel(L10n.supportedLocales.first { $0.code == L10n.preference }?.nativeName ?? tr("settings.languageFollowSystem"), icon: "globe")
+        }
+        .disabled(busy)
+        .accessibilityLabel(tr("settings.language"))
+        .accessibilityIdentifier("login.language")
+    }
+
+    private func menuLabel(_ text: String, icon: String? = nil) -> some View {
+        HStack(spacing: T.Sp.s1) {
+            if let icon { Image(systemName: icon).accessibilityHidden(true) }
+            Text(text).fixedSize()
+            Chevron(symbol: "chevron.up.chevron.down")
+        }
+        .font(T.F.body())
+        .foregroundStyle(T.LD.fgMuted)
+        .frame(minHeight: T.touchMin)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var accountLinks: some View {
+        Button(tr("login.register")) { openAccountFlow("register") }
+            .buttonStyle(TextButtonStyle()).disabled(busy).accessibilityIdentifier("login.register")
+        Button(tr("login.forgotPassword")) { openAccountFlow("reset") }
+            .buttonStyle(TextButtonStyle()).disabled(busy).accessibilityIdentifier("login.reset")
+    }
+
     /// One line when it fits; otherwise the links wrap under the checkbox (long languages, large text).
     private var agreementRow: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: T.Sp.s2) { agreeToggle; agreementLinks }
-            VStack(alignment: .leading, spacing: 0) { agreeToggle; HStack(spacing: T.Sp.s3) { agreementLinks }.padding(.leading, 28) }
+            HStack(alignment: .center, spacing: T.Sp.s3) { agreeToggle; agreementLinks }
+            VStack(alignment: .leading, spacing: 0) { agreeToggle; HStack(spacing: T.Sp.s4) { agreementLinks }.padding(.leading, 30) }
+            VStack(alignment: .leading, spacing: 0) { agreeToggle; VStack(alignment: .leading, spacing: 0) { agreementLinks } }
         }
     }
 
@@ -117,21 +189,23 @@ struct LoginView: View {
         Button { agreed.toggle(); if agreed { error = nil } } label: {
             HStack(spacing: T.Sp.s2) {
                 Image(systemName: agreed ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 20)).foregroundStyle(agreed ? T.L.accent : T.L.fgFaint)
-                Text(tr("login.consent")).font(T.F.micro()).foregroundStyle(T.L.fgMuted)
+                    .font(T.F.lead()).foregroundStyle(agreed ? T.LD.accentText : T.LD.fgFaint)
+                    .contentTransition(.symbolEffect(.replace))
+                Text(tr("login.consent")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
             }
             .frame(minHeight: T.touchMin).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(busy)
+        .buttonStyle(PressFeedbackStyle()).disabled(busy)
+        .sensoryFeedback(.selection, trigger: agreed)
         .accessibilityAddTraits(agreed ? .isSelected : [])
         .accessibilityIdentifier("login.agree")
     }
 
     @ViewBuilder private var agreementLinks: some View {
-        Button(tr("login.terms")) { openURL(region.termsURL) }.font(T.F.micro()).foregroundStyle(T.L.accent)
-            .frame(minHeight: T.touchMin).disabled(busy).accessibilityIdentifier("login.terms")
-        Button(tr("privacy.policy")) { openURL(region.privacyURL) }.font(T.F.micro()).foregroundStyle(T.L.accent)
-            .frame(minHeight: T.touchMin).disabled(busy).accessibilityIdentifier("login.privacy")
+        Button(tr("login.terms")) { openURL(region.termsURL) }
+            .buttonStyle(TextButtonStyle(font: T.F.body())).disabled(busy).accessibilityIdentifier("login.terms")
+        Button(tr("privacy.policy")) { openURL(region.privacyURL) }
+            .buttonStyle(TextButtonStyle(font: T.F.body())).disabled(busy).accessibilityIdentifier("login.privacy")
     }
 
     private func clearInputs() { identity = ""; password = ""; error = nil }

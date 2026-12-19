@@ -78,7 +78,7 @@ extension AccountUser {
     var avatarURL: URL? {
         let raw = avatarUrl.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !raw.isEmpty else { return nil }
-        if raw.hasPrefix("/") { return URL(string: raw, relativeTo: Backend.baseURL)?.absoluteURL }
+        if raw.hasPrefix("/") && !raw.hasPrefix("//") { return URL(string: raw, relativeTo: Backend.baseURL)?.absoluteURL }
         guard let url = URL(string: raw), url.scheme == "https" || url.scheme == "http" else { return nil }
         return url
     }
@@ -468,12 +468,12 @@ struct SheetCloseButton: View {
 
 extension View {
     /// Inline title and the round X at the leading edge. Use inside the sheet's NavigationStack.
-    func sheetTopBar(_ title: String, closeID: String, onClose: @escaping () -> Void) -> some View {
+    func sheetTopBar(_ title: String, closeID: String, closeDisabled: Bool = false, onClose: @escaping () -> Void) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    SheetCloseButton(action: onClose).accessibilityIdentifier(closeID)
+                    SheetCloseButton(action: onClose).disabled(closeDisabled).accessibilityIdentifier(closeID)
                 }
             }
     }

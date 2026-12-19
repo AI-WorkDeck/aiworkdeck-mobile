@@ -5,7 +5,7 @@
 // tokens, not on iOS system greys, so they match Home and Library in light and dark mode.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 const read = (path: string) => readFileSync(new URL(`../ios/${path}`, import.meta.url), 'utf8')
 
@@ -91,7 +91,8 @@ test('the type ramp scales with Dynamic Type', () => {
 test('text that carries information is never in the faint (decoration-only) colour', () => {
   for (const f of ['Sources/Features/Firm/FirmInboxView.swift', 'Sources/Features/Firm/FirmSheets.swift']) {
     const lines = read(f).split('\n')
-    const bad = lines.map((l, i) => [i + 1, l] as const).filter(([, l]) => /Text\(/.test(l) && /fgFaint/.test(l))
+    // A field's placeholder (prompt:) is the one text the faint role is for (spec 1.1; 5.0:1 since the visual upgrade).
+    const bad = lines.map((l, i) => [i + 1, l] as const).filter(([, l]) => /Text\(/.test(l) && /fgFaint/.test(l) && !/prompt: Text\(/.test(l))
     assert.deepEqual(bad, [], `${f}: use fgMuted for text (fgFaint is about 2.5:1)`)
   }
 })
@@ -176,4 +177,41 @@ test('the account sheet and the Assistant use only adaptive roles, and the sheet
   assert.match(route, /\.followsSystemAppearance\(\)/)
   assert.doesNotMatch(route, /preferredColorScheme/)
   assert.doesNotMatch(read('Sources/Features/Settings/SettingsView.swift'), /settings\.signedIn/)
+})
+
+// Visual upgrade round 2, part A: the account-side and review screens follow the phone from every entry point,
+// use only the adaptive roles and the type roles, and no sheet pins a light scheme any more.
+test('account-side and review screens use only adaptive roles and type roles (visual upgrade round 2, part A)', () => {
+  const files = [
+    'Sources/Features/Auth/LoginView.swift', 'Sources/Features/Auth/PrivacyConsentView.swift',
+    'Sources/Features/Settings/BackupConsentView.swift', 'Sources/Features/Settings/SubscriptionView.swift',
+    'Sources/Features/Settings/RechargeView.swift', 'Sources/Features/Settings/PostpaidSection.swift',
+    'Sources/Features/Firm/FirmSheets.swift', 'Sources/Features/Firm/FirmMatterView.swift', 'Sources/Features/Firm/FirmInboxView.swift',
+    'Sources/Features/Personal/ConversationCopyView.swift', 'Sources/Features/Personal/PersonalAssistantReportView.swift',
+    'Sources/Features/Personal/PersonalWorkspaceView.swift', 'Sources/Design/Kit+PartA.swift',
+  ]
+  for (const f of files) {
+    const source = read(f)
+    assert.doesNotMatch(source, /\bT\.(L|D)\.\w+/, `${f}: use T.LD roles`)
+    assert.doesNotMatch(source, /\.preferredColorScheme\(\.light\)/, `${f}: follow the phone`)
+    // Stock text styles and the sizes below `small` (nano 10, micro 11) are gone from these screens.
+    assert.doesNotMatch(source, /\.font\(\.(body|callout|caption2?|headline|subheadline|footnote|title2?|title3)\b/, `${f}: use T.F roles`)
+    // The Assistant's source pills are unchanged by the upgrade (spec 3, C9) and keep their date caption.
+    if (!f.endsWith('PersonalWorkspaceView.swift')) assert.doesNotMatch(source, /T\.F\.(nano|micro)\(/, `${f}: nothing below small`)
+    assert.doesNotMatch(source, /\.borderedProminent|Eyebrow\(/, `${f}: kit buttons and labels`)
+  }
+  const app = read('Sources/App/WorkdeckApp.swift')
+  const root = app.slice(app.indexOf('private struct RootView'), app.indexOf('private var runsRecordingLifecycle'))
+  assert.doesNotMatch(root, /LoginView\(\)[^\n]*\n\s*\.preferredColorScheme/, 'login follows the phone')
+  assert.match(root, /BackupConsentView\(\)\.environment\(model\)\.followsSystemAppearance\(\)/, 'the first-run backup prompt follows the phone over Capture')
+  const settings = read('Sources/Features/Settings/SettingsView.swift')
+  assert.doesNotMatch(settings, /preferredColorScheme/)
+})
+
+// X10: turning the Assistant or Calendar sync off must not read like closing a screen.
+test('"turn off" differs from "close" in every language', () => {
+  for (const file of readdirSync(new URL('../contract/strings/', import.meta.url))) {
+    const s = JSON.parse(readFileSync(new URL(`../contract/strings/${file}`, import.meta.url), 'utf8'))
+    assert.notEqual(s['personal.turnOff'], s['common.close'], file)
+  }
 })
