@@ -296,10 +296,11 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
         }
     }
 
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
     // 系统栏图标颜色跟着当前屏走：取景器与资料库深色要白图标，其余浅色屏要深图标；系统深色模式始终白图标
     val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
     val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library)
-    val lightBars = !darkBars && !androidx.compose.foundation.isSystemInDarkTheme()
+    val lightBars = !darkBars && !systemDark
     val view = androidx.compose.ui.platform.LocalView.current
     fun applySystemBars(light: Boolean) {
         val window = (view.context as? android.app.Activity)?.window ?: return
@@ -340,7 +341,12 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
-                                HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it }, onAudioMode = { captureAudio = it },
+                                HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it },
+                                    onAudioMode = { isAudio ->
+                                        captureAudio = isAudio
+                                        val nextDark = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !isAudio
+                                        applySystemBars(!nextDark && !systemDark)
+                                    },
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
@@ -469,7 +475,7 @@ private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showF
                     Modifier
                         .weight(1f)
                         .heightIn(min = Tk.touchMin)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(Tk.R.md))
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(Tk.R.lg))
                         .selectable(
                             selected = isSelected,
                             enabled = isEnabled,

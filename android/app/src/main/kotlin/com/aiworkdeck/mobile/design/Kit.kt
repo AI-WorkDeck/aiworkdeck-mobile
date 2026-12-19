@@ -584,11 +584,16 @@ fun pushExit(): androidx.compose.animation.ExitTransition {
         androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
 }
 
-/** Shows [content] with the overlay motion while [visible]; keeps it on screen while it leaves. */
+/** Shows [content] with the overlay motion while [visible]; keeps it on screen while it leaves.
+ *  Opaque backdrop prevents sliding content from visually colliding with transparent 3-button nav icons. */
 @Composable
 fun OverlayHost(visible: Boolean, push: Boolean = false, content: @Composable () -> Unit) {
-    androidx.compose.animation.AnimatedVisibility(visible = visible, enter = if (push) pushEnter() else overlayEnter(),
-        exit = if (push) pushExit() else overlayExit()) { content() }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = if (push) pushEnter() else overlayEnter(),
+        exit = if (push) pushExit() else overlayExit(),
+        modifier = Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape),
+    ) { content() }
 }
 
 /**

@@ -822,8 +822,8 @@ private fun LibraryEntry(item: CaptureItem?, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Box(Modifier.size(Tk.touchMin)) {
-            if (item == null) Box(Modifier.fillMaxSize().border(1.dp, pageRule()), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm))) {
+            if (item == null) Box(Modifier.fillMaxSize().border(1.dp, pageRule(), RoundedCornerShape(Tk.R.sm)), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_photo), contentDescription = null, tint = ink(0.3f), modifier = Modifier.size(16.dp))
             } else {
                 Thumb(item)
