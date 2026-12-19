@@ -33,10 +33,11 @@ final class VisualUpgradeShotsTests: AWDUITestCase {
 
     @MainActor private func launch(_ language: String, _ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDWorkspaceDemoNames", "-AWDUITestLocale", language,
+        // -AWDNoRecordingRecovery: drafts left by RecordingFlowTests must not put a recovery notice over these shots.
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDWorkspaceDemoNames", "-AWDNoRecordingRecovery", "-AWDUITestLocale", language,
                                "-AppleLanguages", "(\(language))", "-AppleLocale", language.hasPrefix("zh") ? "zh_CN" : "en_US"] + extra
         launchReady(app)
-        dismissEarlierRecordingNotice(in: app)
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "A shot test must start without an alert over the screen")
         return app
     }
 
