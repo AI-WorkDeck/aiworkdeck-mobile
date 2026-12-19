@@ -167,6 +167,11 @@ final class AudioRecorderService: NSObject {
     }
 
     func recoverPending(retry: Bool = false) async {
+#if DEBUG
+        // Screenshot tests start from a clean recording state: drafts another UI test left on the simulator are neither
+        // read nor touched, so no recovery notice covers the screen being shot. UI tests only (VisualUpgradeShotsTests).
+        if ProcessInfo.processInfo.arguments.contains("-AWDNoRecordingRecovery") { return }
+#endif
         guard !isBusy, !isRecording else { return }
         isBusy = true
         defer { isBusy = false }
