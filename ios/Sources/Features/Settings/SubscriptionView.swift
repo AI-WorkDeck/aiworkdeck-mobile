@@ -3,11 +3,12 @@
 import StoreKit
 import SwiftUI
 
-/// 订阅页：价格是主角，一个主按钮，其余（恢复、管理、条款）都是页脚小链接。
+/// 订阅页：价格是主角，一个主按钮钉在底部；恢复、管理、条款、隐私是同一组里的行（视觉升级第二轮）。
 /// 名称与权益说明直接用 App Store 商品的本地化 displayName / description，
 /// 改权益只改 App Store Connect，不用发版。
 struct SubscriptionView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var product: Product?
     @State private var introOffer: Product.SubscriptionOffer?
     @State private var closed = false
@@ -16,80 +17,67 @@ struct SubscriptionView: View {
     @State private var loading = true
     @State private var busy = false
     @State private var hint = ""
+    @State private var hintIsError = false
+    @State private var buying = false
+    @State private var restoring = false
     @State private var manage = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: T.Sp.s4) {
-                    if loading {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, T.Sp.s16)
-                    } else if let product {
-                        Eyebrow(text: product.displayName).padding(.top, T.Sp.s6)
-                        if let introOffer, introOffer.paymentMode == .payAsYouGo {
-                            Text(tr("subscription.store.price", ["price": introOffer.displayPrice]))
-                                .font(T.F.display()).foregroundStyle(T.L.fg)
-                                .monospacedDigit()
-                            Text(tr("subscription.store.price", ["price": product.displayPrice]))
-                                .font(T.F.small()).strikethrough().foregroundStyle(T.L.fgMuted)
-                                .monospacedDigit()
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
+                    // The plan, with the store's renewal terms right under it (store-required wording, unchanged).
+                    GroupedSection(footnote: tr("subscription.store.renewal")) {
+                        if loading {
+                            LoadingSlot()
+                        } else if let product {
+                            plan(product)
                         } else {
-                            Text(tr("subscription.store.price", ["price": product.displayPrice]))
-                                .font(T.F.display()).foregroundStyle(T.L.fg)
-                                .monospacedDigit()
+                            CardText(text: closed ? tr("subscription.store.closed")
+                                     : missingRegion.map { tr("subscription.store.regionUnavailable", ["region": $0]) }
+                                     ?? tr("recharge.ios.storeUnavailable"), font: T.F.lead(), color: T.LD.fg)
+                                .accessibilityIdentifier("subscription.unavailable")
                         }
-                        Text(product.description)
-                            .font(T.F.body()).foregroundStyle(T.L.fgMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button { Task { await buy(product) } } label: {
-                            Group {
-                                if busy { ProgressView().tint(.white) }
-                                else { Text(tr("subscription.store.buy", ["price": introOffer?.displayPrice ?? product.displayPrice])) }
-                            }
-                            .font(T.F.body().weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 50)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(T.L.accent)
-                        .disabled(busy)
-                        .padding(.top, T.Sp.s4)
-                        .accessibilityIdentifier("subscription.buy")
-                    } else {
-                        Text(closed ? tr("subscription.store.closed")
-                             : missingRegion.map { tr("subscription.store.regionUnavailable", ["region": $0]) }
-                             ?? tr("recharge.ios.storeUnavailable"))
-                            .font(T.F.body()).foregroundStyle(T.L.fgMuted)
-                            .padding(.top, T.Sp.s10)
-                            .accessibilityIdentifier("subscription.unavailable")
                     }
-                    if !hint.isEmpty {
-                        Text(hint).font(T.F.small()).foregroundStyle(T.L.fg)
-                            .accessibilityIdentifier("subscription.result")
-                    }
-                    Text(tr("subscription.store.renewal"))
-                        .font(T.F.nano()).foregroundStyle(T.L.fgFaint)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Hairline().padding(.top, T.Sp.s4)
-                    HStack(spacing: T.Sp.s5) {
-                        link(tr("subscription.store.restore")) { Task { await restore() } }
+                    // Restore and manage, then the two documents the store requires: one card of rows.
+                    GroupedSection {
+                        ActionRow(title: tr("subscription.store.restore"), busy: restoring) { Task { await restore() } }
+                            .disabled(busy)
                             .accessibilityIdentifier("subscription.restore")
-                        link(tr("subscription.store.manage")) { manage = true }
+                        NavRow(title: tr("subscription.store.manage")) { manage = true }
+                            .disabled(busy)
+                        NavRow(title: tr("subscription.store.terms")) { openURL(URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!) }
+                        NavRow(title: tr("privacy.policy")) { openURL(AccountRegion.current.privacyURL) }
                     }
-                    HStack(spacing: T.Sp.s5) {
-                        Link(tr("subscription.store.terms"), destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                        Link(tr("privacy.policy"), destination: AccountRegion.current.privacyURL)
-                    }
-                    .font(T.F.small()).foregroundStyle(T.L.fgMuted)
                 }
-                .padding(.horizontal, T.Sp.gutter)
-                .padding(.bottom, T.Sp.s10)
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s6)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
+                .animation(T.A.arrive, value: loading)
             }
-            .background(T.L.bg)
-            .navigationTitle(tr("subscription.store.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("common.close")) { dismiss() } } }
+            .background(T.LD.groupedPage.ignoresSafeArea())
+            .pinnedActions(on: T.LD.groupedPage) {
+                if !hint.isEmpty {
+                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError ? T.LD.danger : T.LD.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, T.Sp.s2)
+                        .accessibilityIdentifier("subscription.result")
+                        .transition(.opacity)
+                }
+                if let product {
+                    Button { Task { await buy(product) } } label: {
+                        BusyLabel(title: tr("subscription.store.buy", ["price": introOffer?.displayPrice ?? product.displayPrice]), busy: buying)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(busy)
+                    .accessibilityIdentifier("subscription.buy")
+                }
+            }
+            .animation(T.A.arrive, value: hint)
+            .sheetTopBar(tr("subscription.store.title"), closeID: "subscription.close") { dismiss() }
             .manageSubscriptionsSheet(isPresented: $manage)
             .task {
                 defer { loading = false }
@@ -112,31 +100,51 @@ struct SubscriptionView: View {
         }
     }
 
-    private func link(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(T.F.small()).foregroundStyle(T.L.accent)
-            .frame(minHeight: T.touchMin)
-            .disabled(busy)
+    /// The plan: its name, the price as the one large number (with the regular price struck through during an
+    /// introductory offer), and the store's own description of what it includes.
+    private func plan(_ product: Product) -> some View {
+            VStack(alignment: .leading, spacing: T.Sp.s2) {
+                Text(product.displayName).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                if let introOffer, introOffer.paymentMode == .payAsYouGo {
+                    Text(tr("subscription.store.price", ["price": introOffer.displayPrice]))
+                        .font(T.F.figure()).foregroundStyle(T.LD.fg)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(tr("subscription.store.price", ["price": product.displayPrice]))
+                        .font(T.F.body()).strikethrough().foregroundStyle(T.LD.fgMuted)
+                        .monospacedDigit()
+                } else {
+                    Text(tr("subscription.store.price", ["price": product.displayPrice]))
+                        .font(T.F.figure()).foregroundStyle(T.LD.fg)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                }
+                Text(product.description)
+                    .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, T.Sp.s1)
+            }
+            .padding(T.Sp.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
     }
 
     @MainActor private func buy(_ product: Product) async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        busy = true; buying = true; hint = ""; hintIsError = false
+        defer { busy = false; buying = false }
         let session = SessionStore.current
         do {
             let purchase = try await API.shared.prepareSubscription()
             guard session != nil, SessionStore.current == session, purchase.productId == product.id else {
-                hint = tr("recharge.failed"); return
+                fail(tr("recharge.failed")); return
             }
             switch try await product.purchase(options: [.appAccountToken(purchase.appAccountToken)]) {
             case .success(let result):
                 hint = await IAP.confirm(result, outTradeNo: nil) ? tr("common.ok") : tr("recharge.ios.pending")
             case .pending: hint = tr("recharge.ios.pending")
             case .userCancelled: break
-            @unknown default: hint = tr("recharge.failed")
+            @unknown default: fail(tr("recharge.failed"))
             }
-        } catch let error as API.BillingError { hint = error.message }
+        } catch let error as API.BillingError { fail(error.message) }
         catch {
 #if DEBUG
             if SubscriptionUITestSeed.isOn {
@@ -144,17 +152,20 @@ struct SubscriptionView: View {
                 print("Subscription fixture purchase failed: \(failure.domain) / \(failure.code)")
             }
 #endif
-            hint = tr("recharge.failed")
+            fail(tr("recharge.failed"))
         }
     }
 
+    /// A purchase or restore that did not go through: the line under the price turns to the danger colour.
+    private func fail(_ message: String) { hint = message; hintIsError = true }
+
     @MainActor private func restore() async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        busy = true; restoring = true; hint = ""; hintIsError = false
+        defer { busy = false; restoring = false }
         do {
             hint = try await IAP.restoreSubscriptions() > 0 ? tr("common.ok") : tr("recharge.ios.restoreNone")
-        } catch let error as API.BillingError { hint = error.message }
-        catch { hint = tr("recharge.failed") }
+        } catch let error as API.BillingError { fail(error.message) }
+        catch { fail(tr("recharge.failed")) }
     }
 }

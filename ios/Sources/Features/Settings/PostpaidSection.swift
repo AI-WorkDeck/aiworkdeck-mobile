@@ -14,10 +14,8 @@ struct PostpaidSection: View {
         NavRow(title: tr("postpaid.title"), value: status, valueColor: statusColor) { open = true }
             .accessibilityIdentifier("settings.postpaid")
             .task { await model.load() }
-            // The detail is still drawn with light-only colours (visual upgrade round 2): keep it light meanwhile.
             .sheet(isPresented: $open, onDismiss: { Task { await model.load() } }) {
                 PostpaidView(model: model, canRepay: canRepay, repay: { open = false; repay() })
-                    .preferredColorScheme(.light)
             }
     }
 
@@ -44,14 +42,31 @@ final class PostpaidModel {
     private let accountSession = SessionStore.current
     private let accountBase = Backend.baseURL
 
+#if DEBUG
+    /// Synthetic state for screenshots: accepted, a small debt, both rates. Never reaches a server.
+    static let seed: PostpaidState? = try? JSONDecoder().decode(PostpaidState.self, from: Data("""
+    {"billing":{"policyVersion":"2026-11-04","accepted":true,"acceptEnabled":true,"unit":"credit_cent","cashCurrency":"CNY",
+    "creditLimitCents":14900,"debtCents":1280,"reservedCreditCents":0,"availableCreditCents":13620,
+    "remindAt":"2026-12-21T00:00:00Z","cleanupAt":"2026-12-23T00:00:00Z",
+    "storagePrice":{"cashCentsPerGiBMonth":20,"cashCurrency":"CNY","periodSeconds":2592000,"gibBytes":1073741824},
+    "egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}},
+    "cloudAccess":{"canUse":true,"canWrite":true,"canRead":true,"reason":"ready","epoch":1,"includedStorageBytes":0,
+    "cleanupEligible":false,"notificationStatus":"none","frozen":false,"cleanupState":"none"}}
+    """.utf8))
+#endif
+
     static func amount(_ cents: Int64, _ currency: String) -> String {
         (Decimal(cents) / 100).formatted(.currency(code: currency))
     }
 
     func load(accept: Bool = false, resume: Bool = false) async {
 #if DEBUG
-        // UI-test seeds have no session: the row shows no status instead of a failed one.
-        if WorkspaceUITestSeed.isOn { return }
+        // UI-test seeds have no session: the row shows no status instead of a failed one,
+        // or, with -AWDPostpaidSeed, a made-up account with a small debt (pictures of the detail only).
+        if WorkspaceUITestSeed.isOn {
+            if ProcessInfo.processInfo.arguments.contains("-AWDPostpaidSeed") { state = Self.seed }
+            return
+        }
 #endif
         guard !busy, accountSession == SessionStore.current, accountBase == Backend.baseURL else { return }
         busy = true; error = nil
@@ -68,7 +83,9 @@ final class PostpaidModel {
     }
 }
 
-/// 后付费详情：数字一行一项（名称左、值右），条款放最后当脚注，动作按钮只在能做时出现。
+/// 后付费详情：数字一行一项（名称左、值右）放在一张卡里，费率与条款是卡下的脚注，动作按钮只在能做时出现。
+/// Visual upgrade round 2: grouped page, rows from the kit, one primary action pinned at the bottom. Every billing
+/// figure, condition and notice is as before; only the presentation changed.
 private struct PostpaidView: View {
     @Environment(\.dismiss) private var dismiss
     let model: PostpaidModel
@@ -80,66 +97,54 @@ private struct PostpaidView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: T.Sp.s3) {
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
                     if let state = model.state {
                         let b = state.billing
                         let money = { (c: Int64) in PostpaidModel.amount(c, b.cashCurrency) }
-                        if state.cloudAccess.cleanupState == "complete" { notice(tr("postpaid.cleared"), T.S.failed) }
-                        else if b.accepted && !state.cloudAccess.canUse { notice(tr("postpaid.restricted"), T.S.failed) }
+                        if state.cloudAccess.cleanupState == "complete" { StatusLine(text: tr("postpaid.cleared"), isError: true).padding(.horizontal, T.Sp.s4) }
+                        else if b.accepted && !state.cloudAccess.canUse { StatusLine(text: tr("postpaid.restricted"), isError: true).padding(.horizontal, T.Sp.s4) }
 
-                        Spacer().frame(height: T.Sp.s2)
-                        row(tr("postpaid.limit"),money(b.creditLimitCents))
-                        row(tr("postpaid.available"), money(b.availableCreditCents))
-                        row(tr("postpaid.debt"), money(b.debtCents), alert: b.debtCents > 0)
-                        if let value = PersonalDates.display(b.remindAt) { row(tr("postpaid.remind"), value) }
-                        if let value = PersonalDates.display(b.cleanupAt) { row(tr("postpaid.cleanup"), value) }
-                        Hairline().padding(.vertical, T.Sp.s2)
-                        Text(tr("postpaid.storageRate", ["amount": PostpaidModel.amount(b.storagePrice.cashCentsPerGiBMonth, b.storagePrice.cashCurrency)]))
-                            .font(T.F.small()).foregroundStyle(T.L.fg)
-                        if let egress = b.egressPrice {
-                            Text(tr("postpaid.egressRate", ["amount": PostpaidModel.amount(egress.cashCentsPerGiB, egress.cashCurrency)]))
-                                .font(T.F.small()).foregroundStyle(T.L.fg)
+                        GroupedSection {
+                            ValueRow(title: tr("postpaid.limit"), value: money(b.creditLimitCents))
+                            ValueRow(title: tr("postpaid.available"), value: money(b.availableCreditCents))
+                            RowLabel(title: tr("postpaid.debt"), value: money(b.debtCents), valueColor: b.debtCents > 0 ? T.LD.danger : T.LD.fgMuted)
+                                .rowSeparator().accessibilityElement(children: .combine)
+                            if let value = PersonalDates.display(b.remindAt) { ValueRow(title: tr("postpaid.remind"), value: value) }
+                            if let value = PersonalDates.display(b.cleanupAt) { ValueRow(title: tr("postpaid.cleanup"), value: value) }
                         }
-                        Text(tr("postpaid.notice"))
-                            .font(T.F.nano()).foregroundStyle(T.L.fgFaint)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, T.Sp.s2)
-                        if !canRepay {
-                            Text(tr("postpaid.channelUnavailable")).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
-                        }
-
-                        VStack(spacing: T.Sp.s3) {
-                            if canRepay && b.debtCents > 0 { primary(tr("postpaid.repay"), action: repay) }
-                            if canRepay && !b.accepted && b.acceptEnabled && b.egressPrice != nil {
-                                primary(tr("postpaid.accept")) { confirm = true }
+                        // Rates, then the terms: the same words as before, as the group's footnote.
+                        VStack(alignment: .leading, spacing: T.Sp.s2) {
+                            Text(tr("postpaid.storageRate", ["amount": PostpaidModel.amount(b.storagePrice.cashCentsPerGiBMonth, b.storagePrice.cashCurrency)]))
+                            if let egress = b.egressPrice {
+                                Text(tr("postpaid.egressRate", ["amount": PostpaidModel.amount(egress.cashCentsPerGiB, egress.cashCurrency)]))
                             }
-                            if b.accepted && (state.cloudAccess.frozen != true || b.debtCents == 0) {
-                                Button(tr("postpaid.resume")) { confirmResume = true }
-                                    .font(T.F.small()).foregroundStyle(T.L.accent)
-                                    .frame(minHeight: T.touchMin)
-                            }
+                            Text(tr("postpaid.notice")).foregroundStyle(T.LD.fgFaint).padding(.top, T.Sp.s1)
+                            if !canRepay { Text(tr("postpaid.channelUnavailable")).foregroundStyle(T.LD.fgFaint) }
                         }
-                        .disabled(model.busy)
-                        .padding(.top, T.Sp.s4)
+                        .font(T.F.small())
+                        .monospacedDigit()
+                        .foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, T.Sp.s4)
+                        .padding(.top, T.Sp.s2 - T.Sp.s6)
                     } else if model.busy {
-                        ProgressView().frame(maxWidth: .infinity).padding(.top, T.Sp.s10)
+                        GroupCard { LoadingSlot() }
                     }
                     if let error = model.error {
-                        notice(error, T.S.failed)
-                        Button(tr("project.retry")) { Task { await model.load() } }
-                            .font(T.F.small()).foregroundStyle(T.L.accent)
-                            .frame(minHeight: T.touchMin)
+                        StatusLine(text: error, isError: true, retry: { Task { await model.load() } })
+                            .disabled(model.busy)
+                            .padding(.horizontal, T.Sp.s4)
                     }
                 }
-                .padding(.horizontal, T.Sp.gutter)
-                .padding(.bottom, T.Sp.s10)
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s6)
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .background(T.L.bg)
-            .navigationTitle(tr("postpaid.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("common.close")) { dismiss() } } }
+            .background(T.LD.groupedPage.ignoresSafeArea())
+            .pinnedActions(on: T.LD.groupedPage) { actions }
+            .sheetTopBar(tr("postpaid.title"), closeID: "postpaid.close") { dismiss() }
             .alert(tr("postpaid.accept"), isPresented: $confirm) {
                 Button(tr("common.cancel"), role: .cancel) {}
                 Button(tr("postpaid.accept")) { Task { await model.load(accept: true) } }
@@ -151,26 +156,32 @@ private struct PostpaidView: View {
         }
     }
 
-    private func row(_ k: String, _ v: String, alert: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(k).font(T.F.small()).foregroundStyle(T.L.fg)
-            Spacer(minLength: T.Sp.s3)
-            Text(v).font(T.F.small()).monospacedDigit().foregroundStyle(alert ? T.S.failed : T.L.fgMuted)
+    /// Repay is the primary when there is debt; accepting is the primary otherwise (secondary when both apply);
+    /// restoring the cloud connection is a text button. Same conditions as before.
+    @ViewBuilder private var actions: some View {
+        if let state = model.state {
+            let b = state.billing
+            let canPay = canRepay && b.debtCents > 0
+            let canAccept = canRepay && !b.accepted && b.acceptEnabled && b.egressPrice != nil
+            VStack(spacing: T.Sp.s2) {
+                if canPay {
+                    Button(tr("postpaid.repay"), action: repay).buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("postpaid.repay")
+                }
+                if canAccept {
+                    Group {
+                        if canPay { Button(tr("postpaid.accept")) { confirm = true }.buttonStyle(SecondaryButtonStyle()) }
+                        else { Button(tr("postpaid.accept")) { confirm = true }.buttonStyle(PrimaryButtonStyle()) }
+                    }
+                    .accessibilityIdentifier("postpaid.accept")
+                }
+                if b.accepted && (state.cloudAccess.frozen != true || b.debtCents == 0) {
+                    Button { confirmResume = true } label: { RingLabel(title: tr("postpaid.resume"), busy: model.busy) }
+                        .buttonStyle(TextButtonStyle())
+                        .accessibilityIdentifier("postpaid.resume")
+                }
+            }
+            .disabled(model.busy)
         }
-        .frame(minHeight: 32)
-    }
-
-    private func notice(_ text: String, _ color: Color) -> some View {
-        Text(text).font(T.F.small()).foregroundStyle(color)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, T.Sp.s4)
-    }
-
-    private func primary(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(T.F.body().weight(.semibold)).frame(maxWidth: .infinity, minHeight: 48)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(T.L.accent)
     }
 }

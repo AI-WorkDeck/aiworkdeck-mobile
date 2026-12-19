@@ -8,6 +8,8 @@ enum SubscriptionUITestSeed {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-AWDSubscriptionUITest")
     static let accountToken = "16730000-0000-4000-8000-000000000001"
     static let missingProduct = ProcessInfo.processInfo.arguments.contains("-AWDSubscriptionMissingProduct")
+    /// Shows the top-up page instead of the subscription (StoreKit test products, no purchase is sent anywhere).
+    static let recharge = ProcessInfo.processInfo.arguments.contains("-AWDRechargeUITest")
 }
 final class SubscriptionUITestProtocol: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }

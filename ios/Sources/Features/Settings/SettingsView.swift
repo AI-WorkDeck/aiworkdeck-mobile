@@ -243,14 +243,12 @@ struct SettingsView: View {
             // A relaunch keeps only the session: fetch the name and photo again whenever the sheet opens (code-map 5.3).
             .task { await model.refreshAccount() }
             .sheetTopBar(tr("home.settings"), closeID: "settings.close", onClose: onClose)
-            // Subscription and top-up are still drawn with light-only colours (visual upgrade round 2): keep them light
-            // until they move to the adaptive roles, so a dark account sheet never opens a white-on-white page.
-            .sheet(isPresented: $showSubscription, onDismiss: { Task { await loadBalance() } }) { SubscriptionView().preferredColorScheme(.light) }
+            .sheet(isPresented: $showSubscription, onDismiss: { Task { await loadBalance() } }) { SubscriptionView() }
             .sheet(isPresented: $showBackup) { BackupConsentView().environment(model) }
             .sheet(isPresented: $showFirm) { FirmJoinView() }
             // 充值回来重拉一次余额：刚充的钱要在这一行上看得见，否则用户不知道到没到账
             .sheet(isPresented: $showRecharge, onDismiss: { Task { await loadBalance() } }) {
-                RechargeView(onClose: { showRecharge = false }).preferredColorScheme(.light)
+                RechargeView(onClose: { showRecharge = false })
             }
             // 不可逆，所以用 alert 而不是直接执行；文案要把「删什么、不删什么」
             // 都说全——只写「无法恢复」等于没说清代价。

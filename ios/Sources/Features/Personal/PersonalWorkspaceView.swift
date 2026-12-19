@@ -530,6 +530,8 @@ private struct AssistantView: View {
     }
 }
 
+/// Calendar (spec 5): a flat list grouped by day. The range switch is the one control above the events; the project
+/// filter, phone reminders, refresh and turning sync off live in the top-bar menu. Not enabled or no access: the gate.
 private struct PersonalCalendarView: View {
     @Bindable var model: PersonalWorkspaceModel
     var cameraBusy: Bool
@@ -542,66 +544,46 @@ private struct PersonalCalendarView: View {
     @State private var showSubscription = false
     @State private var selected: PersonalCalendarEvent?
     @Environment(AppModel.self) private var account
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var timeColumn: CGFloat = 52
     private var events: [PersonalCalendarEvent] { (model.calendar?.events ?? []).filter { $0.isWithin(days: days) && (project.isEmpty || $0.projectIdentity == project) }.sorted { ($0.dueDate + ($0.dueTime ?? "")) < ($1.dueDate + ($1.dueTime ?? "")) } }
     private var projects: [PersonalCalendarEvent] { var seen = Set<String>(); return (model.calendar?.events ?? []).filter { seen.insert($0.projectIdentity).inserted } }
+    /// The first open event after the chosen range, offered when the range is empty.
+    private var nextEvent: PersonalCalendarEvent? {
+        (model.calendar?.events ?? [])
+            .filter { $0.status == "OPEN" && !$0.isWithin(days: days) && $0.isWithin(days: 366) && (project.isEmpty || $0.projectIdentity == project) }
+            .min { ($0.dueDate + ($0.dueTime ?? "")) < ($1.dueDate + ($1.dueTime ?? "")) }
+    }
+    private var gated: Bool { model.calendar.map { !$0.enabled || !$0.canReadCloud } ?? false }
+
     var body: some View {
         NavigationStack {
-            List {
-                Group {
-                    if let calendar = model.calendar, !calendar.enabled || !calendar.canReadCloud {
-                        Text(calendar.canReadCloud ? tr("personal.calendarConsent") : tr(calendar.cloudAccess?.frozen == true ? "postpaid.restricted" : "personal.subscription"))
-                        if !calendar.canReadCloud && AccountRegion.current.billingEnabled && calendar.cloudAccess?.frozen != true {
-                            Button(tr("subscription.store.title")) { showSubscription = true }
+            Group {
+                if let calendar = model.calendar, gated {
+                    gate(calendar)
+                } else if model.calendar == nil {
+                    VStack(alignment: .leading) {
+                        if let error = model.calendarError {
+                            StatusLine(text: error, isError: true, retry: { Task { await model.load() } })
+                        } else {
+                            LoadingSlot()
                         }
-                        if !calendar.canReadCloud { Button(tr("settings.account")) { showSettings = true } }
-                        if calendar.canWriteCloud { Button(tr("personal.turnOn")) { showConsent = true }.disabled(model.loading) }
+                        Spacer(minLength: 0)
                     }
-                    if model.calendar?.enabled == true {
-                        Picker(tr("personal.calendar"), selection: $days) {
-                            Text(tr("personal.today")).tag(1)
-                            Text(tr("personal.nextDays", ["days": "3"])).tag(3)
-                            Text(tr("personal.nextDays", ["days": "5"])).tag(5)
-                        }.pickerStyle(.segmented)
-                        Picker(tr("workspace.title"), selection: $project) {
-                            Text(tr("personal.allProjects")).tag("")
-                            ForEach(projects) { event in Text(event.projectName).tag(event.projectIdentity) }
-                        }
-                        Toggle(tr("personal.reminders"), isOn: Binding(get: { reminders.enabled }, set: { value in
-                            Task { if value { notificationError = !((await reminders.allow())); reminders.replace(model.calendar?.events ?? []) } else { reminders.clear() } }
-                        }))
-                        if !CalendarRemotePush.shared.registered { Text(tr("personal.remindersHint")).font(.caption).foregroundStyle(T.LD.fgMuted) }
-                        if notificationError { Text(tr("personal.remindersUnavailable")).font(.caption).foregroundStyle(T.LD.failedText) }
-                        if model.calendar?.isTruncated == true { Text(tr("personal.calendarTruncated")).font(.caption).foregroundStyle(T.LD.fgMuted) }
-                        if events.isEmpty { Text(tr("personal.noEvents")).foregroundStyle(T.LD.fgMuted) }
-                        ForEach(events) { event in
-                            Button { selected = event } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(event.title).font(.headline).foregroundStyle(T.LD.fg)
-                                    Text(event.dueDate + " " + (event.dueTime ?? "") + " · " + event.timeZone).font(.caption)
-                                    Text(event.projectName).font(.caption).foregroundStyle(T.LD.fgMuted)
-                                }.padding(.vertical, 6)
-                            }.id(event.id)
-                        }
-                    }
-                    if let error = model.calendarError { Text(error).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { await model.load() } } }
-                    if model.loading { ProgressView() }
-                    if let sync = PersonalDates.display(model.calendar?.syncedAt) { Text(sync).font(.caption2).foregroundStyle(T.LD.fgMuted) }
+                    .padding(.horizontal, T.Sp.s5).padding(.top, T.Sp.s4)
+                } else {
+                    list
                 }
-                .listRowBackground(T.LD.surface)
-            }.paperList()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(T.LD.page.ignoresSafeArea())
             .navigationTitle(tr("personal.calendar"))
             .toolbar {
                 AccountToolbarItem { showSettings = true }
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button(tr("common.refresh")) { Task { await model.load() } }.disabled(model.loading)
-                        if model.calendar?.enabled == true { Button(tr("personal.turnOff")) { Task { await model.configure("calendar", enabled: false); reminders.clear() } }.disabled(model.loading) }
-                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(tr("personal.calendar")) }
-                }
+                ToolbarItem(placement: .topBarLeading) { menu }
             }
             .sheet(isPresented: $showSettings, onDismiss: { Task { await model.load() } }) { SettingsView(onClose: { showSettings = false }).environment(account) }
             .sheet(isPresented: $showSubscription, onDismiss: { Task { await model.load() } }) { SubscriptionView() }
-            .refreshable { await model.load() }
             .alert(tr("personal.calendar"), isPresented: $showConsent) {
                 Button(tr("common.ok")) { Task { await model.configure("calendar", enabled: true) } }; Button(tr("common.cancel"), role: .cancel) {}
             } message: { Text(tr("personal.calendarConsent")) }
@@ -617,22 +599,246 @@ private struct PersonalCalendarView: View {
                 selected = event
                 if reminders.selectedEventID == event.id { reminders.selectedEventID = nil }
             }
-            .sheet(item: $selected) { event in
-                NavigationStack {
-                    List {
-                        Group {
-                            Text(event.title).font(.title2)
-                            Text(event.dueDate + " " + (event.dueTime ?? "") + " · " + event.timeZone)
-                            Text(event.projectName)
-                            ForEach(event.files, id: \.fileId) { file in Text(file.fileName) }
-                            NavigationLink(tr("project.files")) { ProjectContentsView(project: event.project, client: account.workspaceFiles()).navigationTitle(event.projectName) }
-                        }
-                        .listRowBackground(T.LD.surface)
-                    }.paperList()
-                    .toolbar { Button(tr("common.close")) { selected = nil } }
+            .sheet(item: $selected) { event in CalendarEventSheet(event: event, onClose: { selected = nil }).environment(account) }
+        }
+    }
+
+    // MARK: List
+
+    private var list: some View {
+        let grouped = Dictionary(grouping: events, by: \.dueDate).sorted { $0.key < $1.key }
+        return List {
+            VStack(alignment: .leading, spacing: T.Sp.s2) {
+                HStack(spacing: T.Sp.s3) {
+                    Picker(tr("personal.calendar"), selection: $days) {
+                        Text(tr("personal.today")).tag(1)
+                        Text(tr("personal.nextDays", ["days": "3"])).tag(3)
+                        Text(tr("personal.nextDays", ["days": "5"])).tag(5)
+                    }
+                    .pickerStyle(.segmented)
+                    if model.loading { ProgressView().controlSize(.small).tint(T.LD.fgFaint).transition(.opacity) }
+                }
+                // The project filter in use is shown, and one tap clears it.
+                if let name = projects.first(where: { $0.projectIdentity == project })?.projectName {
+                    Button { withAnimation(T.A.arrive) { project = "" } } label: {
+                        HStack(spacing: T.Sp.s1) { Text(name); Image(systemName: "xmark").font(T.F.small().weight(.semibold)).foregroundStyle(T.LD.fgFaint) }
+                    }
+                    .buttonStyle(ChipButtonStyle())
+                    .accessibilityHint(tr("personal.allProjects"))
+                }
+                if notificationError { StatusLine(text: tr("personal.remindersUnavailable"), isError: true) }
+                if model.calendar?.isTruncated == true { StatusLine(text: tr("personal.calendarTruncated")) }
+                if let error = model.calendarError { StatusLine(text: error, isError: true, retry: { Task { await model.load() } }) }
+            }
+            .padding(.bottom, T.Sp.s2)
+            .listRowInsets(EdgeInsets(top: T.Sp.s2, leading: T.Sp.s5, bottom: T.Sp.s2, trailing: T.Sp.s5))
+            .listRowSeparator(.hidden)
+            .listRowBackground(T.LD.page)
+
+            if events.isEmpty {
+                VStack(alignment: .leading, spacing: T.Sp.s2) {
+                    Text(tr("personal.noEvents")).font(T.F.lead()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, T.Sp.s4)
+                .listRowInsets(EdgeInsets(top: 0, leading: T.Sp.s5, bottom: 0, trailing: T.Sp.s5))
+                .listRowSeparator(.hidden)
+                .listRowBackground(T.LD.page)
+                if let next = nextEvent {
+                    Section { eventRow(next) } header: { dayHeader(next) }
+                        .listSectionSeparator(.hidden)
                 }
             }
+            ForEach(grouped, id: \.key) { _, items in
+                Section {
+                    ForEach(items) { event in eventRow(event) }
+                } header: {
+                    if let first = items.first { dayHeader(first) }
+                }
+                .listSectionSeparator(.hidden)
+            }
+            if let sync = PersonalDates.display(model.calendar?.syncedAt) {
+                Text(sync).font(T.F.small()).foregroundStyle(T.LD.fgFaint)
+                    .listRowInsets(EdgeInsets(top: T.Sp.s4, leading: T.Sp.s5, bottom: T.Sp.s4, trailing: T.Sp.s5))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(T.LD.page)
+            }
         }
+        .flatList()
+        .environment(\.defaultMinListRowHeight, 52)
+        .refreshable { await model.load() }
+        .animation(T.A.arrive, value: days)
+        .animation(T.A.arrive, value: project)
+        .animation(T.A.arrive, value: model.loading)
+    }
+
+    /// "Today · Fri 18 Dec" on the day the event is due (in its own time zone), else the date alone.
+    private func dayHeader(_ event: PersonalCalendarEvent) -> some View {
+        let date = CalendarText.day(event.dueDate)
+        let text = CalendarText.isToday(event) ? tr("personal.today") + " · " + date : date
+        return Text(text).font(T.F.small()).foregroundStyle(T.LD.fgFaint).textCase(nil)
+            .padding(.top, T.Sp.s2)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Time in a fixed tabular column, then the title and the project; the time zone only when it is not the phone's.
+    /// At accessibility text sizes the time stacks above the title so the title never wraps mid-word on narrow widths.
+    private func eventRow(_ event: PersonalCalendarEvent) -> some View {
+        Button { selected = event } label: {
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let time = event.dueTime, !time.isEmpty {
+                            Text(time).font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
+                        }
+                        Text(event.title).font(T.F.lead()).foregroundStyle(T.LD.fg)
+                            .multilineTextAlignment(.leading)
+                        Text([event.projectName, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
+                            .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                        Text(event.dueTime ?? "").font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
+                            .frame(width: timeColumn, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(event.title).font(T.F.lead()).foregroundStyle(T.LD.fg)
+                                .multilineTextAlignment(.leading)
+                            Text([event.projectName, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
+                                .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .id(event.id)
+        .listRowInsets(EdgeInsets(top: T.Sp.s3, leading: T.Sp.s5, bottom: T.Sp.s3, trailing: T.Sp.s5))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in T.Sp.s5 }
+        .listRowSeparatorTint(T.LD.rule)
+        .listRowBackground(T.LD.page)
+    }
+
+    // MARK: Gate and menu
+
+    /// One sentence and one primary button, decided as before: subscribe (or account) without cloud access, else turn on.
+    private func gate(_ calendar: PersonalCalendar) -> some View {
+        let frozen = calendar.cloudAccess?.frozen == true
+        let message = calendar.canReadCloud ? tr("personal.calendarConsent") : tr(frozen ? "postpaid.restricted" : "personal.subscription")
+        // No title of its own: the screen's large title already says Calendar.
+        return GateState(message: message) {
+            if !calendar.canReadCloud {
+                if AccountRegion.current.billingEnabled && !frozen {
+                    Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
+                    Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
+                } else {
+                    Button(tr("settings.account")) { showSettings = true }.buttonStyle(PrimaryButtonStyle())
+                }
+            } else if calendar.canWriteCloud {
+                Button { showConsent = true } label: { BusyLabel(title: tr("personal.turnOn"), busy: model.loading) }
+                    .buttonStyle(PrimaryButtonStyle()).disabled(model.loading)
+            }
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            if model.calendar?.enabled == true {
+                Picker(selection: $project) {
+                    Text(tr("personal.allProjects")).tag("")
+                    ForEach(projects) { event in Text(event.projectName).tag(event.projectIdentity) }
+                } label: { Label(tr("workspace.title"), systemImage: "folder") }
+                .pickerStyle(.menu)
+                Toggle(isOn: Binding(get: { reminders.enabled }, set: { value in
+                    Task { if value { notificationError = !((await reminders.allow())); reminders.replace(model.calendar?.events ?? []) } else { reminders.clear() } }
+                })) { Label(tr("personal.reminders"), systemImage: "bell") }
+            }
+            Button { Task { await model.load() } } label: { Label(tr("common.refresh"), systemImage: "arrow.clockwise") }
+                .disabled(model.loading)
+            if model.calendar?.enabled == true {
+                Divider()
+                Button(role: .destructive) { Task { await model.configure("calendar", enabled: false); reminders.clear() } } label: {
+                    Label(tr("personal.turnOff"), systemImage: "power")
+                }
+                .disabled(model.loading)
+            }
+        } label: { Image(systemName: "ellipsis").accessibilityLabel(tr("personal.calendar")) }
+        .accessibilityIdentifier("calendar.actions")
+        .tint(T.LD.fg)
+    }
+}
+
+/// One event: title, when, and its project's files (the reader one tap further).
+private struct CalendarEventSheet: View {
+    let event: PersonalCalendarEvent
+    let onClose: () -> Void
+    @Environment(AppModel.self) private var account
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
+                    VStack(alignment: .leading, spacing: T.Sp.s1) {
+                        Text(event.title).font(T.F.title()).foregroundStyle(T.LD.fg)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text([CalendarText.day(event.dueDate), event.dueTime, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
+                            .font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
+                    }
+                    .padding(.horizontal, T.Sp.s4)
+                    GroupedSection(label: event.projectName) {
+                        ForEach(event.files, id: \.fileId) { file in
+                            CardText(text: file.fileName, font: T.F.lead(), color: T.LD.fg)
+                        }
+                        NavigationLink {
+                            ProjectContentsView(project: event.project, client: account.workspaceFiles()).navigationTitle(event.projectName)
+                        } label: {
+                            RowLabel(title: tr("project.files"), chevron: true)
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .rowSeparator()
+                    }
+                }
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s6)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            }
+            .background(T.LD.groupedPage.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { SheetCloseButton(action: onClose).accessibilityIdentifier("calendar.event.close") }
+            }
+        }
+    }
+}
+
+/// Day and time-zone text for calendar events. The due date is a calendar day in the event's own time zone.
+enum CalendarText {
+    private static let utc = TimeZone(identifier: "UTC")!
+
+    /// "Fri 18 Dec" / "12月18日 周五" in the interface language.
+    static func day(_ dueDate: String) -> String {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX"); parser.timeZone = utc; parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: dueDate) else { return dueDate }
+        var style = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        style.timeZone = utc
+        return date.formatted(style.locale(L10n.formatLocale))
+    }
+
+    static func isToday(_ event: PersonalCalendarEvent, now: Date = Date()) -> Bool {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"
+        formatter.timeZone = TimeZone(identifier: event.timeZone) ?? .current
+        return formatter.string(from: now) == event.dueDate
+    }
+
+    /// The event's time zone, only when it differs from the phone's right now.
+    static func foreignZone(_ event: PersonalCalendarEvent, now: Date = Date()) -> String? {
+        guard let zone = TimeZone(identifier: event.timeZone) else { return event.timeZone.isEmpty ? nil : event.timeZone }
+        return zone.secondsFromGMT(for: now) == TimeZone.current.secondsFromGMT(for: now) ? nil : event.timeZone
     }
 }
 
