@@ -69,7 +69,8 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
 
     @MainActor private func launch(_ args: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = args + ["-AWDUITestLocale", language, "-AppleLanguages", "(\(language))",
+        // -AWDNoRecordingRecovery: drafts left by RecordingFlowTests must not put a recovery alert over these shots.
+        var arguments = args + ["-AWDNoRecordingRecovery", "-AWDUITestLocale", language, "-AppleLanguages", "(\(language))",
                                 "-AppleLocale", language.hasPrefix("zh") ? "zh_CN" : (language == "de" ? "de_DE" : "en_US")]
         if let textSize { arguments += ["-UIPreferredContentSizeCategoryName", textSize] }
         app.launchArguments = arguments
@@ -93,15 +94,18 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
     private let seeds = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDWorkspaceDemoNames"]
 
     /// Capture > project > browse, by identifier only, so it works in every interface language.
-    @MainActor private func openProjects(_ app: XCUIApplication) {
+    @MainActor private func openProjects(_ app: XCUIApplication, firstProjectID: String = "workspace.project.alpha") {
         if !app.buttons["capture.project"].waitForExistence(timeout: 10) { tap(captureTab(app), "capture tab") }
-        tap(app.buttons["capture.project"], "capture.project")
-        tap(app.buttons["projectPicker.none"], "projectPicker.none")
+        guard tap(app.buttons["capture.project"], "capture.project") else { return }
+        guard tap(app.buttons["projectPicker.none"], "projectPicker.none") else { return }
         guard wait(app.buttons["workspace.close"], "workspace.close") else { return }
-        if !app.buttons["workspace.project.alpha"].isHittable {
+        if !app.buttons[firstProjectID].isHittable {
             let back = app.buttons["BackButton"]
             if back.exists { back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-            else { app.navigationBars.buttons.firstMatch.tap() }
+            else {
+                let navBack = app.navigationBars.buttons.firstMatch
+                if navBack.exists { navBack.tap() }
+            }
         }
     }
 
@@ -120,7 +124,11 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
             let first = app.buttons["workspace.project.hc-a"]
             if !first.exists || !first.isHittable {
                 let back = app.buttons["BackButton"]
-                if back.exists { back.tap() } else { app.navigationBars.buttons.firstMatch.tap() }
+                if back.exists { back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+                else {
+                    let navBack = app.navigationBars.buttons.firstMatch
+                    if navBack.exists { navBack.tap() }
+                }
             }
             if wait(first, "workspace.project.hc-a") { shot("13-projects-list") }
             tap(first, "workspace.project.hc-a")
@@ -211,16 +219,16 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
         language = "de"
         var app = launch(seeds)
         if wait(app.buttons["capture.shutter"], "capture.shutter", 20) { shot("10-capture-home", settle: 2) }
-        openProjects(app)
-        if wait(app.buttons["workspace.project.alpha"], "workspace.project.alpha") { shot("13-projects-list") }
+        openProjects(app, firstProjectID: "workspace.project.hc-a")
+        if wait(app.buttons["workspace.project.hc-a"], "workspace.project.hc-a") { shot("13-projects-list") }
         app.terminate()
         for code in ["zh-Hans", "de"] {
             language = code
             app = launch(seeds + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
             if wait(app.buttons["capture.shutter"], "capture.shutter", 20) { shotAX("10-capture-home") }
-            openProjects(app)
-            if wait(app.buttons["workspace.project.alpha"], "workspace.project.alpha") { shotAX("13-projects-list") }
-            if tap(app.buttons["workspace.project.alpha"], "workspace.project.alpha"),
+            openProjects(app, firstProjectID: "workspace.project.hc-a")
+            if wait(app.buttons["workspace.project.hc-a"], "workspace.project.hc-a") { shotAX("13-projects-list") }
+            if tap(app.buttons["workspace.project.hc-a"], "workspace.project.hc-a"),
                tap(app.buttons["workspace.folder.Documents"], "folder Documents", 8) { shotAX("14b-project-folder-documents") }
             app.terminate()
         }
