@@ -148,10 +148,18 @@ jobs:
               --rec-start-epoch "$rec_start_epoch"
           }
 
-          for appearance in light dark; do
-            if ! record_pass "$appearance" 1; then
-              echo "Retrying ${{ matrix.device }} $appearance once..."
-              record_pass "$appearance" 2
+          for appearance in dark; do
+            ok=0
+            for attempt in 1 2 3; do
+              if record_pass "$appearance" "$attempt"; then
+                ok=1
+                break
+              fi
+              echo "Retrying ${{ matrix.device }} $appearance (next attempt)..."
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Failed to record verified ${{ matrix.device }} $appearance walkthrough after 3 attempts"
+              exit 1
             fi
           done
       - uses: actions/upload-artifact@v4

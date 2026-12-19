@@ -228,30 +228,25 @@ final class WalkthroughVideoTests: AWDUITestCase {
         dismissSystemAlertsIfAny(rounds: 2)
         pause(3.0)
 
-        pauseBtn.press(forDuration: 0.12)
+        pauseBtn.tap()
         XCTAssertTrue(app.staticTexts["recording.paused"].waitForExistence(timeout: 10), "Paused status did not appear")
-        flushAudioFrame(app)
-        pause(1.4)
-        flushAudioFrame(app)
-        pause(0.2)
+        pause(0.25)
+        _ = writeMarkerFrame("paused")
+        pause(1.5)
 
         // Tap big shutter to resume recording.
-        app.buttons["capture.shutter"].press(forDuration: 0.12)
+        app.buttons["capture.shutter"].tap()
         XCTAssertTrue(pauseBtn.waitForExistence(timeout: 10), "Recording did not resume")
         pause(2.2)
 
-        pauseBtn.press(forDuration: 0.12)
+        pauseBtn.tap()
         let stopPaused = app.buttons["capture.stopPaused"]
         XCTAssertTrue(stopPaused.waitForExistence(timeout: 10), "capture.stopPaused did not appear")
-        flushAudioFrame(app)
-        pause(1.1)
-        flushAudioFrame(app)
-        pause(0.15)
-        stopPaused.press(forDuration: 0.12)
+        pause(1.2)
+        stopPaused.tap()
         XCTAssertTrue(app.buttons["capture.mode.photo"].waitForExistence(timeout: 15), "Did not settle into idle audio mode")
         // Ensure save(draft) + AppModel.refresh() completes before opening Queue, then hold 1.5s on saved idle audio state.
         _ = app.buttons["录音已保存 · 打开资料库播放"].waitForExistence(timeout: 12)
-        flushAudioFrame(app)
         pause(1.5)
 
         // 5. Queue: open -> tap item -> verify 未归类 status -> back (zero Duo placeholder flash) -> close
@@ -290,12 +285,10 @@ final class WalkthroughVideoTests: AWDUITestCase {
 
         waitAndTap(app.buttons["library.close"], "library.close", timeout: 10)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
-        pause(1.0)
-        flushAudioFrame(app)
-        pause(0.2)
+        pause(1.5)
 
         let endEpoch = writeMarkerFrame("end")
         writeMarkerMeta(startEpoch: startEpoch, endEpoch: endEpoch)
-        pause(0.7)
+        pause(0.8)
     }
 }

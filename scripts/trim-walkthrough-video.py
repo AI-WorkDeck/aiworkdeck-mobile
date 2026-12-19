@@ -65,7 +65,55 @@ def mad(a: bytes, b: bytes) -> float:
     return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
 
 
-def scan_video_mads(video_path: str, start_ref: bytes | None, end_ref: bytes | None) -> tuple[list[float], list[float]]:
+def count_paused_frames(video_path: str, start_t: float, end_t: float) -> tuple[int, int]:
+    """Count 5fps frames in [start_t, end_t] showing the amber paused notice (`|| 已暂停 · 当前未录制`)."""
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-ss",
+        f"{start_t:.3f}",
+        "-to",
+        f"{end_t:.3f}",
+        "-i",
+        video_path,
+        "-vf",
+        "fps=5,crop=iw:ih*0.36:0:ih*0.06,scale=200:120",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    assert proc.stdout is not None
+    frame_size = 200 * 120 * 3
+    matched = 0
+    max_amber = 0
+    while True:
+        buf = proc.stdout.read(frame_size)
+        if len(buf) < frame_size:
+            break
+        amber = 0
+        for i in range(0, frame_size, 3):
+            r, g, b = buf[i], buf[i + 1], buf[i + 2]
+            if r >= 130 and g >= 85 and (r - b) >= 45 and (g - b) >= 25:
+                amber += 1
+        if amber > max_amber:
+            max_amber = amber
+        if amber >= 50:
+            matched += 1
+    proc.wait()
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg paused-frame scan failed with code {proc.returncode}")
+    return matched, max_amber
+def scan_video_mads(
+    video_path: str,
+    start_ref: bytes | None,
+    end_ref: bytes | None,
+    paused_ref: bytes | None = None,
+) -> tuple[list[float], list[float], list[float]]:
     cmd = [
         "ffmpeg",
         "-hide_banner",
@@ -85,6 +133,7 @@ def scan_video_mads(video_path: str, start_ref: bytes | None, end_ref: bytes | N
     assert proc.stdout is not None
     start_mads: list[float] = []
     end_mads: list[float] = []
+    paused_mads: list[float] = []
     while True:
         buf = proc.stdout.read(FRAME_BYTES)
         if len(buf) < FRAME_BYTES:
@@ -93,10 +142,12 @@ def scan_video_mads(video_path: str, start_ref: bytes | None, end_ref: bytes | N
             start_mads.append(mad(buf, start_ref))
         if end_ref is not None:
             end_mads.append(mad(buf, end_ref))
+        if paused_ref is not None:
+            paused_mads.append(mad(buf, paused_ref))
     proc.wait()
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg scan failed with code {proc.returncode}")
-    return start_mads, end_mads
+    return start_mads, end_mads, paused_mads
 
 
 def compute_trim_window(
@@ -136,8 +187,8 @@ def compute_trim_window(
     end_t = raw_duration
     if end_mads:
         if expected_dur is not None:
-            lo = max(int((start_t + expected_dur - 4.0) * SAMPLE_FPS), int((start_t + 15.0) * SAMPLE_FPS))
-            hi = min(len(end_mads), int((start_t + expected_dur + 4.0) * SAMPLE_FPS) + 1)
+            lo = max(int((start_t + expected_dur - 12.0) * SAMPLE_FPS), int((start_t + 15.0) * SAMPLE_FPS))
+            hi = min(len(end_mads), int((start_t + expected_dur + 6.0) * SAMPLE_FPS) + 1)
             lo = min(lo, max(0, len(end_mads) - 1))
             if hi > lo:
                 window = end_mads[lo:hi]
@@ -145,14 +196,13 @@ def compute_trim_window(
                 print(f"end.png windowed best MAD={best_e:.2f} in [{lo/SAMPLE_FPS:.1f}s, {hi/SAMPLE_FPS:.1f}s]", file=sys.stderr)
                 if best_e < 12.0:
                     threshold = min(12.0, best_e + 1.5)
-                    for rel_idx, val in enumerate(window):
-                        if val <= threshold:
-                            end_t = min(raw_duration, (lo + rel_idx) / SAMPLE_FPS + 0.3)
-                            break
+                    # Use the last matching frame in the final contiguous run (so Library dismiss finishes first).
+                    last_rel = max(i for i, v in enumerate(window) if v <= threshold)
+                    end_t = min(raw_duration, (lo + last_rel) / SAMPLE_FPS + 0.15)
                 else:
-                    end_t = min(raw_duration, start_t + expected_dur + 0.3)
+                    end_t = min(raw_duration, start_t + expected_dur + 0.2)
             else:
-                end_t = min(raw_duration, start_t + expected_dur + 0.3)
+                end_t = min(raw_duration, start_t + expected_dur + 0.2)
         else:
             min_idx = min(len(end_mads) - 1, int((start_t + 20.0) * SAMPLE_FPS))
             tail = end_mads[min_idx:]
@@ -185,18 +235,33 @@ def main() -> int:
 
     start_png = os.path.join(args.marker_dir, "start.png")
     end_png = os.path.join(args.marker_dir, "end.png")
+    paused_png = os.path.join(args.marker_dir, "paused.png")
     meta_path = os.path.join(args.marker_dir, "markers.json")
 
     start_ref = load_ref_rgb(start_png) if os.path.isfile(start_png) else None
     end_ref = load_ref_rgb(end_png) if os.path.isfile(end_png) else None
+    paused_ref = load_ref_rgb(paused_png) if os.path.isfile(paused_png) else None
     meta = None
     if os.path.isfile(meta_path):
         with open(meta_path) as f:
             meta = json.load(f)
 
-    start_mads, end_mads = scan_video_mads(args.input, start_ref, end_ref)
+    start_mads, end_mads, paused_mads = scan_video_mads(args.input, start_ref, end_ref, paused_ref)
     start_t, end_t = compute_trim_window(raw_duration, start_mads, end_mads, meta, args.rec_start_epoch)
     print(f"Trimming to [{start_t:.3f}s, {end_t:.3f}s] (final ~{end_t - start_t:.2f}s)", file=sys.stderr)
+
+    if os.path.isfile(paused_png):
+        matched_5fps, max_amber = count_paused_frames(args.input, start_t, end_t)
+        print(
+            f"Paused-state check: {matched_5fps} frames at 5fps (~{matched_5fps / 5.0:.1f}s), max_amber={max_amber}",
+            file=sys.stderr,
+        )
+        if matched_5fps < 6:
+            print(
+                f"::warning::Paused audio state only visible for {matched_5fps / 5.0:.1f}s (<1.2s); requesting retry",
+                file=sys.stderr,
+            )
+            return 2
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     vf = f"fps=30,trim=start={start_t:.3f}:end={end_t:.3f},setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2"
