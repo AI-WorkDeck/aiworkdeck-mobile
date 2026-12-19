@@ -12,6 +12,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
 import com.aiworkdeck.mobile.design.layoutFor
 import com.aiworkdeck.mobile.design.LocalWindowLayout
 import androidx.compose.material3.VerticalDivider
@@ -114,10 +122,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 内容画到系统栏下面：底部系统导航栏不再是一条灰带，各屏自己按 safeDrawing 让位。
-        enableEdgeToEdge()
-        // 三键导航时系统默认给导航栏垫一层半透明浅色，压在深色底部栏下面成了一条灰带
-        if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        // 内容画到系统栏下面：状态栏与底部系统导航栏均透明，各屏自己按 safeDrawing 让位；
+        // 不用默认浅色半透明遮罩，避免深色取景器/资料库底部出现一条白带。
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
         // 相册挂钩装在这里而不是 AppModel 里：AppModel 不认识 MediaStore，
         // 相册与上传是两条互不影响的链（是否要存由 Prefs.saveToAlbum 在 AppModel 里判定）。
         model.albumSaver = { item ->
@@ -166,6 +180,19 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { model.bootstrap() }
                 Root(model, calendarEventId)
             } else {
+                val consentLightBars = !androidx.compose.foundation.isSystemInDarkTheme()
+                val consentView = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.SideEffect {
+                    val w = (consentView.context as? android.app.Activity)?.window ?: return@SideEffect
+                    @Suppress("DEPRECATION")
+                    w.statusBarColor = android.graphics.Color.TRANSPARENT
+                    @Suppress("DEPRECATION")
+                    w.navigationBarColor = android.graphics.Color.TRANSPARENT
+                    androidx.core.view.WindowCompat.getInsetsController(w, consentView).apply {
+                        isAppearanceLightStatusBars = consentLightBars
+                        isAppearanceLightNavigationBars = consentLightBars
+                    }
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides if (L10n.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                     WorkdeckTheme(dark = false) {
                         PrivacyConsentScreen(
@@ -269,20 +296,24 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
         }
     }
 
-    // 系统栏图标颜色跟着当前屏走：取景器深色要白图标，其余浅色屏要深图标
+    // 系统栏图标颜色跟着当前屏走：取景器与资料库深色要白图标，其余浅色屏要深图标；系统深色模式始终白图标
     val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
-    // 资料库与查看器是深色全屏浮层，系统栏也要白图标
     val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library)
-    // Normal screens follow the system dark mode, so they want light icons then too
     val lightBars = !darkBars && !androidx.compose.foundation.isSystemInDarkTheme()
     val view = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.SideEffect {
-        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+    fun applySystemBars(light: Boolean) {
+        val window = (view.context as? android.app.Activity)?.window ?: return
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = lightBars
-            isAppearanceLightNavigationBars = lightBars
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
+    androidx.compose.runtime.SideEffect { applySystemBars(lightBars) }
+    LaunchedEffect(lightBars) { applySystemBars(lightBars) }
     val layoutDir = if (L10n.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
         WorkdeckTheme(dark = darkChrome) {
@@ -309,7 +340,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
-                                HomeScreen(model, active = captureActive, onBusy = { captureBusy = it }, onAudioMode = { captureAudio = it },
+                                HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it }, onAudioMode = { captureAudio = it },
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
@@ -344,14 +375,16 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                         shownMatter?.let { m -> com.aiworkdeck.mobile.features.firm.FirmMatterScreen(ServiceLocator.firm, m, onClose = { firmMatter = null }) }
                     }
                     OverlayHost(overlay == Overlay.Firm) { com.aiworkdeck.mobile.features.firm.FirmJoinScreen(ServiceLocator.firm, onClose = { overlay = Overlay.Settings }) }
-                    if (overlay == Overlay.Library) {
-                        LibraryScreen(
-                            model = model,
-                            onOpenViewer = { items, index -> viewer = items to index },
-                            onClose = { overlay = returnOverlay },
-                        )
-                        viewer?.let { (items, index) ->
-                            ViewerScreen(items = items, start = index, onClose = { viewer = null })
+                    OverlayHost(overlay == Overlay.Library) {
+                        Box(Modifier.fillMaxSize()) {
+                            LibraryScreen(
+                                model = model,
+                                onOpenViewer = { items, index -> viewer = items to index },
+                                onClose = { overlay = returnOverlay },
+                            )
+                            viewer?.let { (items, index) ->
+                                ViewerScreen(items = items, start = index, onClose = { viewer = null })
+                            }
                         }
                     }
                 }
@@ -407,32 +440,64 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
     }
 }
 
-/** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色。 */
+/** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色；指示胶囊随选中帧同步切换，无滞后。 */
 @Composable
 private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
     val on = if (dark) Tk.D.fg else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
-    Column(modifier.background(bg)) {
+    val indicator = if (dark) Tk.D.surface else Tk.L.accentWash
+    Column(modifier.fillMaxWidth().background(bg)) {
         HorizontalDivider(color = if (dark) Tk.D.rule else Tk.L.rule)
-        NavigationBar(containerColor = bg, tonalElevation = 0.dp) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .heightIn(min = 68.dp)
+                .padding(horizontal = Tk.Sp.s2, vertical = Tk.Sp.s2),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
             for (t in MainTab.entries.filter { it != MainTab.firm || showFirm }) {
-                NavigationBarItem(
-                    selected = t == selected,
-                    enabled = enabled || t == selected,
-                    onClick = { onSelect(t) },
-                    icon = {
-                        if (t == MainTab.firm && firmBadge > 0) BadgedBox(badge = { Badge { Text(firmBadge.toString()) } }) { Icon(painterResource(t.icon), contentDescription = null) }
-                        else Icon(painterResource(t.icon), contentDescription = null)
-                    },
-                    label = { Text(tr(t.labelKey), style = Fonts.small()) },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = on, selectedTextColor = on,
-                        unselectedIconColor = off, unselectedTextColor = off,
-                        indicatorColor = if (dark) Tk.D.surface else Tk.L.accentWash,
-                        disabledIconColor = off.copy(alpha = 0.4f), disabledTextColor = off.copy(alpha = 0.4f),
-                    ),
-                )
+                val isSelected = t == selected
+                val isEnabled = enabled || isSelected
+                val tint = when {
+                    !isEnabled -> off.copy(alpha = 0.4f)
+                    isSelected -> on
+                    else -> off
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = Tk.touchMin)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(Tk.R.md))
+                        .selectable(
+                            selected = isSelected,
+                            enabled = isEnabled,
+                            role = androidx.compose.ui.semantics.Role.Tab,
+                            onClick = { onSelect(t) },
+                        )
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .width(64.dp)
+                            .height(32.dp)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (isSelected) indicator else androidx.compose.ui.graphics.Color.Transparent),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) {
+                        if (t == MainTab.firm && firmBadge > 0) {
+                            BadgedBox(badge = { Badge { Text(firmBadge.toString()) } }) {
+                                Icon(painterResource(t.icon), contentDescription = null, tint = tint)
+                            }
+                        } else {
+                            Icon(painterResource(t.icon), contentDescription = null, tint = tint)
+                        }
+                    }
+                    Text(tr(t.labelKey), style = Fonts.small(), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

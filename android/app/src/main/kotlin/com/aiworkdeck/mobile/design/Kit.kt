@@ -125,13 +125,17 @@ private object AvatarCache {
  * filled person glyph. Sizes in use: 30 (top bar, inside a 48dp touch area) and 64 (account header).
  */
 @Composable
-fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier) {
+fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier, borderColor: Color? = null) {
     val url = avatarUrl?.trim()?.takeIf { it.isNotEmpty() }
     val scope = if (com.aiworkdeck.mobile.ScreenshotMode.enabled) "" else runCatching { ServiceLocator.backend.personalAccountScope().orEmpty() }.getOrDefault("")
     var image by remember(scope, url) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(scope, url) { if (url != null && !com.aiworkdeck.mobile.ScreenshotMode.enabled) image = AvatarCache.load(scope, url) }
     val initials = remember(name) { avatarInitials(name) }
-    Box(modifier.size(size).clip(CircleShape).background(Tk.L.accent), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(Tk.L.accent)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         val photo = image
         when {
             photo != null -> Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -550,34 +554,34 @@ fun ConfirmDialog(
     }
 }
 
-/** Overlays arriving and leaving (spec 1.3): fade plus a short rise in `base`, out in `fast`; fades only with reduced motion. */
+/** Overlays arriving and leaving (spec 1.3): opaque vertical slide in `base`, out in `fast` (no alpha text-bleed); fades only with reduced motion. */
 @Composable
 fun overlayEnter(): androidx.compose.animation.EnterTransition {
-    val fade = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut))
-    return if (reduceMotion()) fade else fade + androidx.compose.animation.slideInVertically(
-        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it / 16 }
+    return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideInVertically(
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
 @Composable
 fun overlayExit(): androidx.compose.animation.ExitTransition {
-    val fade = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
-    return if (reduceMotion()) fade else fade + androidx.compose.animation.slideOutVertically(
-        androidx.compose.animation.core.tween(Motion.fastMs)) { it / 24 }
+    return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideOutVertically(
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
 }
 
-/** A screen pushed on top of a list (a matter over the inbox): in from the trailing edge, back out the same way. */
+/** A screen pushed on top of a list (a matter over the inbox): opaque horizontal slide from trailing edge, back out the same way. */
 @Composable
 fun pushEnter(): androidx.compose.animation.EnterTransition {
-    val fade = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut))
-    return if (reduceMotion()) fade else fade + androidx.compose.animation.slideInHorizontally(
-        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it / 6 }
+    return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideInHorizontally(
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
 @Composable
 fun pushExit(): androidx.compose.animation.ExitTransition {
-    val fade = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
-    return if (reduceMotion()) fade else fade + androidx.compose.animation.slideOutHorizontally(
-        androidx.compose.animation.core.tween(Motion.fastMs)) { it / 6 }
+    return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideOutHorizontally(
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
 }
 
 /** Shows [content] with the overlay motion while [visible]; keeps it on screen while it leaves. */
@@ -617,10 +621,10 @@ fun FullScreenLayer(onDismiss: () -> Unit, dismissible: Boolean = true, content:
 
 /** The account avatar (30) in a 48dp touch target, at the trailing edge of a tab's top bar; opens the Account screen. */
 @Composable
-fun AccountAvatarButton(account: com.aiworkdeck.mobile.services.AccountUser?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AccountAvatarButton(account: com.aiworkdeck.mobile.services.AccountUser?, onClick: () -> Unit, modifier: Modifier = Modifier, borderColor: Color? = null) {
     Box(modifier.size(TouchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = tr("home.settings") }, contentAlignment = Alignment.Center) {
         Avatar(name = account?.let { a -> listOf(a.displayName, a.username).firstOrNull { PersonalName.of(it).isNotEmpty() } },
-            avatarUrl = account?.avatarUrl, size = 30.dp)
+            avatarUrl = account?.avatarUrl, size = 30.dp, borderColor = borderColor)
     }
 }

@@ -448,13 +448,13 @@ private fun CalendarPane(
         val events = open.filter { it.within(days) }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; state.load(context); refreshing = false } },
             modifier = Modifier.weight(1f).fillMaxWidth()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Tk.Sp.s3, end = Tk.Sp.s3, bottom = Tk.Sp.s4)) {
                 if (events.isEmpty() && calendar != null) item(key = "empty") {
                     // Empty: the gate-state block, with the nearest upcoming item when there is one beyond the range.
                     Column(Modifier.fillMaxWidth().padding(top = Tk.Sp.s10).arrive()) {
-                        Text(tr("personal.noEvents"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.semantics { heading() })
+                        Text(tr("personal.noEvents"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(horizontal = Tk.Sp.s2).semantics { heading() })
                         open.firstOrNull { it.within(3650) }?.let { next ->
-                            Text(calendarDayLabel(next.dueDate), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s6, bottom = Tk.Sp.s1))
+                            Text(calendarDayLabel(next.dueDate), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(horizontal = Tk.Sp.s2).padding(top = Tk.Sp.s6, bottom = Tk.Sp.s1))
                             EventRow(next, zone) { state.selected = next }
                         }
                     }
@@ -462,10 +462,10 @@ private fun CalendarPane(
                 events.groupBy { it.dueDate }.forEach { (date, list) ->
                     item(key = "d-$date") {
                         Text(calendarDayLabel(date), style = Fonts.small(), color = Tk.L.fgMuted,
-                            modifier = Modifier.padding(top = Tk.Sp.s5, bottom = Tk.Sp.s1).semantics { heading() })
+                            modifier = Modifier.padding(horizontal = Tk.Sp.s2).padding(top = Tk.Sp.s5, bottom = Tk.Sp.s1).semantics { heading() })
                     }
                     itemsIndexed(list, key = { _, e -> e.id }) { i, event ->
-                        if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                        if (i > 0) Box(Modifier.padding(start = 64.dp + Tk.Sp.s2, end = Tk.Sp.s2).fillMaxWidth().height(1.dp).background(Tk.L.rule))
                         EventRow(event, zone) { state.selected = event }
                     }
                 }
@@ -493,7 +493,7 @@ private fun EventRow(event: PersonalCalendarEvent, zone: java.time.ZoneId, onCli
     val sub = listOfNotNull(event.projectName.ifBlank { null }, other).joinToString(" · ")
     val largeFont = LocalDensity.current.fontScale >= 1.5f
     val rowMod = Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm))
-        .clickable(role = Role.Button, onClick = onClick).padding(vertical = Tk.Sp.s3)
+        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = Tk.Sp.s2, vertical = Tk.Sp.s3)
     if (largeFont) {
         Column(rowMod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (time.isNotEmpty()) Text(time, style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
@@ -517,14 +517,18 @@ private fun EventRow(event: PersonalCalendarEvent, zone: java.time.ZoneId, onCli
 private fun CalendarMenu(calendar: PersonalCalendar, expanded: Boolean, onDismiss: () -> Unit, project: String, onProjectFilter: (String) -> Unit,
                          reminders: Boolean, onReminders: (Boolean) -> Unit, onTurnOff: () -> Unit, busy: Boolean) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
-        tonalElevation = 0.dp, shadowElevation = 6.dp, modifier = Modifier.widthIn(max = 320.dp)) {
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.rule),
+        tonalElevation = 0.dp, shadowElevation = 8.dp, modifier = Modifier.widthIn(min = 196.dp, max = 320.dp)) {
         @Composable fun check(on: Boolean) = if (on) Icon(painterResource(R.drawable.ic_check), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
             else Spacer(Modifier.size(20.dp))
         DropdownMenuItem(text = { Text(tr("personal.allProjects"), style = Fonts.lead(), color = Tk.L.fg) }, leadingIcon = { check(project.isEmpty()) },
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = { onProjectFilter(""); onDismiss() })
         calendar.events.distinctBy { it.projectIdentity }.forEach { event ->
             DropdownMenuItem(text = { Text(event.projectName, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { check(project == event.projectIdentity) }, onClick = { onProjectFilter(event.projectIdentity); onDismiss() })
+                leadingIcon = { check(project == event.projectIdentity) },
+                contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
+                onClick = { onProjectFilter(event.projectIdentity); onDismiss() })
         }
         HorizontalDivider(color = Tk.L.rule)
         DropdownMenuItem(
@@ -712,9 +716,11 @@ private fun AssistantPane(
 @Composable
 private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDismiss: () -> Unit, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
-        tonalElevation = 0.dp, shadowElevation = 6.dp) {
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.rule),
+        tonalElevation = 0.dp, shadowElevation = 8.dp, modifier = Modifier.widthIn(min = 196.dp)) {
         @Composable fun item(label: String, enabled: Boolean, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
             text = { Text(label, style = Fonts.lead(), color = if (!enabled) Tk.L.fgFaint else if (danger) Tk.L.danger else Tk.L.fg) },
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             enabled = enabled, onClick = { onDismiss(); action() })
         val idle = !state.busy && !state.loading
         item(tr("personal.newChat"), idle && state.pending == null) { state.newConversation() }
@@ -776,7 +782,7 @@ private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProje
                     }
                 }
             }
-            if (state.busy && state.pending != null) item(key = "thinking-${state.pending?.requestId}") { ThinkingLine(state.pending?.requestId, Modifier.animateItem()) }
+            if (state.busy && state.pending != null) item(key = "thinking-${state.pending?.requestId}") { ThinkingLine(state.pending?.requestId) }
         }
     }
 }

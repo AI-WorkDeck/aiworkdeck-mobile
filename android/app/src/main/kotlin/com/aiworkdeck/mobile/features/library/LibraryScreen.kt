@@ -399,14 +399,23 @@ private fun TopBar(
                     )
                     if (!embedded) Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.D.fgMuted, modifier = Modifier.size(16.dp))
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = RoundedCornerShape(Tk.R.md),
+                    containerColor = Tk.D.surface2,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Tk.D.rule),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 8.dp,
+                ) {
                     for ((id, name) in projects) {
                         val current = name == viewingName
                         DropdownMenuItem(
-                            text = { Text(name, style = Fonts.lead()) },
+                            text = { Text(name, style = Fonts.lead(), color = Tk.D.fg) },
                             trailingIcon = if (current) {
-                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.S.arrivedOnDark, modifier = Modifier.size(18.dp)) }
                             } else null,
+                            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
                             modifier = Modifier.semantics { selected = current },
                             onClick = { onPick(id); menuOpen = false },
                         )
@@ -504,17 +513,28 @@ private fun Cell(item: CaptureItem, selecting: Boolean, checked: Boolean, onMove
     ) {
         MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
         EvidenceThumb(item, onDark = true, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
-        StatusDot(item.state, onDark = true, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp))
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(6.dp)
+                .clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(2.dp),
+        ) {
+            StatusDot(item.state, onDark = true, size = 6.dp)
+        }
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
+        )
         Text(
             LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
-            color = Color.White.copy(alpha = 0.55f),
-            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+            color = Color.White.copy(alpha = 0.92f),
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp, vertical = 5.dp),
         )
         if (item.state == TransferState.uploading) {
-            Box(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth(item.progress.toFloat().coerceIn(0f, 1f))
-                    .height(2.dp).background(Tk.S.movingOnDark),
-            )
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.Black.copy(alpha = 0.45f))) {
+                Box(
+                    Modifier.fillMaxWidth(item.progress.toFloat().coerceIn(0.05f, 1f))
+                        .height(3.dp).background(Tk.S.arrivedOnDark),
+                )
+            }
         }
         if (selecting) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (checked) 0.35f else 0f))) {

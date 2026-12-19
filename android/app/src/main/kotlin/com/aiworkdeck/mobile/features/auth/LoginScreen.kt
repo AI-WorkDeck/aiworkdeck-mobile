@@ -171,10 +171,10 @@ fun LoginScreen(model: AppModel) {
                 Spacer(Modifier.width(Tk.Sp.s2))
                 FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(tr("login.consent"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(end = Tk.Sp.s1))
-                    Text(tr("login.terms"), style = Fonts.body(), color = Tk.L.accentText,
+                    Text(tr("login.terms"), style = Fonts.body().copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), color = Tk.L.accentText,
                         modifier = Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !busy, role = Role.Button) { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }
                             .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
-                    Text(tr("privacy.policy"), style = Fonts.body(), color = Tk.L.accentText,
+                    Text(tr("privacy.policy"), style = Fonts.body().copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), color = Tk.L.accentText,
                         modifier = Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !busy, role = Role.Button) { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }
                             .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
                 }

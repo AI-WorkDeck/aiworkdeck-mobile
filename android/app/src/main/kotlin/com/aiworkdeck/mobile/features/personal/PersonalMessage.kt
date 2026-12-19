@@ -65,6 +65,7 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
         val label = tr("personal.aiGenerated")
         val shown = stripEmoji(content)
         val text = markdownText(shown)
+        val plain = remember(shown) { inlineMarkdown(shown).joinToString("") { it.text } }
         Column(Modifier.fillMaxWidth()) {
             // Not natively selectable (matches iOS): native copy would strip the required AI-generated notice.
             // Users copy via the one-tap copy icon below, which always includes the AI notice.
@@ -75,7 +76,7 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
             Row(Modifier.padding(top = Tk.Sp.s1).offset(x = (-14).dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(CircleShape)
                     .clickable(role = Role.Button) {
-                        copy(label, "$label\n$shown"); copied = true; haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        copy(label, "$label\n$plain"); copied = true; haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     }
                     .semantics { contentDescription = tr(if (copied) "personal.copied" else "personal.copyMessage") }
                     .testTag("personal.copyMessage"), contentAlignment = Alignment.Center) {

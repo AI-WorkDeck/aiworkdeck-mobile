@@ -174,11 +174,14 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                 }
             }
             val detail: @Composable (Modifier, Boolean) -> Unit = { modifier, showBack ->
+                val detailScroll = rememberScrollState()
                 Column(modifier.background(Tk.L.groupedPage)) {
                     DetailBar(showBack = showBack, onBack = { selectedId = null })
+                    if (selected != null && detailScroll.value > 0) Hairline(color = Tk.L.rule)
                     if (selected != null) {
                         Details(
                             item = selected,
+                            scroll = detailScroll,
                             progress = progress[selected.id] ?: selected.progress,
                             organization = organizations[selected.id],
                             expiresAt = expiry[selected.effectiveClientMediaId.lowercase()],
@@ -309,7 +312,8 @@ private fun QueueRow(
                 Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
-                tonalElevation = 0.dp, shadowElevation = 6.dp) {
+                border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.rule),
+                tonalElevation = 0.dp, shadowElevation = 8.dp, modifier = Modifier.widthIn(min = 180.dp)) {
                 ProjectMenuItems(item) { copy -> menuOpen = false; onAction(copy) }
             }
         }
@@ -324,12 +328,14 @@ private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
         DropdownMenuItem(
             text = { Text(tr("library.move"), style = Fonts.lead(), color = Tk.L.fg) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = { onAction(false) },
         )
     }
     DropdownMenuItem(
         text = { Text(tr("queue.copy"), style = Fonts.lead(), color = Tk.L.fg) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), contentDescription = null) },
+        contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
         enabled = !item.moveBlocksMutation,
         onClick = { onAction(true) },
     )
@@ -339,7 +345,7 @@ private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
 private fun ProgressLine(progress: Double) {
     // 进度条永远给一点起始宽度：0% 的条看起来像卡死了，实际是刚开始
     Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.track)) {
-        Box(Modifier.fillMaxWidth(progress.toFloat().coerceIn(0.05f, 1f)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (LocalOnDark.current) Tk.S.movingOnDark else Tk.S.moving))
+        Box(Modifier.fillMaxWidth(progress.toFloat().coerceIn(0.05f, 1f)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (LocalOnDark.current) Tk.L.accentText else Tk.L.accent))
     }
 }
 
@@ -353,6 +359,7 @@ private fun Empty() {
 @Composable
 private fun Details(
     item: CaptureItem,
+    scroll: androidx.compose.foundation.ScrollState,
     progress: Double,
     organization: CaptureOrganization?,
     expiresAt: String?,
@@ -363,7 +370,7 @@ private fun Details(
     val move = item.archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }
     // Spec 5 (P5): a detail page on `groupedPage`: the picture, what is happening and where the file is, then the facts
     // as rows in cards, the actions as rows, the one primary action (Retry) when it applies, the fingerprint last.
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
             Text(if (move != null) item.queueCaption else item.state.detail, style = Fonts.title(), color = Tk.L.fg,

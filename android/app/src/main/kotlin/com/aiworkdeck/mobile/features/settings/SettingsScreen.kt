@@ -179,11 +179,13 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     // The sheet asks the server who is signed in each time it opens (a restored session starts without a name).
     LaunchedEffect(Unit) { model.refreshAccount() }
     WorkdeckTheme(dark = false) {
+        val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
             SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
+            if (scroll.value > 0) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.rule)
 
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()
+                Modifier.fillMaxSize().verticalScroll(scroll).readableWidth()
                     .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s10),
             ) {
                 AccountHeader(account)
