@@ -65,7 +65,7 @@ fun FirmInboxScreen(portal: FirmPortal, onOpenSettings: () -> Unit, onOpenMatter
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; portal.refresh(); refreshing = false } }, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize().testTag("firm.inbox"), contentPadding = PaddingValues(bottom = Tk.Sp.s4)) {
                 when (FirmInbox.placeholder(matters.isNotEmpty(), listed = approved.all { it.second.listed }, failed = error != null)) {
-                    FirmInbox.Placeholder.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = Tk.Sp.s10).testTag("firm.inbox.loading"), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accent) } }
+                    FirmInbox.Placeholder.loading -> item { Box(Modifier.fillMaxWidth().padding(vertical = Tk.Sp.s10).testTag("firm.inbox.loading"), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accentText) } }
                     FirmInbox.Placeholder.empty -> item { Text(tr("firm.inbox.empty"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.fillMaxWidth().padding(vertical = Tk.Sp.s10).testTag("firm.inbox.empty")) }
                     null -> {}
                 }
@@ -82,7 +82,7 @@ fun FirmInboxScreen(portal: FirmPortal, onOpenSettings: () -> Unit, onOpenMatter
                             Text(tr("firm.inbox.updated", mapOf("t" to tr(k, mapOf("n" to n)))), style = Fonts.small(), color = Tk.L.fgMuted)
                         }
                         TextButton(onClick = { scope.launch { refreshing = true; portal.retry(); portal.refresh(); refreshing = false } },
-                            enabled = !refreshing, modifier = Modifier.testTag("firm.inbox.retry")) { Text(tr("project.retry"), color = Tk.L.accent) }
+                            enabled = !refreshing, modifier = Modifier.testTag("firm.inbox.retry")) { Text(tr("project.retry"), color = Tk.L.accentText) }
                     }
                 } }
             }
@@ -110,7 +110,7 @@ private fun MatterRow(matter: FirmMatterSummary, firm: String?, heading: String?
             // At night the day inks on the dark page were under 4.5:1 (amber 2.9:1); use the on-dark tokens, as the iPhone does.
             val night = LocalOnDark.current
             FirmInbox.reason(matter)?.let { Chip(tr(FirmInbox.reasonKey(it)), if (it == "call_requested") Tk.S.failedText else if (night) Tk.S.waitingOnDark else Tk.S.waiting) }
-            matter.forLawyerCount?.takeIf { it > 0 }?.let { Chip(tr("firm.forLawyerCount", mapOf("count" to it)), Tk.L.accent) }
+            matter.forLawyerCount?.takeIf { it > 0 }?.let { Chip(tr("firm.forLawyerCount", mapOf("count" to it)), Tk.L.accentText) }
         }
     }
 }

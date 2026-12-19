@@ -42,13 +42,13 @@ fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
         // The two documents belong together: adjacent rows, flush with the text above (as on iOS).
         Column {
             TextButton(onClick = { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
-                Text(tr("login.terms"), color = Tk.L.accent)
+                Text(tr("login.terms"), color = Tk.L.accentText)
             }
             TextButton(onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
-                Text(tr("privacy.policy"), color = Tk.L.accent)
+                Text(tr("privacy.policy"), color = Tk.L.accentText)
             }
         }
-        Button(onClick = onAccept, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent)) { Text(tr("privacy.accept")) }
-        TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(tr("privacy.decline"), color = Tk.L.accent) }
+        Button(onClick = onAccept, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent, contentColor = Tk.L.onAccent)) { Text(tr("privacy.accept")) }
+        TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(tr("privacy.decline"), color = Tk.L.accentText) }
     }
 }

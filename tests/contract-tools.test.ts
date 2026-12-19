@@ -109,6 +109,36 @@ test('gen：Swift 令牌保留 T.L/T.D/T.S/T.Sp 调用面', () => {
   assert.match(swift, /static let touchMin: CGFloat = 44/)
 })
 
+test('gen: radius group R, figure/lead sizes and the new colour roles reach all four platforms', () => {
+  const out = outputs(loadContract(ROOT))
+  const wxss = out.get('miniprogram/styles/tokens.wxss')!
+  for (const [k, v] of [['sm', 20], ['md', 28], ['lg', 40], ['field', 44], ['pill', 1998]] as const) {
+    assert.match(wxss, new RegExp(`--r-${k}: ${v}rpx;`), `wxss --r-${k}`)
+  }
+  assert.match(wxss, /--t-figure: 34px;/)
+  assert.match(wxss, /--t-lead: 17px;/)
+  assert.match(wxss, /--bg-grouped: #EDF2F0;/)
+  assert.match(wxss, /--track: #DAE4DE;/)
+  assert.match(wxss, /--dk-accent: #3A7A6B;/)
+  assert.match(wxss, /--dk-fg-faint: #9BA6A2;/)
+
+  const swift = out.get('ios/Sources/Contract/Tokens.swift')!
+  assert.match(swift, /enum R \{\n {8}static let sm: CGFloat = 10\n {8}static let md: CGFloat = 14\n {8}static let lg: CGFloat = 20\n {8}static let field: CGFloat = 22\n {8}static let pill: CGFloat = 999\n {4}\}/)
+  assert.match(swift, /static let figure: CGFloat = 34/)
+  assert.match(swift, /static let lead: CGFloat = 17/)
+  assert.match(swift, /static let surface2 = Color\(hex: 0x252C2A\)/)
+
+  const kt = out.get('android/contract/src/main/kotlin/com/aiworkdeck/contract/Tokens.kt')!
+  assert.match(kt, /object R \{\n {8}const val sm: Int = 10\n {8}const val md: Int = 14\n {8}const val lg: Int = 20\n {8}const val field: Int = 22\n {8}const val pill: Int = 999\n {4}\}/)
+  assert.match(kt, /const val lead: Int = 17/)
+  assert.match(kt, /const val accent: Long = 0xFF3A7A6BL/)
+
+  const ets = out.get('harmony/contract/src/main/ets/Tokens.ets')!
+  assert.match(ets, /export interface TokensR \{\n {2}sm: number\n {2}md: number\n {2}lg: number\n {2}field: number\n {2}pill: number\n\}/)
+  assert.match(ets, /R: TokensR/)
+  assert.match(ets, /R: \{\n {4}sm: 10,\n {4}md: 14,\n {4}lg: 20,\n {4}field: 22,\n {4}pill: 999\n {2}\}/)
+})
+
 test('check：生成物被手改要红', () => {
   const dir = tempCopy()
   // 把真实生成物拷进临时根，再改坏一个

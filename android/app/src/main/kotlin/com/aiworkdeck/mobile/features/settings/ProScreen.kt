@@ -192,9 +192,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                     if (q == null) {
                         if (quoteError != null) {
                             Text(quoteError!!, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s6))
-                            TextAction(tr("project.retry"), color = Tk.L.accent) { scope.launch { loadQuote() } }
+                            TextAction(tr("project.retry"), color = Tk.L.accentText) { scope.launch { loadQuote() } }
                         } else {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s6), color = Tk.L.accent, trackColor = Tk.L.rule)
+                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s6), color = Tk.L.accentText, trackColor = Tk.L.rule)
                         }
                     } else if (!q.available || skuId.isNullOrBlank() || q.amountCents <= 0) {
                         Text(tr(proUnavailableKey(q.reason)), style = Fonts.body(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6))
@@ -220,11 +220,11 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                             enabled = !busy && !paid, modifier = Modifier.padding(top = Tk.Sp.s4),
                         )
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
                     if (hint.isNotEmpty()) Text(hint, style = Fonts.small(), color = Tk.L.fgMuted)
 
                     Hairline(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s4))
-                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accent) {
+                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
                         run { flow("").resume(quick = false) }
                     }
                 }

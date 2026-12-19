@@ -24,17 +24,29 @@ object Tk {
      */
     object L {
         private val p: Paper @Composable @ReadOnlyComposable get() = Paper.of(LocalNightPaper.current)
-        val bg: Color @Composable @ReadOnlyComposable get() = p.bg
-        val sunken: Color @Composable @ReadOnlyComposable get() = p.sunken
+        // Roles of the visual upgrade (spec 1.1); see [Paper] for each one's use.
+        val page: Color @Composable @ReadOnlyComposable get() = p.page
+        val groupedPage: Color @Composable @ReadOnlyComposable get() = p.groupedPage
+        val card: Color @Composable @ReadOnlyComposable get() = p.card
+        val raised: Color @Composable @ReadOnlyComposable get() = p.raised
+        val track: Color @Composable @ReadOnlyComposable get() = p.track
         val fg: Color @Composable @ReadOnlyComposable get() = p.fg
         val fgMuted: Color @Composable @ReadOnlyComposable get() = p.fgMuted
         val fgFaint: Color @Composable @ReadOnlyComposable get() = p.fgFaint
         val rule: Color @Composable @ReadOnlyComposable get() = p.rule
         val ruleStrong: Color @Composable @ReadOnlyComposable get() = p.ruleStrong
+        /** The accent FILL (buttons, send, avatar, switch track). Text and icons use [accentText]. */
         val accent: Color @Composable @ReadOnlyComposable get() = p.accent
-        val accentWash: Color @Composable @ReadOnlyComposable get() = p.accentWash
-        /** Text/icons on an [accent] fill (PrimaryButton). */
+        /** Links, tinted icons, selected tab, accent text, progress and bar fills on a dark page. */
+        val accentText: Color @Composable @ReadOnlyComposable get() = p.accentText
+        /** Text/icons on an [accent] fill (PrimaryButton): white in both modes. */
         val onAccent: Color @Composable @ReadOnlyComposable get() = p.onAccent
+        val danger: Color @Composable @ReadOnlyComposable get() = p.danger
+        val warning: Color @Composable @ReadOnlyComposable get() = p.warning
+        // Older names, kept for current call sites.
+        val bg: Color @Composable @ReadOnlyComposable get() = p.bg
+        val sunken: Color @Composable @ReadOnlyComposable get() = p.sunken
+        val accentWash: Color @Composable @ReadOnlyComposable get() = p.accentWash
     }
 
     /** 深色（取景器、影像浏览——功能性深色，不是全局主题）。 */
@@ -44,6 +56,13 @@ object Tk {
         val fg: Color = Color(T.D.fg)
         val fgMuted: Color = Color(T.D.fgMuted)
         val rule: Color = Color(T.D.rule)
+        val groupedBg: Color = Color(T.D.groupedBg)
+        val surface2: Color = Color(T.D.surface2)
+        val surface3: Color = Color(T.D.surface3)
+        val fgFaint: Color = Color(T.D.fgFaint)
+        val ruleStrong: Color = Color(T.D.ruleStrong)
+        /** The dark accent fill (white on it, 5.03:1). Dark accent text is [S.arrivedOnDark]. */
+        val accent: Color = Color(T.D.accent)
     }
 
     /** 状态点颜色。只用于小圆点与小字号文本，不做色块。 */
@@ -88,27 +107,51 @@ object Tk {
         val small: TextUnit = T.Ty.small.sp
         val micro: TextUnit = T.Ty.micro.sp
         val nano: TextUnit = T.Ty.nano.sp
+        val figure: TextUnit = T.Ty.figure.sp
+        /** 17sp, one step above Android's body (16sp through [Fonts.body]). */
+        val lead: TextUnit = T.Ty.lead.sp
+    }
+
+    /** Corner radii (dp). `pill` is any value past half the height: a capsule. */
+    object R {
+        val sm: Dp = T.R.sm.dp
+        val md: Dp = T.R.md.dp
+        val lg: Dp = T.R.lg.dp
+        val field: Dp = T.R.field.dp
+        val pill: Dp = T.R.pill.dp
     }
 
     /**
-     * The normal screens' palette. [Day] is exactly today's light tokens. [Night] is the same roles in
-     * system dark mode, built only from existing contract tokens (no dark faint/sunken/ruleStrong/
-     * accentWash token exists, so the nearest existing one stands in; see the PR for the table).
+     * The normal screens' palette, light ([Day]) and system dark mode ([Night]); the same roles as iOS `T.LD`
+     * (visual upgrade spec 1.1). Every value is an existing contract token. Functional dark screens use [D].
+     *
+     * Roles: [page] flat pages; [groupedPage] settings and forms; [card] groups on a grouped page; [raised] user
+     * bubble, input field, secondary button, bars; [track] usage-bar track and pressed [raised]; [fg] / [fgMuted] /
+     * [fgFaint] text steps; [rule] hairlines; [ruleStrong] focused field outline; [accent] the FILL; [accentText]
+     * accent-coloured text and icons; [onAccent] text on [accent]; [danger] error text; [warning] usage at 90% or more.
+     * Older names: [bg] (= [page]), [sunken] (Mist / the dark card surface), [accentWash] (selected row).
      */
     data class Paper(
-        val bg: Color, val sunken: Color, val fg: Color, val fgMuted: Color, val fgFaint: Color,
-        val rule: Color, val ruleStrong: Color, val accent: Color, val accentWash: Color, val onAccent: Color,
+        val page: Color, val groupedPage: Color, val card: Color, val raised: Color, val track: Color,
+        val fg: Color, val fgMuted: Color, val fgFaint: Color, val rule: Color, val ruleStrong: Color,
+        val accent: Color, val accentText: Color, val onAccent: Color, val danger: Color, val warning: Color,
+        val bg: Color, val sunken: Color, val accentWash: Color,
     ) {
         companion object {
             val Day = Paper(
-                bg = Color(T.L.bg), sunken = Color(T.L.sunken), fg = Color(T.L.fg), fgMuted = Color(T.L.fgMuted),
-                fgFaint = Color(T.L.fgFaint), rule = Color(T.L.rule), ruleStrong = Color(T.L.ruleStrong),
-                accent = Color(T.L.accent), accentWash = Color(T.L.accentWash), onAccent = Color(T.D.fg),
+                page = Color(T.L.bg), groupedPage = Color(T.L.grouped), card = Color(T.L.bg), raised = Color(T.L.sunken),
+                track = Color(T.L.track), fg = Color(T.L.fg), fgMuted = Color(T.L.fgMuted), fgFaint = Color(T.L.fgFaint),
+                rule = Color(T.L.rule), ruleStrong = Color(T.L.ruleStrong), accent = Color(T.L.accent),
+                accentText = Color(T.L.accent), onAccent = Color.White, danger = Color(T.S.failed), warning = Color(T.S.waiting),
+                bg = Color(T.L.bg), sunken = Color(T.L.sunken), accentWash = Color(T.L.accentWash),
             )
             val Night = Paper(
-                bg = Color(T.D.bg), sunken = Color(T.D.surface), fg = Color(T.D.fg), fgMuted = Color(T.D.fgMuted),
-                fgFaint = Color(T.D.fgMuted), rule = Color(T.D.rule), ruleStrong = Color(T.D.rule),
-                accent = Color(T.S.arrivedOnDark), accentWash = Color(T.D.rule), onAccent = Color(T.D.bg),
+                page = Color(T.D.bg), groupedPage = Color(T.D.groupedBg), card = Color(T.D.surface), raised = Color(T.D.surface2),
+                track = Color(T.D.surface3), fg = Color(T.D.fg), fgMuted = Color(T.D.fgMuted), fgFaint = Color(T.D.fgFaint),
+                rule = Color(T.D.rule), ruleStrong = Color(T.D.ruleStrong), accent = Color(T.D.accent),
+                accentText = Color(T.S.arrivedOnDark), onAccent = Color.White, danger = Color(T.S.failedOnDark),
+                warning = Color(T.S.waitingOnDark),
+                bg = Color(T.D.bg), sunken = Color(T.D.surface), accentWash = Color(T.D.rule),
             )
             fun of(night: Boolean): Paper = if (night) Night else Day
         }

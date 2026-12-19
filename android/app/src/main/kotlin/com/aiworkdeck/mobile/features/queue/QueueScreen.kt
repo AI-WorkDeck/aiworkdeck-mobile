@@ -264,7 +264,7 @@ private fun QueueRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().background(if (selected) Tk.L.accent.copy(alpha = 0.08f) else Color.Transparent),
+        Modifier.fillMaxWidth().background(if (selected) Tk.L.accentText.copy(alpha = 0.08f) else Color.Transparent),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
     ) {
@@ -313,7 +313,7 @@ private fun QueueRow(
             }
         }
         if (item.state == TransferState.failed && item.archiveMove == null) {
-            TextAction(tr("project.retry"), color = Tk.L.accent, onClick = onRetry)
+            TextAction(tr("project.retry"), color = Tk.L.accentText, onClick = onRetry)
         }
     }
 }
@@ -427,7 +427,7 @@ private fun Details(
 /** 次级动作：图标 + 强调色文字，不做实心按钮（这套视觉里实心按钮只给主动作）。 */
 @Composable
 private fun IconAction(icon: Int?, text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    val color = if (enabled) Tk.L.accent else Tk.L.fgFaint
+    val color = if (enabled) Tk.L.accentText else Tk.L.fgFaint
     Row(
         Modifier.heightIn(min = Tk.touchMin)
             .clickable(enabled = enabled, onClick = onClick, interactionSource = remember { MutableInteractionSource() }, indication = null)
@@ -461,7 +461,7 @@ private fun TopBar(canRetryAll: Boolean, onRetryAll: () -> Unit, onClose: () -> 
                 Text(tr("queue.title"), style = Fonts.heading(), color = Tk.L.fg)
                 Text(tr("queue.allProjects"), style = Fonts.nano(), color = Tk.L.fgFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (canRetryAll) TextAction(tr("queue.retryAll"), color = Tk.L.accent, onClick = onRetryAll)
+            if (canRetryAll) TextAction(tr("queue.retryAll"), color = Tk.L.accentText, onClick = onRetryAll)
         }
         Hairline(color = Tk.L.rule)
     }

@@ -7,6 +7,10 @@ extension T {
     enum F {
         /// 只给关键数字
         static func hero() -> Font { scaled(T.Ty.hero, .largeTitle, .light).monospaced() }
+        /// The one key number on a page (balance): 34, semibold, tabular digits.
+        static func figure() -> Font { scaled(T.Ty.figure, .largeTitle, .semibold).monospacedDigit() }
+        /// Chat text, row titles and values, input text (17, the iOS body size). Button labels pass `.semibold`.
+        static func lead(_ weight: Font.Weight = .regular) -> Font { scaled(T.Ty.lead, .body, weight) }
         static func display() -> Font { scaled(T.Ty.display, .title, .semibold) }
         static func title() -> Font { scaled(T.Ty.title, .title2, .semibold) }
         /// The Assistant answer: the one long reading text on a screen (prototype .a-ans, 22 at 1.45).

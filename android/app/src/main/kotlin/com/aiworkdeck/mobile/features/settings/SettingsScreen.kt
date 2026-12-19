@@ -208,10 +208,10 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                         if (!hideBalanceRow) {
                             // 充值紧跟在金额右边，像 iOS：一眼看到余额，顺手就能充。
                             InfoRow(tr("balance.title"), balanceCaption(balance, balanceErrorKey)) {
-                                if (showRecharge) TextAction(tr("recharge.entry"), color = Tk.L.accent, onClick = openRecharge)
+                                if (showRecharge) TextAction(tr("recharge.entry"), color = Tk.L.accentText, onClick = openRecharge)
                             }
                         } else if (showRecharge) {
-                            TextAction(tr("recharge.entry"), color = Tk.L.accent, onClick = openRecharge)
+                            TextAction(tr("recharge.entry"), color = Tk.L.accentText, onClick = openRecharge)
                         }
                         if (showRecharge && balanceNotConnected) {
                             Text(tr("recharge.openHint"), style = Fonts.nano(), color = Tk.L.fgFaint)
@@ -329,11 +329,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     InfoRow(tr("settings.package"), BuildConfig.APPLICATION_ID)
                     NavRow(tr("settings.help"), HELP_EMAIL) { uriHandler.openUri("mailto:$HELP_EMAIL") }
                     InfoRow(tr("settings.server"), Uri.parse(com.aiworkdeck.mobile.services.DebugAccountBase.base ?: region.baseUrl).host ?: DASH)
-                    TextAction(tr("privacy.policy"), color = Tk.L.accent) {
+                    TextAction(tr("privacy.policy"), color = Tk.L.accentText) {
                         uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR))
                     }
                     if (BuildConfig.FLAVOR == "cn") {
-                        TextAction(ContractCapabilities.androidAppFiling, color = Tk.L.accent) {
+                        TextAction(ContractCapabilities.androidAppFiling, color = Tk.L.accentText) {
                             uriHandler.openUri("https://beian.miit.gov.cn/")
                         }
                     }
@@ -392,7 +392,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                             Text(
                                 text = label,
                                 style = Fonts.body(),
-                                color = if (selected) Tk.L.accent else Tk.L.fg,
+                                color = if (selected) Tk.L.accentText else Tk.L.fg,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin)
                                     .noRipple {
                                         prefs.appLocale = code
@@ -413,7 +413,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         // 注销进行中：整屏遮住，免得在等服务端时又点了别的（与 iOS 同）
         if (deleting) Box(Modifier.fillMaxSize().background(Tk.L.bg.copy(alpha = 0.92f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                CircularProgressIndicator(color = Tk.L.accent)
+                CircularProgressIndicator(color = Tk.L.accentText)
                 Text(tr("settings.deleteAccount.deleting"), style = Fonts.body(), color = Tk.L.fg)
             }
         }
@@ -484,7 +484,7 @@ private fun UsageBar(usage: MediaUsage?) {
         ?.let { (it.usedBytes.toDouble() / it.quotaBytes).coerceIn(0.0, 1.0).toFloat() } ?: 0f
     Box(Modifier.fillMaxWidth().height(2.dp).background(Tk.L.sunken)) {
         if (fraction > 0f) {
-            Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(Tk.L.accent))
+            Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(Tk.L.accentText))
         }
     }
 }

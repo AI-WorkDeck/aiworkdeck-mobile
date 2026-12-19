@@ -203,7 +203,7 @@ struct PersonalWorkspaceView: View {
                     .badge(firm.needsYouCount)
             }
         }
-        .tint(T.LD.accent)
+        .tint(T.LD.accentText)
         // Status bar and tab bar go dark with the viewfinder only; the other tabs, and Capture's audio mode, follow the system (POLISH M42, R2).
         .preferredColorScheme(model.selectedTab == "capture" && !account.captureAudioMode ? .dark : nil)
         .task { await model.load() }

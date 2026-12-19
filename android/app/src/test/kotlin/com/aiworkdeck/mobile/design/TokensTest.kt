@@ -29,6 +29,25 @@ class TokensTest {
         assertEquals(T.Ty.body.toFloat(), Tk.Ty.body.value, 0f)
         assertEquals(T.Ty.hero.toFloat(), Tk.Ty.hero.value, 0f)
         assertEquals(T.Ty.nano.toFloat(), Tk.Ty.nano.value, 0f)
+        assertEquals(T.Ty.figure.toFloat(), Tk.Ty.figure.value, 0f)
+        assertEquals(T.Ty.lead.toFloat(), Tk.Ty.lead.value, 0f)
+    }
+
+    @Test fun radiiMapIntDpToDp() {
+        assertEquals(T.R.sm.dp, Tk.R.sm)
+        assertEquals(T.R.md.dp, Tk.R.md)
+        assertEquals(T.R.lg.dp, Tk.R.lg)
+        assertEquals(T.R.field.dp, Tk.R.field)
+        assertEquals(T.R.pill.dp, Tk.R.pill)
+    }
+
+    /** Lead is 17sp on Android: one step above body, which draws at 16sp (+1sp, dev-board#2403). */
+    @Test fun leadDrawsAt17spAboveBody() {
+        assertEquals(17, T.Ty.lead)
+        assertEquals(17f, Fonts.lead().fontSize.value, 0f)
+        assertEquals(16f, Fonts.body().fontSize.value, 0f)
+        assertEquals(androidx.compose.ui.text.font.FontWeight.SemiBold, Fonts.lead(androidx.compose.ui.text.font.FontWeight.SemiBold).fontWeight)
+        assertEquals(34f, Fonts.figure().fontSize.value, 0f)
     }
 
     @Test fun dotColorResolvesFailedToSFailedRegardlessOfTheme() {

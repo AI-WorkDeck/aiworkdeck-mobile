@@ -223,7 +223,7 @@ private fun ProjectList(
         PullToRefreshBox(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize()) {
                 if (loading && projects.isEmpty()) item(key = "loading") {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(Tk.Sp.gutter), color = Tk.L.accent, trackColor = Tk.L.rule)
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(Tk.Sp.gutter), color = Tk.L.accentText, trackColor = Tk.L.rule)
                 }
                 error?.let { message -> item(key = "error") {
                     Column(Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2)) {
@@ -236,8 +236,8 @@ private fun ProjectList(
                         // 受邀尽调在独立的浏览器页里打开，不碰本机会话与采集目标（与 iOS 同）。
                         androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
                             .launchUrl(context, android.net.Uri.parse(ContractCapabilities.ddClientPortalUrl))
-                    }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accent, modifier = Modifier.size(20.dp)) }) {
-                        Text(tr("dd.title"), style = Fonts.body(), color = Tk.L.accent)
+                    }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp)) }) {
+                        Text(tr("dd.title"), style = Fonts.body(), color = Tk.L.accentText)
                     }
                     Hairline(Modifier.padding(horizontal = Tk.Sp.gutter), color = Tk.L.rule)
                 }
@@ -276,7 +276,7 @@ internal val LargeTitle = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, f
 private val AndroidTouch = 48.dp
 
 /** Text and icon on a header pill: accent by day, fg at night, as on the iPhone (`T.LD.pillText`). */
-internal val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accent
+internal val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accentText
 
 /** A filled pill, like the iPhone's toolbar buttons. */
 @Composable
@@ -305,7 +305,7 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder:
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Tk.L.sunken, unfocusedContainerColor = Tk.L.sunken,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Tk.L.accent,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, cursorColor = Tk.L.accentText,
         ),
         modifier = modifier.fillMaxWidth().heightIn(min = AndroidTouch).padding(bottom = Tk.Sp.s2),
     )
@@ -317,7 +317,7 @@ internal fun IconAction(icon: Int, label: String, enabled: Boolean, onClick: () 
         Modifier.size(Tk.touchMin).clip(CircleShape).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = null, tint = if (enabled) Tk.L.accent else Tk.L.fgFaint, modifier = Modifier.size(22.dp)) }
+    ) { Icon(painterResource(icon), contentDescription = null, tint = if (enabled) Tk.L.accentText else Tk.L.fgFaint, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -326,14 +326,14 @@ private fun LabeledAction(icon: Int, label: String, onClick: () -> Unit) {
         Modifier.heightIn(min = Tk.touchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = Tk.Sp.s2),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accent, modifier = Modifier.size(20.dp))
-        Text(label, style = Fonts.body(), color = Tk.L.accent)
+        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
+        Text(label, style = Fonts.body(), color = Tk.L.accentText)
     }
 }
 
 /** 次级动作：一段可点的强调色文字（与选项目页同一做法）。 */
 @Composable
-internal fun TextAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Tk.L.accent, onClick: () -> Unit) {
+internal fun TextAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Tk.L.accentText, onClick: () -> Unit) {
     Box(modifier.heightIn(min = Tk.touchMin).then(if (enabled) Modifier.noRipple(onClick) else Modifier), contentAlignment = Alignment.CenterStart) {
         Text(text, style = Fonts.small(), color = if (enabled) color else Tk.L.fgFaint)
     }

@@ -225,8 +225,8 @@ internal fun ProjectContents(
 private fun PaneToggle(icon: Int, label: String, onClick: () -> Unit) {
     Row(Modifier.clickable(onClick = onClick).padding(vertical = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accent, modifier = Modifier.size(20.dp))
-        Text(label, style = Fonts.small(), color = Tk.L.accent)
+        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
+        Text(label, style = Fonts.small(), color = Tk.L.accentText)
     }
 }
 
@@ -268,7 +268,7 @@ private fun FilesPane(
         }
         if (truncated) Text(tr("workspace.limit"), style = Fonts.micro(), color = Tk.L.fgMuted, modifier = Modifier.padding(horizontal = Tk.Sp.gutter))
         if (loading) Column(Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2)) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
             Text(tr("workspace.loading"), style = Fonts.micro(), color = Tk.L.fgMuted)
         }
         error?.let {
@@ -335,7 +335,7 @@ private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, on
             Text(file.path, style = Fonts.small(), color = Tk.L.fgMuted)
             if (!WorkspaceLogic.supportsPreview(file)) Text(tr("workspace.unsupportedPreview"), style = Fonts.body(), color = Tk.L.fg)
             if (state.busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
                 Text(tr(if (cloud) "workspace.cloudDownload" else "workspace.downloading"), style = Fonts.small(), color = Tk.L.fgMuted)
             }
             state.error?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }

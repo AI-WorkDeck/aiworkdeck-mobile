@@ -338,7 +338,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
 @Composable
 private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
-    val on = if (dark) Tk.D.fg else Tk.L.accent
+    val on = if (dark) Tk.D.fg else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
     Row(Modifier.fillMaxHeight().background(bg)) {
         NavigationRail(containerColor = bg, modifier = Modifier.fillMaxHeight()) {
@@ -373,7 +373,7 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
 @Composable
 private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
-    val on = if (dark) Tk.D.fg else Tk.L.accent
+    val on = if (dark) Tk.D.fg else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
     Column(Modifier.background(bg)) {
         HorizontalDivider(color = if (dark) Tk.D.rule else Tk.L.rule)

@@ -144,7 +144,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                                 Text(
                                     tr("recharge.entry"),
                                     style = Fonts.small(),
-                                    color = if (busy) Tk.L.fgFaint else Tk.L.accent,
+                                    color = if (busy) Tk.L.fgFaint else Tk.L.accentText,
                                 )
                             }
                         }
@@ -162,7 +162,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
 
                 Hairline(color = Tk.L.rule, modifier = Modifier.padding(vertical = Tk.Sp.s4))
 
-                TextAction(tr("recharge.ios.restore"), color = if (busy) Tk.L.fgFaint else Tk.L.accent) {
+                TextAction(tr("recharge.ios.restore"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
                     if (busy) return@TextAction
                     busy = true
                     hint = tr("recharge.ios.pending")

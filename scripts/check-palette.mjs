@@ -43,6 +43,9 @@ const ROLE_MAP = {
     ruleStrong: 'light/border',
     accent: 'light/accent',         // Pine
     accentWash: 'light/accent-soft',
+    // Visual upgrade 2026-12-18 (spec 1.1): the grouped page (settings, forms) and the usage-bar track.
+    grouped: 'light/bg',            // #EDF2F0
+    track: 'light/surface-3',       // #DAE4DE
   },
   D: {
     bg: 'dark/bg',
@@ -50,6 +53,13 @@ const ROLE_MAP = {
     fg: 'dark/text',
     fgMuted: 'dark/text-2',
     rule: 'dark/glass-border',       // 深色发丝线，仍是 10% 白，值未变
+    // Visual upgrade 2026-12-18 (spec 1.1): the dark steps the adaptive sets (iOS T.LD, Android Tk.Paper) need.
+    groupedBg: 'dark/canvas',        // #101413, grouped page
+    surface2: 'dark/surface-2',      // #252C2A, raised (bubble, field, secondary button)
+    surface3: 'dark/surface-3',      // #303836, track / pressed raised
+    fgFaint: 'dark/text-3',          // #9BA6A2
+    ruleStrong: 'dark/border',       // #36403D
+    accent: 'dark/accent',           // #3A7A6B, the dark accent FILL (white on it); dark accent TEXT stays S.arrivedOnDark
   },
   // 取证状态色：保留色相家族（黄/蓝/绿/红），取色源里同族、且够得上其实际用法对比度的那一档。
   S: {
@@ -116,6 +126,44 @@ const TOKEN_GATES = [
   ['S.failedOnDark', 'D.bg', 4.5, '深底错误文字'],
   ['S.failedOnDark', 'D.surface', 4.5, '深色凹面上的错误文字'],
   ['L.ruleStrong', 'L.bg', 1.2, '浅底重分隔线'],
+  // ---- Visual upgrade 2026-12-18, spec 1.1: the adaptive roles (page, groupedPage, card, raised, track, fg,
+  // fgMuted, fgFaint, accent fill, accentText, onAccent, danger, warning) in light and dark. Text 4.5, fills
+  // and bars against their track 3.0, the strong rule 1.2 like its light twin.
+  // Light: page = card = L.bg, groupedPage = L.grouped, raised = L.sunken, track = L.track,
+  // accent = accentText = L.accent, onAccent = white, danger = S.failed, warning = S.waiting.
+  ['L.fg', 'L.grouped', 4.5, 'light fg on groupedPage'],
+  ['L.fgMuted', 'L.grouped', 4.5, 'light fgMuted on groupedPage'],
+  ['L.fgFaint', 'L.grouped', 4.5, 'light fgFaint on groupedPage'],
+  ['L.fg', 'L.track', 4.5, 'light fg on track (pressed raised)'],
+  ['L.fgFaint', 'L.track', 4.5, 'light fgFaint on track (idle send arrow)'],
+  ['L.accent', 'L.grouped', 4.5, 'light accentText on groupedPage'],
+  ['L.accent', 'L.sunken', 4.5, 'light accentText on raised'],
+  ['S.failed', 'L.grouped', 4.5, 'light danger on groupedPage'],
+  ['S.waiting', 'L.grouped', 4.5, 'light warning on groupedPage'],
+  ['L.accent', 'L.track', 3.0, 'light bar fill on track'],
+  ['S.waiting', 'L.track', 3.0, 'light warning bar fill on track'],
+  // Dark: page = D.bg, groupedPage = D.groupedBg, card = D.surface, raised = D.surface2, track = D.surface3,
+  // accent = D.accent, accentText = S.arrivedOnDark, onAccent = white, danger = S.failedOnDark, warning = S.waitingOnDark.
+  ['D.fg', 'D.groupedBg', 4.5, 'dark fg on groupedPage'],
+  ['D.fgMuted', 'D.groupedBg', 4.5, 'dark fgMuted on groupedPage'],
+  ['D.fgFaint', 'D.groupedBg', 4.5, 'dark fgFaint on groupedPage'],
+  ['D.fgFaint', 'D.bg', 4.5, 'dark fgFaint on page'],
+  ['D.fgMuted', 'D.surface', 4.5, 'dark fgMuted on card'],
+  ['D.fgFaint', 'D.surface', 4.5, 'dark fgFaint on card'],
+  ['D.fg', 'D.surface2', 4.5, 'dark fg on raised'],
+  ['D.fgMuted', 'D.surface2', 4.5, 'dark fgMuted on raised'],
+  ['D.fgFaint', 'D.surface2', 4.5, 'dark fgFaint on raised'],
+  ['D.fg', 'D.surface3', 4.5, 'dark fg on track (pressed raised)'],
+  ['D.fgFaint', 'D.surface3', 4.5, 'dark fgFaint on track (idle send arrow)'],
+  ['#FFFFFF', 'D.accent', 4.5, 'dark onAccent on accent'],
+  ['S.arrivedOnDark', 'D.surface', 4.5, 'dark accentText on card'],
+  ['S.arrivedOnDark', 'D.surface2', 4.5, 'dark accentText on raised'],
+  ['S.arrivedOnDark', 'D.groupedBg', 4.5, 'dark accentText on groupedPage'],
+  ['S.failedOnDark', 'D.groupedBg', 4.5, 'dark danger on groupedPage'],
+  ['S.waitingOnDark', 'D.surface', 4.5, 'dark warning on card'],
+  ['S.arrivedOnDark', 'D.surface3', 3.0, 'dark bar fill (accentText) on track'],
+  ['S.waitingOnDark', 'D.surface3', 3.0, 'dark warning bar fill on track'],
+  ['D.ruleStrong', 'D.bg', 1.2, 'dark ruleStrong on page'],
 ]
 
 // ---------- 颜色与对比度 ----------

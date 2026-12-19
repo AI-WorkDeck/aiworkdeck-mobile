@@ -14,6 +14,13 @@ import androidx.compose.ui.unit.sp
 object Fonts {
     /** 只给关键数字：等宽、Light。 */
     fun hero(): TextStyle = TextStyle(fontSize = Tk.Ty.hero, fontWeight = FontWeight.Light, fontFamily = FontFamily.Monospace)
+    /** The one key number on a page (balance): semibold, tabular digits. */
+    fun figure(): TextStyle = TextStyle(fontSize = Tk.Ty.figure, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    /**
+     * Chat text, row titles and values, input text; button labels pass [FontWeight.SemiBold]. 17sp, the contract's lead
+     * as is: one step above [body], which Android already draws at 16sp (+1sp, dev-board#2403), so the two stay distinct.
+     */
+    fun lead(weight: FontWeight = FontWeight.Normal): TextStyle = TextStyle(fontSize = Tk.Ty.lead, fontWeight = weight)
     fun display(): TextStyle = TextStyle(fontSize = Tk.Ty.display, fontWeight = FontWeight.SemiBold)
     fun title(): TextStyle = TextStyle(fontSize = Tk.Ty.title, fontWeight = FontWeight.SemiBold)
     /** The Assistant answer: the one long reading text on a screen (prototype .a-ans, 22 at 1.45). */

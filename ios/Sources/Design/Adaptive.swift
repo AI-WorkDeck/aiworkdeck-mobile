@@ -5,34 +5,57 @@ import UIKit
 
 /// 跟随系统深浅色的令牌对（T.L 浅 / T.D 深）。给跟随系统外观的界面用（个人、工作区、律所审阅）；
 /// 首页与图库恒为深色，直接用 T.D。只组合现有令牌，不新造颜色。
+/// Android 的同一套角色在 `android/.../design/Tokens.kt` 的 `Tk.Paper`（经 `Tk.L` 读取）。
 extension T {
     enum LD {
-        /// 平铺页面底：浅色 bg（色源 light/surface，即页面底）/ 深色 bg
+        // MARK: Roles (visual upgrade spec 1.1, 2026-12-18). Feature code picks these; the always-dark
+        // camera, library and viewer keep T.D. Every value is an existing contract token (palette roles).
+
+        /// Flat pages: projects, files, chat, calendar.
         static let page = pair(T.L.bg, T.D.bg)
-        /// 分组页面底（卡片下面那层）：浅色 sunken（色源 light/bg）/ 深色 bg
-        static let groupedPage = pair(T.L.sunken, T.D.bg)
-        /// 卡片与列表行：浅色 bg（色源 light/surface）/ 深色 surface
-        static let surface = pair(T.L.bg, T.D.surface)
-        /// 卡片上的输入框底。深色没有 sunken 令牌，用 10% 白的 rule 做填充。
-        static let field = pair(T.L.sunken, T.D.rule)
-        /// Fixed bar over the page (Mist in light, the raised surface in dark). Always with a `rule` line on its edge.
-        static let bar = pair(T.L.sunken, T.D.surface)
-        /// 选中行。深色没有 accentWash 令牌，同样用 rule 填充。
-        static let selection = pair(T.L.accentWash, T.D.rule)
+        /// Grouped pages: settings, account, forms, detail sheets.
+        static let groupedPage = pair(T.L.grouped, T.D.groupedBg)
+        /// Groups on a grouped page.
+        static let card = pair(T.L.bg, T.D.surface)
+        /// User bubble, input field, secondary button, bars (Mist in light).
+        static let raised = pair(T.L.sunken, T.D.surface2)
+        /// Usage bar track; pressed state of `raised`.
+        static let track = pair(T.L.track, T.D.surface3)
         static let fg = pair(T.L.fg, T.D.fg)
+        /// Secondary text, values.
         static let fgMuted = pair(T.L.fgMuted, T.D.fgMuted)
-        /// 深色没有 fgFaint 令牌，退到 fgMuted（宁可清楚一点，不新造灰）。
-        /// Decoration only (separators, placeholder glyphs): about 2.5:1. Text that carries information uses fgMuted (lane X rule).
-        static let fgFaint = pair(T.L.fgFaint, T.D.fgMuted)
+        /// Captions, placeholders, chevrons. At least 4.5:1 on every surface above (scripts/check-palette.mjs).
+        static let fgFaint = pair(T.L.fgFaint, T.D.fgFaint)
+        /// Hairlines inside cards and lists.
         static let rule = pair(T.L.rule, T.D.rule)
-        static let accent = pair(T.L.accent, T.S.arrivedOnDark)
-        /// Text on a filled toolbar pill. The dark accent on the dark pill is about 4.4:1, under 4.5, so dark uses fg.
+        /// Field outline when focused, dividers on `raised`.
+        static let ruleStrong = pair(T.L.ruleStrong, T.D.ruleStrong)
+        /// FILL: primary button, send button, avatar, bar fill (a dark bar fill uses `accentText`). Not for text.
+        static let accent = pair(T.L.accent, T.D.accent)
+        /// Links, tinted icons, selected tab, accent-coloured text.
+        static let accentText = pair(T.L.accent, T.S.arrivedOnDark)
+        /// Text and icons on `accent`: white in both modes (9.53:1 light, 5.03:1 dark).
+        static let onAccent = pair(.white, .white)
+        /// Error text, sign out.
+        static let danger = pair(T.S.failed, T.S.failedOnDark)
+        /// Usage at or above 90%.
+        static let warning = pair(T.S.waiting, T.S.waitingOnDark)
+
+        // MARK: Older names, kept so current call sites keep their look
+
+        /// Same as `card`.
+        static let surface = card
+        /// Same as `danger`.
+        static let failedText = danger
+        /// Input field on a card. Dark is the 10% white rule, not `raised`; new code uses `raised`.
+        static let field = pair(T.L.sunken, T.D.rule)
+        /// Fixed bar over the page (Mist in light, the card surface in dark). Always with a `rule` line on its edge.
+        static let bar = pair(T.L.sunken, T.D.surface)
+        /// Selected row. Dark is the 10% white rule.
+        static let selection = pair(T.L.accentWash, T.D.rule)
+        /// Accent text on a toolbar pill. Dark uses fg: the earlier note put the dark accent text at about 4.4:1 on the
+        /// dark pill, and the toolbar glass behind it is not a solid surface the palette check can compute. Not a spec role.
         static let pillText = pair(T.L.accent, T.D.fg)
-        /// Error text: danger on light (5.3:1), danger-text on dark (7.5:1). S.failed alone is 3.3:1 on the dark page (#239 review M2).
-        static let failedText = pair(T.S.failed, T.S.failedOnDark)
-        /// Label on a filled accent button: white on the light accent, dark ink on the pale dark accent
-        /// (white on Sage #93B9AA is 2.15:1; the dark page #151A19 on it is 8.18:1).
-        static let onAccent = pair(.white, T.D.bg)
 
         static func pair(_ light: Color, _ dark: Color) -> Color {
             Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(dark) : UIColor(light) })
