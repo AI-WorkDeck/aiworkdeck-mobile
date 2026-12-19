@@ -109,8 +109,8 @@ fun GlassBar(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
 }
 
 /**
- * 主按钮。单一强调色（`Tk.L.accent`）不分明暗——契约里 accent 只在浅色组给了值，深色屏
- * （取景器）上的按钮也用它，这是刻意的单一强调色决策而不是漏映射。
+ * 主按钮：强调色填充（`Tk.L.accent`，浅色 Pine / 系统深色 #3A7A6B）上白字（`Tk.L.onAccent`）。
+ * 功能性深色屏（取景器）不设 LocalNightPaper，读 Day 的 Pine，同一个按钮。
  */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {

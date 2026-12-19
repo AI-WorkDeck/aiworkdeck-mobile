@@ -146,14 +146,14 @@ private fun PostpaidDetail(
                             if (canRepay && b.debtCents > 0) PrimaryButton(tr("postpaid.repay"), onClick = repay, enabled = !busy)
                             if (canRepay && !b.accepted && b.acceptEnabled && b.egressPrice != null) PrimaryButton(tr("postpaid.accept"), onClick = { confirm = true }, enabled = !busy)
                             if (b.accepted && (state.cloudAccess.frozen != true || b.debtCents == 0L)) {
-                                TextButton(onClick = { confirmResume = true }, enabled = !busy) { Text(tr("postpaid.resume"), style = Fonts.small(), color = Tk.L.accent) }
+                                TextButton(onClick = { confirmResume = true }, enabled = !busy) { Text(tr("postpaid.resume"), style = Fonts.small(), color = Tk.L.accentText) }
                             }
                         }
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s4), color = Tk.L.accent, trackColor = Tk.L.rule)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s4), color = Tk.L.accentText, trackColor = Tk.L.rule)
                     if (failed) {
                         Notice(tr("balance.unavailable"))
-                        TextButton(onClick = { reload(false, false) }, enabled = !busy) { Text(tr("project.retry"), style = Fonts.small(), color = Tk.L.accent) }
+                        TextButton(onClick = { reload(false, false) }, enabled = !busy) { Text(tr("project.retry"), style = Fonts.small(), color = Tk.L.accentText) }
                     }
                 }
             }

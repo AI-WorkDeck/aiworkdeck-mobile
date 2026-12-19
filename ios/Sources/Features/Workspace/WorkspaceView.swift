@@ -152,7 +152,7 @@ struct WorkspaceView: View {
             readingBusy = false
             columnVisibility = .all
         }
-        .tint(T.LD.accent)
+        .tint(T.LD.accentText)
         .task {
             client = model.workspaceFiles()
             if selected == nil, let initialProject { selected = initialProject; compactColumn = .detail }
@@ -537,7 +537,7 @@ private struct FileDownloadView: View {
                                     Text(tr("postpaid.partialCharge"))
                                 } else { Text(tr("workspace.quote", ["name": file.name, "credits": String(quote.credits)])) }
                                 Button(tr((project.isCloud || file.source == "backup" || file.source == "cloud") ? "workspace.cloudOpen" : "workspace.download")) { approved = true; Task { await download() } }
-                                    .buttonStyle(.borderedProminent).foregroundStyle(T.LD.onAccent)
+                                    .buttonStyle(.borderedProminent).tint(T.LD.accent).foregroundStyle(T.LD.onAccent)
                                     .accessibilityIdentifier("workspace.confirmDownload")
                                     .disabled(busy)
                             } else if approved, !busy {

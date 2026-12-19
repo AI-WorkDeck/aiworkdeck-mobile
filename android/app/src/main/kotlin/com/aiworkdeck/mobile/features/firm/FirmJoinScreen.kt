@@ -64,12 +64,12 @@ fun FirmJoinScreen(portal: FirmPortal, onClose: () -> Unit) {
             if (showTrial) OutlinedTextField(
                 trial, { trial = it }, Modifier.fillMaxWidth().testTag("firm.join.trial"), enabled = !working, singleLine = true,
                 placeholder = { Text(tr("firm.trial.code")) }, visualTransformation = PasswordVisualTransformation(),
-            ) else TextButton(onClick = { showTrial = true }, enabled = !working) { Text(tr("firm.trial.use"), color = Tk.L.accent) }
+            ) else TextButton(onClick = { showTrial = true }, enabled = !working) { Text(tr("firm.trial.use"), color = Tk.L.accentText) }
             error?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText, modifier = Modifier.testTag("firm.join.error")) }
             PrimaryButton(tr("firm.join.connect"), onClick = { join() }, modifier = Modifier.fillMaxWidth().testTag("firm.join.connect"),
                 enabled = !working && link.isNotBlank())
-            if (working) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
-            TextButton(onClick = onClose, enabled = !working) { Text(tr("common.close"), color = Tk.L.accent) }
+            if (working) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
+            TextButton(onClick = onClose, enabled = !working) { Text(tr("common.close"), color = Tk.L.accentText) }
         }
     }
 }
@@ -84,7 +84,7 @@ private fun LinkRow(l: FirmLink, onCheck: () -> Unit, onLeave: () -> Unit) {
         if (state.access == FirmAccess.failed) Text(tr("firm.error.network"), style = Fonts.small(), color = Tk.S.failedText)
         state.me?.trialUntil?.let { Text(tr("firm.trial.until", mapOf("date" to it.take(10))), style = Fonts.small(), color = Tk.L.fgMuted) }
         Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-            if (state.access in setOf(FirmAccess.pending, FirmAccess.checking, FirmAccess.failed)) TextButton(onClick = onCheck) { Text(tr("firm.status.check"), color = Tk.L.accent) }
+            if (state.access in setOf(FirmAccess.pending, FirmAccess.checking, FirmAccess.failed)) TextButton(onClick = onCheck) { Text(tr("firm.status.check"), color = Tk.L.accentText) }
             TextButton(onClick = onLeave, modifier = Modifier.testTag("firm.leave")) { Text(tr("firm.leave"), color = Tk.S.failedText) }
         }
         Hairline()

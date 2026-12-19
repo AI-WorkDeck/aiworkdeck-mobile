@@ -183,7 +183,8 @@ enum FirmText {
 
 /// Colors that follow light and dark mode (the Reviews tab is used at night as often as by day).
 enum FirmColor {
-    static let accent = T.LD.accent
+    /// Accent-coloured text, chips and the screen tint. Filled buttons use `T.LD.accent` directly.
+    static let accent = T.LD.accentText
     static let waiting = T.LD.pair(T.S.waiting, T.S.waitingOnDark)
     static let urgent = T.LD.pair(T.S.failed, T.S.failedOnDark)
     static let card = T.LD.surface

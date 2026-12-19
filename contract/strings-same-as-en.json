@@ -378,6 +378,14 @@
     ],
     "firm.reply.question": [
       "fr"
+    ],
+    "settings.cloud": [
+      "de",
+      "el",
+      "fr",
+      "id",
+      "it",
+      "nl"
     ]
   }
 }

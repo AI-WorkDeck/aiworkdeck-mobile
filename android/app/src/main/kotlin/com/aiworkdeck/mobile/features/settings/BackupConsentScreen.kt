@@ -49,14 +49,14 @@ fun BackupConsentScreen(onClose: () -> Unit) {
                 if (!state.canWriteCloud) Text(tr(if (state.cloudAccess?.frozen == true) "postpaid.restricted" else "backup.subscriptionRequired"), style = Fonts.small(), color = if (state.cloudAccess?.frozen == true) Tk.S.failedText else Tk.L.fgMuted)
                 if (state.enabled) TextButton(onClick = { disable = true }, enabled = !busy) { Text(tr("backup.disable"), color = Tk.S.failedText) }
                 else if (state.canWriteCloud) com.aiworkdeck.mobile.design.PrimaryButton(tr("backup.enable"), onClick = { save(true) }, enabled = !busy)
-                if (!state.decided) TextButton(onClick = { save(false) }, enabled = !busy) { Text(tr("backup.decline"), color = Tk.L.accent) }
+                if (!state.decided) TextButton(onClick = { save(false) }, enabled = !busy) { Text(tr("backup.decline"), color = Tk.L.accentText) }
             }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
-            error?.let { Text(it, color = Tk.S.failedText); TextButton(onClick = { scope.launch { load() } }, enabled = !busy) { Text(tr("project.retry"), color = Tk.L.accent) } }
-            if (closable) TextButton(onClick = onClose, enabled = !busy) { Text(tr("common.close"), color = Tk.L.accent) }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
+            error?.let { Text(it, color = Tk.S.failedText); TextButton(onClick = { scope.launch { load() } }, enabled = !busy) { Text(tr("project.retry"), color = Tk.L.accentText) } }
+            if (closable) TextButton(onClick = onClose, enabled = !busy) { Text(tr("common.close"), color = Tk.L.accentText) }
         }
-        if (disable) AlertDialog(onDismissRequest = { disable = false }, containerColor = Tk.L.bg, titleContentColor = Tk.L.fg, textContentColor = Tk.L.fg, title = { Text(tr("backup.disable"), color = Tk.L.accent) }, text = { Text(tr("backup.disableMessage")) },
-            confirmButton = { TextButton(onClick = { disable = false; save(false) }) { Text(tr("backup.disable"), color = Tk.L.accent) } },
-            dismissButton = { TextButton(onClick = { disable = false }) { Text(tr("common.cancel"), color = Tk.L.accent) } })
+        if (disable) AlertDialog(onDismissRequest = { disable = false }, containerColor = Tk.L.bg, titleContentColor = Tk.L.fg, textContentColor = Tk.L.fg, title = { Text(tr("backup.disable"), color = Tk.L.accentText) }, text = { Text(tr("backup.disableMessage")) },
+            confirmButton = { TextButton(onClick = { disable = false; save(false) }) { Text(tr("backup.disable"), color = Tk.L.accentText) } },
+            dismissButton = { TextButton(onClick = { disable = false }) { Text(tr("common.cancel"), color = Tk.L.accentText) } })
     }
 }
