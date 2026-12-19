@@ -208,6 +208,24 @@ test('account-side and review screens use only adaptive roles and type roles (vi
   assert.doesNotMatch(settings, /preferredColorScheme/)
 })
 
+// Visual upgrade round 2, part B: non-dark capture-side and file screens follow the phone and use adaptive/type roles.
+test('non-dark part B screens use only adaptive roles and never pin light (visual upgrade round 2, part B)', () => {
+  const files = [
+    'Sources/Features/Queue/QueueView.swift',
+    'Sources/Features/Auth/ProjectPickerView.swift',
+    'Sources/Features/Workspace/WorkspaceView.swift',
+    'Sources/Design/Kit+PartB.swift',
+  ]
+  for (const f of files) {
+    const source = read(f)
+    assert.doesNotMatch(source, /\bT\.(L|D)\.\w+/, `${f}: use T.LD roles`)
+    assert.doesNotMatch(source, /\.preferredColorScheme\(\.light\)/, `${f}: follow the phone`)
+    assert.doesNotMatch(source, /T\.F\.(nano|micro)\(/, `${f}: nothing below small`)
+  }
+  const app = read('Sources/App/WorkdeckApp.swift')
+  assert.doesNotMatch(app, /\.preferredColorScheme\(\.light\)/, 'WorkdeckApp has no leftover light-only scheme pins')
+})
+
 // X10: turning the Assistant or Calendar sync off must not read like closing a screen.
 test('"turn off" differs from "close" in every language', () => {
   for (const file of readdirSync(new URL('../contract/strings/', import.meta.url))) {

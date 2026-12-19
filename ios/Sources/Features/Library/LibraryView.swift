@@ -117,7 +117,7 @@ struct LibraryView: View {
                 selected = []
                 selecting = false
                 if fixedProject == nil { viewingID = target.id }
-            }).environment(model).preferredColorScheme(.light)
+            }).environment(model).followsSystemAppearance()
         }
         .alert(tr("library.delete"), isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button(tr("common.ok"), role: .cancel) { deleteError = nil }
@@ -142,7 +142,7 @@ struct LibraryView: View {
     private var browser: some View {
         GeometryReader { geometry in
             ScrollView {
-                if items.isEmpty { emptyState }
+                if items.isEmpty { emptyState.frame(minHeight: geometry.size.height * 0.6) }
                 else if isGrid { grid(width: geometry.size.width) }
                 else { list }
             }
@@ -182,7 +182,7 @@ struct LibraryView: View {
                        isFocused: focusPreview)
                 .id(target.id)
         } else {
-            ContentUnavailableView(tr("library.chooseRecord"), systemImage: "photo.on.rectangle")
+            GateState(message: tr("library.chooseRecord")) { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(T.D.bg)
         }
@@ -235,30 +235,45 @@ struct LibraryView: View {
                 .aspectRatio(1, contentMode: .fill)
                 .overlay(alignment: .topTrailing) {
                     StatusDot(state: item.state, onDark: true)
-                        .padding(8)
+                        .padding(2)
+                        .background(.black.opacity(0.6), in: Circle())
+                        .padding(6)
+                }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(
+                        colors: [.clear, .black.opacity(0.62)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: 34)
+                    .allowsHitTesting(false)
                 }
                 .overlay(alignment: .bottomLeading) {
                     Text(RelativeTime.clock(item.capturedAt))
-                        .font(T.F.mono(10))
-                        .tracking(0.4)
-                        .foregroundStyle(.white.opacity(0.5))
-                        .padding(8)
+                        .font(T.F.small())
+                        .monospacedDigit()
+                        .foregroundStyle(.white.opacity(0.92))
+                        .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                        .padding(T.Sp.s2)
                 }
                 .overlay(alignment: .bottom) {
                     if item.state == .uploading {
                         // 进度直接画在图上。单独开一栏进度条会把注意力从影像上拉走。
                         GeometryReader { geo in
-                            Rectangle()
-                                .fill(T.S.movingOnDark)
-                                .frame(width: geo.size.width * item.progress, height: 2)
+                            ZStack(alignment: .leading) {
+                                Rectangle().fill(.black.opacity(0.45))
+                                Rectangle()
+                                    .fill(T.S.arrivedOnDark)
+                                    .frame(width: max(geo.size.width * item.progress, geo.size.width * 0.05), height: 3)
+                            }
                         }
-                        .frame(height: 2)
+                        .frame(height: 3)
                     }
                 }
                 .overlay { if selecting { selectionMark(checked) } }
                 .overlay {
                     if !selecting, viewer?.items[viewer?.index ?? 0].id == item.id {
-                        Rectangle().stroke(T.L.accent, lineWidth: 3)
+                        Rectangle().stroke(T.D.accent, lineWidth: 3)
                     }
                 }
                 .contentShape(Rectangle())
@@ -285,7 +300,7 @@ struct LibraryView: View {
 
     private func dayHeader(_ day: LibraryGrouping.DaySection) -> some View {
         HStack {
-            Eyebrow(text: day.title, color: .white.opacity(0.6))
+            Text(day.title).font(T.F.small()).foregroundStyle(T.D.fgMuted)
             Spacer()
         }
         .padding(.horizontal, T.Sp.gutter)
@@ -322,20 +337,22 @@ struct LibraryView: View {
             }
             EvidenceThumb(item: item, onDark: true)
                 .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s1) {
                     StatusDot(state: item.state, size: 5, onDark: true)
                     Text(item.state.caption)
-                        .font(T.F.small())
+                        .font(T.F.lead())
                         .foregroundStyle(T.D.fg)
                     Text(RelativeTime.clock(item.capturedAt))
-                        .font(T.F.mono(11))
+                        .font(T.F.body())
+                        .monospacedDigit()
                         .foregroundStyle(T.D.fgMuted)
                 }
                 if let err = item.lastError, item.state == .failed {
                     Text(err)
-                        .font(T.F.nano())
-                        .foregroundStyle(T.S.failed)
+                        .font(T.F.small())
+                        .foregroundStyle(T.S.failedOnDark)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -343,6 +360,7 @@ struct LibraryView: View {
         }
         .padding(.horizontal, T.Sp.gutter)
         .padding(.vertical, T.Sp.s3)
+        .frame(minHeight: 52)
         .contentShape(Rectangle())
         .onTapGesture { if selecting { toggle(item.id) } else { open(item, in: day) } }
         .contextMenu { moveButton(item) }
@@ -357,18 +375,10 @@ struct LibraryView: View {
         }
     }
 
+    /// The empty block (component 7), in the library's dark: title and one sentence, nothing to tap.
     private var emptyState: some View {
-        VStack(alignment: .leading, spacing: T.Sp.s2) {
-            Text(tr("library.empty"))
-                .font(T.F.body())
-                .foregroundStyle(T.D.fg)
-            Text(tr("library.emptyHint"))
-                .font(T.F.micro())
-                .foregroundStyle(T.D.fgMuted)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, T.Sp.gutter)
-        .padding(.top, T.Sp.s10)
+        GateState(title: tr("library.empty"), message: tr("library.emptyHint")) { EmptyView() }
+            .environment(\.colorScheme, .dark)
     }
 
     private func toggle(_ id: UUID) {
@@ -398,7 +408,7 @@ struct LibraryView: View {
                     .accessibilityLabel(tr("common.back"))
                     .accessibilityIdentifier("library.close")
                 }
-                if let fixedProject { Text(fixedProject.name).lineLimit(1) }
+                if let fixedProject { Text(fixedProject.name).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg).lineLimit(1) }
                 else { projectMenu }
                 Spacer(minLength: 0)
                 selectButton
@@ -448,12 +458,11 @@ struct LibraryView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(viewing.name)
-                    .font(T.F.heading())
-                    .kerning(-0.2)
+                    .font(T.F.lead(.semibold))
                     .foregroundStyle(T.D.fg)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(T.F.small().weight(.semibold))
                     .foregroundStyle(T.D.fgMuted)
             }
         }
@@ -465,8 +474,8 @@ struct LibraryView: View {
             if tally.uploading > 0 { pill(tally.uploading, TransferPhase.uploading.caption, T.S.waitingOnDark) }
             if tally.failed > 0 {
                 Text(tr("tally.failedSuffix", ["m": String(tally.failed)]))
-                    .font(T.F.nano())
-                    .foregroundStyle(T.S.failed)
+                    .font(T.F.small())
+                    .foregroundStyle(T.S.failedOnDark)
                     .padding(.trailing, T.Sp.s2)
             }
             if tally.staged > 0 { pill(tally.staged, TransferPhase.staged.caption, T.S.movingOnDark) }
@@ -478,11 +487,11 @@ struct LibraryView: View {
     private func pill(_ n: Int, _ label: String, _ color: Color) -> some View {
         HStack(spacing: 2) {
             Text("\(n)")
-                .font(T.F.mono(13, .medium))
+                .font(T.F.small().weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(color)
             Text(label)
-                .font(T.F.nano())
+                .font(T.F.small())
                 .foregroundStyle(T.D.fgMuted)
         }
         .padding(.trailing, T.Sp.s2)
@@ -513,7 +522,7 @@ struct LibraryView: View {
             selecting.toggle()
             selected = []
         }
-        .font(T.F.small())
+        .font(T.F.lead())
         .foregroundStyle(T.D.fg)
         .frame(minWidth: T.touchMin, minHeight: T.touchMin)
         .disabled(items.isEmpty)
@@ -522,7 +531,7 @@ struct LibraryView: View {
     private func toolButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .medium))
+                .font(T.F.body().weight(.medium))
                 .foregroundStyle(T.D.fg)
                 .frame(width: T.touchMin, height: T.touchMin)
         }
@@ -533,24 +542,19 @@ struct LibraryView: View {
 
     private var dock: some View {
         HStack {
-            HStack(spacing: T.Sp.s1) {
+            HStack(spacing: T.Sp.s2) {
                 BreathingDot(isOn: model.link.isOnline, color: T.S.arrivedOnDark)
                 Text(model.link.isOnline ? tr("home.desktop.online") : tr("home.desktop.offline"))
-                    .font(T.F.nano())
-                    .tracking(0.6)
+                    .font(T.F.small())
                     .foregroundStyle(T.D.fgMuted)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             // 首页现在就是取景器：这里的快门收回浏览页即回到镜头
             ShutterButton(action: onClose)
 
-            Text(model.project.archivePath)
-                .font(T.F.nano())
-                .tracking(0.6)
-                .foregroundStyle(T.D.fgMuted)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
         }
         .padding(.horizontal, T.Sp.gutter)
         .padding(.top, T.Sp.s3)
@@ -561,7 +565,7 @@ struct LibraryView: View {
     private var deleteDock: some View {
         HStack {
             Text(selected.isEmpty ? tr("library.selectHint") : tr("library.selectedCount", ["n": String(selected.count)]))
-                .font(T.F.small())
+                .font(T.F.body())
                 .foregroundStyle(T.D.fgMuted)
             Spacer()
             Button {
@@ -569,12 +573,14 @@ struct LibraryView: View {
                 else { confirmDelete = true }
             } label: {
                 Text(tr("delete.title", ["n": String(selected.count)]))
-                    .font(T.F.small())
+                    .font(T.F.lead(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, T.Sp.s4)
-                    .frame(minHeight: T.touchMin)
-                    .background(T.S.failed, in: RoundedRectangle(cornerRadius: 2, style: .continuous))
+                    .frame(minHeight: 36)
+                    .background(T.S.failed, in: Capsule())
+                    .contentShape(Capsule())
             }
+            .buttonStyle(PressFeedbackStyle())
             .disabled(selected.isEmpty)
             .opacity(selected.isEmpty ? 0.4 : 1)
         }

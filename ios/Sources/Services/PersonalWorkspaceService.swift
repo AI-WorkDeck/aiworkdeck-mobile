@@ -34,7 +34,16 @@ struct PersonalMessage: Codable, Identifiable {
     let content: String
     let createdAt: String?
     var displayedContent: String { role == "assistant" ? ReplyText.stripEmoji(content) : content }
-    var copyText: String { role == "assistant" ? tr("personal.aiGenerated") + "\n" + displayedContent : content }
+    var copyText: String {
+        guard role == "assistant" else { return content }
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace,
+            failurePolicy: .returnPartiallyParsedIfPossible
+        )
+        let plain = (try? AttributedString(markdown: displayedContent, options: options))
+            .map { String($0.characters) } ?? displayedContent
+        return tr("personal.aiGenerated") + "\n" + plain
+    }
     var id: String { role + ":" + (createdAt ?? "") + ":" + content }
 }
 struct ConversationProjectCopy: Decodable {

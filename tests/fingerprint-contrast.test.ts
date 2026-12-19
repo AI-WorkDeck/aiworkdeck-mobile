@@ -15,7 +15,8 @@ const luminance = (hex: string) => {
 const contrast = (a: string, b: string) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05) }
 
 for (const [platform, path, label, where] of [
-  ['iOS', 'ios/Sources/Features/Queue/QueueView.swift', /tr\("details\.fingerprint"\).*T\.L\.(\w+)/, 'item.state.whereItIs'],
+  // An adaptive role (T.LD.x) is checked by its light value; the dark pairs are gated by scripts/check-palette.mjs.
+  ['iOS', 'ios/Sources/Features/Queue/QueueView.swift', /tr\("details\.fingerprint"\).*T\.LD?\.(\w+)/, 'item.state.whereItIs'],
   ['Android', 'android/app/src/main/kotlin/com/aiworkdeck/mobile/features/queue/QueueScreen.kt', /tr\("details\.fingerprint"\).*Tk\.L\.(\w+)/, 'item.state.whereItIs'],
 ] as const) {
   test(`${platform} transfer detail: the fingerprint line is at least 4.5:1 and comes after where the file is`, () => {

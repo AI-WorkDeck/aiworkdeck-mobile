@@ -97,6 +97,7 @@ jobs:
             -only-testing:WorkdeckUITests/FirmFixtureShotsTests
             -only-testing:WorkdeckUITests/VisualUpgradeShotsTests
             -only-testing:WorkdeckUITests/VisualUpgradePartAShotsTests
+            -only-testing:WorkdeckUITests/VisualUpgradeShotsPartBTests
           )
           # XCUIDevice.orientation does not change Duo's physical pose in DeviceHub.
           # Exercise those rotations on iPhone; Duo pose/split-view acceptance is
@@ -145,7 +146,7 @@ jobs:
           # Dark pass for the design-review shots (Personal tabs and Firm follow the system; POLISH M42).
           xcrun simctl ui "$DEVICE_ID" appearance dark
           export TEST_RUNNER_AWD_APPEARANCE=dark
-          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests -only-testing:WorkdeckUITests/VisualUpgradeShotsTests -only-testing:WorkdeckUITests/VisualUpgradePartAShotsTests
+          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests -only-testing:WorkdeckUITests/VisualUpgradeShotsTests -only-testing:WorkdeckUITests/VisualUpgradePartAShotsTests -only-testing:WorkdeckUITests/VisualUpgradeShotsPartBTests
       - name: Export simulator screenshots and recordings
         if: always()
         run: |

@@ -220,7 +220,7 @@ struct HomeView: View {
         HStack(spacing: T.Sp.s1) {
             Button(action: onOpenProjects) {
                 HStack(spacing: T.Sp.s2) {
-                    Text(destination.name).font(T.F.body()).lineLimit(1)
+                    Text(destination.name).font(T.F.lead(.semibold)).lineLimit(1)
                         .accessibilityIdentifier("capture.destination")
                     Image(systemName: "chevron.down").font(T.F.small())
                 }
@@ -277,10 +277,11 @@ struct HomeView: View {
 
             if camera.isRecordingPaused {
                 pauseNotice
-                    .padding(T.Sp.s4)
+                    .padding(T.Sp.s5)
                     .frame(maxWidth: .infinity)
-                    .background(Color.black.opacity(0.85))
+                    .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: T.R.lg, style: .continuous))
                     .padding(T.Sp.s4)
+                    .transition(.opacity)
             }
 
             // 快门白闪：唯一的「拍到了」即时反馈，比任何提示都快
@@ -305,18 +306,27 @@ struct HomeView: View {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 Text(Self.stamp(ctx.date))
                     .font(T.F.mono(12, .medium))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(.white.opacity(0.92))
             }
             Text(destination.name)
                 .font(T.F.micro())
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.white.opacity(0.84))
                 .lineLimit(1)
             Text(coordLine)
                 .font(T.F.mono(10))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(.white.opacity(0.82))
         }
-        .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
-        .padding(T.Sp.s3)
+        .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, T.Sp.s6)
+        .padding([.horizontal, .bottom], T.Sp.s3)
+        .background(
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.58)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -354,45 +364,8 @@ struct HomeView: View {
     private var controls: some View {
         VStack(spacing: T.Sp.s3) {
             if camera.isRecording || recorder.isRecording {
-                HStack(spacing: T.Sp.s1) {
-                    if capturePaused {
-                        Image(systemName: "pause.fill").foregroundStyle(waitingTint)
-                    } else {
-                        Circle().fill(T.S.failed).frame(width: 7, height: 7)
-                    }
-                    // Audio shows its time on the large clock above (R2); video keeps it here over the viewfinder.
-                    if !recorder.isRecording {
-                        Text(timeString(camera.recordingSeconds))
-                            .font(T.F.mono(13, .medium))
-                            .accessibilityIdentifier("recording.elapsed")
-                            .foregroundStyle(.white)
-                    }
-                    Text(capturePaused ? tr("rec.pause.status") : camera.isRecording ? tr("home.recording.video") : tr("home.recording.audio"))
-                        .font(T.F.nano())
-                        .foregroundStyle(ink(0.55))
-                    if capturePaused {
-                        Button(tr("rec.silence.stop")) {
-                            if recorder.isRecording { Task { await recorder.stop() } }
-                            else { Task { await camera.toggleRecording() } }
-                        }
-                        .font(T.F.small())
-                        .foregroundStyle(T.LD.failedText)
-                        .frame(minHeight: T.touchMin)
-                        .disabled(recorder.isBusy)
-                        .accessibilityIdentifier("capture.stopPaused")
-                    } else if recorder.isRecording || camera.canPauseRecording {
-                        Button(action: toggleCapturePause) {
-                            Label(tr(recorder.isRecording ? "rec.pause.audio" : "rec.pause.video"), systemImage: "pause.fill")
-                                .font(T.F.small())
-                                .frame(minHeight: T.touchMin)
-                                .padding(.leading, T.Sp.s3)
-                        }
-                        .foregroundStyle(ink())
-                        .disabled(recorder.isBusy || camera.isChangingRecordingPause)
-                        .accessibilityIdentifier("capture.pause")
-                    }
-                }
-                .frame(minHeight: 28)
+                captureStatusRow
+                    .frame(minHeight: T.touchMin)
             } else {
                 modeRow.disabled(camera.isCapturingPhoto || camera.isStartingRecording)
             }
@@ -405,26 +378,86 @@ struct HomeView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
 
-            Hairline(color: T.LD.rule)
-
-            HStack {
-                HStack(spacing: T.Sp.s1) {
-                    BreathingDot(isOn: model.link.isOnline, color: onDark ? T.S.arrivedOnDark : T.S.arrived)
-                    Text(linkCaption)
-                        .font(T.F.nano())
-                        .tracking(0.4)
-                        .foregroundStyle(ink(0.5))
-                }
-                Spacer()
-                Text(tr("home.stampFeatures"))
-                    .font(T.F.nano())
-                    .tracking(0.4)
-                    .foregroundStyle(ink(0.35))
+            // Whether captures can reach the computer. One quiet line; how long it has waited stays visible.
+            HStack(spacing: T.Sp.s2) {
+                BreathingDot(isOn: model.link.isOnline, color: onDark ? T.S.arrivedOnDark : T.S.arrived)
+                Text(linkCaption)
+                    .font(T.F.small())
+                    .foregroundStyle(ink(0.6))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
             }
+            .padding(.top, T.Sp.s1)
         }
         .padding(.horizontal, T.Sp.gutter)
         .padding(.top, T.Sp.s3)
         .padding(.bottom, T.Sp.s2)
+    }
+
+    /// While recording: only what the user can do here (the big button stops; Pause; or, when paused, Stop and save:
+    /// the big button then resumes). The state itself is shown once, by the clock and its status line (audio) or by
+    /// the red dot and running time (video); paused is spelled out by the pause notice.
+    @ViewBuilder
+    private var captureStatusRow: some View {
+        if recorder.isRecording {
+            if capturePaused {
+                // Paused: the big round button resumes (an accidental tap never ends a recording);
+                // ending it is this one smaller, deliberate action.
+                stopPausedButton
+            } else {
+                Button(action: toggleCapturePause) {
+                    Label(tr("rec.pause.audio"), systemImage: "pause.fill")
+                        .font(T.F.lead())
+                        .foregroundStyle(T.LD.fg)
+                        .padding(.horizontal, T.Sp.s5)
+                        .frame(minHeight: T.touchMin)
+                        .background(T.LD.raised, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressFeedbackStyle())
+                .disabled(recorder.isBusy || camera.isChangingRecordingPause)
+                .accessibilityIdentifier("capture.pause")
+            }
+        } else {
+            HStack(spacing: T.Sp.s2) {
+                if capturePaused {
+                    Image(systemName: "pause.fill").foregroundStyle(waitingTint).accessibilityHidden(true)
+                } else {
+                    Circle().fill(T.S.failed).frame(width: 8, height: 8).accessibilityHidden(true)
+                }
+                // Audio shows its time on the large clock above (R2); video keeps it here over the viewfinder.
+                Text(timeString(camera.recordingSeconds))
+                    .font(T.F.body().weight(.medium))
+                    .monospacedDigit()
+                    .accessibilityIdentifier("recording.elapsed")
+                    .foregroundStyle(.white)
+                if capturePaused {
+                    stopPausedButton.padding(.leading, T.Sp.s3)
+                } else if camera.canPauseRecording {
+                    Button(action: toggleCapturePause) {
+                        Label(tr("rec.pause.video"), systemImage: "pause.fill")
+                            .font(T.F.body())
+                            .frame(minHeight: T.touchMin)
+                            .padding(.leading, T.Sp.s3)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressFeedbackStyle())
+                    .foregroundStyle(ink())
+                    .disabled(recorder.isBusy || camera.isChangingRecordingPause)
+                    .accessibilityIdentifier("capture.pause")
+                }
+            }
+        }
+    }
+
+    private var stopPausedButton: some View {
+        Button(tr("rec.silence.stop")) {
+            if recorder.isRecording { Task { await recorder.stop() } }
+            else { Task { await camera.toggleRecording() } }
+        }
+        .buttonStyle(DangerTextButtonStyle(font: T.F.lead()))
+        .disabled(recorder.isBusy)
+        .accessibilityIdentifier("capture.stopPaused")
     }
 
     /// 拍照与录像显式切换，录音使用独立的一键按钮。
@@ -433,6 +466,7 @@ struct HomeView: View {
         HStack(spacing: T.Sp.s8) {
             modeButton(tr("home.mode.photo"), .photo)
             modeButton(tr("home.mode.video"), .video)
+            if audioMode { modeButton(tr("home.mode.audio"), .audio) }
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 28)
@@ -446,12 +480,11 @@ struct HomeView: View {
         } label: {
             VStack(spacing: 3) {
                 Text(label)
-                    .font(.system(size: 13, weight: mode == m ? .semibold : .regular))
-                    .tracking(1)
-                    .foregroundStyle(mode == m ? ink() : ink(0.45))
+                    .font(T.F.body().weight(mode == m ? .semibold : .regular))
+                    .foregroundStyle(mode == m ? ink() : ink(0.6))
                 Circle()
                     .fill(ink())
-                    .frame(width: 3, height: 3)
+                    .frame(width: 4, height: 4)
                     .opacity(mode == m ? 1 : 0)
             }
             .frame(minWidth: T.touchMin, minHeight: T.touchMin)
@@ -470,13 +503,16 @@ struct HomeView: View {
                 Group {
                     if let last = destinationItems.first {
                         EvidenceThumb(item: last, onDark: onDark)
-                            .overlay(alignment: .topLeading) {
-                                StatusDot(state: last.state, size: 4, onDark: onDark)
+                            .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
+                            .overlay(alignment: .topTrailing) {
+                                StatusDot(state: last.state, size: 5, onDark: true)
+                                    .padding(1.5)
+                                    .background(.black.opacity(0.55), in: Circle())
                                     .padding(3)
                             }
                     } else {
-                        RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .stroke(T.LD.rule, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: T.R.sm, style: .continuous)
+                            .stroke(ink(0.3), lineWidth: 1)
                             .overlay {
                                 Image(systemName: "photo")
                                     .font(.system(size: 13))
@@ -485,7 +521,7 @@ struct HomeView: View {
                     }
                 }
                 .frame(width: 44, height: 44)
-                Text(tr("library.open")).font(T.F.nano()).foregroundStyle(ink(0.7))
+                Text(tr("library.open")).font(T.F.small()).foregroundStyle(ink(0.7)).lineLimit(1)
             }
         }
         .buttonStyle(.plain)
@@ -508,16 +544,16 @@ struct HomeView: View {
                     .font(.system(size: 22))
                     .frame(width: 48, height: 48)
                     .background(audioMode ? T.LD.field : .white.opacity(0.12), in: Circle())
-                Text(tr("home.shutter.startAudio")).font(T.F.nano())
+                Text(tr("home.shutter.startAudio")).font(T.F.small()).lineLimit(1)
             }
             .foregroundStyle(ink())
             .frame(minWidth: T.touchMin, minHeight: T.touchMin)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(capturing || camera.isCapturingPhoto)
-        .opacity(capturing ? 0 : 1)
-        .accessibilityHidden(capturing)
+        .disabled(capturing || audioMode || camera.isCapturingPhoto)
+        .opacity(capturing || audioMode ? 0 : 1)
+        .accessibilityHidden(capturing || audioMode)
         .accessibilityIdentifier("capture.recordAudio")
     }
 
@@ -670,10 +706,11 @@ struct HomeView: View {
                     } else {
                         HStack(spacing: T.Sp.s2) {
                             if recorder.isRecording {
-                                Circle().fill(T.S.failed).frame(width: 7, height: 7)
+                                Circle().fill(T.S.failed).frame(width: 8, height: 8).accessibilityHidden(true)
                             }
-                            Eyebrow(text: recorder.isRecording ? tr("home.recording.audio") : tr("home.audio.hint"),
-                                    color: T.LD.fgMuted)
+                            Text(recorder.isRecording ? tr("home.recording.audio") : tr("home.audio.hint"))
+                                .font(T.F.body())
+                                .foregroundStyle(T.LD.fgMuted)
                         }
                     }
                 }
@@ -683,17 +720,19 @@ struct HomeView: View {
 
     /// Notes and actions of audio mode. R2: below the button, so a long list never pushes the button out of view.
     private var audioNotes: some View {
-        VStack(spacing: T.Sp.s3) {
+        VStack(spacing: T.Sp.s2) {
             if let error = recorder.lastError {
-                Text(error).font(T.F.micro()).foregroundStyle(T.LD.failedText)
+                StatusLine(text: error, isError: true)
             }
             if recorder.canRetrySave, !recorder.isRecording {
                 Button(tr("rec.retrySave")) { Task { await recorder.recoverPending(retry: true) } }
+                    .buttonStyle(TextButtonStyle())
                     .disabled(recorder.isBusy)
             }
             if recorder.canDiscardUnreadable, !recorder.isRecording {
                 // 删文件不可撤销：这里是常驻按钮，误触成本高，先确认一次。
                 Button(tr("rec.discardUnreadable"), role: .destructive) { confirmDiscardUnreadable = true }
+                    .buttonStyle(DangerTextButtonStyle())
                     .disabled(recorder.isBusy)
                     .confirmationDialog(tr("rec.discardUnreadable"), isPresented: $confirmDiscardUnreadable) {
                         Button(tr("rec.discardUnreadable"), role: .destructive) { Task { await recorder.discardUnreadable() } }
@@ -701,16 +740,19 @@ struct HomeView: View {
             }
             if recorder.lastSavedID != nil, !recorder.isRecording {
                 Button(tr("rec.saved.open"), action: onOpenLibrary)
-                    .font(T.F.small()).foregroundStyle(T.LD.fg)
+                    .buttonStyle(TextButtonStyle(font: T.F.body()))
+                    .transition(.opacity)
             }
             if recorder.isRecording && !recorder.isPaused {
                 // 中断后不会自动开麦；强制退出只能在下次启动检查草稿。
                 Text(tr("rec.background.limit"))
-                    .font(T.F.micro())
+                    .font(T.F.small())
                     .foregroundStyle(T.LD.fgMuted)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .animation(T.A.arrive, value: recorder.lastSavedID != nil)
     }
 
     @ViewBuilder
@@ -721,27 +763,28 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Sp.s3) {
                     Text(tr("workspace.records"))
-                        .font(T.F.heading()).foregroundStyle(T.LD.fg)
+                        .font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg)
                     if destinationItems.isEmpty {
                         Text(tr("home.recent.empty"))
-                            .font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                            .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     }
                     ForEach(destinationItems) { item in
                         Button { openRecent(item) } label: {
                             HStack(spacing: T.Sp.s3) {
                                 EvidenceThumb(item: item, onDark: onDark).frame(width: 44, height: 44)
-                                VStack(alignment: .leading, spacing: T.Sp.s1) {
-                                    Text(RelativeTime.clock(item.capturedAt)).font(T.F.mono(13))
-                                    Text(item.state.caption).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                                    .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(RelativeTime.clock(item.capturedAt)).font(T.F.lead()).monospacedDigit()
+                                    Text(item.state.caption).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right")
+                                Chevron()
                             }
                             .foregroundStyle(T.LD.fg)
-                            .frame(minHeight: T.touchMin)
+                            .frame(minHeight: 52)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("capture.record.\(item.id)")
                     }
                 }
@@ -751,33 +794,38 @@ struct HomeView: View {
         }
     }
 
+    /// The latest captures of this project, over the dark viewfinder. Nothing is shown until there is one.
+    @ViewBuilder
     private var recentCaptures: some View {
-        VStack(alignment: .leading, spacing: T.Sp.s2) {
-            Text(tr("home.recent")).font(T.F.nano()).foregroundStyle(T.D.fgMuted)
-            if destinationItems.isEmpty {
-                Text(tr("home.recent.empty")).font(T.F.micro()).foregroundStyle(T.D.fgMuted)
-            } else {
+        if !destinationItems.isEmpty {
+            VStack(alignment: .leading, spacing: T.Sp.s2) {
+                Text(tr("home.recent")).font(T.F.small()).foregroundStyle(T.D.fgMuted)
                 ScrollView(.horizontal) {
                     HStack(spacing: T.Sp.s2) {
                         ForEach(destinationItems.prefix(8)) { item in
                             Button { openRecent(item) } label: {
                                 EvidenceThumb(item: item, onDark: true)
                                     .frame(width: 56, height: 56)
-                                    .overlay(alignment: .bottomTrailing) {
-                                        StatusDot(state: item.state, size: 5, onDark: true).padding(T.Sp.s1)
+                                    .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        StatusDot(state: item.state, size: 5, onDark: true)
+                                            .padding(1.5)
+                                            .background(.black.opacity(0.55), in: Circle())
+                                            .padding(4)
                                     }
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressFeedbackStyle())
                             .accessibilityLabel(tr("library.open") + " " + RelativeTime.clock(item.capturedAt))
                             .accessibilityIdentifier("capture.recent.\(item.id)")
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, T.Sp.gutter)
+            .padding(.vertical, T.Sp.s3)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, T.Sp.gutter)
-        .padding(.vertical, T.Sp.s3)
     }
 
     private func openRecent(_ item: CaptureItem) {
@@ -786,50 +834,32 @@ struct HomeView: View {
         recentViewer = RecentViewer(items: items, index: index)
     }
 
+    /// Paused audio: said once, in the warning colour, above the button. The big button resumes.
     private var audioPauseNotice: some View {
-        HStack(spacing: T.Sp.s3) {
-            VStack(alignment: .leading, spacing: T.Sp.s1) {
-                Text(tr("rec.pause.status"))
-                    .font(T.F.small())
-                    .foregroundStyle(waitingTint)
-                    .accessibilityIdentifier("recording.paused")
-                Text(tr("rec.pause.remember")).font(T.F.small()).foregroundStyle(T.LD.fg)
-            }
-            Spacer(minLength: 0)
-            Button(action: toggleCapturePause) {
-                Image(systemName: "play.fill").frame(width: T.touchMin, height: T.touchMin)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(T.S.waitingOnDark)
-            .foregroundStyle(.black)
-            .disabled(recorder.isBusy)
-            .accessibilityLabel(resumeLabel)
-            .accessibilityIdentifier("capture.resume")
+        VStack(spacing: T.Sp.s1) {
+            Label(tr("rec.pause.status"), systemImage: "pause.fill")
+                .font(T.F.lead(.semibold))
+                .foregroundStyle(waitingTint)
+                .accessibilityIdentifier("recording.paused")
+            Text(tr("rec.pause.remember")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
         }
+        .multilineTextAlignment(.center)
+        .transition(.opacity)
     }
 
+    /// Paused video, over the viewfinder: the state and the reminder. The big button under it resumes.
     private var pauseNotice: some View {
         VStack(spacing: T.Sp.s3) {
-            Label(tr("rec.pause.status"), systemImage: "pause.circle.fill")
-                .font(T.F.heading())
+            Label(tr("rec.pause.status"), systemImage: "pause.fill")
+                .font(T.F.lead(.semibold))
                 .foregroundStyle(T.S.waitingOnDark)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("recording.paused")
             Text(tr("rec.pause.remember"))
-                .font(T.F.small())
+                .font(T.F.body())
                 .foregroundStyle(.white)
-            Button(action: toggleCapturePause) {
-                Label(resumeLabel, systemImage: "play.fill")
-                    .font(T.F.heading())
-                    .padding(.horizontal, T.Sp.s4)
-                    .frame(minHeight: T.touchMin)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(T.S.waitingOnDark)
-            .foregroundStyle(.black)
-            .disabled(recorder.isBusy || camera.isChangingRecordingPause)
-            .accessibilityIdentifier("capture.resume")
         }
+        .multilineTextAlignment(.center)
     }
 
     private var micDenied: some View {
@@ -846,25 +876,28 @@ struct HomeView: View {
         )
     }
 
+    /// The empty / gate block for a missing permission: what is off, how to turn it on, and one button.
     private func permissionStage(title: String, hint: String) -> some View {
-        VStack(spacing: T.Sp.s3) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
-                .font(T.F.heading())
-                .foregroundStyle(ink())
+                .font(T.F.title())
+                .foregroundStyle(T.LD.fg)
+                .padding(.bottom, T.Sp.s2)
             Text(hint)
-                .font(T.F.small())
-                .foregroundStyle(ink(0.6))
-                .multilineTextAlignment(.center)
+                .font(T.F.body())
+                .foregroundStyle(T.LD.fgMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, T.Sp.s5)
             Button(tr("home.permission.open")) {
                 if let u = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(u)
                 }
             }
-            .font(T.F.small())
-            .foregroundStyle(T.S.movingOnDark)
-            .padding(.top, T.Sp.s2)
+            .buttonStyle(PrimaryButtonStyle(compact: true))
         }
-        .padding(T.Sp.s8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, T.Sp.s5)
+        .padding(.vertical, T.Sp.s6)
     }
 }
 

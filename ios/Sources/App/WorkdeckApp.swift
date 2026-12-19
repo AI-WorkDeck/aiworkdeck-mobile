@@ -141,15 +141,15 @@ private struct RootView: View {
         } else {
         switch Shot.screen {
         case 3:
-            QueueView(onClose: {}).environment(model).preferredColorScheme(.light)
+            QueueView(onClose: {}).environment(model).followsSystemAppearance()
         case 4:
             LibraryView(onClose: {}).environment(model).preferredColorScheme(.dark)
         case 5:
             screenshotViewer
         case 7:
-            SettingsView(onClose: {}).environment(model).preferredColorScheme(.light)
+            SettingsView(onClose: {}).environment(model).followsSystemAppearance()
         case 8:
-            ProjectPickerView().environment(model).preferredColorScheme(.light)
+            ProjectPickerView().environment(model).followsSystemAppearance()
         default:
             HomeView(paused: false, onOpenLibrary: {}, onOpenQueue: {}, onOpenSettings: {})
                 .environment(model)
@@ -198,15 +198,21 @@ struct CaptureFlowView: View {
             if let onClose {
             HStack {
                 Button(action: onClose) {
-                    Label(tr("common.back"), systemImage: "chevron.left")
-                        .frame(minHeight: T.touchMin)
+                    Image(systemName: "chevron.backward")
+                        .font(T.F.lead(.semibold))
+                        .foregroundStyle(T.LD.fg)
+                        .frame(width: 36, height: 36)
+                        .background(T.LD.raised, in: Circle())
+                        .frame(width: T.touchMin, height: T.touchMin)
                         .contentShape(Rectangle())
                 }
+                    .buttonStyle(PressFeedbackStyle())
+                    .accessibilityLabel(tr("common.back"))
                     .accessibilityIdentifier("capture.close")
                     .accessibilityHidden(obscured)
                     .disabled(CameraService.shared.isRecording || CameraService.shared.isStartingRecording || CameraService.shared.isCapturingPhoto || AudioRecorderService.shared.isBusy)
                 Spacer()
-            }.padding(.horizontal).padding(.top, 8)
+            }.padding(.horizontal, T.Sp.s3).padding(.top, T.Sp.s1)
             }
             capture
         }
@@ -218,14 +224,14 @@ struct CaptureFlowView: View {
                 switch r {
                 case .queue:
                     QueueView(onClose: { route = nil }).environment(model)
-                        .preferredColorScheme(.light)
+                        .followsSystemAppearance()
                 case .settings:
                     // The account sheet follows the phone from every entry point (visual upgrade spec 4, D1).
                     SettingsView(onClose: { route = nil }).environment(model)
                         .followsSystemAppearance()
                 case .projects:
                     ProjectPickerView(onClose: { route = nil }, onBrowse: { route = .workspace }).environment(model)
-                        .preferredColorScheme(.light)
+                        .followsSystemAppearance()
                 case .workspace:
                     WorkspaceView(onClose: { route = nil }, initialProject: model.selectedProject).environment(model)
                         .followsSystemAppearance()
