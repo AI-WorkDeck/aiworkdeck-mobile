@@ -68,6 +68,11 @@ object ScreenshotMode {
     const val EXTRA_CALENDAR: String = "awdCalendar"
     const val EXTRA_FIRM_FIXTURE: String = "awdFirmFixture"
 
+    /** `--es awdName <name>`: the review seed's display name, e.g. a long Chinese name for the Account header. */
+    const val EXTRA_NAME: String = "awdName"
+    var demoName: String? = null
+        private set
+
     var sheet: String? = null
         private set
     var calendarState: String? = null
@@ -126,8 +131,8 @@ object ScreenshotMode {
     /** A made-up person for the review seed: a three-character Chinese name, or a Latin first and last name. */
     private val demoAccount: AccountUser
         get() = when (L10n.locale) {
-            "zh-Hans", "zh-Hant" -> AccountUser(id = 1, username = "13800007301", displayName = "林嘉禾")
-            else -> AccountUser(id = 1, username = "alex.morgan@example.com", displayName = "Alex Morgan")
+            "zh-Hans", "zh-Hant" -> AccountUser(id = 1, username = "13800007301", displayName = demoName ?: "林嘉禾")
+            else -> AccountUser(id = 1, username = "alex.morgan@example.com", displayName = demoName ?: "Alex Morgan")
         }
 
     /** Review-seed money and usage (only with [demo]): balance, an active subscription, relay and cloud storage. */
@@ -183,10 +188,11 @@ object ScreenshotMode {
     fun archiveDate(): String = if (enabled) ARCHIVE_DATE else LocalDate.now().toString()
 
     fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null, demo: Boolean = false, assistant: String? = null,
-                  sheet: String? = null, calendar: String? = null, firmFixture: Boolean = false) {
+                  sheet: String? = null, calendar: String? = null, firmFixture: Boolean = false, name: String? = null) {
         if (!BuildConfig.DEBUG || !on) return
         enabled = true
         this.sheet = sheet
+        demoName = name?.takeIf { it.isNotBlank() }
         calendarState = calendar
         this.firmFixture = firmFixture
         this.demo = demo

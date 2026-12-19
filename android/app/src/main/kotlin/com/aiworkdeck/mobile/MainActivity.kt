@@ -147,6 +147,7 @@ class MainActivity : ComponentActivity() {
             sheet = intent.getStringExtra(ScreenshotMode.EXTRA_SHEET),
             calendar = intent.getStringExtra(ScreenshotMode.EXTRA_CALENDAR),
             firmFixture = intent.getBooleanExtra(ScreenshotMode.EXTRA_FIRM_FIXTURE, false),
+            name = intent.getStringExtra(ScreenshotMode.EXTRA_NAME),
         )
         // Debug-only staging host for account traffic; a different host means the stored session belongs elsewhere.
         if (com.aiworkdeck.mobile.services.DebugAccountBase.apply(this, intent.getStringExtra(com.aiworkdeck.mobile.services.DebugAccountBase.EXTRA))) ServiceLocator.backend.logout()

@@ -282,17 +282,20 @@ fun LibraryScreen(
         }
 
         assigning?.let { ids ->
-            ProjectPickerScreen(model, onClose = { assigning = null }, markCurrent = false, onNone = { assigning = null }, onSelect = { target ->
-                scope.launch {
-                    try { model.assignCaptures(ids, target); assigning = null }
-                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (_: Exception) { assignError = true }
-                }
-            })
+            // The picker is a normal page over the dark library: it follows the phone's appearance like everywhere else.
+            WorkdeckTheme(dark = false) {
+                ProjectPickerScreen(model, onClose = { assigning = null }, markCurrent = false, onNone = { assigning = null }, onSelect = { target ->
+                    scope.launch {
+                        try { model.assignCaptures(ids, target); assigning = null }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { assignError = true }
+                    }
+                })
+            }
         }
         all.firstOrNull { it.id == movingId }?.let { item ->
             BackHandler { movingId = null }
-            ProjectPickerScreen(
+            WorkdeckTheme(dark = false) { ProjectPickerScreen(
                 model, onClose = { movingId = null }, markCurrent = false, onNone = { movingId = null },
                 titleKey = "library.move", hintKey = if (item.canMoveToProject) "library.moveHint" else "queue.moveHint",
                 onSelect = { target ->
@@ -306,7 +309,7 @@ fun LibraryScreen(
                         catch (e: Exception) { movingId = null; moveError = userFacingMessage(e) }
                     }
                 },
-            )
+            ) }
         }
         (moveError ?: deleteError)?.let { message ->
             com.aiworkdeck.mobile.design.ConfirmDialog(tr(if (deleteError != null) "library.delete" else "library.move"), message, confirm = tr("common.ok"),
@@ -457,17 +460,16 @@ private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit, round: Boole
 /** 全部 / 录音 两档（iOS 的分段选择器）。选中档垫一块 surface，读屏念「已选中」。 */
 @Composable
 private fun FilterSegments(audioOnly: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Tk.D.bg)
-            .border(1.dp, Tk.D.rule, RoundedCornerShape(4.dp)),
-    ) {
+    // The kit's segmented control in the dark surface steps: a capsule track with the chosen segment raised.
+    Row(modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clip(CircleShape).background(Tk.D.surface2).padding(3.dp)) {
         for ((value, label) in listOf(false to tr("library.all"), true to tr("library.audio"))) {
             val on = value == audioOnly
             Box(
-                Modifier.weight(1f).heightIn(min = 32.dp).background(if (on) Tk.D.surface else Color.Transparent)
-                    .clickable { onChange(value) }.semantics { selected = on; role = Role.Tab },
+                Modifier.weight(1f).heightIn(min = Tk.touchMin - 6.dp).clip(CircleShape).background(if (on) Tk.D.surface3 else Color.Transparent)
+                    .clickable(role = Role.Tab) { onChange(value) }.semantics { selected = on },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, style = Fonts.small(), color = if (on) Tk.D.fg else Tk.D.fgMuted) }
+            ) { Text(label, style = Fonts.body().copy(fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.Medium else androidx.compose.ui.text.font.FontWeight.Normal),
+                color = if (on) Tk.D.fg else Tk.D.fgMuted, maxLines = 1) }
         }
     }
 }
