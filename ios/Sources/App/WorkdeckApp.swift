@@ -94,6 +94,10 @@ private struct RootView: View {
                 await recorder.recoverPending()
             }
         }
+        // A phone language change applies when the app comes back, without killing it (spec 6).
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.followPhoneLanguage() }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard runsRecordingLifecycle else { return }
             recorder.recordingSceneChanged(active: phase == .active)
@@ -216,8 +220,9 @@ struct CaptureFlowView: View {
                     QueueView(onClose: { route = nil }).environment(model)
                         .preferredColorScheme(.light)
                 case .settings:
+                    // The account sheet follows the phone from every entry point (visual upgrade spec 4, D1).
                     SettingsView(onClose: { route = nil }).environment(model)
-                        .preferredColorScheme(.light)
+                        .followsSystemAppearance()
                 case .projects:
                     ProjectPickerView(onClose: { route = nil }, onBrowse: { route = .workspace }).environment(model)
                         .preferredColorScheme(.light)

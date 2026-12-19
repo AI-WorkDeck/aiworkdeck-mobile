@@ -67,60 +67,32 @@ struct SettingsView: View {
 
     private var settings: some View {
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    // 账号：头像 + 名字，一眼知道登的是谁。
-                    HStack(spacing: T.Sp.s3) {
-                        AccountAvatar()
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(accountName).font(T.F.heading()).foregroundStyle(T.L.fg)
-                            if let username = model.account?.username, username != accountName {
-                                // 手机号注册的账号 username 就是手机号：像小程序一样只露前三后四。
-                                Text(maskedPhone(username)).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
-                            }
-                        }
-                    }
-                    .padding(.top, T.Sp.s4)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("settings.account")
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
+                    header
 
                     // 费用：余额与充值放一起，国际区不计费时整组不出现。
                     if AccountRegion.current.billingEnabled {
-                        group(tr("settings.billing")) {
-                            // 还没读完时整行不渲染，见 BalanceState 上的注释。
-                            if let caption = balanceCaption {
-                                HStack {
-                                    infoRow(tr("balance.title"), caption)
-                                    // 充值入口与余额行分开算：NOT_CONNECTED 时行在、入口也要在
-                                    // （dev-board#535：触发 NOT_CONNECTED 的正是最该去充值把账户开出来的人）。
-                                    if plan.showRecharge { rechargeButton }
-                                }
-                            } else if plan.showRecharge {
-                                rechargeButton
-                            }
-                            if plan.showRecharge, case .failed(.notConnected) = balanceState {
-                                Text(tr("recharge.openHint"))
-                                    .font(T.F.nano())
-                                    .foregroundStyle(T.L.fgFaint)
-                            }
-                            if case .ok(let b) = balanceState, let sub = b.subscription, sub.active {
-                                infoRow(tr("subscription.available"), credits(sub.availableCents))
-                                infoRow(tr("subscription.weekly"), "\(credits(sub.weeklyUsedCents)) / \(credits(sub.weeklyLimitCents))")
-                                infoRow(tr("subscription.monthly"), "\(credits(sub.monthlyUsedCents)) / \(credits(sub.monthlyLimitCents))")
-                            }
+                        balanceCard
+                        GroupedSection {
                             if case .ok(let b) = balanceState, let sub = b.subscription,
                                sub.sandbox == true, let test = sub.sandboxSubscription {
-                                infoRow(tr("subscription.sandbox.title"), tr(test.active ? "subscription.sandbox.active" : "subscription.sandbox.inactive"))
+                                ValueRow(title: tr("subscription.sandbox.title"), value: tr(test.active ? "subscription.sandbox.active" : "subscription.sandbox.inactive"))
                                 if let date = test.expiryDate {
-                                    infoRow(tr("subscription.sandbox.expires"), date.formatted(date: .abbreviated, time: .shortened))
+                                    ValueRow(title: tr("subscription.sandbox.expires"), value: date.formatted(date: .abbreviated, time: .shortened))
                                 }
                             }
                             if isBqt {
                                 Text(tr("bqt.rechargeInBqt"))
-                                    .font(T.F.small())
-                                    .foregroundStyle(T.L.fgMuted)
+                                    .font(T.F.body())
+                                    .foregroundStyle(T.LD.fgMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.horizontal, T.Sp.s4)
+                                    .padding(.vertical, T.Sp.s3)
+                                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    .rowSeparator()
                                     .accessibilityIdentifier("settings.bqtHint")
                             } else {
-                                navRow(tr("subscription.store.title"), value: subscriptionStatus) { showSubscription = true }
+                                NavRow(title: tr("subscription.store.title"), value: subscriptionStatus) { showSubscription = true }
                                     .accessibilityIdentifier("settings.subscription")
                                 PostpaidSection(canRepay: true, repay: { showRecharge = true })
                             }
@@ -128,156 +100,124 @@ struct SettingsView: View {
                     }
 
                     // 云端：用量与备份，都是「我的东西在云上占多少、有没有备份」。
-                    group(tr("settings.cloud")) {
-                        infoRow(tr("settings.relay"), usageCaption)
-                        if let caption = persistentCaption { infoRow(tr("settings.persistent"), caption) }
-                        if let error = model.backupError { Text(error).font(T.F.small()).foregroundStyle(T.S.failed) }
-                        navRow(tr("backup.title"), value: model.backupConsent.map { tr($0.enabled ? "backup.enabled" : "backup.disabled") }) {
-                            showBackup = true
+                    VStack(alignment: .leading, spacing: T.Sp.s2) {
+                        GroupedSection(label: tr("settings.cloud")) {
+                            UsageBar(label: tr("settings.relay"), caption: usageCaption, fraction: usage.flatMap { Self.fraction($0.usedBytes, $0.quotaBytes) })
+                            if let caption = persistentCaption {
+                                UsageBar(label: tr("settings.persistent"), caption: caption, fraction: persistentFraction)
+                            }
+                            NavRow(title: tr("backup.title"), value: model.backupConsent.map { tr($0.enabled ? "backup.enabled" : "backup.disabled") }) {
+                                showBackup = true
+                            }
+                            .accessibilityIdentifier("settings.backup")
+                            // 不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
+                            if !AccountRegion.current.billingEnabled {
+                                PostpaidSection(canRepay: false, repay: {})
+                            }
                         }
-                        .accessibilityIdentifier("settings.backup")
-                        // 不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
-                        if !AccountRegion.current.billingEnabled {
-                            PostpaidSection(canRepay: false, repay: {})
-                        }
+                        if let error = model.backupError { StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4) }
                     }
 
                     // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved.
-                    group(tr("firm.settings.title")) {
-                        navRow(tr("firm.settings.title"), value: firmStatus) { showFirm = true }
+                    GroupedSection {
+                        NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
                             .accessibilityIdentifier("settings.firm")
                     }
 
-                    group(tr("settings.media")) {
-                        Toggle(isOn: $organizeCaptures) {
-                            VStack(alignment: .leading, spacing: T.Sp.s1) {
-                                Text(tr("organize.title")).font(T.F.body())
-                                Text(tr("organize.hint")).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
+                    // 本地原图不是开关，是一条说明：放成这一组的脚注，不和开关长得一样。
+                    VStack(alignment: .leading, spacing: T.Sp.s2) {
+                        GroupedSection(label: tr("settings.media"), footnote: tr("settings.originals") + " · " + tr("settings.originals.hint")) {
+                            ToggleRow(title: tr("organize.title"), detail: tr("organize.hint"), isOn: $organizeCaptures, id: "settings.organizeCaptures")
+                                .onChange(of: organizeCaptures) { _, value in
+                                    guard organizationScope == CaptureOrganizationStore.scope() else { organizeCaptures = false; return }
+                                    CaptureOrganizationStore.setEnabled(value, scope: organizationScope)
+                                }
+                            // 把权衡摆在这儿，让每次选择都是知情的：尽调影像进相册，手机丢了或被查时它就躺在那儿。
+                            ToggleRow(title: tr("settings.saveToAlbum"), detail: tr("settings.saveToAlbum.hint"), isOn: $saveToAlbum)
+                                .onChange(of: saveToAlbum) { _, v in
+                                    Prefs.saveToAlbum = v
+                                    if v { Task { await requestAlbumPermission() } }
+                                }
                         }
-                        .tint(T.L.accent)
-                        .accessibilityIdentifier("settings.organizeCaptures")
-                        .onChange(of: organizeCaptures) { _, value in
-                            guard organizationScope == CaptureOrganizationStore.scope() else { organizeCaptures = false; return }
-                            CaptureOrganizationStore.setEnabled(value, scope: organizationScope)
-                        }
-
-                        Toggle(isOn: $saveToAlbum) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tr("settings.saveToAlbum"))
-                                    .font(T.F.body())
-                                    .foregroundStyle(T.L.fg)
-                                // 把权衡摆在这儿，让每次选择都是知情的。
-                                // 这不是吓唬人——尽调影像进相册，手机丢了或被查时
-                                // 它就躺在那儿。
-                                Text(tr("settings.saveToAlbum.hint"))
-                                    .font(T.F.nano())
-                                    .foregroundStyle(T.L.fgFaint)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .tint(T.L.accent)
-                        .onChange(of: saveToAlbum) { _, v in
-                            Prefs.saveToAlbum = v
-                            if v { Task { await requestAlbumPermission() } }
-                        }
-
-                        if let albumError {
-                            Text(albumError)
-                                .font(T.F.nano())
-                                .foregroundStyle(T.S.failed)
-                                .padding(.top, T.Sp.s2)
-                        }
-
-                        // 本地原图不是开关，是一条说明：放成脚注，不和开关长得一样。
-                        (Text(tr("settings.originals")).bold() + Text(" · " + tr("settings.originals.hint")))
-                            .font(T.F.nano())
-                            .foregroundStyle(T.L.fgFaint)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if let albumError { StatusLine(text: albumError, isError: true).padding(.horizontal, T.Sp.s4) }
                     }
 
                     // 没配对手表的人用不到这一组。
                     if WCSession.isSupported(), WCSession.default.isPaired {
-                        group(tr("watch.title")) {
-                            Text(tr("watch.phoneHint"))
-                                .font(T.F.small()).foregroundStyle(T.L.fgMuted)
-                            if let error = WatchPhoneBridge.shared.lastError {
-                                Text(error).font(T.F.small()).foregroundStyle(T.S.failed)
+                        GroupedSection(label: tr("watch.title")) {
+                            VStack(alignment: .leading, spacing: T.Sp.s2) {
+                                Text(tr("watch.phoneHint")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let error = WatchPhoneBridge.shared.lastError { StatusLine(text: error, isError: true) }
                             }
-                            Button(tr("watch.retry")) {
+                            .padding(.horizontal, T.Sp.s4)
+                            .padding(.vertical, T.Sp.s3)
+                            Button {
                                 WatchPhoneBridge.shared.publishContext()
                                 Task { await WatchPhoneBridge.shared.importPending() }
-                            }
-                            .frame(minHeight: T.touchMin)
-                        }
-                    }
-
-                    group(tr("settings.general")) {
-                        HStack {
-                            Text(tr("settings.language")).font(T.F.small()).foregroundStyle(T.L.fg)
-                            Spacer()
-                            // 系统菜单式 Picker 不认字号，标签会比别的行大一号：包一层 Menu 自己画标签
-                            Menu {
-                                Picker(tr("settings.language"), selection: Binding(
-                                    get: { L10n.preference },
-                                    set: { L10n.selectLanguage($0) }
-                                )) {
-                                    Text(tr("settings.languageFollowSystem")).tag(L10n.systemPreference)
-                                    ForEach(L10n.supportedLocales) { loc in
-                                        Text(loc.nativeName).tag(loc.code)
-                                    }
-                                }
                             } label: {
-                                HStack(spacing: T.Sp.s1) {
-                                    Text(languageName).font(T.F.small()).foregroundStyle(T.L.fgMuted)
-                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.L.fgFaint)
-                                }
-                                .frame(minHeight: T.touchMin)
+                                RowLabel(title: tr("watch.retry"), titleColor: T.LD.accentText)
                             }
-                            .accessibilityIdentifier("settings.language")
+                            .buttonStyle(RowPressStyle())
+                            .rowSeparator()
                         }
-                        // 区域登录后固定，这里只读；换区要退出登录后在登录页重选。
-                        infoRow(tr("settings.region"), tr(AccountRegion.current.labelKey))
                     }
 
-                    group(tr("settings.about")) {
-                        infoRow(tr("settings.version"), Device.facts.appVersion).accessibilityIdentifier("settings.about")
-                        HStack {
-                            Text(tr("settings.help")).font(T.F.small()).foregroundStyle(T.L.fg)
-                            Spacer()
-                            Link("hi@aiworkdeck.com", destination: URL(string: "mailto:hi@aiworkdeck.com")!)
-                                .font(T.F.small())
-                                .foregroundStyle(T.L.accent)
+                    GroupedSection(label: tr("settings.general")) {
+                        Menu {
+                            Picker(tr("settings.language"), selection: Binding(
+                                get: { L10n.preference },
+                                set: { L10n.selectLanguage($0) }
+                            )) {
+                                Text(tr("settings.languageFollowSystem")).tag(L10n.systemPreference)
+                                ForEach(L10n.supportedLocales) { loc in
+                                    Text(loc.nativeName).tag(loc.code)
+                                }
+                            }
+                        } label: {
+                            RowLabel(title: tr("settings.language"), value: languageName, chevron: true, chevronSymbol: "chevron.up.chevron.down")
                         }
-                        .frame(minHeight: T.touchMin)
-                        infoRow(tr("settings.server"), Backend.baseURL.host ?? "—")
-                        navRow(tr("privacy.policy")) { openURL(AccountRegion.current.privacyURL) }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("settings.language")
+                        .rowSeparator()
+                        // 区域登录后固定，这里只读；换区要退出登录后在登录页重选。
+                        ValueRow(title: tr("settings.region"), value: tr(AccountRegion.current.labelKey))
+                    }
+
+                    GroupedSection(label: tr("settings.about")) {
+                        ValueRow(title: tr("settings.version"), value: Device.facts.appVersion).accessibilityIdentifier("settings.about")
+                        Link(destination: URL(string: "mailto:hi@aiworkdeck.com")!) {
+                            RowLabel(title: tr("settings.help"), value: "hi@aiworkdeck.com", valueColor: T.LD.accentText)
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .rowSeparator()
+                        ValueRow(title: tr("settings.server"), value: Backend.baseURL.host ?? "—")
+                        NavRow(title: tr("privacy.policy")) { openURL(AccountRegion.current.privacyURL) }
                             .accessibilityIdentifier("settings.privacy")
-                        navRow(tr("login.terms")) { openURL(AccountRegion.current.termsURL) }
+                        NavRow(title: tr("login.terms")) { openURL(AccountRegion.current.termsURL) }
                             .accessibilityIdentifier("settings.terms")
                     }
 
-                    Button(tr("common.signOut")) { model.signOut(); onClose() }
-                        .font(T.F.small())
-                        .foregroundStyle(T.S.failed)
-                        .frame(minHeight: T.touchMin, alignment: .leading)
-                        .padding(.top, T.Sp.s4)
-
-                    // 审核指南 5.1.1(v)：支持注册就必须在 App 内能删账号。
-                    // 放在退出登录下面、字号更小，是因为它比退出重得多，
-                    // 不该跟退出长得一样容易误点。
-                    Button(tr("settings.deleteAccount")) { confirmDelete = true }
-                        .font(T.F.micro())
-                        .foregroundStyle(T.L.fgMuted)
-                        .frame(minHeight: T.touchMin, alignment: .leading)
+                    VStack(spacing: T.Sp.s2) {
+                        GroupedSection {
+                            DestructiveRow(title: tr("common.signOut")) { model.signOut(); onClose() }
+                        }
+                        // 审核指南 5.1.1(v)：支持注册就必须在 App 内能删账号。
+                        // 放在退出登录下面、字号更小、颜色更淡，是因为它比退出重得多，不该跟退出长得一样容易误点。
+                        Button(tr("settings.deleteAccount")) { confirmDelete = true }
+                            .font(T.F.small())
+                            .foregroundStyle(T.LD.fgMuted)
+                            .frame(minHeight: T.touchMin)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
-                .padding(.horizontal, T.Sp.gutter)
-                .padding(.bottom, T.Sp.s16)
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s10)
                 .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity)
             }
-            .background(T.L.bg)
+            .background(T.LD.groupedPage.ignoresSafeArea())
             .navigationBarBackButtonHidden()
             // 进页面拉一次用量。失败静默——占位「—」比一条报错更符合这行信息的分量
             .task {
@@ -285,6 +225,11 @@ struct SettingsView: View {
                 // 截图模式不打网络请求：等超时只会截到一行「—」
                 if Shot.isOn || WorkspaceUITestSeed.isOn {
                     usage = API.MediaUsage(usedBytes: Shot.usage.used, quotaBytes: Shot.usage.quota)
+                    if WorkspaceUITestSeed.accountSeedOn {
+                        usage = API.MediaUsage(usedBytes: Shot.usage.used, quotaBytes: Shot.usage.quota,
+                                               persistentUsedBytes: 3_199_793_643, persistentQuotaBytes: 3_221_225_472,
+                                               persistentQuotaAvailable: true)
+                    }
                     return
                 }
 #endif
@@ -295,19 +240,17 @@ struct SettingsView: View {
             // .unavailable。NOT_CONNECTED / DISABLED / REVIEW_ACCOUNT 归并成 .hidden——
             // 三者都不会自己恢复，整行不渲染（N2）；映射表见 API.decodeBillingBalance。
             .task { await loadBalance() }
-            .navigationTitle(tr("home.settings"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(tr("common.close"), action: onClose).accessibilityIdentifier("settings.close")
-                }
-            }
-            .sheet(isPresented: $showSubscription, onDismiss: { Task { await loadBalance() } }) { SubscriptionView() }
+            // A relaunch keeps only the session: fetch the name and photo again whenever the sheet opens (code-map 5.3).
+            .task { await model.refreshAccount() }
+            .sheetTopBar(tr("home.settings"), closeID: "settings.close", onClose: onClose)
+            // Subscription and top-up are still drawn with light-only colours (visual upgrade round 2): keep them light
+            // until they move to the adaptive roles, so a dark account sheet never opens a white-on-white page.
+            .sheet(isPresented: $showSubscription, onDismiss: { Task { await loadBalance() } }) { SubscriptionView().preferredColorScheme(.light) }
             .sheet(isPresented: $showBackup) { BackupConsentView().environment(model) }
             .sheet(isPresented: $showFirm) { FirmJoinView() }
             // 充值回来重拉一次余额：刚充的钱要在这一行上看得见，否则用户不知道到没到账
             .sheet(isPresented: $showRecharge, onDismiss: { Task { await loadBalance() } }) {
-                RechargeView(onClose: { showRecharge = false })
+                RechargeView(onClose: { showRecharge = false }).preferredColorScheme(.light)
             }
             // 不可逆，所以用 alert 而不是直接执行；文案要把「删什么、不删什么」
             // 都说全——只写「无法恢复」等于没说清代价。
@@ -333,6 +276,122 @@ struct SettingsView: View {
             }
     }
 
+    // MARK: - Header and balance (visual upgrade spec 4)
+
+    /// Avatar 64, the person's name, then the masked phone or email. With no personal name the phone or email is the
+    /// title and there is no second line. "Signed in" is not shown anywhere; before the account loads only the avatar shows.
+    private var header: some View {
+        let account = model.account
+        let name = account?.personalName
+        let contact = account.map { maskedPhone($0.username) }.flatMap { $0.isEmpty ? nil : $0 }
+        let title = name ?? contact
+        let subtitle = name != nil && account?.username != name ? contact : nil
+        return VStack(spacing: 0) {
+            Avatar(name: name, url: account?.avatarURL, size: 64)
+            if let title {
+                Text(title)
+                    .font(T.F.title())
+                    .foregroundStyle(T.LD.fg)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, T.Sp.s3)
+            }
+            if let subtitle {
+                Text(subtitle)
+                    .font(T.F.body())
+                    .foregroundStyle(T.LD.fgMuted)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 2)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, T.Sp.s2)
+        .animation(T.A.arrive, value: title)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("settings.account")
+    }
+
+    /// The balance as the one large number with Top up beside it; under it, when a subscription is active, what is
+    /// available and two usage bars. Which rows exist is decided exactly as before (`plan`, `balanceState`).
+    @ViewBuilder
+    private var balanceCard: some View {
+        let caption = balanceCaption
+        let sub = activeSubscription
+        if caption != nil || plan.showRecharge || sub != nil {
+            GroupCard {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .center, spacing: T.Sp.s3) {
+                        balanceFigure(caption)
+                        Spacer(minLength: T.Sp.s3)
+                        // 充值入口与余额行分开算：NOT_CONNECTED 时行在、入口也要在
+                        // （dev-board#535：触发 NOT_CONNECTED 的正是最该去充值把账户开出来的人）。
+                        if plan.showRecharge { rechargeButton }
+                    }
+                    VStack(alignment: .leading, spacing: T.Sp.s3) {
+                        balanceFigure(caption)
+                        if plan.showRecharge { rechargeButton }
+                    }
+                }
+                .padding(T.Sp.s4)
+                if plan.showRecharge, case .failed(.notConnected) = balanceState {
+                    Text(tr("recharge.openHint"))
+                        .font(T.F.small())
+                        .foregroundStyle(T.LD.fgFaint)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, T.Sp.s4)
+                        .padding(.bottom, T.Sp.s3)
+                }
+                if let sub {
+                    ValueRow(title: tr("subscription.available"), value: credits(sub.availableCents))
+                    UsageBar(label: tr("subscription.weekly"), caption: "\(Self.creditNumber(sub.weeklyUsedCents)) / \(credits(sub.weeklyLimitCents))",
+                             fraction: Self.fraction(sub.weeklyUsedCents, sub.weeklyLimitCents))
+                    UsageBar(label: tr("subscription.monthly"), caption: "\(Self.creditNumber(sub.monthlyUsedCents)) / \(credits(sub.monthlyLimitCents))",
+                             fraction: Self.fraction(sub.monthlyUsedCents, sub.monthlyLimitCents))
+                }
+            }
+        }
+    }
+
+    private func balanceFigure(_ caption: String?) -> some View {
+        VStack(alignment: .leading, spacing: T.Sp.s1) {
+            Text(tr("balance.title")).font(T.F.small()).foregroundStyle(T.LD.fgFaint)
+            if let caption {
+                if case .ok = balanceState {
+                    Text(Self.figure(caption)).foregroundStyle(T.LD.fg).lineLimit(1).minimumScaleFactor(0.6)
+                } else {
+                    Text(caption).font(T.F.body()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The contract-formatted amount, drawn with the currency sign in the title size and the number in `figure`.
+    /// The text itself is exactly `formatAmount`'s output.
+    static func figure(_ amount: String) -> AttributedString {
+        let split = amount.firstIndex { $0.isNumber || $0 == "-" } ?? amount.startIndex
+        var sign = AttributedString(String(amount[..<split]))
+        sign.font = T.F.title().weight(.regular)
+        var number = AttributedString(String(amount[split...]))
+        number.font = T.F.figure()
+        return sign + number
+    }
+
+    private var activeSubscription: API.SubscriptionBalance? {
+        guard case .ok(let b) = balanceState, let sub = b.subscription, sub.active else { return nil }
+        return sub
+    }
+
+    /// used / limit for a usage bar; nil when there is no limit to measure against.
+    static func fraction(_ used: Int64, _ limit: Int64) -> Double? {
+        limit > 0 ? Double(max(used, 0)) / Double(limit) : nil
+    }
+
+    private var persistentFraction: Double? {
+        guard let used = usage?.persistentUsedBytes, usage?.persistentQuotaAvailable != false,
+              let quota = usage?.persistentQuotaBytes else { return nil }
+        return Self.fraction(used, quota)
+    }
+
 
     /// 读余额永不建号（C1）：这是一次纯读，未关联时服务端也不会替用户建号。
     /// 按 kind 分支，不匹配 message 措辞（C2）；网络错误或解码失败一并落到 `.failed(nil)`，
@@ -341,6 +400,9 @@ struct SettingsView: View {
 #if DEBUG
         // 截图模式不打网络请求。余额行留在 .unknown（整行不渲染）——
         // 上架截图上摆一个编出来的余额，等于对着审核和用户报一个假数。
+        if WorkspaceUITestSeed.accountSeedOn, AccountRegion.current.billingEnabled {
+            balanceState = .ok(WorkspaceUITestSeed.seededBalance); return
+        }
         if Shot.isOn || WorkspaceUITestSeed.isOn { return }
 #endif
         guard AccountRegion.current.billingEnabled else { return }
@@ -368,32 +430,7 @@ struct SettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func group<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: T.Sp.s3) {
-            Eyebrow(text: title)
-                .padding(.top, T.Sp.s5)
-                .padding(.bottom, T.Sp.s1)
-            content()
-            Hairline().padding(.top, T.Sp.s2)
-        }
-    }
-
-    /// 一行一项：名称在左，值在右，行高统一。
-    private func infoRow(_ k: String, _ v: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-            Text(k).font(T.F.small()).foregroundStyle(T.L.fg)
-            Spacer(minLength: T.Sp.s3)
-            Text(v)
-                .font(T.F.small())
-                .foregroundStyle(T.L.fgMuted)
-                .multilineTextAlignment(.trailing)
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-    }
-
-    /// 可点的一行：名称、可选状态、右箭头。
+    /// Firm review status beside the firm row.
     private var firmStatus: String? {
         let portal = FirmPortal.shared
         switch portal.access {
@@ -403,25 +440,9 @@ struct SettingsView: View {
         }
     }
 
-    private func navRow(_ title: String, value: String? = nil, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: T.Sp.s3) {
-                Text(title).font(T.F.small()).foregroundStyle(T.L.fg)
-                Spacer(minLength: T.Sp.s3)
-                if let value { Text(value).font(T.F.small()).foregroundStyle(T.L.fgMuted) }
-                Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.L.fgFaint)
-            }
-            .frame(minHeight: T.touchMin)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
     private var rechargeButton: some View {
         Button(tr("recharge.entry")) { showRecharge = true }
-            .font(T.F.small())
-            .foregroundStyle(T.L.accent)
-            .frame(minHeight: T.touchMin)
+            .buttonStyle(PrimaryButtonStyle(compact: true))
     }
 
     /// 余额没读到时不猜，留空。
@@ -439,16 +460,14 @@ struct SettingsView: View {
         return false
     }
 
-    private var accountName: String {
-        guard let a = model.account else { return "—" }
-        // 手机号注册的账号可能两个都空，或者是手机号 / 邮箱：都不当名字（dev-board#2256），至少告诉用户「已登录」
-        let name = [a.displayName, a.username].map(PersonalName.of).first { !$0.isEmpty }
-        return name ?? tr("settings.signedIn")
-    }
-
     /// 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。
     private func credits(_ cents: Int64) -> String {
-        tr("subscription.credits", ["amount": String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(cents) / 100)])
+        tr("subscription.credits", ["amount": Self.creditNumber(cents)])
+    }
+
+    /// The bare number of a credit amount; a usage bar names the unit once, on the limit ("46.22 / 200.00 credits").
+    static func creditNumber(_ cents: Int64) -> String {
+        String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(cents) / 100)
     }
 
     private var persistentCaption: String? {

@@ -405,7 +405,7 @@ final class PersonalWorkspaceTests: XCTestCase {
     @MainActor func testRestoredQuestionQueriesOriginalRequestAndHistoryWithoutPostingAgain() async throws {
         let question = PendingPersonalQuestion(conversationId: nil, message: "Pending question", requestId: "original-id")
         let saved = try JSONDecoder().decode(SavedPersonalConversation.self, from: JSONEncoder().encode(SavedPersonalConversation(conversationId: nil, pending: question)))
-        let model = PersonalWorkspaceModel(); model.service = service(); model.pending = saved.pending; model.draft = saved.pending!.message
+        let model = PersonalWorkspaceModel(); model.service = service(); model.pending = saved.pending; model.draft = "Typed while waiting"
         var paths: [String] = []
         PersonalTestProtocol.handler = { request in
             XCTAssertEqual(request.httpMethod, "GET")
@@ -418,7 +418,9 @@ final class PersonalWorkspaceTests: XCTestCase {
         await model.load()
         XCTAssertTrue(paths.contains("/api/mobile/assistant/requests/original-id"))
         XCTAssertTrue(paths.contains("/api/mobile/assistant/conversations/conversation"))
-        XCTAssertEqual(model.messages.last?.content, "Recovered"); XCTAssertNil(model.pending); XCTAssertEqual(model.draft, "")
+        XCTAssertEqual(model.messages.last?.content, "Recovered"); XCTAssertNil(model.pending)
+        XCTAssertEqual(model.draft, "Typed while waiting", "Recovery shows the question as its bubble and leaves the field alone")
+        XCTAssertNil(model.failedRequestID)
     }
     @MainActor func testRemoteConsentRevocationClearsPendingWithoutResubmitting() async throws {
         let model = PersonalWorkspaceModel(); model.service = service()
@@ -455,6 +457,143 @@ final class PersonalWorkspaceTests: XCTestCase {
         model.pending = PendingPersonalQuestion(conversationId: nil, message: "Private draft")
         await model.configure("assistant", enabled: false)
         XCTAssertTrue(model.messages.isEmpty); XCTAssertNil(model.pending); XCTAssertEqual(model.draft, "")
+    }
+
+    // MARK: Optimistic send (visual upgrade spec 3, C7)
+
+    private static let enabledStatus = AssistantStatus(enabled: true, subscriptionActive: true, backupEnabled: true, summaryCount: 1, reason: nil, consentEnabled: true, notice: nil)
+    private static func requestID(_ request: URLRequest) -> String? {
+        var body = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream { stream.open(); defer { stream.close() }; var bytes = [UInt8](repeating: 0, count: 1024); while stream.hasBytesAvailable { let n = stream.read(&bytes, maxLength: bytes.count); if n <= 0 { break }; body.append(bytes, count: n) } }
+        return (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["requestId"] as? String
+    }
+    private static func answer(_ id: String, _ text: String = "Answer") -> Data {
+        Data(#"{"code":0,"data":{"status":"completed","conversationId":"conversation","requestId":"\#(id)","answer":"\#(text)","sources":[]}}"#.utf8)
+    }
+
+    @MainActor func testSendShowsTheQuestionAndClearsTheFieldBeforeTheAnswerArrives() async throws {
+        let model = PersonalWorkspaceModel(); model.service = service(); model.status = Self.enabledStatus
+        model.draft = "  What is due today?  "
+        let gate = DispatchSemaphore(value: 0)
+        PersonalTestProtocol.handler = { request in
+            XCTAssertEqual(request.url?.path, "/api/mobile/assistant/chat")
+            gate.wait()
+            return Self.answer(Self.requestID(request) ?? "")
+        }
+        let sending = Task { await model.send() }
+        for _ in 0..<200 where !model.busy { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(model.thinking)
+        XCTAssertEqual(model.draft, "")
+        XCTAssertEqual(model.messages.map(\.role), ["user"])
+        XCTAssertEqual(model.messages.first?.content, "What is due today?")
+        XCTAssertEqual(model.messages.first?.createdAt, model.pending?.requestId)
+        gate.signal()
+        await sending.value
+        XCTAssertEqual(model.messages.map(\.role), ["user", "assistant"])
+        XCTAssertEqual(model.messages.last?.content, "Answer")
+        XCTAssertNil(model.pending); XCTAssertNil(model.failedRequestID); XCTAssertFalse(model.thinking)
+        XCTAssertEqual(model.conversationID, "conversation")
+    }
+
+    @MainActor func testFailedSendKeepsTheBubbleAndRetrySendsTheSameRequestID() async throws {
+        let model = PersonalWorkspaceModel(); model.service = service(); model.status = Self.enabledStatus
+        model.draft = "Synthetic question"
+        var ids: [String] = []
+        PersonalTestProtocol.handler = { request in
+            let id = Self.requestID(request) ?? ""
+            ids.append(id)
+            if ids.count == 1 { throw URLError(.networkConnectionLost) }
+            return Self.answer(id)
+        }
+        await model.send()
+        let pending = try XCTUnwrap(model.pending)
+        XCTAssertEqual(model.failedRequestID, pending.requestId)
+        XCTAssertEqual(model.messages.map(\.content), ["Synthetic question"])
+        XCTAssertEqual(model.draft, "", "The text is not put back in the field")
+        XCTAssertNil(model.error, "The failure shows under the bubble, not as a separate error line")
+        XCTAssertFalse(model.thinking)
+        await model.retry()
+        XCTAssertEqual(ids.count, 2); XCTAssertEqual(ids[0], ids[1]); XCTAssertEqual(ids[0], pending.requestId)
+        XCTAssertEqual(model.messages.map(\.role), ["user", "assistant"], "Retry does not add a second bubble")
+        XCTAssertNil(model.failedRequestID); XCTAssertNil(model.pending)
+    }
+
+    @MainActor func testFailedSendKeepsTheServerReasonButNotANetworkError() async throws {
+        let model = PersonalWorkspaceModel(); model.service = service(); model.status = Self.enabledStatus
+        PersonalTestProtocol.handler = { _ in Data(#"{"code":1,"message":"Monthly assistant limit reached."}"#.utf8) }
+        model.draft = "First"; await model.send()
+        XCTAssertNotNil(model.failedRequestID)
+        XCTAssertEqual(model.failedReason, "Monthly assistant limit reached.")
+        PersonalTestProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        await model.retry()
+        XCTAssertNotNil(model.failedRequestID)
+        XCTAssertNil(model.failedReason, "A network failure adds nothing under Not sent")
+        PersonalTestProtocol.handler = { request in Self.answer(Self.requestID(request) ?? "") }
+        await model.retry()
+        XCTAssertNil(model.failedRequestID); XCTAssertNil(model.failedReason)
+    }
+
+    @MainActor func testFailureReasonKeepsOnlyMessagesTheUserCanActOn() {
+        XCTAssertEqual(PersonalWorkspaceModel.failureReason(APIError(message: " Quota used up ")), "Quota used up")
+        XCTAssertEqual(PersonalWorkspaceModel.failureReason(APIError(message: tr("error.rateLimited"))), tr("error.rateLimited"))
+        for key in ["error.network", "error.unreachable", "error.badResponse", "error.generic"] {
+            XCTAssertNil(PersonalWorkspaceModel.failureReason(APIError(message: tr(key))), key)
+        }
+        XCTAssertNil(PersonalWorkspaceModel.failureReason(APIError(message: "  ")))
+        XCTAssertNil(PersonalWorkspaceModel.failureReason(URLError(.timedOut)))
+        XCTAssertNil(PersonalWorkspaceModel.failureReason(CancellationError()))
+        XCTAssertNil(PersonalWorkspaceModel.failureReason(DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "x"))))
+    }
+
+    @MainActor func testANewQuestionReplacesOneThatWasNotSent() async throws {
+        let model = PersonalWorkspaceModel(); model.service = service(); model.status = Self.enabledStatus
+        var ids: [String] = []
+        PersonalTestProtocol.handler = { request in
+            let id = Self.requestID(request) ?? ""
+            ids.append(id)
+            if ids.count == 1 { throw URLError(.networkConnectionLost) }
+            return Self.answer(id)
+        }
+        model.draft = "First"; await model.send()
+        model.draft = "Second"; await model.send()
+        XCTAssertNotEqual(ids[0], ids[1])
+        XCTAssertEqual(model.messages.map(\.content), ["Second", "Answer"])
+    }
+
+    @MainActor func testSuggestionSendsItsTextAndLeavesTheFieldAlone() async throws {
+        let model = PersonalWorkspaceModel(); model.service = service(); model.status = Self.enabledStatus
+        model.draft = "half typed"
+        PersonalTestProtocol.handler = { request in Self.answer(Self.requestID(request) ?? "") }
+        await model.send(tr("personal.suggest.today"))
+        XCTAssertEqual(model.messages.first?.content, tr("personal.suggest.today"))
+        XCTAssertEqual(model.draft, "half typed")
+    }
+
+    @MainActor func testRelaunchWithAPendingQuestionShowsItAsUnsentWhenRecoveryFails() async throws {
+        let question = PendingPersonalQuestion(conversationId: "conversation", message: "Pending question", requestId: "original-id")
+        let model = PersonalWorkspaceModel(); model.service = service(); model.pending = question; model.conversationID = "conversation"
+        PersonalTestProtocol.handler = { request in
+            let path = request.url!.path
+            XCTAssertEqual(request.httpMethod, "GET", "Recovery never posts the question again")
+            if path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#.utf8) }
+            if path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
+            if path.contains("requests/") { throw URLError(.networkConnectionLost) }
+            return Data(#"{"code":0,"data":{"conversationId":"conversation","messages":[{"role":"user","content":"Earlier"},{"role":"assistant","content":"Earlier answer"}]}}"#.utf8)
+        }
+        await model.load()
+        XCTAssertEqual(model.messages.map(\.content), ["Earlier", "Earlier answer", "Pending question"])
+        XCTAssertEqual(model.failedRequestID, "original-id")
+        XCTAssertEqual(model.pending, question)
+        XCTAssertEqual(model.draft, "")
+        var posted: [String] = []
+        PersonalTestProtocol.handler = { request in
+            posted.append(Self.requestID(request) ?? "")
+            return Self.answer("original-id", "Recovered")
+        }
+        await model.retry()
+        XCTAssertEqual(posted, ["original-id"])
+        XCTAssertEqual(model.messages.last?.content, "Recovered")
+        XCTAssertNil(model.pending)
     }
 }
 private final class PersonalTestProtocol: URLProtocol {

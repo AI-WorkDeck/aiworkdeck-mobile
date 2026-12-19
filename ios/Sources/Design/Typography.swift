@@ -60,6 +60,10 @@ extension T {
         static let fast = Animation.easeOut(duration: T.Motion.fast)
         static let base = Animation.spring(response: 0.32, dampingFraction: 0.82)
         static let rise = Animation.spring(response: 0.42, dampingFraction: 0.86)
+        /// Things arriving (a sent bubble, an answer, a status line): 220 ms on the contract ease-out curve.
+        static let arrive = Animation.timingCurve(0.22, 1, 0.36, 1, duration: T.Motion.base)
+        /// Press feedback: 140 ms ease-out.
+        static let press = Animation.easeOut(duration: T.Motion.fast)
     }
 }
 

@@ -377,7 +377,7 @@ final class AppModel {
         if WorkspaceUITestSeed.isOn {
             if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { CaptureOrganizationStore.setEnabled(false) }
             L10n.locale = UserDefaults.standard.string(forKey: "AWDUITestLocale") ?? "en"
-            account = Shot.account
+            account = WorkspaceUITestSeed.accountSeedOn ? WorkspaceUITestSeed.seededAccount : Shot.account
             selectedProject = nil
             filesClient = WorkspaceUITestSeed()
             AudioRecorderService.shared.onStored = { [weak self] in await self?.refresh() }
@@ -407,9 +407,7 @@ final class AppModel {
         // Keychain 里有会话就直接进主界面。这里只做「有没有」的判断，
         // 会话是否还有效由第一次真实请求的 401 来发现——启动时多打一次
         // 网络请求会让离线开 App 卡在转圈，而离线拍照恰恰是这个 App 的主场景。
-        if SessionStore.current != nil, account == nil {
-            account = AccountUser(id: 0, username: "", displayName: "", avatarUrl: "", role: "USER")
-        }
+        restoreSession()
         // 旧版的 Int 键作废（命名空间已换），顺手清掉
         UserDefaults.standard.removeObject(forKey: "selectedProjectId")
         if let data = UserDefaults.standard.data(forKey: "selectedRelayProject"),
@@ -451,6 +449,51 @@ final class AppModel {
                 }
             }
         }
+    }
+
+    // MARK: - Account details (visual upgrade spec 4, code-map 5.3)
+
+    /// Who this session is. Tests replace it; the app asks `GET /api/auth/me`.
+    @ObservationIgnored var accountFetcher: @MainActor (String, URL) async throws -> AccountUser = { session, base in
+        try await API.shared.verifiedAccount(sessionID: session, baseURL: base)
+    }
+    /// The stored session; tests replace it.
+    @ObservationIgnored var currentSession: () -> String? = { SessionStore.current }
+
+    /// A stored session opens the app at once with an empty account (no network wait: offline capture is the main
+    /// case). Only the session survives a relaunch, so the name and photo are then fetched in the background.
+    @discardableResult
+    func restoreSession() -> Task<Void, Never>? {
+        guard currentSession() != nil, account == nil else { return nil }
+        account = AccountUser(id: 0, username: "", displayName: "", avatarUrl: "", role: "USER")
+        return Task { await refreshAccount() }
+    }
+
+    /// Fills in display name, user name and photo for the signed-in session. Never blocks the interface and never
+    /// signs out: a failure keeps what is shown. A late answer for a session that has since changed is dropped.
+    func refreshAccount() async {
+#if DEBUG
+        if Shot.isOn || WorkspaceUITestSeed.isOn || SubscriptionUITestSeed.isOn
+            || ProcessInfo.processInfo.arguments.contains("-AWDRecordingUITest") { return }
+#endif
+        guard account != nil, let session = currentSession() else { return }
+        let base = Backend.baseURL
+        let generation = accountGeneration
+        guard let user = try? await accountFetcher(session, base) else { return }
+        guard account != nil, generation == accountGeneration, currentSession() == session, Backend.baseURL == base else { return }
+        account = user
+    }
+
+    // MARK: - Language (spec 6)
+
+    /// Back in the foreground: follow a phone language change without a relaunch. An explicit in-app choice still
+    /// wins (`L10n.apply` reads the stored preference first). UI-test seeds set their own language and keep it.
+    func followPhoneLanguage() {
+#if DEBUG
+        if WorkspaceUITestSeed.isOn || SubscriptionUITestSeed.isOn
+            || ProcessInfo.processInfo.arguments.contains("-AWDRecordingUITest") { return }
+#endif
+        L10n.apply(region: .current)
     }
 
     func store(data: Data, kind: MediaKind, at: Date, location: (lat: Double, lon: Double, accuracy: Double)?, project: RelayProject?) async {

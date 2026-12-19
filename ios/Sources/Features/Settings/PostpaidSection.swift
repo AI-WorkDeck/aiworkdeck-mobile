@@ -11,22 +11,14 @@ struct PostpaidSection: View {
     @State private var open = false
 
     var body: some View {
-        Button { open = true } label: {
-            HStack(spacing: T.Sp.s3) {
-                Text(tr("postpaid.title")).font(T.F.small()).foregroundStyle(T.L.fg)
-                Spacer(minLength: T.Sp.s3)
-                if let status { Text(status).font(T.F.small()).foregroundStyle(statusColor) }
-                Image(systemName: "chevron.forward").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.L.fgFaint)
+        NavRow(title: tr("postpaid.title"), value: status, valueColor: statusColor) { open = true }
+            .accessibilityIdentifier("settings.postpaid")
+            .task { await model.load() }
+            // The detail is still drawn with light-only colours (visual upgrade round 2): keep it light meanwhile.
+            .sheet(isPresented: $open, onDismiss: { Task { await model.load() } }) {
+                PostpaidView(model: model, canRepay: canRepay, repay: { open = false; repay() })
+                    .preferredColorScheme(.light)
             }
-            .frame(minHeight: T.touchMin)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("settings.postpaid")
-        .task { await model.load() }
-        .sheet(isPresented: $open, onDismiss: { Task { await model.load() } }) {
-            PostpaidView(model: model, canRepay: canRepay, repay: { open = false; repay() })
-        }
     }
 
     private var status: String? {
@@ -39,8 +31,8 @@ struct PostpaidSection: View {
     }
 
     private var statusColor: Color {
-        guard let b = model.state?.billing else { return T.L.fgMuted }
-        return b.debtCents > 0 || (b.accepted && model.state?.cloudAccess.canUse == false) ? T.S.failed : T.L.fgMuted
+        guard let b = model.state?.billing else { return T.LD.fgMuted }
+        return b.debtCents > 0 || (b.accepted && model.state?.cloudAccess.canUse == false) ? T.LD.danger : T.LD.fgMuted
     }
 }
 
@@ -57,6 +49,10 @@ final class PostpaidModel {
     }
 
     func load(accept: Bool = false, resume: Bool = false) async {
+#if DEBUG
+        // UI-test seeds have no session: the row shows no status instead of a failed one.
+        if WorkspaceUITestSeed.isOn { return }
+#endif
         guard !busy, accountSession == SessionStore.current, accountBase == Backend.baseURL else { return }
         busy = true; error = nil
         do {
