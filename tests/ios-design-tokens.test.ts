@@ -160,3 +160,20 @@ test('accent-coloured text and screen tints read accentText, not the fill', () =
   }
   assert.match(read('Sources/Features/Firm/FirmInboxView.swift'), /static let accent = T\.LD\.accentText/)
 })
+
+// Visual upgrade round 1 (spec 4, D1): the account sheet and the Assistant follow the phone from every entry point.
+test('the account sheet and the Assistant use only adaptive roles, and the sheet over Capture follows the phone', () => {
+  for (const f of ['Sources/Features/Settings/SettingsView.swift', 'Sources/Features/Personal/PersonalMessageView.swift',
+    'Sources/Design/Kit.swift']) {
+    assert.doesNotMatch(read(f), /\bT\.(L|D)\.\w+/, f)
+  }
+  const postpaidRow = read('Sources/Features/Settings/PostpaidSection.swift').split('final class PostpaidModel')[0]
+  assert.doesNotMatch(postpaidRow, /\bT\.(L|D)\.\w+/)
+  const app = read('Sources/App/WorkdeckApp.swift')
+  const flow = app.slice(app.indexOf('struct CaptureFlowView'))
+  const route = flow.slice(flow.indexOf('case .settings:'), flow.indexOf('case .projects:'))
+  assert.match(route, /SettingsView\(/)
+  assert.match(route, /\.followsSystemAppearance\(\)/)
+  assert.doesNotMatch(route, /preferredColorScheme/)
+  assert.doesNotMatch(read('Sources/Features/Settings/SettingsView.swift'), /settings\.signedIn/)
+})

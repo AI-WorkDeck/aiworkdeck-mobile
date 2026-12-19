@@ -5,6 +5,19 @@ import UIKit
 /// Synthetic UI fixture, separate from screenshot mode and the real evidence store.
 actor WorkspaceUITestSeed: ProjectFilesServing {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-AWDWorkspaceUITest")
+    /// Account sheet pictures (visual upgrade): a person with a phone number, a balance, an active subscription with
+    /// usage and nearly full cloud storage. Made-up figures, UI tests only; never in store-screenshot mode.
+    static let accountSeedOn = isOn && ProcessInfo.processInfo.arguments.contains("-AWDAccountSeed")
+    /// `-AWDAccountName <name>` replaces the seeded name (long names, empty name).
+    static var accountName: String? { UserDefaults.standard.string(forKey: "AWDAccountName") }
+    static var seededAccount: AccountUser {
+        AccountUser(id: 1, username: "13800007301", displayName: accountName ?? Shot.account.displayName, avatarUrl: "", role: "USER")
+    }
+    static let seededBalance = API.BillingBalance(
+        balanceCents: 1_091_423, currency: "CNY", plan: nil,
+        subscription: API.SubscriptionBalance(active: true, availableCents: 19_978, monthlyLimitCents: 74_500, monthlyUsedCents: 52_150,
+                                              weeklyLimitCents: 20_000, weeklyUsedCents: 4_622),
+        billingLine: "standard")
     private var preview: URL?
     private var consent = BackupConsent(enabled: false, decided: !ProcessInfo.processInfo.arguments.contains("-AWDConsentUITest"), subscriptionActive: true, consentVersion: nil)
     func backupConsent() async throws -> BackupConsent { consent }

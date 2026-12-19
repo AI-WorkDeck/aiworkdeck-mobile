@@ -328,7 +328,7 @@ struct CodeOnly: Decodable {
     let message: String?
 }
 
-struct AccountUser: Decodable {
+struct AccountUser: Decodable, Sendable {
     let id: Int
     let username: String
     let displayName: String

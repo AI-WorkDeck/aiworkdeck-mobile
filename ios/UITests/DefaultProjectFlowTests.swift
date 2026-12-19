@@ -53,8 +53,7 @@ final class DefaultProjectFlowTests: AWDUITestCase {
         app.buttons["personal.send"].tap()
         let answer = app.staticTexts["Review the evidence checklist today. The source is Alpha project."]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
-        app.buttons.matching(NSPredicate(format: "label == %@", "Assistant"))
-            .containing(NSPredicate(format: "identifier == %@", "ellipsis.circle")).firstMatch.tap()
+        app.buttons["personal.actions"].tap()
         app.buttons["personal.copyToProject"].tap()
         let target = app.buttons["projectPicker.project.12"]
         XCTAssertTrue(target.waitForExistence(timeout: 10))
@@ -77,8 +76,7 @@ final class DefaultProjectFlowTests: AWDUITestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 15)); typeWhenFocused(input, "Copy this to my computer")
         app.buttons["personal.send"].tap()
         XCTAssertTrue(app.staticTexts["Review the evidence checklist today. The source is Alpha project."].waitForExistence(timeout: 10))
-        app.buttons.matching(NSPredicate(format: "label == %@", "Assistant"))
-            .containing(NSPredicate(format: "identifier == %@", "ellipsis.circle")).firstMatch.tap()
+        app.buttons["personal.actions"].tap()
         app.buttons["personal.copyToProject"].tap()
         let target = app.buttons["personal.copy.desktop.mac-a.local-17"]
         XCTAssertTrue(target.waitForExistence(timeout: 10))
