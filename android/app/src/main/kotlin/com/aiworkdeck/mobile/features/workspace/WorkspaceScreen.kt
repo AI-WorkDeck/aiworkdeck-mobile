@@ -4,6 +4,14 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import com.aiworkdeck.mobile.design.GateState
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.OverlayHost
+import com.aiworkdeck.mobile.design.RoundIconButton
+import com.aiworkdeck.mobile.design.SecondaryButton
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -149,12 +157,10 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
         val project = selected
         // The project list ends in a coloured bar that continues under the system navigation bar; it pads itself there.
         val insets = if (service != null && project == null) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
-        Column(Modifier.fillMaxSize().background(Tk.L.bg).windowInsetsPadding(insets)) {
+        Column(Modifier.fillMaxSize().background(Tk.L.page).windowInsetsPadding(insets)) {
             if (service == null) {
-                Column(Modifier.padding(Tk.Sp.gutter), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                    Text(tr("files.error.closed"), style = Fonts.body(), color = Tk.L.fg)
-                    TextAction(tr("common.close"), onClick = onClose)
-                }
+                SheetTopBar(tr("workspace.title"), onClose = onClose)
+                StatusLine(tr("files.error.closed"), error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s5))
             } else if (project == null) {
                 ProjectList(projects, search, { search = it }, loading, error,
                     showsDueDiligence = BuildConfig.FLAVOR == "cn" && ServiceLocator.prefs.accountRegion == AccountRegion.cn,
@@ -163,27 +169,27 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
                     onQuickCapture = { if (!RecordingState.isRecording) model.captureWithoutProject(); onClose() },
                     onLibrary = { route = Route.Library })
             } else {
-                if (!chromeHidden) Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconAction(R.drawable.ic_back, tr("common.back"), enabled = !readingBusy) {
-                        if (browse) selected = null else onClose()
-                    }
-                    Text(project.name, style = Fonts.heading(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    IconAction(R.drawable.ic_tab_capture, tr(if (RecordingState.isRecording) "workspace.resumeRecording" else "workspace.capture"),
-                        enabled = !readingBusy) { capture(project) }
-                    IconAction(R.drawable.ic_queue, tr("queue.title"), enabled = true) { route = Route.Queue }
-                }
+                // The project's bar (spec 2.6): back at the leading edge, the name, then capture and the queue as round icons.
+                if (!chromeHidden) SheetTopBar(project.name, onClose = null,
+                    leading = { RoundIconButton(R.drawable.ic_back, tr("common.back"), { if (!readingBusy) { if (browse) selected = null else onClose() } }, filled = false) },
+                    trailing = { Row {
+                        RoundIconButton(R.drawable.ic_tab_capture, tr(if (RecordingState.isRecording) "workspace.resumeRecording" else "workspace.capture"),
+                            { if (!readingBusy) capture(project) }, filled = false)
+                        RoundIconButton(R.drawable.ic_queue, tr("queue.title"), { route = Route.Queue }, filled = false)
+                    } })
                 ProjectContents(model, project, service, onBusyChanged = { readingBusy = it },
                     onChromeHidden = { chromeHidden = it }, onOpenViewer = { items, index -> viewer = items to index })
             }
         }
-        when (route) {
-            Route.Library -> LibraryScreen(model, onOpenViewer = { items, index -> viewer = items to index }, onClose = { route = null })
-            Route.Queue -> QueueScreen(model, onClose = { route = null })
-            Route.Settings -> SettingsScreen(model, onClose = { route = null }, onOpen = onOpen)
-            null -> Unit
+        var shownRoute by remember { mutableStateOf(route) }
+        if (route != null) shownRoute = route
+        OverlayHost(route != null) {
+            when (shownRoute) {
+                Route.Library -> LibraryScreen(model, onOpenViewer = { items, index -> viewer = items to index }, onClose = { route = null })
+                Route.Queue -> QueueScreen(model, onClose = { route = null })
+                Route.Settings -> SettingsScreen(model, onClose = { route = null }, onOpen = onOpen)
+                null -> Unit
+            }
         }
         viewer?.let { (items, index) -> ViewerScreen(items = items, start = index, onClose = { viewer = null }) }
     }
@@ -202,34 +208,16 @@ private fun ProjectList(
     // 电脑名只在项目分布在多台电脑上时才帮得上忙；内部 id 不给用户看。
     val showsDevice = projects.mapNotNull { it.deviceName?.takeIf(String::isNotEmpty) }.toSet().size > 1
     Column(Modifier.fillMaxSize()) {
-        // Same header as the iPhone: large title, then "Close projects" and settings as pills on the same line.
-        // On a narrow phone with a long label (German at 320 dp) the pills move under the title instead of hiding it.
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter, top = Tk.Sp.s2, bottom = Tk.Sp.s3),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(tr("workspace.title"), style = LargeTitle, color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = Tk.Sp.s2).semantics { heading() })
-            Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
-                PillButton(onClick = onClose, label = tr("workspace.closeProjects")) {
-                    Text(tr("workspace.closeProjects"), style = Fonts.body(), color = pillText, maxLines = 1)
-                }
-                PillButton(onClick = onSettings, label = tr("home.settings"), square = true) {
-                    Icon(painterResource(R.drawable.ic_tune), null, tint = pillText, modifier = Modifier.size(22.dp))
-                }
-            }
-        }
-        SearchField(search, onSearch, tr("workspace.searchProjects"), Modifier.padding(horizontal = Tk.Sp.gutter))
+        // The sheet bar (spec 2.6): the round X closes the projects (its label says so), settings as a round icon.
+        SheetTopBar(tr("workspace.title"), onClose = null,
+            leading = { RoundIconButton(R.drawable.ic_close, tr("workspace.closeProjects"), onClose) },
+            trailing = { RoundIconButton(R.drawable.ic_tune, tr("home.settings"), onSettings, filled = false) })
+        SearchField(search, onSearch, tr("workspace.searchProjects"), Modifier.padding(horizontal = Tk.Sp.s5))
         PullToRefreshBox(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize()) {
-                if (loading && projects.isEmpty()) item(key = "loading") {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(Tk.Sp.gutter), color = Tk.L.accentText, trackColor = Tk.L.rule)
-                }
+                if (loading && projects.isEmpty()) item(key = "loading") { LoadingLine(Modifier.padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2)) }
                 error?.let { message -> item(key = "error") {
-                    Column(Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2)) {
-                        Text(message, style = Fonts.small(), color = Tk.S.failedText)
-                        TextAction(tr("project.retry"), onClick = onRefresh)
-                    }
+                    StatusLine(message, error = true, actions = listOf(tr("project.retry") to onRefresh), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
                 } }
                 if (showsDueDiligence) item(key = "dd") {
                     RowItem(onClick = {
@@ -237,59 +225,41 @@ private fun ProjectList(
                         androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
                             .launchUrl(context, android.net.Uri.parse(ContractCapabilities.ddClientPortalUrl))
                     }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp)) }) {
-                        Text(tr("dd.title"), style = Fonts.body(), color = Tk.L.accentText)
+                        Text(tr("dd.title"), style = Fonts.lead(), color = Tk.L.accentText)
                     }
-                    Hairline(Modifier.padding(horizontal = Tk.Sp.gutter), color = Tk.L.rule)
+                    Hairline(Modifier.padding(horizontal = Tk.Sp.s5), color = Tk.L.rule)
                 }
                 items(matches, key = { it.id }) { p ->
                     RowItem(onClick = { onSelect(p) },
                         trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp)) }) {
                         Column(Modifier.padding(vertical = Tk.Sp.s2)) {
-                            Text(p.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis) // found by name: two lines before it is cut
+                            Text(p.name, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis) // found by name: two lines before it is cut
                             if (showsDevice) p.deviceName?.takeIf(String::isNotEmpty)?.let {
-                                Text(it, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1)
+                                Text(it, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1)
                             }
                         }
                     }
-                    Hairline(Modifier.padding(horizontal = Tk.Sp.gutter), color = Tk.L.rule)
+                    Hairline(Modifier.padding(horizontal = Tk.Sp.s5), color = Tk.L.rule)
                 }
                 if (!loading && error == null && projects.isEmpty()) item(key = "empty") {
-                    Text(tr("project.emptyHint"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.gutter))
+                    GateState(tr("project.emptyTitle"), tr("project.emptyHint"), primary = tr("project.reload") to onRefresh,
+                        modifier = Modifier.padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s10))
                 } else if (projects.isNotEmpty() && matches.isEmpty()) item(key = "no-match") {
-                    Text(tr("project.noMatch"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.gutter))
+                    Text(tr("project.noMatch"), style = Fonts.lead(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.s5))
                 }
             }
         }
-        Hairline(color = Tk.L.rule)
-        Row(Modifier.fillMaxWidth().background(Tk.L.sunken).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s1), verticalAlignment = Alignment.CenterVertically) {
-            LabeledAction(R.drawable.ic_mic, tr("workspace.quickCapture"), onQuickCapture)
-            Box(Modifier.weight(1f))
-            LabeledAction(R.drawable.ic_photo, tr("library.open"), onLibrary)
+        // P4: two real buttons on the page instead of two text links on a Mist slab.
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3),
+            horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+            SecondaryButton(tr("workspace.quickCapture"), onClick = onQuickCapture, modifier = Modifier.weight(1f))
+            SecondaryButton(tr("library.open"), onClick = onLibrary, modifier = Modifier.weight(1f))
         }
     }
 }
 
-/** The iPhone's large navigation title (34 pt bold); the type scale has no step for it. */
-internal val LargeTitle = androidx.compose.ui.text.TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold)
-
 /** Android's minimum touch target; the shared token (44) is the iPhone's. */
 private val AndroidTouch = 48.dp
-
-/** Text and icon on a header pill: accent by day, fg at night, as on the iPhone (`T.LD.pillText`). */
-internal val pillText: Color @Composable get() = if (com.aiworkdeck.mobile.design.LocalNightPaper.current) Tk.L.fg else Tk.L.accentText
-
-/** A filled pill, like the iPhone's toolbar buttons. */
-@Composable
-internal fun PillButton(onClick: () -> Unit, label: String, square: Boolean = false, content: @Composable () -> Unit) {
-    Box(
-        Modifier.heightIn(min = AndroidTouch).then(if (square) Modifier.size(AndroidTouch) else Modifier)
-            .clip(CircleShape).background(Tk.L.sunken)
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label }
-            .padding(horizontal = if (square) 0.dp else Tk.Sp.s4),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
 
 /** Rounded search field with a search icon, as on the iPhone. */
 @Composable
@@ -297,9 +267,9 @@ internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder:
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     TextField(
         value = value, onValueChange = onChange, singleLine = true,
-        placeholder = { Text(placeholder, style = Fonts.body(), color = Tk.L.fgMuted) },
+        placeholder = { Text(placeholder, style = Fonts.lead(), color = Tk.L.fgFaint) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_search), null, tint = Tk.L.fgMuted, modifier = Modifier.size(22.dp)) },
-        textStyle = Fonts.body().copy(color = Tk.L.fg),
+        textStyle = Fonts.lead().copy(color = Tk.L.fg),
         shape = CircleShape,
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -320,21 +290,9 @@ internal fun IconAction(icon: Int, label: String, enabled: Boolean, onClick: () 
     ) { Icon(painterResource(icon), contentDescription = null, tint = if (enabled) Tk.L.accentText else Tk.L.fgFaint, modifier = Modifier.size(22.dp)) }
 }
 
-@Composable
-private fun LabeledAction(icon: Int, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = Tk.touchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = Tk.Sp.s2),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
-    ) {
-        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
-        Text(label, style = Fonts.body(), color = Tk.L.accentText)
-    }
-}
-
 /** 次级动作：一段可点的强调色文字（与选项目页同一做法）。 */
 @Composable
 internal fun TextAction(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, color: Color = Tk.L.accentText, onClick: () -> Unit) {
-    Box(modifier.heightIn(min = Tk.touchMin).then(if (enabled) Modifier.noRipple(onClick) else Modifier), contentAlignment = Alignment.CenterStart) {
-        Text(text, style = Fonts.small(), color = if (enabled) color else Tk.L.fgFaint)
-    }
+    // The kit's text button (ripple, touch height); body size, as the second-level actions of these panes.
+    TextLinkButton(text, onClick, modifier, enabled = enabled, color = color, small = true)
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,20 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aiworkdeck.mobile.design.Fonts
-import com.aiworkdeck.mobile.design.Hairline
-import com.aiworkdeck.mobile.design.LightStatusBar
+import com.aiworkdeck.mobile.design.FullScreenLayer
+import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
+import com.aiworkdeck.mobile.design.readableWidth
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Tk
-import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.queue.TextAction
-import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.ProQuote
@@ -96,7 +95,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     var quote by remember { mutableStateOf<ProQuote?>(null) }
     var quoteError by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var buying by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    val busy = buying || restoring
     var hint by remember { mutableStateOf("") }
     var paid by remember { mutableStateOf(false) }
 
@@ -126,6 +127,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
     )
 
     suspend fun loadQuote() {
+        if (com.aiworkdeck.mobile.ScreenshotMode.demo) { quote = com.aiworkdeck.mobile.ScreenshotMode.demoProQuote; return }
         try { quote = backend.billingProQuote(); quoteError = null }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) { quoteError = userFacingMessage(e, tr("recharge.failed")) }
@@ -140,9 +142,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
         }
     }
 
-    fun run(block: suspend () -> RechargeResult) {
+    fun run(isRestore: Boolean = false, block: suspend () -> RechargeResult) {
         if (busy) return
-        busy = true
+        if (isRestore) restoring = true else buying = true
         hint = tr("recharge.paying")
         scope.launch {
             try { settle(block()) }
@@ -153,7 +155,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                 // Price changed or Apple Pro became active: re-quote so the sheet shows what is true now
                 if (e is ApiError && e.kind == EnvelopeKind.REJECTED) loadQuote()
             }
-            finally { busy = false }
+            finally { buying = false; restoring = false }
         }
     }
 
@@ -165,69 +167,52 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
-    Dialog(onDismissRequest = { onClose(paid) }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        LightStatusBar()
-        WorkdeckTheme(dark = false) {
-            Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-                ) {
-                    Box(
-                        Modifier.size(Tk.touchMin).noRipple { onClose(paid) }.semantics { contentDescription = tr("common.close") },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", style = Fonts.body(), color = Tk.L.fg) }
-                    Text(tr("subscription.wxpay.title"), style = Fonts.heading(), color = Tk.L.fg)
-                }
-                Hairline(color = Tk.L.rule)
-
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s16),
-                    verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-                ) {
-                    val q = quote
-                    val skuId = q?.skuId
-                    if (q == null) {
-                        if (quoteError != null) {
-                            Text(quoteError!!, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s6))
-                            TextAction(tr("project.retry"), color = Tk.L.accentText) { scope.launch { loadQuote() } }
-                        } else {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = Tk.Sp.s6), color = Tk.L.accentText, trackColor = Tk.L.rule)
+    // Spec 5: a grouped page; the plan as one card (price, then the store-required terms unchanged), the one primary
+    // button pinned at the bottom with the result line above it; resuming a payment is a text button under the card.
+    FullScreenLayer(onDismiss = { onClose(paid) }, dismissible = !busy) { close ->
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
+            SheetTopBar(tr("subscription.wxpay.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
+            val q = quote
+            val skuId = q?.skuId
+            val buyable = q != null && q.available && !skuId.isNullOrBlank() && q.amountCents > 0
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s4)) {
+                when {
+                    q == null && quoteError != null -> StatusLine(quoteError!!, error = true, actions = listOf(tr("project.retry") to { scope.launch { loadQuote() } }),
+                        modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
+                    q == null -> LoadingLine(Modifier.padding(top = Tk.Sp.s6))
+                    !buyable -> GroupedSection { row {
+                        Text(tr(proUnavailableKey(q.reason)), style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.padding(Tk.Sp.s4))
+                    } }
+                    else -> GroupedSection { row {
+                        Column(Modifier.fillMaxWidth().padding(Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                            Text(
+                                // The period comes from the quote: the monthly products are 30 days, the 1-fen payment test is 1 day.
+                                if (q.days == 30) tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY)))
+                                else tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
+                                style = Fonts.tabular(Fonts.title()), color = Tk.L.fg,
+                            )
+                            if (q.introEligible && q.introRemainingMonths > 0) Text(
+                                tr("subscription.wxpay.intro", mapOf(
+                                    "months" to q.introRemainingMonths,
+                                    "price" to formatMoney(q.amountCents, PRO_CURRENCY),
+                                    "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
+                                )),
+                                style = Fonts.body(), color = Tk.L.fgMuted,
+                            )
+                            Text(tr("subscription.wxpay.term", mapOf("days" to q.days)), style = Fonts.body(), color = Tk.L.fgMuted)
                         }
-                    } else if (!q.available || skuId.isNullOrBlank() || q.amountCents <= 0) {
-                        Text(tr(proUnavailableKey(q.reason)), style = Fonts.body(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6))
-                    } else {
-                        Text(
-                            // The period comes from the quote: the monthly products are 30 days, the 1-fen payment test is 1 day.
-                            if (q.days == 30) tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY)))
-                            else tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
-                            style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6),
-                        )
-                        if (q.introEligible && q.introRemainingMonths > 0) Text(
-                            tr("subscription.wxpay.intro", mapOf(
-                                "months" to q.introRemainingMonths,
-                                "price" to formatMoney(q.amountCents, PRO_CURRENCY),
-                                "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
-                            )),
-                            style = Fonts.small(), color = Tk.L.fgMuted,
-                        )
-                        Text(tr("subscription.wxpay.term", mapOf("days" to q.days)), style = Fonts.small(), color = Tk.L.fgMuted)
-                        PrimaryButton(
-                            tr("subscription.wxpay.pay", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY))),
-                            onClick = { run { flow(skuId).purchase(q.amountCents) } },
-                            enabled = !busy && !paid, modifier = Modifier.padding(top = Tk.Sp.s4),
-                        )
-                    }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
-                    if (hint.isNotEmpty()) Text(hint, style = Fonts.small(), color = Tk.L.fgMuted)
-
-                    Hairline(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s4))
-                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
-                        run { flow("").resume(quick = false) }
-                    }
+                    } }
                 }
+                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run(isRestore = true) { flow("").resume(quick = false) } }, enabled = !busy,
+                    modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+                if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
+            }
+            Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                if (buyable) PrimaryButton(
+                    tr("subscription.wxpay.pay", mapOf("price" to formatMoney(q!!.amountCents, PRO_CURRENCY))),
+                    onClick = { run { flow(skuId!!).purchase(q.amountCents) } }, enabled = !paid && !restoring, busy = buying,
+                )
             }
         }
     }

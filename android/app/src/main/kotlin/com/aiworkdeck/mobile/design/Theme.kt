@@ -73,9 +73,9 @@ fun WorkdeckTheme(dark: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * 浅色屏（设置、后付费详情）上把状态栏图标改成深色，离开时还原进来前的样子
- * （取景器等深色屏要的是白图标）。全屏 Dialog 有自己的窗口，在 Dialog 内调用即改它的。
- * In system dark mode these screens are dark too, so the icons stay light.
+ * 全屏 Dialog 有自己的窗口，在 Dialog 内调用即改它的状态栏图标颜色；Activity 主窗口由
+ * `MainActivity` 统一按当前屏（深色取景器/资料库 vs 浅色屏）与系统深色模式决定，避免切页时
+ * `onDispose` 覆盖主窗口状态栏图标颜色。
  */
 @Composable
 fun LightStatusBar() {
@@ -83,7 +83,6 @@ fun LightStatusBar() {
     val night = isSystemInDarkTheme()
     DisposableEffect(view, night) {
         val window = (view.parent as? DialogWindowProvider)?.window
-            ?: generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val previous = controller?.isAppearanceLightStatusBars
         controller?.isAppearanceLightStatusBars = !night

@@ -5,7 +5,12 @@ package com.aiworkdeck.mobile.design
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -118,13 +125,17 @@ private object AvatarCache {
  * filled person glyph. Sizes in use: 30 (top bar, inside a 48dp touch area) and 64 (account header).
  */
 @Composable
-fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier) {
+fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier, borderColor: Color? = null) {
     val url = avatarUrl?.trim()?.takeIf { it.isNotEmpty() }
     val scope = if (com.aiworkdeck.mobile.ScreenshotMode.enabled) "" else runCatching { ServiceLocator.backend.personalAccountScope().orEmpty() }.getOrDefault("")
     var image by remember(scope, url) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(scope, url) { if (url != null && !com.aiworkdeck.mobile.ScreenshotMode.enabled) image = AvatarCache.load(scope, url) }
     val initials = remember(name) { avatarInitials(name) }
-    Box(modifier.size(size).clip(CircleShape).background(Tk.L.accent), contentAlignment = Alignment.Center) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(Tk.L.accent)
+            .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         val photo = image
         when {
             photo != null -> Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -300,24 +311,50 @@ fun usageFraction(used: Long?, limit: Long?): Float? =
 
 /**
  * Spec 2.6: a round close button at the leading edge and the inline title (lead, semibold, fg) centred. The close
- * button reads `common.close` to accessibility services. [trailing] is the slot for one more round control.
+ * button reads `common.close` to accessibility services. [trailing] is the slot for trailing controls; the title stays
+ * centred whenever it fits between leading and trailing without overlap, otherwise fits cleanly in the remaining span.
  */
 @Composable
 fun SheetTopBar(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null,
                 trailing: (@Composable () -> Unit)? = null, closeTag: String? = null) {
-    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
-        Box(Modifier.align(Alignment.CenterStart)) {
-            when {
-                leading != null -> leading()
-                onClose != null -> RoundIconButton(
-                    R.drawable.ic_close, tr("common.close"), onClose,
-                    modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier,
-                )
-            }
+    val gap = with(LocalDensity.current) { Tk.Sp.s2.roundToPx() }
+    val minHeight = with(LocalDensity.current) { 56.dp.roundToPx() }
+    Layout(
+        contents = listOf(
+            {
+                when {
+                    leading != null -> leading()
+                    onClose != null -> RoundIconButton(
+                        R.drawable.ic_close, tr("common.close"), onClose,
+                        modifier = if (closeTag != null) Modifier.testTag(closeTag) else Modifier,
+                    )
+                }
+            },
+            {
+                Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+            },
+            { trailing?.invoke() },
+        ),
+        modifier = modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2),
+    ) { (leadList, titleList, trailList), constraints ->
+        val width = constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val lp = leadList.firstOrNull()?.measure(loose)
+        val trp = trailList.firstOrNull()?.measure(loose)
+        val leftBound = if (lp != null) lp.width + gap else 0
+        val rightBound = width - (if (trp != null) trp.width + gap else 0)
+        val avail = maxOf(0, rightBound - leftBound)
+        val tp = titleList.first().measure(Constraints(minWidth = 0, maxWidth = avail, minHeight = 0, maxHeight = loose.maxHeight))
+        val height = maxOf(minHeight, lp?.height ?: 0, tp.height, trp?.height ?: 0)
+        val centeredX = (width - tp.width) / 2
+        val titleX = if (centeredX >= leftBound && centeredX + tp.width <= rightBound) centeredX
+            else leftBound + maxOf(0, (avail - tp.width) / 2)
+        layout(width, height) {
+            lp?.placeRelative(0, (height - lp.height) / 2)
+            tp.placeRelative(titleX, (height - tp.height) / 2)
+            trp?.placeRelative(width - trp.width, (height - trp.height) / 2)
         }
-        Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp).semantics { heading() })
-        trailing?.let { Box(Modifier.align(Alignment.CenterEnd)) { it() } }
     }
 }
 
@@ -363,11 +400,14 @@ fun GateState(title: String?, body: String, primary: Pair<String, () -> Unit>?, 
 /** Spec 2.8: one quiet line (small); errors in `danger` with a Retry text button beside them; never an alert. */
 @Composable
 fun StatusLine(text: String, modifier: Modifier = Modifier, error: Boolean = false, actions: List<Pair<String, () -> Unit>> = emptyList(),
-               actionsEnabled: Boolean = true) {
+               actionsEnabled: Boolean = true, actionTags: List<String?> = emptyList()) {
     Row(modifier.fillMaxWidth().heightIn(min = TouchMin), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
         Text(text, style = Fonts.small(), color = if (error) Tk.L.danger else Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false))
-        for ((label, action) in actions) TextLinkButton(label, action, enabled = actionsEnabled, small = true)
+        actions.forEachIndexed { i, (label, action) ->
+            val tag = actionTags.getOrNull(i)
+            TextLinkButton(label, action, modifier = if (tag != null) Modifier.testTag(tag) else Modifier, enabled = actionsEnabled, small = true)
+        }
     }
 }
 
@@ -395,4 +435,201 @@ fun Modifier.arrive(enabled: Boolean = true): Modifier {
     LaunchedEffect(Unit) { progress.animateTo(1f, androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) }
     val rise = if (reduceMotion()) 0f else with(LocalDensity.current) { 8.dp.toPx() }
     return this.then(Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * rise })
+}
+
+// MARK: - Round 2: forms, choice rows, sheets, dialogs, overlays, loading
+
+/**
+ * Spec 5 (login, forms): a field on `raised`, radius md, at least 50 high, text and placeholder in lead (placeholder
+ * fgFaint). A focused field gets a `ruleStrong` outline. [minLines] above 1 makes it a multi-line text box that grows.
+ */
+@Composable
+fun FormField(
+    value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
+    keyboardType: androidx.compose.ui.text.input.KeyboardType = androidx.compose.ui.text.input.KeyboardType.Text,
+    secret: Boolean = false, enabled: Boolean = true, minLines: Int = 1, maxLines: Int = if (minLines > 1) Int.MAX_VALUE else 1,
+    imeAction: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Default,
+    onFocus: () -> Unit = {},
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(Tk.R.md)
+    androidx.compose.foundation.text.BasicTextField(
+        value = value, onValueChange = onValueChange, enabled = enabled,
+        singleLine = maxLines == 1, minLines = minLines, maxLines = maxLines,
+        textStyle = Fonts.lead().copy(color = if (enabled) Tk.L.fg else Tk.L.fgMuted),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Tk.L.accentText),
+        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).background(Tk.L.raised)
+            .then(if (focused) Modifier.border(1.dp, Tk.L.ruleStrong, shape) else Modifier)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+            .semantics { contentDescription = placeholder },
+        decorationBox = { inner ->
+            Box(Modifier.padding(horizontal = CardInset, vertical = 13.dp), contentAlignment = if (minLines > 1) Alignment.TopStart else Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, style = Fonts.lead(), color = Tk.L.fgFaint, maxLines = if (minLines > 1) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis)
+                inner()
+            }
+        },
+    )
+}
+
+/** One option of a choice list (amounts, languages): title (lead) and a check at the trailing edge on the selected one. */
+@Composable
+fun CheckRow(title: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+             detail: String? = null) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = RowMin)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = CardInset, vertical = Tk.Sp.s2),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Fonts.tabular(Fonts.lead()), color = if (enabled) Tk.L.fg else Tk.L.fgFaint)
+            detail?.let { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) }
+        }
+        if (selected) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** A thin line where content is about to appear (spec 5.6): never a spinner alone in the middle of a screen. */
+@Composable
+fun LoadingLine(modifier: Modifier = Modifier) {
+    androidx.compose.material3.LinearProgressIndicator(modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(1.dp)),
+        color = Tk.L.accentText, trackColor = Tk.L.track, gapSize = 0.dp)
+}
+
+/**
+ * A bottom sheet in the app's own look (spec 2.6): `page` surface with radius lg at the top, a small grabber, the
+ * inline title with the round X at the leading edge, then [content]. [dismissible] false keeps it open (work in flight).
+ * Closing through the X or a [SheetCloser] slides it down first, then calls [onDismiss].
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun KitSheet(
+    title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, dismissible: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit,
+) {
+    val canClose by androidx.compose.runtime.rememberUpdatedState(dismissible)
+    val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = {
+        it != androidx.compose.material3.SheetValue.Hidden || canClose
+    })
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val layoutDirection = LocalLayoutDirection.current
+    val close: () -> Unit = { if (canClose) scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = { if (canClose) onDismiss() }, sheetState = state, modifier = modifier,
+        shape = RoundedCornerShape(topStart = Tk.R.lg, topEnd = Tk.R.lg), containerColor = Tk.L.page, contentColor = Tk.L.fg,
+        tonalElevation = 0.dp, scrimColor = Color.Black.copy(alpha = 0.32f),
+        dragHandle = { Box(Modifier.padding(top = Tk.Sp.s2).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Tk.L.track)) },
+    ) {
+        // ModalBottomSheet opens a separate dialog window; forward the app's RTL/LTR direction into it.
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Column(Modifier.fillMaxWidth().readableWidth().imePadding()) {
+                SheetTopBar(title, onClose = close, trailing = trailing)
+                content(close)
+            }
+        }
+    }
+}
+
+/**
+ * A confirmation (delete account, discard, send back, accept terms): the system dialog shape, skinned with the tokens.
+ * Only for true confirmations; anything that shows content is a [KitSheet] or a full-screen layer.
+ * Wrapped in [WorkdeckTheme] (`dark = false`) so dialogs opened over always-dark Capture/Library still follow the phone's light/dark theme.
+ */
+@Composable
+fun ConfirmDialog(
+    title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    dismiss: String? = tr("common.cancel"), destructive: Boolean = false, enabled: Boolean = true,
+) {
+    WorkdeckTheme(dark = false) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss, containerColor = Tk.L.card, shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
+            title = { Text(title, style = Fonts.title(), color = Tk.L.fg) },
+            text = text?.let { { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) } },
+            confirmButton = { TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText) },
+            dismissButton = dismiss?.let { { TextLinkButton(it, onDismiss, enabled = enabled, color = Tk.L.fgMuted) } },
+        )
+    }
+}
+
+/** Overlays arriving and leaving (spec 1.3): opaque vertical slide in `base`, out in `fast` (no alpha text-bleed); fades only with reduced motion. */
+@Composable
+fun overlayEnter(): androidx.compose.animation.EnterTransition {
+    return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideInVertically(
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
+}
+
+@Composable
+fun overlayExit(): androidx.compose.animation.ExitTransition {
+    return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideOutVertically(
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
+}
+
+/** A screen pushed on top of a list (a matter over the inbox): opaque horizontal slide from trailing edge, back out the same way. */
+@Composable
+fun pushEnter(): androidx.compose.animation.EnterTransition {
+    return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideInHorizontally(
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
+}
+
+@Composable
+fun pushExit(): androidx.compose.animation.ExitTransition {
+    return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideOutHorizontally(
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
+}
+
+/** Shows [content] with the overlay motion while [visible]; keeps it on screen while it leaves.
+ *  Opaque backdrop prevents sliding content from visually colliding with transparent 3-button nav icons. */
+@Composable
+fun OverlayHost(visible: Boolean, push: Boolean = false, content: @Composable () -> Unit) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = if (push) pushEnter() else overlayEnter(),
+        exit = if (push) pushExit() else overlayExit(),
+        modifier = Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape),
+    ) { content() }
+}
+
+/**
+ * A full-screen layer in its own window (top-up, Pro, pay-as-you-go: they open over other overlays). It arrives with
+ * the overlay motion; [content] gets a `close` that plays the way out first and then calls [onDismiss].
+ * [dismissible] false ignores Back and the system dismiss while work is in flight.
+ */
+@Composable
+fun FullScreenLayer(onDismiss: () -> Unit, dismissible: Boolean = true, content: @Composable (close: () -> Unit) -> Unit) {
+    val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+    val latest by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    LaunchedEffect(shown.currentState, shown.isIdle) { if (!shown.targetState && shown.isIdle && !shown.currentState) latest() }
+    val close: () -> Unit = { shown.targetState = false }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { if (dismissible) close() },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+            dismissOnBackPress = dismissible, dismissOnClickOutside = false)) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        val night = androidx.compose.foundation.isSystemInDarkTheme()
+        (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+            w.setDimAmount(0f)
+            // The layer's own window: its navigation bar icons follow the page, as the activity's do.
+            androidx.core.view.WindowCompat.getInsetsController(w, view).isAppearanceLightNavigationBars = !night
+        }
+        LightStatusBar()
+        WorkdeckTheme(dark = false) {
+            androidx.compose.animation.AnimatedVisibility(shown, enter = overlayEnter(), exit = overlayExit()) { content(close) }
+        }
+    }
+}
+
+/** The account avatar (30) in a 48dp touch target, at the trailing edge of a tab's top bar; opens the Account screen. */
+@Composable
+fun AccountAvatarButton(account: com.aiworkdeck.mobile.services.AccountUser?, onClick: () -> Unit, modifier: Modifier = Modifier, borderColor: Color? = null) {
+    Box(modifier.size(TouchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = tr("home.settings") }, contentAlignment = Alignment.Center) {
+        Avatar(name = account?.let { a -> listOf(a.displayName, a.username).firstOrNull { PersonalName.of(it).isNotEmpty() } },
+            avatarUrl = account?.avatarUrl, size = 30.dp, borderColor = borderColor)
+    }
 }

@@ -4,6 +4,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import com.aiworkdeck.mobile.design.GateState
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.RoundIconButton
+import com.aiworkdeck.mobile.design.SecondaryButton
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.arrive
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -171,24 +181,17 @@ internal fun ProjectContents(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!focus) Segmented(
+        // While a file is open the reader owns the screen: the files/records switch steps aside (P2).
+        if (!focus && selection == null) Segmented(
             listOf("files" to tr("workspace.files"), "records" to tr("workspace.records")), tab,
             onSelect = { if (it != tab) { closeReading(); tab = it } },
-            enabled = !reader.busy, modifier = Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
+            enabled = !reader.busy, modifier = Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2),
         )
         if (tab == "records") {
             Box(Modifier.weight(1f)) {
                 LibraryScreen(model, onOpenViewer = onOpenViewer, onClose = { tab = "files" }, fixedProject = project)
             }
             return@Column
-        }
-        if (selection != null) Row(
-            Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4),
-        ) {
-            PaneToggle(R.drawable.ic_list, tr(if (showList) "workspace.returnReading" else "workspace.fileList")) { showList = !showList; focus = false; onChromeHidden(false) }
-            Box(Modifier.weight(1f))
-            PaneToggle(R.drawable.ic_fullscreen, tr("workspace.focusReading")) { focus = !focus; showList = false; onChromeHidden(focus) }
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val reading = selection
@@ -211,22 +214,15 @@ internal fun ProjectContents(
                     (if (readerVisible) Modifier.weight(1f) else Modifier).fillMaxHeight().hiddenIf(!readerVisible),
                 ) {
                     key(reading.project.id + ":" + reading.file.rowID) {
-                        ReaderPane(reading.file, reading.cloud, reader, onClose = ::closeReading,
+                        ReaderPane(reading.file, reading.cloud, reader, onClose = ::closeReading, showList = showList, focus = focus,
+                            onToggleList = { showList = !showList; focus = false; onChromeHidden(false) },
+                            onToggleFocus = { focus = !focus; showList = false; onChromeHidden(focus) },
                             onConfirm = { readerJob = scope.launch { download(reading) } },
                             onRequote = { readerJob = scope.launch { prepare(reading) } })
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PaneToggle(icon: Int, label: String, onClick: () -> Unit) {
-    Row(Modifier.clickable(onClick = onClick).padding(vertical = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-        Icon(painterResource(icon), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
-        Text(label, style = Fonts.small(), color = Tk.L.accentText)
     }
 }
 
@@ -246,36 +242,31 @@ private fun FilesPane(
             var menu by remember { mutableStateOf(false) }
             fun label(l: com.aiworkdeck.mobile.model.ProjectLocation) = if (l.kind == "cloud") tr("project.cloud") else (l.deviceName ?: l.deviceId)
             val chosen = locations.firstOrNull { it.deviceId == storage.deviceId && it.key == storage.key }
-            Row(Modifier.padding(horizontal = Tk.Sp.gutter), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                Text(tr("workspace.storageLocation"), style = Fonts.small(), color = Tk.L.fgMuted)
+            Row(Modifier.padding(horizontal = Tk.Sp.s5), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                Text(tr("workspace.storageLocation"), style = Fonts.body(), color = Tk.L.fgMuted)
                 Box {
                     TextAction((chosen?.let(::label) ?: storage.name) + " ▾", enabled = !busy) { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        for (l in locations) DropdownMenuItem(text = { Text(label(l), style = Fonts.body()) },
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
+                        tonalElevation = 0.dp, shadowElevation = 6.dp) {
+                        for (l in locations) DropdownMenuItem(text = { Text(label(l), style = Fonts.lead(), color = Tk.L.fg) },
                             onClick = { menu = false; locationAlias(WorkspaceLogic.alias(l)) })
                     }
                 }
             }
         }
-        SearchField(query, onQuery, tr("workspace.searchFiles"), Modifier.padding(horizontal = Tk.Sp.gutter))
-        if (query.isEmpty()) Row(Modifier.padding(start = Tk.Sp.gutter, end = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+        SearchField(query, onQuery, tr("workspace.searchFiles"), Modifier.padding(horizontal = Tk.Sp.s5))
+        if (query.isEmpty() && folder.isNotEmpty()) Row(Modifier.padding(start = Tk.Sp.s3, end = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
             TextAction(tr("workspace.folderRoot")) { onFolder("") }
-            if (folder.isNotEmpty()) {
-                Text("/ $folder", style = Fonts.micro(), color = Tk.L.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            run {
+                Text("/ $folder", style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = Tk.Sp.s2))
                 IconAction(R.drawable.ic_folder_up, tr("workspace.folderUp"), enabled = true) { onFolder(WorkspaceLogic.parentFolder(folder)) }
             }
         }
-        if (truncated) Text(tr("workspace.limit"), style = Fonts.micro(), color = Tk.L.fgMuted, modifier = Modifier.padding(horizontal = Tk.Sp.gutter))
-        if (loading) Column(Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2)) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
-            Text(tr("workspace.loading"), style = Fonts.micro(), color = Tk.L.fgMuted)
-        }
+        if (truncated) StatusLine(tr("workspace.limit"), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
+        Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = Tk.Sp.s5)) { if (loading) LoadingLine() }
         error?.let {
-            Column(Modifier.padding(horizontal = Tk.Sp.gutter)) {
-                Text(it, style = Fonts.small(), color = Tk.S.failedText)
-                TextAction(tr("project.retry"), enabled = !loading, onClick = onRefresh)
-            }
+            StatusLine(it, error = true, actionsEnabled = !loading, actions = listOf(tr("project.retry") to onRefresh), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
         }
         PullToRefreshBox(isRefreshing = loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(Modifier.fillMaxSize()) {
@@ -285,41 +276,50 @@ private fun FilesPane(
                         RowItem(onClick = { onFolder(entry.path) },
                             leading = { Icon(painterResource(R.drawable.ic_folder), null, tint = Tk.L.fgMuted, modifier = Modifier.size(20.dp)) },
                             trailing = { Icon(painterResource(R.drawable.ic_chevron_right), null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp)) }) {
-                            Text(entry.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(entry.name, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     } else {
                         RowItem(
                             modifier = if (file.rowID == selectedRow) Modifier.background(Tk.L.accentWash) else Modifier,
                             onClick = if (busy) null else ({ onOpen(file) }),
                             leading = { Icon(painterResource(R.drawable.ic_file), null, tint = Tk.L.fgMuted, modifier = Modifier.size(20.dp)) },
-                            trailing = { Text(android.text.format.Formatter.formatShortFileSize(context, file.size), style = Fonts.micro(), color = Tk.L.fgMuted) },
+                            trailing = { Text(android.text.format.Formatter.formatShortFileSize(context, file.size), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted) },
                         ) {
                             Column {
-                                Text(file.name, style = Fonts.body(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(file.path, style = Fonts.micro(), color = Tk.L.fgFaint, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(file.name, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                // The folder only when it says something the name does not: search results from other folders (P1).
+                                WorkspaceLogic.parentFolder(file.path).takeIf { query.isNotEmpty() && it.isNotEmpty() }?.let {
+                                    Text(it, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
                     Hairline(color = Tk.L.rule)
                 }
                 if (!loading && error == null && entries.isEmpty()) item(key = "empty") {
-                    Column(Modifier.padding(Tk.Sp.gutter), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                        Text(tr(if (query.isEmpty()) "workspace.noFiles" else "workspace.noMatches"), style = Fonts.body(), color = Tk.L.fg)
-                        val cloud = storage.deviceId == "cloud" || storage.deviceId.startsWith("cloud:")
-                        Text(tr(if (cloud) "workspace.cloudHint" else "workspace.desktopHint"), style = Fonts.small(), color = Tk.L.fgMuted)
-                    }
+                    val cloud = storage.deviceId == "cloud" || storage.deviceId.startsWith("cloud:")
+                    GateState(tr(if (query.isEmpty()) "workspace.noFiles" else "workspace.noMatches"), tr(if (cloud) "workspace.cloudHint" else "workspace.desktopHint"),
+                        primary = null, modifier = Modifier.padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s10).arrive())
                 }
             }
         }
     }
 }
 
-/** iOS `FileDownloadView`: quote → explicit consent → download → in-app preview (or the system chooser). */
+/**
+ * iOS `FileDownloadView`: quote → explicit consent → download → in-app preview (or the system chooser). One bar above
+ * the document (P2): the list toggle, the file name, focus reading and "Close file" (a text close: it differs from the
+ * project's own back, mobile#235).
+ */
 @Composable
-private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, onClose: () -> Unit, onConfirm: () -> Unit, onRequote: () -> Unit) {
+private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, onClose: () -> Unit, onConfirm: () -> Unit, onRequote: () -> Unit,
+                       showList: Boolean = false, focus: Boolean = false, onToggleList: () -> Unit = {}, onToggleFocus: () -> Unit = {}) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = Tk.Sp.gutter, end = Tk.Sp.gutter), verticalAlignment = Alignment.CenterVertically) {
-            Text(file.name, style = Fonts.heading(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
+            RoundIconButton(R.drawable.ic_list, tr(if (showList) "workspace.returnReading" else "workspace.fileList"), onToggleList, filled = false)
+            Text(file.name, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = Tk.Sp.s1))
+            RoundIconButton(R.drawable.ic_fullscreen, tr("workspace.focusReading"), onToggleFocus, filled = focus)
             TextAction(tr("workspace.closeFile"), enabled = !state.busy, onClick = onClose)
         }
         Hairline(color = Tk.L.rule)
@@ -329,26 +329,25 @@ private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, on
             return@Column
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Tk.Sp.gutter),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Tk.Sp.s5),
             verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4),
         ) {
-            Text(file.path, style = Fonts.small(), color = Tk.L.fgMuted)
-            if (!WorkspaceLogic.supportsPreview(file)) Text(tr("workspace.unsupportedPreview"), style = Fonts.body(), color = Tk.L.fg)
-            if (state.busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
-                Text(tr(if (cloud) "workspace.cloudDownload" else "workspace.downloading"), style = Fonts.small(), color = Tk.L.fgMuted)
+            if (!WorkspaceLogic.supportsPreview(file)) Text(tr("workspace.unsupportedPreview"), style = Fonts.lead(), color = Tk.L.fg)
+            if (state.busy) Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                LoadingLine()
+                Text(tr(if (cloud) "workspace.cloudDownload" else "workspace.downloading"), style = Fonts.body(), color = Tk.L.fgMuted)
             }
-            state.error?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }
+            state.error?.let { StatusLine(it, error = true) }
             when {
                 state.canConfirm -> {
-                    Text(state.quote.orEmpty(), style = Fonts.body(), color = Tk.L.fg)
+                    Text(state.quote.orEmpty(), style = Fonts.lead(), color = Tk.L.fg)
                     PrimaryButton(tr(if (cloud) "workspace.cloudOpen" else "workspace.download"), onClick = onConfirm)
                 }
                 state.canRetrySame -> {
-                    Text(tr("workspace.downloadRetryHint"), style = Fonts.small(), color = Tk.L.fgMuted)
+                    Text(tr("workspace.downloadRetryHint"), style = Fonts.body(), color = Tk.L.fgMuted)
                     PrimaryButton(tr("workspace.retryDownload"), onClick = onConfirm)
                 }
-                state.canRequote -> TextAction(tr("project.retry"), onClick = onRequote)
+                state.canRequote -> SecondaryButton(tr("project.retry"), onClick = onRequote)
             }
         }
     }

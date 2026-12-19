@@ -10558,8 +10558,8 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "ar": "تفعيل"
   },
   "personal.turnOff": {
-    "zh-Hans": "关闭",
-    "zh-Hant": "關閉",
+    "zh-Hans": "停用",
+    "zh-Hant": "停用",
     "en": "Turn off",
     "ja": "オフにする",
     "ko": "끄기",
@@ -10576,7 +10576,7 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "el": "Απενεργοποίηση",
     "tr": "Devre dışı bırak",
     "nl": "Uitschakelen",
-    "hi": "बंद करें",
+    "hi": "निष्क्रिय करें",
     "ar": "إيقاف"
   },
   "personal.remindersHint": {
