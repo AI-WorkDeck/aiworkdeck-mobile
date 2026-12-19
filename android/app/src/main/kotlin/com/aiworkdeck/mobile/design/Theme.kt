@@ -47,13 +47,15 @@ fun WorkdeckTheme(dark: Boolean, content: @Composable () -> Unit) {
                 surfaceContainer = Tk.D.surface, surfaceContainerHigh = Tk.D.surface, surfaceContainerHighest = Tk.D.surface,
                 surfaceContainerLow = Tk.D.bg, surfaceContainerLowest = Tk.D.bg,
                 outline = Tk.D.rule, outlineVariant = Tk.D.rule,
-                inverseSurface = Tk.D.fg, inverseOnSurface = Tk.D.bg, inversePrimary = Tk.Paper.Day.accent,
+                inverseSurface = Tk.D.fg, inverseOnSurface = Tk.D.bg, inversePrimary = Tk.Paper.Day.accentText,
                 error = Tk.S.failedOnDark, onError = Tk.D.bg,
             )
         } else {
             lightColorScheme(
-                primary = Tk.L.accent, onPrimary = Tk.L.bg, primaryContainer = Tk.L.accentWash, onPrimaryContainer = Tk.L.accent,
-                secondary = Tk.L.accent, onSecondary = Tk.L.bg, secondaryContainer = Tk.L.accentWash, onSecondaryContainer = Tk.L.accent,
+                // primary tints text buttons, progress and cursors, so it is the text accent. A filled Material
+                // Button that wants the accent fill passes containerColor = Tk.L.accent and contentColor = Tk.L.onAccent.
+                primary = Tk.L.accentText, onPrimary = Tk.L.bg, primaryContainer = Tk.L.accentWash, onPrimaryContainer = Tk.L.accentText,
+                secondary = Tk.L.accentText, onSecondary = Tk.L.bg, secondaryContainer = Tk.L.accentWash, onSecondaryContainer = Tk.L.accentText,
                 tertiary = Tk.L.fgMuted, onTertiary = Tk.L.bg,
                 background = Tk.L.bg, onBackground = Tk.L.fg,
                 surface = Tk.L.bg, onSurface = Tk.L.fg, surfaceVariant = Tk.L.sunken, onSurfaceVariant = Tk.L.fgMuted,
@@ -62,7 +64,7 @@ fun WorkdeckTheme(dark: Boolean, content: @Composable () -> Unit) {
                 outline = Tk.L.ruleStrong, outlineVariant = Tk.L.rule,
                 // Snackbar: inverse of the page. Its action needs an accent that reads on that inverse.
                 inverseSurface = Tk.L.fg, inverseOnSurface = Tk.L.bg,
-                inversePrimary = if (night) Tk.Paper.Day.accent else Tk.S.arrivedOnDark,
+                inversePrimary = if (night) Tk.Paper.Day.accentText else Tk.S.arrivedOnDark,
                 error = Tk.S.failedText, onError = Tk.L.bg,
             )
         }

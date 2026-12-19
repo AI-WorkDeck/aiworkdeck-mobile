@@ -33,7 +33,7 @@ internal fun PersonalMessage(role: String, content: String) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
             Text(label, style = Fonts.small(), color = Tk.L.fgMuted)
             SelectionContainer { Text(shown, style = Fonts.reading(), color = Tk.L.fg) }
-            Text(tr("personal.copyMessage"), style = Fonts.small(), color = Tk.L.accent,
+            Text(tr("personal.copyMessage"), style = Fonts.small(), color = Tk.L.accentText,
                 modifier = Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button) {
                     context.getSystemService(ClipboardManager::class.java)
                         .setPrimaryClip(ClipData.newPlainText(label, "$label\n$shown"))

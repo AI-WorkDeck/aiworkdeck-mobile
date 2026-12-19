@@ -183,21 +183,21 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
                         ) {
                             Text(
                                 tr("recharge.tier", mapOf("amount" to formatMoney(cents, CURRENCY))),
-                                style = Fonts.body(), color = if (on) Tk.L.accent else Tk.L.fg, modifier = Modifier.weight(1f),
+                                style = Fonts.body(), color = if (on) Tk.L.accentText else Tk.L.fg, modifier = Modifier.weight(1f),
                             )
-                            if (on) Text("✓", style = Fonts.body(), color = Tk.L.accent)
+                            if (on) Text("✓", style = Fonts.body(), color = Tk.L.accentText)
                         }
                         Hairline(color = Tk.L.rule)
                     }
 
                     PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } },
                         enabled = !busy && !paid, modifier = Modifier.padding(top = Tk.Sp.s4))
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.rule)
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
                     if (hint.isNotEmpty()) Text(hint, style = Fonts.small(), color = Tk.L.fgMuted)
 
                     Hairline(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s4))
                     // 付完没确认到（被杀、断网、微信没回调）的单子：用户手上的那根绳子，对齐 iOS「恢复未完成的购买」
-                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accent) {
+                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
                         run { flow.resume(quick = false) }
                     }
                 }

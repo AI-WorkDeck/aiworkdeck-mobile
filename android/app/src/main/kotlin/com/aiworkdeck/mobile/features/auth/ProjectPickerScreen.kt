@@ -133,7 +133,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, markCurrent: 
         OutlinedTextField(
             value = query, onValueChange = { query = it }, singleLine = true,
             placeholder = { Text(tr("workspace.searchProjects")) },
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Tk.L.accent, unfocusedBorderColor = Tk.L.rule, cursorColor = Tk.L.accent),
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Tk.L.accentText, unfocusedBorderColor = Tk.L.rule, cursorColor = Tk.L.accentText),
             modifier = Modifier.fillMaxWidth().padding(bottom = Tk.Sp.s2),
         )
 
@@ -206,7 +206,7 @@ private fun PickerRow(title: String, subtitle: String?, current: Boolean, onClic
                 }
             }
             // 勾选只是图形；读屏靠上面的 selected 语义，不念「对勾」
-            if (current) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accent, modifier = Modifier.size(20.dp))
+            if (current) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
         }
         Hairline(color = Tk.L.rule)
     }
@@ -217,7 +217,7 @@ private fun PickerRow(title: String, subtitle: String?, current: Boolean, onClic
 private fun Action(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = Tk.L.accent,
+    color: Color = Tk.L.accentText,
     onClick: () -> Unit,
 ) {
     Text(

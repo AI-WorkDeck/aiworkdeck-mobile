@@ -128,6 +128,8 @@ function renderWxss(c) {
   for (const grp of ['L', 'D', 'S']) for (const [k, v] of Object.entries(t[grp])) lines.push(`  --${n[grp][k]}: ${v};`)
   for (const [k, v] of Object.entries(t.Sp)) lines.push(`  --${k === 'gutter' ? 'gutter' : k}: ${v * f}rpx;`)
   for (const [k, v] of Object.entries(t.Ty)) lines.push(`  --t-${k}: ${v}${t.unit.typeUnit};`)
+  // Corner radii are lengths like spacing: pt × wxssSpacingFactor → rpx.
+  for (const [k, v] of Object.entries(t.R)) lines.push(`  --r-${k}: ${v * f}rpx;`)
   lines.push(`  --font-sans: ${t.font.sans};`, `  --font-mono: ${t.font.mono};`)
   lines.push(`  --d-fast: ${t.motion.fastMs}ms;`, `  --d-base: ${t.motion.baseMs}ms;`, `  --d-slow: ${t.motion.slowMs}ms;`)
   lines.push(`  --e-out: ${t.motion.easeOut};`, `  --e-in: ${t.motion.easeIn};`)
@@ -226,6 +228,7 @@ ${grp('D', t.D, swiftColor)}
 ${grp('S', t.S, swiftColor)}
 ${num('Sp', t.Sp)}
 ${num('Ty', t.Ty)}
+${num('R', t.R)}
     enum Motion {
         static let fast: Double = ${(t.motion.fastMs / 1000).toFixed(2)}
         static let base: Double = ${(t.motion.baseMs / 1000).toFixed(2)}
@@ -356,13 +359,14 @@ function renderKtTokens(c) {
   const num = (name, obj) => `    object ${name} {\n${Object.entries(obj).map(([k, v]) => `        const val ${k}: Int = ${v}`).join('\n')}\n    }`
   return H('//') + `package com.aiworkdeck.contract
 
-/** 颜色为 ARGB Long；间距单位 dp，字号单位 sp。 */
+/** 颜色为 ARGB Long；间距与圆角单位 dp，字号单位 sp。 */
 object T {
 ${grp('L', t.L, kotlinColor)}
 ${grp('D', t.D, kotlinColor)}
 ${grp('S', t.S, kotlinColor)}
 ${num('Sp', t.Sp)}
 ${num('Ty', t.Ty)}
+${num('R', t.R)}
     object Motion { const val fastMs: Int = ${t.motion.fastMs}; const val baseMs: Int = ${t.motion.baseMs}; const val slowMs: Int = ${t.motion.slowMs} }
     const val touchMin: Int = ${t.touchMin}
     const val contractVersion: Int = ${t.version}
@@ -575,14 +579,14 @@ function etsTypedConst(constName, ifaceName, value, overrides = {}) {
 function renderEtsTokens(c) {
   const t = c.tokens
   const groups = {
-    L: t.L, D: t.D, S: t.S, Sp: t.Sp, Ty: t.Ty,
+    L: t.L, D: t.D, S: t.S, Sp: t.Sp, Ty: t.Ty, R: t.R,
     Motion: { fastMs: t.motion.fastMs, baseMs: t.motion.baseMs, slowMs: t.motion.slowMs },
   }
   const value = Object.assign({}, groups, { touchMin: t.touchMin, contractVersion: t.version })
   const ifaceName = (g) => `Tokens${g}`
   const subs = Object.entries(groups).map(([g, obj]) => etsIface(ifaceName(g), obj)).join('\n')
   const overrides = Object.fromEntries(Object.keys(groups).map((g) => [g, ifaceName(g)]))
-  return H('//') + `/** 颜色为 CSS 字符串；间距单位 vp，字号单位 fp。 */
+  return H('//') + `/** 颜色为 CSS 字符串；间距与圆角单位 vp，字号单位 fp。 */
 ${subs}
 ${etsIface('Tokens', value, overrides)}
 export const T: Tokens = ${etsValue(value)}

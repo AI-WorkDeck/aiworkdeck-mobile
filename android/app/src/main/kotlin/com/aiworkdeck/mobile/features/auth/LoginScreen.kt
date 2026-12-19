@@ -135,7 +135,7 @@ fun LoginScreen(model: AppModel) {
             Text(
                 text = L10n.currentDisplayName + "  ⌄",
                 style = Fonts.body(),
-                color = Tk.L.accent,
+                color = Tk.L.accentText,
                 modifier = Modifier.heightIn(min = Tk.touchMin)
                     .clickable(enabled = !busy) { showLanguagePicker = true }
                     .semantics { contentDescription = languageLabel + " " + L10n.currentDisplayName }
@@ -163,10 +163,10 @@ fun LoginScreen(model: AppModel) {
             Checkbox(checked = agreementsAccepted, onCheckedChange = null, enabled = !busy)
             Spacer(Modifier.width(Tk.Sp.s2))
             Text(tr("login.consent"), style = Fonts.small(), color = Tk.L.fgMuted)
-            Text(tr("login.terms"), style = Fonts.small(), color = Tk.L.accent,
+            Text(tr("login.terms"), style = Fonts.small(), color = Tk.L.accentText,
                 modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = !busy) { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }
                     .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
-            Text(tr("privacy.policy"), style = Fonts.small(), color = Tk.L.accent,
+            Text(tr("privacy.policy"), style = Fonts.small(), color = Tk.L.accentText,
                 modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = !busy) { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }
                     .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
         }
@@ -197,7 +197,7 @@ fun LoginScreen(model: AppModel) {
                         Text(
                             text = label,
                             style = Fonts.body(),
-                            color = if (selected) Tk.L.accent else Tk.L.fg,
+                            color = if (selected) Tk.L.accentText else Tk.L.fg,
                             modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin)
                                 .clickable {
                                     ServiceLocator.prefs.appLocale = code
@@ -224,7 +224,7 @@ internal fun Eyebrow(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun LinkRow(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(text, style = Fonts.body(), color = if (enabled) Tk.L.accent else Tk.L.fgMuted,
+    Text(text, style = Fonts.body(), color = if (enabled) Tk.L.accentText else Tk.L.fgMuted,
         modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .wrapContentHeight(Alignment.CenterVertically))
 }
@@ -247,7 +247,7 @@ private fun Field(
         singleLine = true,
         visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         textStyle = style,
-        cursorBrush = SolidColor(Tk.L.accent),
+        cursorBrush = SolidColor(Tk.L.accentText),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin + Tk.Sp.s2).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus),
         decorationBox = { inner ->

@@ -349,7 +349,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
                 if (state.busy) item {
                     Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         Text(tr("personal.processing"), style = Fonts.small(), color = Tk.L.fgMuted)
-                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accent, trackColor = Tk.L.sunken)
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.sunken)
                     }
                 }
             }
@@ -369,14 +369,14 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
                     placeholder = { Text(tr("personal.askShort"), style = Fonts.body(), color = Tk.L.fgMuted) }, textStyle = Fonts.body().copy(color = Tk.L.fg), shape = RoundedCornerShape(24.dp),
                     // R2: filled with a hairline edge (prototype .a-field).
                     colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Tk.L.sunken, unfocusedContainerColor = Tk.L.sunken, disabledContainerColor = Tk.L.sunken,
-                        focusedBorderColor = Tk.L.rule, unfocusedBorderColor = Tk.L.rule, disabledBorderColor = Tk.L.rule, cursorColor = Tk.L.accent),
+                        focusedBorderColor = Tk.L.rule, unfocusedBorderColor = Tk.L.rule, disabledBorderColor = Tk.L.rule, cursorColor = Tk.L.accentText),
                     modifier = Modifier.weight(1f), maxLines = 5)
                 val canSend = !state.busy && !state.loading && state.draft.isNotBlank() && state.status?.canUseCloud == true
                 Box(Modifier.size(Tk.touchMin + 4.dp).clip(CircleShape).background(if (canSend) Tk.L.accent else Tk.L.sunken)
                     .clickable(enabled = canSend, role = Role.Button, onClickLabel = tr("personal.send")) {
                         if (state.status?.enabled != true) consent = "assistant" else scope.launch { state.send() }
                     }.semantics { contentDescription = tr("personal.send") }, contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_send), contentDescription = null, tint = if (canSend) Tk.L.bg else Tk.L.fgFaint, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(R.drawable.ic_send), contentDescription = null, tint = if (canSend) Tk.L.onAccent else Tk.L.fgFaint, modifier = Modifier.size(20.dp))
                 }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
@@ -401,8 +401,8 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     Row(Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button) { expanded = true }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(calendar?.events?.find { it.projectIdentity == project }?.projectName ?: tr("personal.allProjects"), style = Fonts.body(), color = Tk.L.accent)
-                        Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.L.accent, modifier = Modifier.size(20.dp))
+                        Text(calendar?.events?.find { it.projectIdentity == project }?.projectName ?: tr("personal.allProjects"), style = Fonts.body(), color = Tk.L.accentText)
+                        Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
                     }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         DropdownMenuItem(text = { Text(tr("personal.allProjects")) }, onClick = { project = ""; expanded = false })
@@ -499,6 +499,6 @@ private fun Notice(text: String, actions: @Composable RowScope.() -> Unit) {
 /** 文字操作：品牌色、至少一个触摸高度。 */
 @Composable
 private fun Link(text: String, enabled: Boolean = true, muted: Boolean = false, onClick: () -> Unit) {
-    Text(text, style = Fonts.small(), color = if (!enabled) Tk.L.fgFaint else if (muted) Tk.L.fgMuted else Tk.L.accent,
+    Text(text, style = Fonts.small(), color = if (!enabled) Tk.L.fgFaint else if (muted) Tk.L.fgMuted else Tk.L.accentText,
         modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = enabled, role = Role.Button, onClick = onClick).wrapContentHeight())
 }

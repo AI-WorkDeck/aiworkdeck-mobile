@@ -82,7 +82,7 @@ test('Watch start button uses the on-dark accent (contrast on the black Watch fa
 test('the type ramp scales with Dynamic Type', () => {
   const typography = read('Sources/Design/Typography.swift')
   const ramp = typography.slice(typography.indexOf('enum F'), typography.indexOf('enum A'))
-  for (const name of ['hero', 'display', 'title', 'heading', 'body', 'small', 'micro', 'nano', 'mono']) {
+  for (const name of ['hero', 'figure', 'display', 'title', 'heading', 'lead', 'body', 'small', 'micro', 'nano', 'mono']) {
     assert.match(ramp, new RegExp(`static func ${name}\\([^)]*\\)[^{]*\\{\\s*scaled\\(`), name)
   }
   assert.match(ramp, /\.custom\(systemFamily, size: size, relativeTo: style\)/)
@@ -96,7 +96,9 @@ test('text that carries information is never in the faint (decoration-only) colo
   }
 })
 
-test('filled buttons on the adaptive accent use the on-accent label colour (white on the dark accent is 2.57:1)', () => {
+// Visual upgrade (spec 1.1): T.LD.accent is the FILL (#1E4D45 / #3A7A6B) and T.LD.onAccent is white on it in both modes.
+// A filled button names both on its own line, so it never inherits a text-accent tint from the screen.
+test('filled buttons use the accent fill and the on-accent label colour', () => {
   const files = [
     'Sources/Features/Workspace/WorkspaceView.swift', 'Sources/Features/Firm/FirmMatterView.swift',
     'Sources/Features/Firm/FirmSheets.swift', 'Sources/Features/Queue/QueueView.swift',
@@ -105,8 +107,8 @@ test('filled buttons on the adaptive accent use the on-accent label colour (whit
   for (const f of files) {
     const lines = read(f).split('\n')
     const bad = lines.map((l, i) => [i + 1, l] as const)
-      .filter(([, l]) => l.includes('.borderedProminent') && !l.includes('T.LD.onAccent'))
-    assert.deepEqual(bad, [], `${f}: add .foregroundStyle(T.LD.onAccent)`)
+      .filter(([, l]) => l.includes('.borderedProminent') && !(l.includes('.tint(T.LD.accent)') && l.includes('T.LD.onAccent')))
+    assert.deepEqual(bad, [], `${f}: add .tint(T.LD.accent).foregroundStyle(T.LD.onAccent)`)
   }
 })
 
@@ -135,4 +137,26 @@ test('the projects screen opened over Capture follows the phone, not a fixed lig
   assert.match(route, /WorkspaceView\(/)
   assert.match(route, /\.followsSystemAppearance\(\)/)
   assert.doesNotMatch(route, /preferredColorScheme/)
+})
+
+test('the adaptive set has every spec 1.1 role, built only from contract tokens (visual upgrade)', () => {
+  const adaptive = read('Sources/Design/Adaptive.swift')
+  const roles = ['page', 'groupedPage', 'card', 'raised', 'track', 'fg', 'fgMuted', 'fgFaint', 'rule', 'ruleStrong',
+    'accent', 'accentText', 'onAccent', 'danger', 'warning']
+  for (const name of roles) assert.match(adaptive, new RegExp(`static let ${name} = pair\\(`), name)
+  // accent is the fill, accentText the text accent; white on the fill in both modes.
+  assert.match(adaptive, /static let accent = pair\(T\.L\.accent, T\.D\.accent\)/)
+  assert.match(adaptive, /static let accentText = pair\(T\.L\.accent, T\.S\.arrivedOnDark\)/)
+  assert.match(adaptive, /static let onAccent = pair\(\.white, \.white\)/)
+  // Older names stay, so call sites written before the upgrade still compile.
+  for (const name of ['surface', 'failedText', 'field', 'bar', 'selection', 'pillText']) {
+    assert.match(adaptive, new RegExp(`static let ${name} = `), name)
+  }
+})
+
+test('accent-coloured text and screen tints read accentText, not the fill', () => {
+  for (const f of ['Sources/Features/Personal/PersonalWorkspaceView.swift', 'Sources/Features/Workspace/WorkspaceView.swift']) {
+    assert.doesNotMatch(read(f), /\.tint\(T\.LD\.accent\)\s*$/m, f)
+  }
+  assert.match(read('Sources/Features/Firm/FirmInboxView.swift'), /static let accent = T\.LD\.accentText/)
 })

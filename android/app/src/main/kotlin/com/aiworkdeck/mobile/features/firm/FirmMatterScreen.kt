@@ -94,7 +94,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
     Box(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding()) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose, enabled = !busy) { Text(tr("common.back"), color = Tk.L.accent) }
+                TextButton(onClick = onClose, enabled = !busy) { Text(tr("common.back"), color = Tk.L.accentText) }
                 Text(matter?.template?.text ?: "", style = Fonts.heading(), color = Tk.L.fg, maxLines = 1, modifier = Modifier.weight(1f))
             }
             Hairline()
@@ -108,7 +108,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
                         if (m == null) Text(FirmText.title(ref.client, ref.company, ref.template?.text), style = Fonts.title(), color = Tk.L.fg)
                         Text(msg, style = Fonts.body(), color = Tk.S.failedText)
                         TextButton(onClick = { scope.launch { busy = true; try { load() } finally { busy = false } } }, enabled = !busy,
-                            modifier = Modifier.testTag("firm.matter.retry")) { Text(tr("project.retry"), color = Tk.L.accent) }
+                            modifier = Modifier.testTag("firm.matter.retry")) { Text(tr("project.retry"), color = Tk.L.accentText) }
                     }
                 }
                 when {
@@ -120,19 +120,19 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
                         Document(m) { pdfUrl = it; layer = Layer.Pdf }
                         val count = m.transcript.count { it.role != "event" }
                         Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clickable { layer = Layer.Conversation }.testTag("firm.conversation"), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("firm.matter.conversation", mapOf("count" to count)), style = Fonts.body(), color = Tk.L.accent, modifier = Modifier.weight(1f))
+                            Text(tr("firm.matter.conversation", mapOf("count" to count)), style = Fonts.body(), color = Tk.L.accentText, modifier = Modifier.weight(1f))
                         }
                     }
                     error != null -> {}
-                    else -> Box(Modifier.fillMaxWidth().padding(Tk.Sp.s10), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accent) }
+                    else -> Box(Modifier.fillMaxWidth().padding(Tk.Sp.s10), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accentText) }
                 }
             }
             if (m != null && m.status !in setOf("signed", "closed")) {
                 Hairline()
                 Row(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s3), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { layer = Layer.Reply }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = Tk.touchMin).testTag("firm.reply")) { Text(tr("firm.action.reply"), color = Tk.L.accent) }
+                    OutlinedButton(onClick = { layer = Layer.Reply }, enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = Tk.touchMin).testTag("firm.reply")) { Text(tr("firm.action.reply"), color = Tk.L.accentText) }
                     Box {
-                        OutlinedButton(onClick = { moreOpen = true }, enabled = !busy, modifier = Modifier.heightIn(min = Tk.touchMin).testTag("firm.more")) { Text("⋯", color = Tk.L.accent) }
+                        OutlinedButton(onClick = { moreOpen = true }, enabled = !busy, modifier = Modifier.heightIn(min = Tk.touchMin).testTag("firm.more")) { Text("⋯", color = Tk.L.accentText) }
                         DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
                             if (m.consult?.status == "requested") DropdownMenuItem(text = { Text(tr("firm.call.confirm")) }, onClick = { moreOpen = false; scope.launch { act { it.consult(m.id, "scheduled") } } })
                             if (m.consult?.status == "scheduled") DropdownMenuItem(text = { Text(tr("firm.call.done")) }, onClick = { moreOpen = false; scope.launch { act { it.consult(m.id, "done") } } })
@@ -141,7 +141,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
                         }
                     }
                     Button(onClick = { layer = Layer.Signoff }, enabled = !busy && m.latest != null, modifier = Modifier.weight(1f).heightIn(min = Tk.touchMin).testTag("firm.signoff"),
-                        colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent)) { Text(tr("firm.action.signoff"), fontWeight = FontWeight.SemiBold) }
+                        colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent, contentColor = Tk.L.onAccent)) { Text(tr("firm.action.signoff"), fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -166,8 +166,8 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
     }
     if (confirmSendBack) AlertDialog(onDismissRequest = { confirmSendBack = false }, containerColor = Tk.L.bg,
         title = { Text(tr("firm.sendBack")) }, text = { Text(tr("firm.sendBack.confirm")) },
-        confirmButton = { TextButton(onClick = { confirmSendBack = false; scope.launch { act { it.setStatus(ref.id, "awaiting_client") } } }) { Text(tr("firm.sendBack"), color = Tk.L.accent) } },
-        dismissButton = { TextButton(onClick = { confirmSendBack = false }) { Text(tr("common.cancel"), color = Tk.L.accent) } })
+        confirmButton = { TextButton(onClick = { confirmSendBack = false; scope.launch { act { it.setStatus(ref.id, "awaiting_client") } } }) { Text(tr("firm.sendBack"), color = Tk.L.accentText) } },
+        dismissButton = { TextButton(onClick = { confirmSendBack = false }) { Text(tr("common.cancel"), color = Tk.L.accentText) } })
 }
 
 @Composable private fun SectionTitle(text: String) = Text(text, style = Fonts.small(), fontWeight = FontWeight.SemiBold, color = Tk.L.fgMuted)
@@ -178,7 +178,7 @@ private fun Header(m: FirmMatter) = Column(verticalArrangement = Arrangement.spa
     m.lawyerDisplayName?.let { Text(tr("firm.matter.requestedLawyer", mapOf("name" to it)), style = Fonts.small(), color = Tk.L.fgMuted) }
     m.consult?.takeIf { it.status == "requested" || it.status == "scheduled" }?.let { c ->
         Text(if (c.status == "scheduled") tr("firm.matter.callScheduled") else FirmText.callLine(c.times).let { (k, v) -> tr(k, v) },
-            style = Fonts.small(), color = if (c.status == "requested") Tk.S.failed else Tk.L.accent, modifier = Modifier.testTag("firm.call"))
+            style = Fonts.small(), color = if (c.status == "requested") Tk.S.failed else Tk.L.accentText, modifier = Modifier.testTag("firm.call"))
     }
 }
 
@@ -189,7 +189,7 @@ private fun ForLawyer(m: FirmMatter) = Column(verticalArrangement = Arrangement.
     if (items.isEmpty()) Text(tr("firm.matter.forLawyerEmpty"), style = Fonts.body(), color = Tk.L.fgMuted)
     items.forEachIndexed { i, q ->
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Tk.L.accentWash).padding(Tk.Sp.s3), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-            Text("${i + 1}", style = Fonts.small(), fontWeight = FontWeight.SemiBold, color = Tk.L.accent)
+            Text("${i + 1}", style = Fonts.small(), fontWeight = FontWeight.SemiBold, color = Tk.L.accentText)
             Column {
                 FirmText.section(q.section)?.takeIf { !q.text.startsWith(q.section ?: "") }?.let { Text(it, style = Fonts.small(), fontWeight = FontWeight.SemiBold, color = Tk.L.fgMuted) }
                 Text(q.text, style = Fonts.body(), color = Tk.L.fg)
@@ -219,7 +219,7 @@ private fun Flags(m: FirmMatter) {
 private fun FlagRow(f: FirmFlag, settlement: String?) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
     Box(Modifier.size(7.dp).clip(CircleShape).background(if (f.level == "high") Tk.S.failed else Tk.S.waiting))
     Text(listOfNotNull(FirmText.section(f.section), f.title).filter { it.isNotEmpty() }.joinToString(" · "), style = Fonts.body(), color = Tk.L.fg, modifier = Modifier.weight(1f))
-    val color = when (settlement) { "lawyer" -> Tk.S.waiting; null -> Tk.L.fgFaint; else -> Tk.L.accent }
+    val color = when (settlement) { "lawyer" -> Tk.S.waiting; null -> Tk.L.fgFaint; else -> Tk.L.accentText }
     Text(tr(FirmIdentity.settlementKey(settlement)), style = Fonts.micro().copy(fontWeight = FontWeight.Medium), color = color,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = Tk.Sp.s2, vertical = 2.dp))
 }
@@ -234,12 +234,12 @@ private fun Changes(m: FirmMatter, edits: List<FirmDiff.Row>) {
         edits.forEach { e ->
             when (e) {
                 is FirmDiff.Row.Removed -> Text(whole(tr("firm.change.removed"), e.text, Tk.S.failedText, TextDecoration.LineThrough), style = Fonts.small())
-                is FirmDiff.Row.Added -> Text(whole(tr("firm.change.added"), e.text, Tk.L.accent, null), style = Fonts.small())
+                is FirmDiff.Row.Added -> Text(whole(tr("firm.change.added"), e.text, Tk.L.accentText, null), style = Fonts.small())
                 // Both versions of a reworded sentence, one right under the other, differing words marked.
                 is FirmDiff.Row.Changed -> Column(Modifier.padding(vertical = Tk.Sp.s1).semantics(mergeDescendants = true) {}.testTag("firm.change"),
                     verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                     Text(sentence(tr("firm.change.before"), e.old, Tk.L.fgMuted, Tk.S.failedText, TextDecoration.LineThrough), style = Fonts.small())
-                    Text(sentence(tr("firm.change.after"), e.new, Tk.L.fg, Tk.L.accent, TextDecoration.Underline), style = Fonts.small())
+                    Text(sentence(tr("firm.change.after"), e.new, Tk.L.fg, Tk.L.accentText, TextDecoration.Underline), style = Fonts.small())
                 }
             }
         }
@@ -268,7 +268,7 @@ private fun Document(m: FirmMatter, onPdf: (String) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             SectionTitle(tr("firm.matter.document") + (v?.let { " · " + tr("firm.matter.version", mapOf("n" to it.n)) } ?: ""))
             Spacer(Modifier.weight(1f))
-            v?.pdfUrl?.let { url -> TextButton(onClick = { onPdf(url) }, modifier = Modifier.testTag("firm.pdf")) { Text(tr("firm.matter.pdf"), color = Tk.L.accent) } }
+            v?.pdfUrl?.let { url -> TextButton(onClick = { onPdf(url) }, modifier = Modifier.testTag("firm.pdf")) { Text(tr("firm.matter.pdf"), color = Tk.L.accentText) } }
         }
         if (v == null) { Text(tr("firm.matter.noDraft"), color = Tk.L.fgMuted); return@Column }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(12.dp)).padding(Tk.Sp.s4).testTag("firm.document"),
@@ -289,7 +289,7 @@ private fun LayerScaffold(title: String, cancel: String, onCancel: () -> Unit, a
     BackHandler(enabled = true) { if (!busy && backDismisses) onCancel() }
     Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel, enabled = !busy) { Text(cancel, color = Tk.L.accent) }
+            TextButton(onClick = onCancel, enabled = !busy) { Text(cancel, color = Tk.L.accentText) }
             Text(title, style = Fonts.heading(), color = Tk.L.fg, maxLines = 1, modifier = Modifier.weight(1f))
             action?.invoke()
         }
@@ -305,7 +305,7 @@ private fun FirmReplyLayer(matter: FirmMatter, onCancel: () -> Unit, send: suspe
     var sending by remember { mutableStateOf(false) }
     LayerScaffold(FirmText.title(matter.client, matter.company, matter.template?.text ?: FirmMarkdown.firstHeading(matter.latest?.markdown)), tr("common.cancel"), onCancel, busy = sending, backDismisses = text.isBlank(), action = {
         TextButton(onClick = { sending = true; scope.launch { send(text.trim()); sending = false } }, enabled = !sending && text.isNotBlank(),
-            modifier = Modifier.testTag("firm.reply.send")) { Text(tr("firm.reply.send"), color = Tk.L.accent, fontWeight = FontWeight.SemiBold) }
+            modifier = Modifier.testTag("firm.reply.send")) { Text(tr("firm.reply.send"), color = Tk.L.accentText, fontWeight = FontWeight.SemiBold) }
     }) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
             for ((label, body) in listOf("firm.reply.question" to "firm.reply.question.text", "firm.reply.terms" to "firm.reply.terms.text", "firm.reply.callTime" to "firm.reply.callTime.text")) {
@@ -324,7 +324,7 @@ private fun FirmEditLayer(version: FirmVersion, onCancel: () -> Unit, save: susp
     var saving by remember { mutableStateOf(false) }
     LayerScaffold(tr("firm.edit.title"), tr("common.cancel"), onCancel, busy = saving, backDismisses = markdown == version.markdown && note.isBlank(), action = {
         TextButton(onClick = { saving = true; scope.launch { save(markdown, note); saving = false } }, enabled = !saving && markdown != version.markdown,
-            modifier = Modifier.testTag("firm.edit.save")) { Text(tr("firm.edit.save", mapOf("n" to version.n + 1)), color = Tk.L.accent, fontWeight = FontWeight.SemiBold) }
+            modifier = Modifier.testTag("firm.edit.save")) { Text(tr("firm.edit.save", mapOf("n" to version.n + 1)), color = Tk.L.accentText, fontWeight = FontWeight.SemiBold) }
     }) {
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth().testTag("firm.edit.note"), placeholder = { Text(tr("firm.edit.note")) }, singleLine = true, enabled = !saving)
         OutlinedTextField(markdown, { markdown = it }, Modifier.fillMaxWidth().weight(1f).testTag("firm.edit.text"), enabled = !saving, textStyle = Fonts.small())
@@ -338,7 +338,7 @@ private fun FirmConversationLayer(matter: FirmMatter, onClose: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
             for (e in entries) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val who = when (e.role) { "user" -> tr("firm.who.client"); "lawyer" -> e.name?.takeIf { it.isNotEmpty() } ?: tr("firm.tab"); else -> tr("firm.who.assistant") }
-                Text(who, style = Fonts.micro().copy(fontWeight = FontWeight.Medium), color = if (e.role == "lawyer") Tk.L.accent else Tk.L.fgMuted)
+                Text(who, style = Fonts.micro().copy(fontWeight = FontWeight.Medium), color = if (e.role == "lawyer") Tk.L.accentText else Tk.L.fgMuted)
                 Text(FirmMarkdown.plain(e.content), style = Fonts.body(), color = Tk.L.fg)
             }
         }
@@ -402,8 +402,8 @@ private fun FirmSignoffLayer(portal: FirmPortal, link: FirmLink, matter: FirmMat
             val intent = ownerCheckIntent(context, version.n)
             if (intent != null) ownerCheck.launch(intent) else scope.launch { sign(); signing = false }
         }, enabled = ready && !signing, modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).testTag("firm.signoff.confirm"),
-            colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent)) {
-            if (signing) CircularProgressIndicator(Modifier.size(20.dp), color = Tk.L.bg, strokeWidth = 2.dp)
+            colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent, contentColor = Tk.L.onAccent)) {
+            if (signing) CircularProgressIndicator(Modifier.size(20.dp), color = Tk.L.onAccent, strokeWidth = 2.dp)
             else Text(tr("firm.signoff.confirm", mapOf("n" to version.n)), fontWeight = FontWeight.SemiBold)
         }
     }
@@ -441,12 +441,12 @@ private fun FirmPdfLayer(url: String, scope: String?, onClose: () -> Unit) {
             val uri = FileProvider.getUriForFile(context, context.packageName + ".preview", f)
             val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             runCatching { context.startActivity(Intent.createChooser(view, tr("files.openWith"))) }
-        }) { Text(tr("files.openWith"), color = Tk.L.accent) } }
+        }) { Text(tr("files.openWith"), color = Tk.L.accentText) } }
     }) {
         when {
             file != null -> FilePreview(file!!, PreviewKind.Pdf, Modifier.fillMaxSize())
             failed -> Text(tr("firm.error.network"), color = Tk.S.failedText)
-            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accent) }
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tk.L.accentText) }
         }
     }
 }

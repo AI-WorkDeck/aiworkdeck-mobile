@@ -13,6 +13,8 @@ enum T {
         static let ruleStrong = Color(hex: 0xD2DDD7)
         static let accent = Color(hex: 0x1E4D45)
         static let accentWash = Color(hex: 0xE3EDE9)
+        static let grouped = Color(hex: 0xEDF2F0)
+        static let track = Color(hex: 0xDAE4DE)
     }
 
     enum D {
@@ -21,6 +23,12 @@ enum T {
         static let fg = Color(hex: 0xE6EBE9)
         static let fgMuted = Color(hex: 0xB5BFBB)
         static let rule = Color(.sRGB, red: 1.000, green: 1.000, blue: 1.000, opacity: 0.10)
+        static let groupedBg = Color(hex: 0x101413)
+        static let surface2 = Color(hex: 0x252C2A)
+        static let surface3 = Color(hex: 0x303836)
+        static let fgFaint = Color(hex: 0x9BA6A2)
+        static let ruleStrong = Color(hex: 0x36403D)
+        static let accent = Color(hex: 0x3A7A6B)
     }
 
     enum S {
@@ -58,6 +66,16 @@ enum T {
         static let small: CGFloat = 13
         static let micro: CGFloat = 11
         static let nano: CGFloat = 10
+        static let figure: CGFloat = 34
+        static let lead: CGFloat = 17
+    }
+
+    enum R {
+        static let sm: CGFloat = 10
+        static let md: CGFloat = 14
+        static let lg: CGFloat = 20
+        static let field: CGFloat = 22
+        static let pill: CGFloat = 999
     }
 
     enum Motion {
