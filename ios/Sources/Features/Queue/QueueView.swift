@@ -27,6 +27,9 @@ struct QueueView: View {
     private var staged: [CaptureItem] { scoped.filter { !$0.moveBlocksMutation && $0.archiveMove?.status != .failed && $0.state == .uploaded } }
     private var landed: [CaptureItem] { scoped.filter { !$0.moveBlocksMutation && $0.archiveMove?.status != .failed && $0.state == .arrived } }
 
+    @Environment(\.colorScheme) private var colorScheme
+    private var onDark: Bool { colorScheme == .dark }
+
     var body: some View {
         GeometryReader { geometry in
             let wide = horizontalSizeClass == .regular && geometry.size.width >= 700 &&
@@ -34,31 +37,33 @@ struct QueueView: View {
             NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        if !failed.isEmpty { section(tr("queue.section.failed"), failed, tint: T.S.failed) }
-                        if !unassigned.isEmpty { section(tr("library.unknownProject"), unassigned, tint: T.L.fgMuted) }
-                        if !active.isEmpty { section(tr("queue.section.uploading"), active, tint: T.S.waiting) }
-                        if !staged.isEmpty { section(tr("queue.section.staged"), staged, tint: T.S.moving) }
-                        if !landed.isEmpty { section(tr("queue.section.landed"), landed, tint: T.S.arrived) }
-                        if scoped.isEmpty { empty }
-                    }.padding(.horizontal, T.Sp.gutter)
+                        if !failed.isEmpty { section(tr("queue.section.failed"), failed, tint: T.LD.danger) }
+                        if !unassigned.isEmpty { section(tr("library.unknownProject"), unassigned, tint: T.LD.fgMuted) }
+                        if !active.isEmpty { section(tr("queue.section.uploading"), active, tint: T.LD.warning) }
+                        if !staged.isEmpty { section(tr("queue.section.staged"), staged, tint: T.LD.moving) }
+                        if !landed.isEmpty { section(tr("queue.section.landed"), landed, tint: T.LD.arrived) }
+                    }
+                    .padding(.bottom, T.Sp.s6)
                 }
-                .background(T.L.bg)
+                .overlay { if scoped.isEmpty { empty } }
+                .background(T.LD.page)
                 .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 340)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        VStack(spacing: 1) {
-                            Text(tr("queue.title")).font(T.F.heading()).foregroundStyle(T.L.fg)
-                            Text(tr("queue.allProjects")).font(T.F.nano()).foregroundStyle(T.L.fgFaint)
+                        VStack(spacing: 0) {
+                            Text(tr("queue.title")).font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg)
+                            Text(tr("queue.allProjects")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                                 .accessibilityIdentifier("queue.scope")
                         }
+                        .lineLimit(1)
                     }
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(tr("common.close"), action: onClose).accessibilityIdentifier("queue.close")
+                        SheetCloseButton(action: onClose).accessibilityIdentifier("queue.close")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         if failed.contains(where: { $0.archiveMove == nil }) {
-                            Button(tr("queue.retryAll")) { model.retryFailedUploads() }.font(T.F.small())
+                            Button(tr("queue.retryAll")) { model.retryFailedUploads() }
                         }
                     }
                 }
@@ -67,21 +72,25 @@ struct QueueView: View {
                     if let item = scoped.first(where: { $0.id == selectedID }) {
                         details(item)
                     } else {
-                        ContentUnavailableView(tr("queue.chooseItem"), systemImage: "arrow.up.circle")
+                        GateState(message: tr("queue.chooseItem")) { EmptyView() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(T.L.bg)
+                .background(T.LD.groupedPage)
                 .navigationBarBackButtonHidden()
                 .navigationTitle(tr("queue.details"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button(tr("common.back")) {
+                        Button {
                             selectedID = nil
                             compactColumn = .sidebar
                             columnVisibility = .all
-                        }.accessibilityIdentifier("queue.back")
+                        } label: {
+                            Image(systemName: "chevron.backward")
+                        }
+                        .accessibilityLabel(tr("common.back"))
+                        .accessibilityIdentifier("queue.back")
                     }
                 }
             }
@@ -93,6 +102,7 @@ struct QueueView: View {
                 columnVisibility = .all
             }
         }
+        .tint(T.LD.accentText)
         .sheet(item: $projectAction) { action in
             ProjectPickerView(onClose: { projectAction = nil }, onSelect: { target in
                 if action.copy {
@@ -104,7 +114,7 @@ struct QueueView: View {
                 compactColumn = .detail
             }, titleKey: action.copy ? "queue.copy" : "library.move",
                hintKey: action.copy ? "queue.copyHint" : (action.item.canMoveToProject ? "library.moveHint" : "queue.moveHint"))
-                .environment(model).preferredColorScheme(.light)
+                .environment(model)
         }
         .task {
             while !Task.isCancelled {
@@ -114,136 +124,211 @@ struct QueueView: View {
         }
     }
 
+    /// One transfer: what it is and where it is, then the facts as rows, the actions, and the fingerprint last.
     private func details(_ item: CaptureItem) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: T.Sp.s4) {
-                EvidenceThumb(item: item)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 180)
-                    .clipped()
-                Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : item.state.detail).font(T.F.heading()).accessibilityIdentifier("queue.selectedStatus")
-                Text(item.project == nil ? tr("queue.unassigned") : item.state.whereItIs).foregroundStyle(T.L.fgMuted)
-                Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.body())
-                projectActions(item).buttonStyle(.bordered)
-                if item.moveBlocksMutation { Text(tr("queue.moveHint")).font(T.F.micro()).foregroundStyle(T.L.fgMuted) }
-                if let move = item.archiveMove, move.status != .done {
-                    Label(move.target.name, systemImage: "arrow.right")
-                        .accessibilityIdentifier("queue.moveTarget")
-                    if move.accountBinding != ArchiveMoveAccount.current?.binding {
-                        Text(tr("queue.moveAccountChanged")).foregroundStyle(T.S.failed)
+            VStack(alignment: .leading, spacing: T.Sp.s6) {
+                preview(item)
+                VStack(alignment: .leading, spacing: T.Sp.s1) {
+                    Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : item.state.detail)
+                        .font(T.F.title()).foregroundStyle(T.LD.fg)
+                        .accessibilityIdentifier("queue.selectedStatus")
+                    Text(item.project == nil ? tr("queue.unassigned") : item.state.whereItIs)
+                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    if item.state == .uploading {
+                        Group {
+                            if item.progress < 1 {
+                                ProgressView(value: item.progress.isFinite ? max(0, min(item.progress, 1)) : 0)
+                            } else {
+                                ProgressView()
+                            }
+                        }
+                        .tint(T.LD.moving)
+                        .padding(.top, T.Sp.s2)
+                        Text(tr("organize.uploading")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
                     }
-                    if let error = move.lastError { Text(error).foregroundStyle(T.S.failed) }
-                    // Waiting targets can outlive relay TTL; explicitly retry the same request.
-                    Button(tr("queue.moveRetry")) { model.retry(item) }
-                        .buttonStyle(.bordered)
-                        .disabled(move.accountBinding != ArchiveMoveAccount.current?.binding)
-                        .accessibilityIdentifier("queue.moveRetry")
                 }
-                Text(item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
-                if item.state == .uploading {
-                    if item.progress < 1 {
-                        ProgressView(value: item.progress.isFinite ? max(0, min(item.progress, 1)) : 0)
-                    } else {
-                        ProgressView()
+                .padding(.horizontal, T.Sp.s1)
+
+                GroupedSection(footnote: expiry(item)) {
+                    ValueRow(title: tr("project.eyebrow"), value: item.project?.name ?? tr("library.unknownProject"))
+                    ValueRow(title: tr("details.capturedAt"),
+                             value: item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
+                    if let organization = CaptureOrganizationStore.result(id: item.effectiveClientMediaId) {
+                        organizationRow(organization)
                     }
-                    Text(tr("organize.uploading"))
                 }
-                if let organization = CaptureOrganizationStore.result(id: item.effectiveClientMediaId) {
-                    Text(organization.caption)
-                    if let name = organization.archiveName ?? organization.fileName, organization.state == "ready" { Text(name).textSelection(.enabled) }
-                    if !organization.tags.isEmpty { Text(organization.tags.joined(separator: " · ")) }
-                }
-                if let error = item.lastError, item.state == .failed, item.archiveMove == nil {
-                    Text(error).foregroundStyle(T.S.failed)
-                    Button(tr("project.retry")) { model.retry(item) }
-                        .buttonStyle(.borderedProminent).tint(T.LD.accent).foregroundStyle(T.LD.onAccent)
-                        .accessibilityIdentifier("queue.retrySelected")
-                }
-                if item.state == .uploaded,
-                   let expiry = model.cloudExpiry[item.effectiveClientMediaId.uuidString.lowercased()] {
-                    Text(tr("queue.expiresOn", ["date": Self.monthDay(expiry)]))
-                }
+
+                actions(item)
+
                 // 文件指纹只在详情里出现，并说明用途。
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("details.fingerprint")).font(T.F.nano()).foregroundStyle(T.L.fgMuted)
-                    Text(item.manifest.sha256).font(T.F.mono(11)).textSelection(.enabled)
-                        .environment(\.layoutDirection, .leftToRight)
+                VStack(alignment: .leading, spacing: T.Sp.s2) {
+                    Text(tr("details.fingerprint")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                        .padding(.horizontal, T.Sp.s4)
+                    GroupCard {
+                        Text(item.manifest.sha256).font(T.F.mono(13)).foregroundStyle(T.LD.fg)
+                            .textSelection(.enabled)
+                            .environment(\.layoutDirection, .leftToRight)
+                            .padding(T.Sp.s4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
             .frame(maxWidth: 640, alignment: .leading)
-            .padding(T.Sp.gutter)
+            .padding(.horizontal, T.Sp.s4)
+            .padding(.vertical, T.Sp.s5)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .accessibilityIdentifier("queue.detail." + item.id.uuidString)
     }
 
+    /// Photos and videos show their frame; a recording has no picture, so a quiet block with the waveform symbol.
+    @ViewBuilder
+    private func preview(_ item: CaptureItem) -> some View {
+        Group {
+            if item.kind == .audio {
+                Image(systemName: "waveform")
+                    .font(T.F.display())
+                    .foregroundStyle(T.LD.fgMuted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(T.LD.raised)
+                    .accessibilityHidden(true)
+            } else {
+                EvidenceThumb(item: item, onDark: onDark)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: item.kind == .audio ? 120 : 200)
+        .clipShape(RoundedRectangle(cornerRadius: T.R.lg, style: .continuous))
+    }
+
+    private func expiry(_ item: CaptureItem) -> String? {
+        guard item.state == .uploaded,
+              let date = model.cloudExpiry[item.effectiveClientMediaId.uuidString.lowercased()] else { return nil }
+        return tr("queue.expiresOn", ["date": Self.monthDay(date)])
+    }
+
+    private func organizationRow(_ organization: CaptureOrganization) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(organization.caption).font(T.F.lead()).foregroundStyle(T.LD.fg)
+            if let name = organization.archiveName ?? organization.fileName, organization.state == "ready" {
+                Text(name).font(T.F.body()).foregroundStyle(T.LD.fgMuted).textSelection(.enabled)
+            }
+            if !organization.tags.isEmpty {
+                Text(organization.tags.joined(separator: " · ")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+            }
+        }
+        .padding(.horizontal, T.Sp.s4)
+        .padding(.vertical, T.Sp.s3)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .rowSeparator()
+    }
+
+    /// Move, copy, a pending move and a failed upload. Each state keeps its words; only the layout changed.
+    @ViewBuilder
+    private func actions(_ item: CaptureItem) -> some View {
+        let move = item.archiveMove.flatMap { $0.status != .done ? $0 : nil }
+        VStack(alignment: .leading, spacing: T.Sp.s3) {
+            if let error = item.lastError, item.state == .failed, item.archiveMove == nil {
+                StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4)
+                Button(tr("project.retry")) { model.retry(item) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("queue.retrySelected")
+            }
+            if let move {
+                VStack(alignment: .leading, spacing: T.Sp.s2) {
+                    Label(move.target.name, systemImage: "arrow.right")
+                        .font(T.F.lead()).foregroundStyle(T.LD.fg)
+                        .accessibilityIdentifier("queue.moveTarget")
+                    if move.accountBinding != ArchiveMoveAccount.current?.binding {
+                        StatusLine(text: tr("queue.moveAccountChanged"), isError: true)
+                    }
+                    if let error = move.lastError { StatusLine(text: error, isError: true) }
+                }
+                .padding(.horizontal, T.Sp.s4)
+                // Waiting targets can outlive relay TTL; explicitly retry the same request.
+                Button(tr("queue.moveRetry")) { model.retry(item) }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(move.accountBinding != ArchiveMoveAccount.current?.binding)
+                    .accessibilityIdentifier("queue.moveRetry")
+            }
+            GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
+                if item.canMoveToProject || item.canRequestArchiveMove {
+                    NavRow(title: tr("library.move")) { projectAction = ProjectAction(item: item, copy: false) }
+                        .accessibilityIdentifier("queue.move")
+                }
+                NavRow(title: tr("queue.copy")) { projectAction = ProjectAction(item: item, copy: true) }
+                    .disabled(item.moveBlocksMutation)
+                    .opacity(item.moveBlocksMutation ? 0.4 : 1)
+                    .accessibilityIdentifier("queue.copy")
+            }
+        }
+    }
+
     private func section(_ title: String, _ items: [CaptureItem], tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Eyebrow(text: title)
-                Spacer()
-                Text("\(items.count)")
-                    .font(T.F.mono(11, .medium))
-                    .foregroundStyle(tint)
-            }
-            .padding(.top, T.Sp.s6)
-            .padding(.bottom, T.Sp.s2)
+            FlatSectionLabel(text: title, trailing: "\(items.count)", trailingColor: tint)
 
             ForEach(items) { item in
-                HStack(spacing: T.Sp.s2) {
+                HStack(spacing: 0) {
                     Button {
                         selectedID = item.id
                         compactColumn = .detail
                     } label: { row(item) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("queue.item." + item.id.uuidString)
                     .accessibilityAddTraits(selectedID == item.id ? .isSelected : [])
                     if item.state == .failed, item.archiveMove == nil {
                         Button(tr("project.retry")) { model.retry(item) }
-                            .font(T.F.micro()).foregroundStyle(T.L.accent)
+                            .buttonStyle(TextButtonStyle(font: T.F.body()))
+                            .padding(.trailing, T.Sp.s5)
                     }
                 }
-                .background(selectedID == item.id ? T.L.accent.opacity(0.08) : Color.clear)
+                .background(selectedID == item.id ? T.LD.selection : Color.clear)
                 .contextMenu { projectActions(item) }
-                Hairline()
+                .flatRowSeparator(inset: T.Sp.s5 + 44 + T.Sp.s3)
             }
         }
     }
 
     private func row(_ item: CaptureItem) -> some View {
-        HStack(alignment: .top, spacing: T.Sp.s3) {
-            EvidenceThumb(item: item)
+        HStack(alignment: .center, spacing: T.Sp.s3) {
+            EvidenceThumb(item: item, onDark: onDark)
                 .frame(width: 44, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: T.Sp.s1) {
-                    StatusDot(state: item.queueState, size: 5)
+                HStack(spacing: T.Sp.s2) {
+                    StatusDot(state: item.queueState, size: 6, onDark: onDark)
                     Text(item.queueCaption)
-                        .font(T.F.small())
-                        .foregroundStyle(T.L.fg)
+                        .font(T.F.lead())
+                        .foregroundStyle(T.LD.fg)
+                        .lineLimit(1)
+                    Spacer(minLength: T.Sp.s2)
                     Text(RelativeTime.clock(item.capturedAt))
-                        .font(T.F.mono(11))
-                        .foregroundStyle(T.L.fgFaint)
+                        .font(T.F.body())
+                        .monospacedDigit()
+                        .foregroundStyle(T.LD.fgMuted)
                 }
 
                 Text(item.project?.name ?? tr("library.unknownProject"))
-                    .font(T.F.nano()).foregroundStyle(T.L.fgMuted)
+                    .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    .lineLimit(1)
                     .accessibilityIdentifier("queue.project." + item.id.uuidString)
 
                 if item.state == .uploading {
                     ProgressView(value: max(item.progress, 0.05))
-                        .tint(T.S.moving)
-                        .padding(.top, 2)
+                        .tint(T.LD.moving)
+                        .padding(.top, T.Sp.s1)
                 }
 
                 // 失败原因照实显示。区分「你的网络」与「我们这边」，
                 // 用户才知道是该换个地方重试还是该找人。
                 if let err = item.queueError {
                     Text(err)
-                        .font(T.F.nano())
-                        .foregroundStyle(T.S.failed)
+                        .font(T.F.small())
+                        .foregroundStyle(T.LD.danger)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 1)
                 }
 
                 // 中转区不是网盘：到期未被桌面端取走就会被清理。
@@ -252,19 +337,17 @@ struct QueueView: View {
                    let exp = model.cloudExpiry[item.effectiveClientMediaId.uuidString.lowercased()],
                    exp.timeIntervalSinceNow < 3 * 86_400 {
                     Text(tr("queue.expiresOn", ["date": Self.monthDay(exp)]))
-                        .font(T.F.nano())
-                        .foregroundStyle(T.S.waiting)
+                        .font(T.F.small())
+                        .foregroundStyle(T.LD.warning)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 1)
                 }
-
             }
 
-            Spacer(minLength: 0)
-
-            Image(systemName: "chevron.right").font(.caption).foregroundStyle(T.L.fgFaint)
+            Chevron()
         }
+        .padding(.horizontal, T.Sp.s5)
         .padding(.vertical, T.Sp.s3)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
     }
 
@@ -276,17 +359,9 @@ struct QueueView: View {
         return f.string(from: d)
     }
 
+    /// Nothing in the queue: the empty block, centred. The queue spans every project, so it does not say "this project".
     private var empty: some View {
-        VStack(alignment: .leading, spacing: T.Sp.s2) {
-            Text(tr("library.empty"))
-                .font(T.F.body())
-                .foregroundStyle(T.L.fg)
-            Text(tr("queue.emptyHint"))
-                .font(T.F.micro())
-                .foregroundStyle(T.L.fgFaint)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, T.Sp.s16)
+        GateState(message: tr("home.recent.empty")) { EmptyView() }
     }
 
     @ViewBuilder
