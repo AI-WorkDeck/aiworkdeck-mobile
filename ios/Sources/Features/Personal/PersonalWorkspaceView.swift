@@ -544,6 +544,7 @@ private struct PersonalCalendarView: View {
     @State private var showSubscription = false
     @State private var selected: PersonalCalendarEvent?
     @Environment(AppModel.self) private var account
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var timeColumn: CGFloat = 52
     private var events: [PersonalCalendarEvent] { (model.calendar?.events ?? []).filter { $0.isWithin(days: days) && (project.isEmpty || $0.projectIdentity == project) }.sorted { ($0.dueDate + ($0.dueTime ?? "")) < ($1.dueDate + ($1.dueTime ?? "")) } }
     private var projects: [PersonalCalendarEvent] { var seen = Set<String>(); return (model.calendar?.events ?? []).filter { seen.insert($0.projectIdentity).inserted } }
@@ -681,18 +682,34 @@ private struct PersonalCalendarView: View {
     }
 
     /// Time in a fixed tabular column, then the title and the project; the time zone only when it is not the phone's.
+    /// At accessibility text sizes the time stacks above the title so the title never wraps mid-word on narrow widths.
     private func eventRow(_ event: PersonalCalendarEvent) -> some View {
         Button { selected = event } label: {
-            HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-                Text(event.dueTime ?? "").font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
-                    .frame(width: timeColumn, alignment: .leading)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(event.title).font(T.F.lead()).foregroundStyle(T.LD.fg)
-                        .multilineTextAlignment(.leading)
-                    Text([event.projectName, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
-                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let time = event.dueTime, !time.isEmpty {
+                            Text(time).font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
+                        }
+                        Text(event.title).font(T.F.lead()).foregroundStyle(T.LD.fg)
+                            .multilineTextAlignment(.leading)
+                        Text([event.projectName, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
+                            .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                        Text(event.dueTime ?? "").font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
+                            .frame(width: timeColumn, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(event.title).font(T.F.lead()).foregroundStyle(T.LD.fg)
+                                .multilineTextAlignment(.leading)
+                            Text([event.projectName, CalendarText.foreignZone(event)].compactMap { $0 }.joined(separator: " · "))
+                                .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
-                Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }

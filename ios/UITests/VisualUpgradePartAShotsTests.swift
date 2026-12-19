@@ -52,7 +52,9 @@ final class VisualUpgradePartAShotsTests: AWDUITestCase {
 
     @MainActor private func launch(_ args: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = args + extra + ["-AWDUITestLocale", lang, "-AppleLanguages", "(\(lang))", "-AppleLocale", zh ? "zh_CN" : (lang == "de" ? "de_DE" : "en_US")]
+        // -AWDNoRecordingRecovery: drafts left by RecordingFlowTests must not put a recovery alert over these shots
+        // (and on first-run BackupConsentView a simultaneous alert causes UIKit to drop the sheet presentation).
+        app.launchArguments = args + ["-AWDNoRecordingRecovery"] + extra + ["-AWDUITestLocale", lang, "-AppleLanguages", "(\(lang))", "-AppleLocale", zh ? "zh_CN" : (lang == "de" ? "de_DE" : "en_US")]
         launchReady(app)
         dismissEarlierRecordingNotice(in: app)
         return app
@@ -224,8 +226,14 @@ final class VisualUpgradePartAShotsTests: AWDUITestCase {
         }
         for _ in 0..<3 { app.swipeUp() }
         if tap(app.buttons["firm.conversation"], "firm.conversation", 5) { shot("68-firm-conversation", settle: 1.5); tap(app.buttons["firm.conversation.close"], "conversation close", 5) }
-        let back = app.navigationBars.buttons.firstMatch
-        if back.exists { back.tap() }
+        // Duo puts the native back control in its side toolbar without a nav-bar label.
+        let sideBack = app.buttons["BackButton"]
+        if sideBack.exists {
+            sideBack.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        } else {
+            let back = app.navigationBars.buttons.firstMatch
+            if back.exists { back.tap() }
+        }
         if tap(app.buttons["firm.row.mtr-call"], "firm.row.mtr-call", 8) { shot("67-firm-call-request", settle: 2) }
     }}
 
