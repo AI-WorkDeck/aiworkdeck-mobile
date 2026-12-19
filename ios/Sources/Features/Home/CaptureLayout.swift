@@ -67,8 +67,8 @@ struct CaptureLayout: Layout {
             return Regions(content: content, controls: controls)
         }
         // Keep a useful media/materials area even in a short split-screen window.
-        // The control pane scrolls if its measured content cannot fit.
-        let height = min(controlHeight, viewport.height - min(audio ? 200 : 240, viewport.height * 0.4))
+        // In audio mode reserve up to 160pt (still >150pt in narrow windows) so Duo's audio controls and notes never clip.
+        let height = min(controlHeight, viewport.height - min(audio ? 160 : 240, viewport.height * 0.4))
         let controls = CGRect(x: 0, y: audio ? 0 : viewport.height - height, width: viewport.width, height: height)
         let content = CGRect(x: 0, y: audio ? height : 0, width: viewport.width, height: viewport.height - height)
         return Regions(content: content, controls: controls)

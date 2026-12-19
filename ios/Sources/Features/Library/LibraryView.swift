@@ -181,10 +181,12 @@ struct LibraryView: View {
                        } : nil,
                        isFocused: focusPreview)
                 .id(target.id)
-        } else {
+        } else if wide {
             GateState(message: tr("library.chooseRecord")) { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(T.D.bg)
+        } else {
+            T.D.bg.ignoresSafeArea()
         }
     }
 

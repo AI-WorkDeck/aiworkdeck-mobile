@@ -315,17 +315,28 @@ private struct AssistantView: View {
                 AccountToolbarItem { showSettings = true }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
-                        Button(tr("personal.copy.title")) { copied = false; showCopy = true }
+                        Button { copied = false; showCopy = true } label: {
+                            Label(tr("personal.copy.title"), systemImage: "folder")
+                        }
                             .disabled(model.busy || model.copyBusy || model.pending != nil || model.conversationID == nil || model.messages.isEmpty)
                             .accessibilityIdentifier("personal.copyToProject")
-                        Button(tr("personal.report.conversation")) {
+                        Button {
                             if report == nil, let id = model.conversationID { report = PersonalAssistantReportModel(conversationID: id, service: model.service) }
                             presentedReport = report
+                        } label: {
+                            Label(tr("personal.report.conversation"), systemImage: "flag")
                         }
                         .disabled(model.conversationID == nil || !model.messages.contains { $0.role == "assistant" })
                         .accessibilityIdentifier("personal.reportConversation")
-                        Button(tr("personal.newChat")) { model.newConversation() }.disabled(model.busy || model.copyBusy || model.pending != nil)
-                        if model.status?.enabled == true { Button(tr("personal.turnOff")) { Task { await model.configure("assistant", enabled: false) } }.disabled(model.loading || model.busy) }
+                        Button { model.newConversation() } label: {
+                            Label(tr("personal.newChat"), systemImage: "square.and.pencil")
+                        }.disabled(model.busy || model.copyBusy || model.pending != nil)
+                        if model.status?.enabled == true {
+                            Divider()
+                            Button(role: .destructive) { Task { await model.configure("assistant", enabled: false) } } label: {
+                                Label(tr("personal.turnOff"), systemImage: "power")
+                            }.disabled(model.loading || model.busy)
+                        }
                     } label: { Image(systemName: "ellipsis").accessibilityLabel(tr("personal.assistant")) }
                     .accessibilityIdentifier("personal.actions").tint(T.LD.fg)
                 }
@@ -581,6 +592,7 @@ private struct PersonalCalendarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(T.LD.page.ignoresSafeArea())
             .navigationTitle(tr("personal.calendar"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AccountToolbarItem { showSettings = true }
                 ToolbarItem(placement: .topBarLeading) { menu }
@@ -602,7 +614,11 @@ private struct PersonalCalendarView: View {
                 selected = event
                 if reminders.selectedEventID == event.id { reminders.selectedEventID = nil }
             }
-            .sheet(item: $selected) { event in CalendarEventSheet(event: event, onClose: { selected = nil }).environment(account) }
+            .sheet(item: $selected) { event in
+                CalendarEventSheet(event: event, onClose: { selected = nil })
+                    .environment(account)
+                    .presentationDetents([.medium, .large])
+            }
         }
     }
 

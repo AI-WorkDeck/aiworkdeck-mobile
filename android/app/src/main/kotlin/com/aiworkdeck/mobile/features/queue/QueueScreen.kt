@@ -373,7 +373,7 @@ private fun Details(
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
-            Text(if (move != null) item.queueCaption else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
+            Text(if (move != null) item.queueCaption else if (item.project == null && item.state == TransferState.waiting) tr("library.unknownProject") else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
             Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))

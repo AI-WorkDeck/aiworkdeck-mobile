@@ -8,6 +8,7 @@ struct QueueView: View {
     @Environment(AppModel.self) private var model
     var onClose: () -> Void
     @State private var selectedID: UUID?
+    @State private var lastDisplayedID: UUID?
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
     @State private var projectAction: ProjectAction?
@@ -69,14 +70,18 @@ struct QueueView: View {
                 }
             } detail: {
                 Group {
-                    if let item = scoped.first(where: { $0.id == selectedID }) {
+                    if let item = scoped.first(where: { $0.id == (selectedID ?? (wide ? nil : lastDisplayedID)) }) {
                         details(item)
-                    } else {
+                    } else if wide {
                         GateState(message: tr("queue.chooseItem")) { EmptyView() }
+                    } else {
+                        Color.clear
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(T.LD.groupedPage)
+                .clipped()
+                .onChange(of: selectedID, initial: true) { _, id in if let id { lastDisplayedID = id } }
                 .navigationBarBackButtonHidden()
                 .navigationTitle(tr("queue.details"))
                 .navigationBarTitleDisplayMode(.inline)
@@ -130,7 +135,7 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: T.Sp.s6) {
                 preview(item)
                 VStack(alignment: .leading, spacing: T.Sp.s1) {
-                    Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : item.state.detail)
+                    Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : (item.project == nil && item.state == .waiting ? tr("library.unknownProject") : item.state.detail))
                         .font(T.F.title()).foregroundStyle(T.LD.fg)
                         .accessibilityIdentifier("queue.selectedStatus")
                     Text(item.project == nil ? tr("queue.unassigned") : item.state.whereItIs)

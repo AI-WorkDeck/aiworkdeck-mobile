@@ -109,6 +109,7 @@ struct HomeView: View {
         VStack(spacing: 0) {
         header
         GeometryReader { geometry in
+            let shortAudio = audioMode && geometry.size.height < 640
             CaptureLayout(viewport: geometry.size, audio: audioMode,
                           reservedAreas: CaptureLayout.reservedAreas(in: geometry),
                           allowsColumns: !dynamicTypeSize.isAccessibilitySize) {
@@ -121,10 +122,10 @@ struct HomeView: View {
                     VStack(spacing: 0) {
                         // R2: in audio mode the clock and its destination come first, then the button (prototype order);
                         // in phone landscape the button stays first so it is never pushed off the screen.
-                        if audioMode && !compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
-                        controls
-                        if audioMode && compactHeight { audioStage.padding(.horizontal, T.Sp.gutter) }
-                        if audioMode && !recorder.permissionDenied { audioNotes.padding(.horizontal, T.Sp.gutter).padding(.bottom, T.Sp.s3) }
+                        if audioMode && !compactHeight { audioStage(short: shortAudio).padding(.horizontal, T.Sp.gutter) }
+                        controls(short: shortAudio)
+                        if audioMode && compactHeight { audioStage(short: shortAudio).padding(.horizontal, T.Sp.gutter) }
+                        if audioMode && !recorder.permissionDenied { audioNotes.padding(.horizontal, T.Sp.gutter).padding(.bottom, shortAudio ? T.Sp.s2 : T.Sp.s3) }
                         if !audioMode { recentCaptures }
                     }
                 }
@@ -361,8 +362,8 @@ struct HomeView: View {
 
     // MARK: - 底部控制
 
-    private var controls: some View {
-        VStack(spacing: T.Sp.s3) {
+    private func controls(short: Bool = false) -> some View {
+        VStack(spacing: short ? T.Sp.s2 : T.Sp.s3) {
             if camera.isRecording || recorder.isRecording {
                 captureStatusRow
                     .frame(minHeight: T.touchMin)
@@ -387,11 +388,11 @@ struct HomeView: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .padding(.top, T.Sp.s1)
+            .padding(.top, short ? 0 : T.Sp.s1)
         }
         .padding(.horizontal, T.Sp.gutter)
-        .padding(.top, T.Sp.s3)
-        .padding(.bottom, T.Sp.s2)
+        .padding(.top, short ? T.Sp.s2 : T.Sp.s3)
+        .padding(.bottom, short ? T.Sp.s1 : T.Sp.s2)
     }
 
     /// While recording: only what the user can do here (the big button stops; Pause; or, when paused, Stop and save:
@@ -451,11 +452,19 @@ struct HomeView: View {
     }
 
     private var stopPausedButton: some View {
-        Button(tr("rec.silence.stop")) {
+        Button {
             if recorder.isRecording { Task { await recorder.stop() } }
             else { Task { await camera.toggleRecording() } }
+        } label: {
+            Text(tr("rec.silence.stop"))
+                .font(T.F.lead(.medium))
+                .foregroundStyle(audioMode ? T.LD.danger : T.S.failedOnDark)
+                .padding(.horizontal, T.Sp.s5)
+                .frame(minHeight: T.touchMin)
+                .background(audioMode ? T.LD.raised : T.D.surface2, in: Capsule())
+                .contentShape(Capsule())
         }
-        .buttonStyle(DangerTextButtonStyle(font: T.F.lead()))
+        .buttonStyle(PressFeedbackStyle())
         .disabled(recorder.isBusy)
         .accessibilityIdentifier("capture.stopPaused")
     }
@@ -677,30 +686,32 @@ struct HomeView: View {
     // MARK: - 录音舞台
 
     /// Keep the recording status compact so project materials remain readable.
-    private var audioStage: some View {
+    /// The clock and destination stay mounted while starting/stopping so the controls never jump vertically.
+    private func audioStage(short: Bool = false) -> some View {
         Group {
             if recorder.permissionDenied {
                 micDenied
             } else {
-                VStack(spacing: T.Sp.s3) {
+                VStack(spacing: short ? T.Sp.s2 : T.Sp.s3) {
+                    // R2 (prototype .c-time / .c-to): a large clock and where the recording is saved.
+                    Text(timeString(recorder.recordingSeconds))
+                        .accessibilityIdentifier("recording.elapsed")
+                        .font(compactHeight ? T.F.title() : (short ? T.F.figure() : T.F.clock()))
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(T.LD.fg)
+                        .padding(.top, compactHeight || short ? T.Sp.s1 : T.Sp.s4)
+                    Text(tr("home.audio.savingTo", ["project": destination.name]))
+                        .font(T.F.body())
+                        .foregroundStyle(T.LD.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("recording.destination")
                     if recorder.isBusy && !recorder.isRecording {
-                        ProgressView(tr("common.loading")).tint(T.LD.fg)
-                    } else {
-                        // R2 (prototype .c-time / .c-to): a large clock and where the recording is saved.
-                        Text(timeString(recorder.recordingSeconds))
-                            .accessibilityIdentifier("recording.elapsed")
-                            .font(compactHeight ? T.F.title() : T.F.clock())
-                            .monospacedDigit()
-                            .lineLimit(1).minimumScaleFactor(0.5)
-                            .foregroundStyle(T.LD.fg)
-                            .padding(.top, compactHeight ? 0 : T.Sp.s4)
-                        Text(tr("home.audio.savingTo", ["project": destination.name]))
-                            .font(T.F.body())
-                            .foregroundStyle(T.LD.fgMuted)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("recording.destination")
-                    }
-                    if recorder.isPaused {
+                        HStack(spacing: T.Sp.s2) {
+                            ProgressView().controlSize(.small).tint(T.LD.fgMuted)
+                            Text(tr("common.loading")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        }
+                    } else if recorder.isPaused {
                         // Above the button, so the paused state is seen with the clock on every screen size (#239 review, Duo).
                         audioPauseNotice
                     } else {
