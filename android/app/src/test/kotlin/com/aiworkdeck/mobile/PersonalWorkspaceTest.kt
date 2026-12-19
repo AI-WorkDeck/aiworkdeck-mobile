@@ -4,6 +4,7 @@ package com.aiworkdeck.mobile
 import com.aiworkdeck.mobile.services.*
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
+import com.aiworkdeck.mobile.features.personal.sendFailureReason
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -101,7 +102,10 @@ class PersonalWorkspaceTest {
             assertEquals("GET", server.takeRequest().method); assertEquals("GET", server.takeRequest().method)
             server.enqueue(MockResponse().setBody("""{"code":0,"data":{"status":"completed","conversationId":"$conversationId","requestId":"${original.requestId}","answer":"Answer"}}"""))
             state.status = PersonalStatus(true, true, true, 1)
-            state.send()
+            // A relaunch shows the unanswered question as its bubble with Retry, not as text in the field.
+            assertTrue(state.sendFailed); assertEquals("", state.draft)
+            assertEquals("user" to "Synthetic", state.messages.last())
+            state.retry()
             val retry = server.takeRequest()
             assertEquals("POST", retry.method)
             val body = kotlinx.serialization.json.Json.parseToJsonElement(retry.body.readUtf8()).toString()
@@ -110,6 +114,111 @@ class PersonalWorkspaceTest {
             assertNull(store.load().pending)
         } finally { server.shutdown() }
     }
+    private fun chat(id: String, answer: String = "Answer", status: String = "completed") =
+        MockResponse().setBody("""{"code":0,"data":{"status":"$status","conversationId":"conversation","requestId":"$id","answer":"$answer","sources":[]}}""")
+
+    /** Spec 3 C7: on send the field clears and the bubble is there before the answer; the answer follows it. */
+    @Test fun sendIsOptimisticAndAppendsTheAnswer() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val state = PersonalWorkspaceState(backend, store)
+            state.status = PersonalStatus(true, true, true, 1)
+            var during: Triple<String, List<Pair<String, String>>, Boolean>? = null
+            var pendingOnDisk: PersonalQuestion? = null
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    during = Triple(state.draft, state.messages.toList(), state.busy); pendingOnDisk = store.load().pending
+                    val id = Regex("\"requestId\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1]
+                    return chat(id)
+                }
+            }
+            state.draft = "  What is due?  "
+            state.send()
+            assertEquals(Triple("", listOf("user" to "What is due?"), true), during)
+            assertEquals("What is due?", pendingOnDisk?.message)
+            assertEquals(listOf("user" to "What is due?", "assistant" to "Answer"), state.messages.toList())
+            assertNull(state.pending); assertNull(store.load().pending); assertFalse(state.sendFailed); assertFalse(state.busy)
+        } finally { server.shutdown() }
+    }
+
+    /** A failed send keeps the bubble and the pending request; Retry posts the same request id; the field stays empty. */
+    @Test fun failedSendThenRetryKeepsTheRequestId() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val state = PersonalWorkspaceState(backend, store)
+            state.status = PersonalStatus(true, true, true, 1)
+            server.enqueue(MockResponse().setResponseCode(503))
+            state.draft = "Synthetic"
+            state.send()
+            assertTrue(state.sendFailed); assertEquals("", state.draft)
+            assertEquals(listOf("user" to "Synthetic"), state.messages.toList())
+            val id = state.pending!!.requestId
+            assertEquals(id, store.load().pending?.requestId)
+            val first = server.takeRequest().body.readUtf8()
+            server.enqueue(chat(id))
+            state.retry()
+            val second = server.takeRequest().body.readUtf8()
+            assertEquals(first, second); assertTrue(second.contains(id))
+            assertEquals(listOf("user" to "Synthetic", "assistant" to "Answer"), state.messages.toList())
+            assertFalse(state.sendFailed); assertNull(state.pending); assertNull(store.load().pending)
+        } finally { server.shutdown() }
+    }
+
+    /** A relaunch with a pending first question (no conversation yet) shows its bubble with Retry; Retry keeps its id. */
+    @Test fun relaunchWithPendingQuestionShowsItsBubble() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            fun store() = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val question = PersonalQuestion(message = "Synthetic", requestId = "a8cd2df0-1eec-43f2-8d5b-a76aed02c4b8")
+            store().save(PersonalConversation(pending = question))
+            server.enqueue(MockResponse().setResponseCode(503))
+            val reopened = store()
+            val state = PersonalWorkspaceState(backend, reopened)
+            state.restoreConversation(reopened)
+            assertEquals(listOf("user" to "Synthetic"), state.messages.toList())
+            assertTrue(state.sendFailed); assertFalse(state.busy); assertEquals("", state.draft)
+            assertEquals(question, state.pending); assertEquals(question, store().load().pending)
+            server.takeRequest()
+            state.status = PersonalStatus(true, true, true, 1)
+            server.enqueue(chat(question.requestId))
+            state.retry()
+            assertTrue(server.takeRequest().body.readUtf8().contains(question.requestId))
+            assertEquals(listOf("user" to "Synthetic", "assistant" to "Answer"), state.messages.toList())
+        } finally { server.shutdown() }
+    }
+
+    /** Review fix 3: the server's own reason shows under Retry; network failures and bare HTTP errors show nothing. */
+    @Test fun failedSendKeepsOnlyAUserFacingReason() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val state = PersonalWorkspaceState(backend, store)
+            state.status = PersonalStatus(true, true, true, 1)
+            server.enqueue(MockResponse().setBody("""{"code":1,"message":"Weekly limit reached. It resets on Monday."}"""))
+            state.send("Synthetic")
+            assertTrue(state.sendFailed); assertEquals("Weekly limit reached. It resets on Monday.", state.sendFailedReason)
+            server.enqueue(MockResponse().setResponseCode(503))
+            state.retry()
+            assertTrue(state.sendFailed); assertNull(state.sendFailedReason)
+            val id = state.pending!!.requestId
+            server.enqueue(chat(id, status = "failed"))
+            state.retry()
+            assertTrue(state.sendFailed); assertNull(state.sendFailedReason)
+            assertEquals(tr("error.unauthorized"), sendFailureReason(Unauthorized()))
+            assertNull(sendFailureReason(java.io.IOException("timeout")))
+        } finally { server.shutdown() }
+    }
+
     @Test fun accountRegionChangeAndRevocationInvalidateOldWriters() {
         var scope: String? = "account-a-cn"; var saved: String? = null
         fun store() = PersonalConversationStore({ scope }, { saved }, { saved = it })

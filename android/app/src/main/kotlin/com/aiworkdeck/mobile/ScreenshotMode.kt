@@ -2,7 +2,15 @@ package com.aiworkdeck.mobile
 
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.model.RelayProject
+import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.AccountUser
+import com.aiworkdeck.mobile.services.BillingBalance
+import com.aiworkdeck.mobile.services.CloudAccess
+import com.aiworkdeck.mobile.services.MediaUsage
+import com.aiworkdeck.mobile.services.PostpaidBilling
+import com.aiworkdeck.mobile.services.PostpaidState
+import com.aiworkdeck.mobile.services.StoragePrice
+import com.aiworkdeck.mobile.services.SubscriptionBalance
 import com.aiworkdeck.mobile.services.Loc
 import java.io.File
 import java.time.Instant
@@ -36,7 +44,23 @@ object ScreenshotMode {
     /** `--es awdLocale en-US` 的 extra 名：截哪种语言的商店图（Q17/M44）。不给就跟系统。 */
     const val EXTRA_LOCALE: String = "awdLocale"
 
-    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings" / "files" / "firm"。 */
+    /**
+     * `--ez awdDemo true`: the visual-upgrade review seed (dev-board#2528). Adds a person's name, a balance, an active
+     * subscription with usage and cloud usage to the Account sheet. Store-shot runs never pass it, so no money
+     * figure reaches a store screenshot.
+     */
+    const val EXTRA_DEMO: String = "awdDemo"
+
+    /** `--es awdAssistant empty|thinking|answer|failed`: which Assistant state the `assistant` screen opens in. */
+    const val EXTRA_ASSISTANT: String = "awdAssistant"
+
+    var demo: Boolean = false
+        private set
+
+    var assistantState: String? = null
+        private set
+
+    /** 要落到哪一屏：null / "home" / "queue" / "library" / "viewer" / "settings" / "files" / "firm" / "assistant" / "calendar"。 */
     var screen: String? = null
         private set
 
@@ -44,6 +68,10 @@ object ScreenshotMode {
     const val STAGE_FILE: String = "screenshot-stage.jpg"
 
     var enabled: Boolean = false
+        private set
+
+    /** The run chose its language (`awdLocale`): returning to the foreground must not re-resolve it from the phone. */
+    var localeForced: Boolean = false
         private set
 
     /** Stand-in session for the projects screen, which is opened only with a session. Never sent: the list is [projects]. */
@@ -72,7 +100,37 @@ object ScreenshotMode {
         }
 
     val account: AccountUser
-        get() = AccountUser(id = 1, username = "demo", displayName = names.second)
+        get() = if (demo) demoAccount else AccountUser(id = 1, username = "demo", displayName = names.second)
+
+    /** A made-up person for the review seed: a three-character Chinese name, or a Latin first and last name. */
+    private val demoAccount: AccountUser
+        get() = when (L10n.locale) {
+            "zh-Hans", "zh-Hant" -> AccountUser(id = 1, username = "13800007301", displayName = "林嘉禾")
+            else -> AccountUser(id = 1, username = "alex.morgan@example.com", displayName = "Alex Morgan")
+        }
+
+    /** Review-seed money and usage (only with [demo]): balance, an active subscription, relay and cloud storage. */
+    val demoBalance: BillingBalance
+        get() = BillingBalance(balanceCents = 1_091_423, currency = "CNY", subscription = SubscriptionBalance(active = true,
+            availableCents = 19_978, monthlyLimitCents = 74_500, monthlyUsedCents = 4_210, weeklyLimitCents = 20_000, weeklyUsedCents = 18_600))
+    val demoUsage: MediaUsage
+        get() = MediaUsage(usedBytes = 46L * 1024 * 1024, quotaBytes = 200L * 1024 * 1024,
+            persistentUsedBytes = 1_240L * 1024 * 1024, persistentQuotaBytes = 3L * 1024 * 1024 * 1024, persistentQuotaAvailable = true)
+    val demoPostpaid: PostpaidState
+        get() = PostpaidState(
+            PostpaidBilling(policyVersion = "demo", accepted = false, acceptEnabled = true, unit = "CNY", cashCurrency = "CNY",
+                creditLimitCents = 0, debtCents = 0, reservedCreditCents = 0, availableCreditCents = 0,
+                storagePrice = StoragePrice(0, "CNY", 0, 1L shl 30)),
+            CloudAccess(canUse = true, canWrite = true, canRead = true, reason = "subscription"))
+
+    /** One made-up exchange for the `assistant` screen; the answer uses inline Markdown as the model does. */
+    val assistantExchange: Pair<String, String>
+        get() = when (L10n.locale) {
+            "zh-Hans", "zh-Hant" -> tr("personal.suggest.today") to
+                "今天有两件事要处理：\n\n1. **14:30** 核对华创科技 A 轮尽调的证据清单，确认每份材料的来源与页码。\n2. 下午五点前把缺失材料清单发给客户，*逾期未补的要提醒*。\n\n依据来自项目摘要 `尽调底稿 v3`。"
+            else -> tr("personal.suggest.today") to
+                "Two things need you today:\n\n1. **2:30 pm** Check the evidence list for the Huachuang Series A diligence: source and page for each document.\n2. Send the client the list of missing documents *before 5 pm*.\n\nBased on the project summary `Diligence workpaper v3`."
+        }
 
     /** 选项目页的三条演示项目，名称取自 `docs/specs/2026-09-13-store-assets-design.md` §3。 */
     val projects: List<RelayProject>
@@ -88,9 +146,12 @@ object ScreenshotMode {
     /** 归档路径与选项目页提示上的日期：截图模式给定值，平时还是今天。 */
     fun archiveDate(): String = if (enabled) ARCHIVE_DATE else LocalDate.now().toString()
 
-    fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null) {
+    fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null, demo: Boolean = false, assistant: String? = null) {
         if (!BuildConfig.DEBUG || !on) return
         enabled = true
+        this.demo = demo
+        assistantState = assistant
+        localeForced = locale != null
         if (locale != null) L10n.locale = L10n.normalize(locale)
         this.screen = screen
         stage = File(filesDir, STAGE_FILE).takeIf { it.exists() }

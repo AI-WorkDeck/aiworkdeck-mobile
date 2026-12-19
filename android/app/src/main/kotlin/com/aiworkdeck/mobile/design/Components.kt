@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -111,19 +114,42 @@ fun GlassBar(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
 /**
  * 主按钮：强调色填充（`Tk.L.accent`，浅色 Pine / 系统深色 #3A7A6B）上白字（`Tk.L.onAccent`）。
  * 功能性深色屏（取景器）不设 LocalNightPaper，读 Day 的 Pine，同一个按钮。
+ *
+ * Spec 2.5: a full-width capsule 50 high with a semibold lead label; [compact] is the 36-high capsule that sits beside
+ * a figure (Top up beside the balance) and keeps a 48dp touch area. Disabled is 40% opacity; [busy] swaps the label for
+ * a small progress ring without changing the width. Ripple is the press feedback.
  */
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PrimaryButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    busy: Boolean = false, compact: Boolean = false,
+) = CapsuleButton(text, onClick, modifier, enabled, busy, compact, fill = Tk.L.accent, content = Tk.L.onAccent)
+
+/** Spec 2.5 secondary: the primary's shape on `raised` with an `fg` label. */
+@Composable
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
+    CapsuleButton(text, onClick, modifier, enabled, busy, compact = false, fill = Tk.L.raised, content = Tk.L.fg)
+
+@Composable
+private fun CapsuleButton(
+    text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, busy: Boolean, compact: Boolean,
+    fill: Color, content: Color,
+) {
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = Tk.touchMin)
+            .minimumInteractiveComponentSize()
+            .then(if (compact) Modifier.height(36.dp) else Modifier.fillMaxWidth().heightIn(min = 50.dp))
+            .alpha(if (enabled) 1f else 0.4f)
             .clip(CircleShape)
-            .background(if (enabled) Tk.L.accent else Tk.L.accent.copy(alpha = 0.4f))
-            .clickable(enabled = enabled, onClick = onClick),
+            .background(fill)
+            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (compact) Tk.Sp.s4 else Tk.Sp.s5),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, style = Fonts.body(), color = Tk.L.onAccent)
+        // The label stays laid out (invisible) under the ring, so the button keeps its width while busy.
+        Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content, maxLines = 1,
+            modifier = Modifier.alpha(if (busy) 0f else 1f))
+        if (busy) CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
     }
 }
 

@@ -21,10 +21,12 @@ object Fonts {
      * as is: one step above [body], which Android already draws at 16sp (+1sp, dev-board#2403), so the two stay distinct.
      */
     fun lead(weight: FontWeight = FontWeight.Normal): TextStyle = TextStyle(fontSize = Tk.Ty.lead, fontWeight = weight)
+    /** The Assistant answer (spec 3): [lead] with about 1.5 line height, the same size as the user's own text. */
+    fun answer(): TextStyle = lead().copy(lineHeight = 1.5.em)
+    /** Figures in a column or beside a bar (usage, amounts): the same style with tabular digits. */
+    fun tabular(style: TextStyle): TextStyle = style.copy(fontFeatureSettings = "tnum")
     fun display(): TextStyle = TextStyle(fontSize = Tk.Ty.display, fontWeight = FontWeight.SemiBold)
     fun title(): TextStyle = TextStyle(fontSize = Tk.Ty.title, fontWeight = FontWeight.SemiBold)
-    /** The Assistant answer: the one long reading text on a screen (prototype .a-ans, 22 at 1.45). */
-    fun reading(): TextStyle = TextStyle(fontSize = Tk.Ty.reading, lineHeight = 32.sp)
     /** The recording clock in Capture's audio mode (prototype .c-time, 84 thin). */
     fun clock(): TextStyle = TextStyle(fontSize = Tk.Ty.clock, fontWeight = FontWeight.Thin)
     fun heading(): TextStyle = TextStyle(fontSize = Tk.Ty.heading, fontWeight = FontWeight.SemiBold)

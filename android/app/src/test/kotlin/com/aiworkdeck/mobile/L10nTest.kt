@@ -10,6 +10,24 @@ import org.junit.Test
 class L10nTest {
     @After fun resetLocale() { L10n.locale = "zh-Hans" }
 
+    /**
+     * Spec 6: the app re-resolves on return to the foreground (MainActivity.onStart -> applyPreference). With
+     * "follow the phone" a phone language change made while the process lived applies; an explicit choice still wins.
+     */
+    @Test fun foregroundReResolveFollowsThePhoneUnlessTheUserChose() {
+        val original = L10n.systemTag
+        try {
+            L10n.systemTag = { "en-US" }
+            L10n.applyPreference(L10n.SYSTEM_PREFERENCE, com.aiworkdeck.mobile.services.AccountRegion.cn)
+            assertEquals("en", L10n.locale)
+            L10n.systemTag = { "zh-Hans-CN" }
+            L10n.applyPreference(L10n.SYSTEM_PREFERENCE, com.aiworkdeck.mobile.services.AccountRegion.cn)
+            assertEquals("zh-Hans", L10n.locale)
+            L10n.applyPreference("en", com.aiworkdeck.mobile.services.AccountRegion.cn)
+            assertEquals("en", L10n.locale)
+        } finally { L10n.systemTag = original; L10n.preference = L10n.SYSTEM_PREFERENCE }
+    }
+
     @Test fun substitutesPlaceholders() {
         assertEquals("未归类", tr("library.unknownProject"))
         assertEquals("9月2日 · 3 件", tr("library.dayTitle", mapOf("m" to 9, "d" to 2, "n" to 3)))

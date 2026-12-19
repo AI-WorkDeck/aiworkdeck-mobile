@@ -52,6 +52,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +99,16 @@ private val albumScope = CoroutineScope(
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
     private var calendarEventId by mutableStateOf<String?>(null)
+    /**
+     * The interface follows the phone (spec 6): re-resolve the language each time the app comes to the foreground, so a
+     * phone language change made while the process lived applies without killing the app. An explicit in-app choice
+     * still wins (applyPreference keeps it); a screenshot run that chose its language keeps it.
+     */
+    override fun onStart() {
+        super.onStart()
+        if (!ScreenshotMode.localeForced) L10n.applyPreference(ServiceLocator.prefs.appLocale, ServiceLocator.prefs.accountRegion)
+    }
+
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); calendarEventId = intent.getStringExtra("calendarEventId") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -129,6 +141,8 @@ class MainActivity : ComponentActivity() {
             screen = intent.getStringExtra(ScreenshotMode.EXTRA_SCREEN),
             filesDir = filesDir,
             locale = intent.getStringExtra(ScreenshotMode.EXTRA_LOCALE),
+            demo = intent.getBooleanExtra(ScreenshotMode.EXTRA_DEMO, false),
+            assistant = intent.getStringExtra(ScreenshotMode.EXTRA_ASSISTANT),
         )
         // Debug-only staging host for account traffic; a different host means the stored session belongs elsewhere.
         if (com.aiworkdeck.mobile.services.DebugAccountBase.apply(this, intent.getStringExtra(com.aiworkdeck.mobile.services.DebugAccountBase.EXTRA))) ServiceLocator.backend.logout()
@@ -183,6 +197,9 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     val didRestore by model.didRestore.collectAsStateWithLifecycle()
     val isSignedIn by model.isSignedIn.collectAsStateWithLifecycle()
     val project by model.selectedProject.collectAsStateWithLifecycle()
+    val account by model.account.collectAsStateWithLifecycle()
+    var tabBarHeight by remember { mutableStateOf(0.dp) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
 
     var tab by remember { mutableStateOf(MainTab.capture) }
     var overlay by remember { mutableStateOf(Overlay.None) }
@@ -218,6 +235,8 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             "settings" -> overlay = Overlay.Settings
             "files" -> overlay = Overlay.Files
             "firm" -> overlay = Overlay.Firm
+            "assistant" -> tab = MainTab.assistant
+            "calendar" -> tab = MainTab.calendar
             "viewer" -> {
                 overlay = Overlay.Library
                 val shown = shotItems.filter { it.kind != com.aiworkdeck.mobile.model.MediaKind.audio }
@@ -268,7 +287,11 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                     if (rail) MainTabRail(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         // 底栏模式下底栏自己垫系统导航条；侧栏模式下内容自己垫
-                        Box(Modifier.weight(1f).then(if (rail) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars))) {
+                        // The keyboard covers the tab bar: the content above it consumes the bar's height, so imePadding (the
+                        // Assistant composer) lands right on the keyboard instead of a tab bar's height above it.
+                        // The bar's measured height already includes the navigation bar it pads for.
+                        Box(Modifier.weight(1f).then(if (rail) Modifier else if (tabBarHeight == 0.dp) Modifier.consumeWindowInsets(WindowInsets.navigationBars)
+                            else Modifier.consumeWindowInsets(PaddingValues(bottom = tabBarHeight)))) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
@@ -279,9 +302,10 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                                 onOpenSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onOpenMatter = { firmMatter = it })
                             if ((tab == MainTab.calendar || tab == MainTab.assistant) && personal != null) PersonalWorkspaceScreen(personal, tab.name, notificationEventId,
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
-                                onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files })
+                                onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account)
                         }
-                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
+                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab,
+                            modifier = Modifier.onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } })
                     }
                     }
                     if (overlay == Overlay.Queue) {
@@ -371,11 +395,11 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
 
 /** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色。 */
 @Composable
-private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit) {
+private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
     val on = if (dark) Tk.D.fg else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
-    Column(Modifier.background(bg)) {
+    Column(modifier.background(bg)) {
         HorizontalDivider(color = if (dark) Tk.D.rule else Tk.L.rule)
         NavigationBar(containerColor = bg, tonalElevation = 0.dp) {
             for (t in MainTab.entries.filter { it != MainTab.firm || showFirm }) {
