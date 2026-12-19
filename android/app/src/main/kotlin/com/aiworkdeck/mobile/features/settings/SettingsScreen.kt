@@ -13,15 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +43,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.aiworkdeck.mobile.design.Avatar
+import com.aiworkdeck.mobile.design.ConfirmDialog
+import com.aiworkdeck.mobile.design.KitSheet
+import androidx.compose.foundation.layout.size
 import com.aiworkdeck.mobile.design.DestructiveRow
 import com.aiworkdeck.mobile.design.GroupedSection
 import com.aiworkdeck.mobile.design.PrimaryButton
@@ -60,7 +60,6 @@ import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.model.maskedPhone
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.EnvelopeKind
@@ -115,13 +114,13 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     var hideBalanceRow by remember { mutableStateOf(true) }
     // NOT_CONNECTED：余额行不渲染，但充值入口下面要补一句「充值后即开通」（dev-board#535）。
     var balanceNotConnected by remember { mutableStateOf(false) }
-    var showRechargeNotice by remember { mutableStateOf(false) }
+    var showRechargeNotice by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "notice") }
     // 微信 APP 支付（dev-board#428）：运行时开关见 wxpayAppEnabled；关着时入口行为与今天完全一样（只弹说明）
-    var rechargeOpen by remember { mutableStateOf(false) }
+    var rechargeOpen by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "recharge") }
     // Google Play 消耗型内购（dev-board#665）：仅 intl flavor + 国际区账号
-    var playRechargeOpen by remember { mutableStateOf(false) }
+    var playRechargeOpen by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "play") }
     // Personal Pro with WeChat pay (POLISH M3): cn flavor + mainland account + contract flag
-    var proOpen by remember { mutableStateOf(false) }
+    var proOpen by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "pro") }
     var balanceKind by remember { mutableStateOf<EnvelopeKind?>(null) }
     // 充值确认到账后 +1：重拉余额、重建后付费段（欠款随之刷新）
     var billingReload by remember { mutableStateOf(0) }
@@ -142,8 +141,8 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             }
         }
     }
-    var showLanguagePicker by remember { mutableStateOf(false) }
-    var confirmingDelete by remember { mutableStateOf(false) }
+    var showLanguagePicker by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "language") }
+    var confirmingDelete by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "delete") }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
     var backupEnabled by remember { mutableStateOf<Boolean?>(null) }
@@ -329,98 +328,51 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             ProScreen(onClose = { paid -> proOpen = false; if (paid) billingReload++ })
         }
 
-        if (playRechargeOpen) {
+        com.aiworkdeck.mobile.design.OverlayHost(playRechargeOpen) {
             PlayRechargeScreen(
                 onClose = { playRechargeOpen = false; billingReload++ },
             )
         }
 
-        // 本端还不能充值时的说明。只有一个「知道了」：这不是一个待办，是一句去哪儿充的指路。
+        // 本端还不能充值时的说明：一句去哪儿充的指路，不是待办。A sheet, not an alert (spec 5, AC7).
         if (showRechargeNotice) {
-            AlertDialog(
-                onDismissRequest = { showRechargeNotice = false },
-                title = { Text(tr("recharge.external.title")) },
-                text = { Text(tr("recharge.external.body")) },
-                confirmButton = {
-                    TextButton(onClick = { showRechargeNotice = false }) { Text(tr("common.close")) }
-                },
-            )
+            KitSheet(tr("recharge.external.title"), onDismiss = { showRechargeNotice = false }) {
+                Text(tr("recharge.external.body"), style = Fonts.lead(), color = Tk.L.fg,
+                    modifier = Modifier.padding(start = Tk.Sp.s5, end = Tk.Sp.s5, top = Tk.Sp.s2, bottom = Tk.Sp.s8))
+            }
         }
 
-        if (showLanguagePicker) {
-            AlertDialog(
-                onDismissRequest = { showLanguagePicker = false },
-                title = { Text(tr("settings.language")) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        val options = listOf(L10n.SYSTEM_PREFERENCE to tr("settings.languageFollowSystem")) +
-                            L10n.supportedLocales.map { it.code to it.nativeName }
-                        for ((code, label) in options) {
-                            val selected = L10n.preference == code
-                            Text(
-                                text = label,
-                                style = Fonts.body(),
-                                color = if (selected) Tk.L.accentText else Tk.L.fg,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin)
-                                    .noRipple {
-                                        prefs.appLocale = code
-                                        L10n.applyPreference(code, region)
-                                        showLanguagePicker = false
-                                    }
-                                    .wrapContentHeight(),
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showLanguagePicker = false }) { Text(tr("common.close")) }
-                },
-            )
-        }
+        if (showLanguagePicker) LanguageSheet(region, onDismiss = { showLanguagePicker = false })
 
         // 注销进行中：整屏遮住，免得在等服务端时又点了别的（与 iOS 同）
-        if (deleting) Box(Modifier.fillMaxSize().background(Tk.L.bg.copy(alpha = 0.92f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
+        if (deleting) Box(Modifier.fillMaxSize().background(Tk.L.groupedPage.copy(alpha = 0.94f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                CircularProgressIndicator(color = Tk.L.accentText)
+                CircularProgressIndicator(color = Tk.L.accentText, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
                 Text(tr("settings.deleteAccount.deleting"), style = Fonts.body(), color = Tk.L.fg)
             }
         }
         deleteError?.let { message ->
-            AlertDialog(onDismissRequest = { deleteError = null }, title = { Text(tr("settings.deleteAccount.failed")) }, text = { Text(message) },
-                confirmButton = { TextButton(onClick = { deleteError = null }) { Text(tr("common.ok")) } })
+            ConfirmDialog(tr("settings.deleteAccount.failed"), message, confirm = tr("common.ok"), onConfirm = { deleteError = null },
+                onDismiss = { deleteError = null }, dismiss = null)
         }
-        // 不可逆，所以走二次确认；文案把「删什么、不删什么」都说全——
-        // 只写「无法恢复」等于没说清代价。
+        // 不可逆，所以走二次确认；文案把「删什么、不删什么」都说全——只写「无法恢复」等于没说清代价。
         if (confirmingDelete) {
-            AlertDialog(
-                onDismissRequest = { if (!deleting) confirmingDelete = false },
-                title = { Text(tr("settings.deleteAccount.title")) },
-                text = { Text(tr("settings.deleteAccount.confirm")) },
-                confirmButton = {
-                    TextButton(
-                        enabled = !deleting,
-                        onClick = {
-                            deleting = true
-                            scope.launch {
-                                try {
-                                    confirmingDelete = false
-                                    model.deleteAccount()
-                                    onClose()
-                                } catch (e: Exception) {
-                                    confirmingDelete = false
-                                    deleteError = userFacingMessage(e)
-                                }
-                                deleting = false
-                            }
-                        },
-                    ) { Text(tr("settings.deleteAccount"), color = Tk.S.failedText) }
-                },
-                dismissButton = {
-                    TextButton(enabled = !deleting, onClick = { confirmingDelete = false }) {
-                        Text(tr("common.cancel"))
+            ConfirmDialog(tr("settings.deleteAccount.title"), tr("settings.deleteAccount.confirm"), confirm = tr("settings.deleteAccount"),
+                destructive = true, enabled = !deleting, onDismiss = { if (!deleting) confirmingDelete = false },
+                onConfirm = {
+                    deleting = true
+                    scope.launch {
+                        try {
+                            confirmingDelete = false
+                            model.deleteAccount()
+                            onClose()
+                        } catch (e: Exception) {
+                            confirmingDelete = false
+                            deleteError = userFacingMessage(e)
+                        }
+                        deleting = false
                     }
-                },
-            )
+                })
         }
     }
 }

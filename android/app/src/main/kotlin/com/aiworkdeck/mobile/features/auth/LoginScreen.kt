@@ -6,9 +6,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.input.ImeAction
+import com.aiworkdeck.mobile.R
+import com.aiworkdeck.mobile.design.FormField
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,16 +31,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,16 +45,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Segmented
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.sp
 import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
@@ -56,7 +62,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Fonts
-import com.aiworkdeck.mobile.design.Hairline
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.tr
@@ -121,99 +126,72 @@ fun LoginScreen(model: AppModel) {
         }
     }
     LightStatusBar()
-    Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth().imePadding()
-        .verticalScroll(rememberScrollState()).padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s4),
-        verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+    // Spec 5 (login): `page`, 20 margins, the title as display, fields on `raised` (radius md, 50 high), one primary
+    // button, legal links and account links as text buttons. With the keyboard up the page scrolls so the focused
+    // field and the sign-in button stay in view (the activity resizes for the keyboard; safeDrawing includes it).
+    val form = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current)
+    var editing by remember { mutableStateOf(false) }
+    LaunchedEffect(ime, editing) { if (editing && ime > 0) { kotlinx.coroutines.delay(60); form.bringIntoView() } }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding().verticalScroll(rememberScrollState()).readableWidth()
+        .padding(horizontal = Tk.Sp.s5).padding(bottom = Tk.Sp.s6)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
             if (ContractCapabilities.intlAccount) {
                 Segmented(AccountRegion.entries.map { it to tr(it.labelKey) }, region, enabled = !busy,
-                    a11yLabel = tr("login.region.a11y"), modifier = Modifier.weight(1f)) {
+                    a11yLabel = tr("login.region.a11y"), modifier = Modifier.weight(1f, fill = false).widthIn(max = 280.dp)) {
                     region = model.switchAccountRegion(); method = defaultMethod(region); clearInputs()
                 }
             } else Spacer(Modifier.weight(1f))
             val languageLabel = tr("settings.language")
-            Text(
-                text = L10n.currentDisplayName + "  ⌄",
-                style = Fonts.body(),
-                color = Tk.L.accentText,
-                modifier = Modifier.heightIn(min = Tk.touchMin)
-                    .clickable(enabled = !busy) { showLanguagePicker = true }
-                    .semantics { contentDescription = languageLabel + " " + L10n.currentDisplayName }
-                    .padding(horizontal = Tk.Sp.s2, vertical = Tk.Sp.s2),
-            )
+            Row(Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !busy, role = Role.Button) { showLanguagePicker = true }
+                .semantics(mergeDescendants = true) { contentDescription = languageLabel + " " + L10n.currentDisplayName }
+                .padding(start = Tk.Sp.s2, end = Tk.Sp.s1), verticalAlignment = Alignment.CenterVertically) {
+                Text(L10n.currentDisplayName, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1)
+                Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
+            }
         }
-        Text(tr("login.title"), style = Fonts.display(), color = Tk.L.fg)
-        Text(tr("login.passwordHint"), style = Fonts.micro(), color = Tk.L.fgMuted)
+        Text(tr("login.title"), style = Fonts.display(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s6).semantics { heading() })
+        Text(tr("login.passwordHint"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s2))
         if (loginMethods(region).size > 1) {
             Segmented(loginMethods(region).map { it to tr(if (it == Method.Phone) "login.phone" else "login.email") }, method,
-                enabled = !busy, modifier = Modifier.fillMaxWidth()) { method = it; clearInputs() }
+                enabled = !busy, modifier = Modifier.fillMaxWidth().padding(top = Tk.Sp.s6)) { method = it; clearInputs() }
         }
-        Column {
-            Field(identity, tr(if (method == Method.Phone) "login.phonePlaceholder" else "login.emailPlaceholder"),
-                focus, if (method == Method.Phone) KeyboardType.Phone else KeyboardType.Email) {
-                if (!busy) identity = it.trim()
+        Column(Modifier.padding(top = Tk.Sp.s4).bringIntoViewRequester(form), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+            FormField(identity, { if (!busy) identity = it.trim() }, tr(if (method == Method.Phone) "login.phonePlaceholder" else "login.emailPlaceholder"),
+                keyboardType = if (method == Method.Phone) KeyboardType.Phone else KeyboardType.Email, enabled = !busy,
+                imeAction = ImeAction.Next, onFocus = { editing = true }, modifier = Modifier.focusRequester(focus))
+            FormField(password, { if (!busy) password = it }, tr("login.passwordPlaceholder"), keyboardType = KeyboardType.Password,
+                secret = true, enabled = !busy, imeAction = ImeAction.Done, onFocus = { editing = true })
+            Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).toggleable(agreementsAccepted, enabled = !busy, role = Role.Checkbox) { agreementsAccepted = it; if (it) error = null },
+                verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = agreementsAccepted, onCheckedChange = null, enabled = !busy,
+                    colors = CheckboxDefaults.colors(checkedColor = Tk.L.accent, uncheckedColor = Tk.L.fgFaint, checkmarkColor = Tk.L.onAccent))
+                Spacer(Modifier.width(Tk.Sp.s2))
+                FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("login.consent"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(end = Tk.Sp.s1))
+                    Text(tr("login.terms"), style = Fonts.body(), color = Tk.L.accentText,
+                        modifier = Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !busy, role = Role.Button) { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }
+                            .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
+                    Text(tr("privacy.policy"), style = Fonts.body(), color = Tk.L.accentText,
+                        modifier = Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !busy, role = Role.Button) { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }
+                            .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
+                }
             }
-            Hairline(color = Tk.L.rule)
-            Field(password, tr("login.passwordPlaceholder"), remember { FocusRequester() }, KeyboardType.Password,
-                secret = true) { if (!busy) password = it }
-            Hairline(color = Tk.L.rule)
+            error?.let { StatusLine(it, error = true) }
+            PrimaryButton(text = tr("login.title"), onClick = { keyboard?.hide(); signIn() }, busy = busy,
+                enabled = identity.isNotBlank() && password.isNotEmpty(), modifier = Modifier.padding(top = Tk.Sp.s1))
         }
-        Row(Modifier.fillMaxWidth().toggleable(agreementsAccepted, enabled = !busy, role = Role.Checkbox) { agreementsAccepted = it; if (it) error = null },
-            verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = agreementsAccepted, onCheckedChange = null, enabled = !busy)
-            Spacer(Modifier.width(Tk.Sp.s2))
-            Text(tr("login.consent"), style = Fonts.small(), color = Tk.L.fgMuted)
-            Text(tr("login.terms"), style = Fonts.small(), color = Tk.L.accentText,
-                modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = !busy) { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }
-                    .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
-            Text(tr("privacy.policy"), style = Fonts.small(), color = Tk.L.accentText,
-                modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = !busy) { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }
-                    .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
-        }
-        error?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }
-        Box(contentAlignment = Alignment.Center) {
-            PrimaryButton(text = tr(if (busy) "login.working" else "login.title"), onClick = ::signIn,
-                enabled = !busy && identity.isNotBlank() && password.isNotEmpty())
-            if (busy) CircularProgressIndicator(Modifier.align(Alignment.CenterEnd).padding(end = Tk.Sp.s4).size(18.dp), color = Tk.L.onAccent, strokeWidth = 2.dp)
-        }
-        Column {
-            LinkRow(tr("login.register"), !busy) { openFlow("register") }
-            LinkRow(tr("login.forgotPassword"), !busy) { openFlow("reset") }
+        FlowRow(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2).offset(x = -Tk.Sp.s2), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextLinkButton(tr("login.register"), { openFlow("register") }, enabled = !busy)
+            TextLinkButton(tr("login.forgotPassword"), { openFlow("reset") }, enabled = !busy)
         }
         Text(tr(if (region == AccountRegion.cn && method == Method.Email) "login.legacyEmailHint" else "login.webHint"),
-            style = Fonts.micro(), color = Tk.L.fgMuted)
+            style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s2))
     }
 
-    if (showLanguagePicker) {
-        AlertDialog(
-            onDismissRequest = { showLanguagePicker = false },
-            title = { Text(tr("settings.language")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    val options = listOf(L10n.SYSTEM_PREFERENCE to tr("settings.languageFollowSystem")) +
-                        L10n.supportedLocales.map { it.code to it.nativeName }
-                    for ((code, label) in options) {
-                        val selected = L10n.preference == code
-                        Text(
-                            text = label,
-                            style = Fonts.body(),
-                            color = if (selected) Tk.L.accentText else Tk.L.fg,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin)
-                                .clickable {
-                                    ServiceLocator.prefs.appLocale = code
-                                    L10n.applyPreference(code, region)
-                                    showLanguagePicker = false
-                                }
-                                .padding(vertical = Tk.Sp.s2),
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showLanguagePicker = false }) { Text(tr("common.close")) }
-            },
-        )
-    }
+    if (showLanguagePicker) com.aiworkdeck.mobile.features.settings.LanguageSheet(region, onDismiss = { showLanguagePicker = false })
 }
 
 /** 全大写、字距拉开的小标签——这套排版的签名。 */
@@ -221,41 +199,3 @@ fun LoginScreen(model: AppModel) {
 internal fun Eyebrow(text: String, modifier: Modifier = Modifier) {
     Text(text.uppercase(), style = Fonts.nano(), color = Tk.L.fgMuted, modifier = modifier)
 }
-
-@Composable
-private fun LinkRow(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Text(text, style = Fonts.body(), color = if (enabled) Tk.L.accentText else Tk.L.fgMuted,
-        modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .wrapContentHeight(Alignment.CenterVertically))
-}
-
-@Composable
-private fun Field(
-    value: String,
-    placeholder: String,
-    focus: FocusRequester,
-    keyboard: KeyboardType,
-    secret: Boolean = false,
-    onChange: (String) -> Unit,
-) {
-    val style = Fonts.body().copy(fontSize = 18.sp,
-        color = Tk.L.fg,
-    )
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        textStyle = style,
-        cursorBrush = SolidColor(Tk.L.accentText),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        modifier = Modifier.fillMaxWidth().heightIn(min = Tk.touchMin + Tk.Sp.s2).wrapContentHeight(Alignment.CenterVertically).focusRequester(focus),
-        decorationBox = { inner ->
-            Box {
-                if (value.isEmpty()) Text(placeholder, style = style.copy(color = Tk.L.fgFaint))
-                inner()
-            }
-        },
-    )
-}
-

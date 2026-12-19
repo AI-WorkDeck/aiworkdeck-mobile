@@ -151,11 +151,12 @@ fun LibraryScreen(
             if (items.isEmpty()) {
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = Tk.Sp.gutter)
-                        .padding(top = barHeight + Tk.Sp.s10),
+                        .padding(top = barHeight + 160.dp),
                     verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
                 ) {
-                    Text(tr("library.empty"), style = Fonts.body(), color = Tk.D.fg)
-                    Text(tr("library.emptyHint"), style = Fonts.micro(), color = Tk.D.fgMuted)
+                    // Spec 2.7 on the dark library: the title and one sentence, lower on the page; no icon.
+                    Text(tr("library.empty"), style = Fonts.title(), color = Tk.D.fg)
+                    Text(tr("library.emptyHint"), style = Fonts.body(), color = Tk.D.fgMuted)
                     if (otherPending > 0) OtherPending(otherPending)
                 }
             } else if (isGrid) {
@@ -308,32 +309,19 @@ fun LibraryScreen(
             )
         }
         (moveError ?: deleteError)?.let { message ->
-            AlertDialog(
-                onDismissRequest = { moveError = null; deleteError = null },
-                title = if (deleteError != null) { { Text(tr("library.delete")) } } else null,
-                text = { Text(message) },
-                confirmButton = { TextButton(onClick = { moveError = null; deleteError = null }) { Text(tr("common.ok")) } },
-            )
+            com.aiworkdeck.mobile.design.ConfirmDialog(tr(if (deleteError != null) "library.delete" else "library.move"), message, confirm = tr("common.ok"),
+                onConfirm = { moveError = null; deleteError = null }, onDismiss = { moveError = null; deleteError = null }, dismiss = null)
         }
-        if (assignError) AlertDialog(onDismissRequest = { assignError = false },
-            text = { Text(tr("library.assignFailed")) }, confirmButton = { TextButton(onClick = { assignError = false }) { Text(tr("common.close")) } })
+        if (assignError) com.aiworkdeck.mobile.design.ConfirmDialog(tr("library.assign"), tr("library.assignFailed"), confirm = tr("common.close"),
+            onConfirm = { assignError = false }, onDismiss = { assignError = false }, dismiss = null)
         if (confirming) {
-            AlertDialog(
-                onDismissRequest = { confirming = false },
-                title = { Text(tr("delete.title", mapOf("n" to selected.size))) },
-                text = { Text(LibraryGrouping.deleteWarning(selectedItems)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        model.delete(selected) { deleteError = tr("queue.moveInProgress") }
-                        selected = emptySet()
-                        selecting = false
-                        confirming = false
-                    }) { Text(tr("library.delete"), color = Tk.S.failedText) }
-                },
-                dismissButton = {
-                    TextButton(onClick = { confirming = false }) { Text(tr("common.cancel")) }
-                },
-            )
+            com.aiworkdeck.mobile.design.ConfirmDialog(tr("delete.title", mapOf("n" to selected.size)), LibraryGrouping.deleteWarning(selectedItems),
+                confirm = tr("library.delete"), destructive = true, onDismiss = { confirming = false }, onConfirm = {
+                    model.delete(selected) { deleteError = tr("queue.moveInProgress") }
+                    selected = emptySet()
+                    selecting = false
+                    confirming = false
+                })
         }
     }
 }
@@ -355,7 +343,7 @@ private fun ProjectPane(projects: List<Triple<String, String, Int>>, viewingId: 
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(name, style = Fonts.body(), color = if (on) Tk.D.fg else Tk.D.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text(count.toString(), style = Fonts.micro(), color = Tk.D.fgMuted)
+                    Text(count.toString(), style = Fonts.small(), color = Tk.D.fgMuted)
                 }
             }
         }
@@ -387,7 +375,8 @@ private fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
         ) {
-            if (!embedded) ToolIcon(R.drawable.ic_chevron_left, tr("common.back"), onClose)
+            // The sheet bar's round X at the leading edge (spec 2.6), on the dark surface step.
+            if (!embedded) ToolIcon(R.drawable.ic_close, tr("common.back"), onClose, round = true)
 
             // 项目名就是切换入口。只切看的对象，不动拍摄目标。
             Box(Modifier.weight(1f)) {
@@ -401,7 +390,7 @@ private fun TopBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        viewingName, style = Fonts.heading(), color = Tk.D.fg,
+                        viewingName, style = Fonts.lead(androidx.compose.ui.text.font.FontWeight.SemiBold), color = Tk.D.fg,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {},
                     )
@@ -411,7 +400,7 @@ private fun TopBar(
                     for ((id, name) in projects) {
                         val current = name == viewingName
                         DropdownMenuItem(
-                            text = { Text(name, style = Fonts.body()) },
+                            text = { Text(name, style = Fonts.lead()) },
                             trailingIcon = if (current) {
                                 { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp)) }
                             } else null,
@@ -437,12 +426,12 @@ private fun TopBar(
                 )
             }
             Box(
-                Modifier.heightIn(min = Tk.touchMin).clickable(enabled = canSelect, onClick = onToggleSelect)
-                    .padding(horizontal = Tk.Sp.s1).wrapContentHeight(),
+                Modifier.heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = canSelect, role = Role.Button, onClick = onToggleSelect)
+                    .padding(horizontal = Tk.Sp.s2).wrapContentHeight(),
             ) {
                 Text(
                     if (selecting) tr("common.cancel") else tr("library.select"),
-                    style = Fonts.small(),
+                    style = Fonts.lead(),
                     color = if (canSelect) Tk.D.fg else Tk.D.fgMuted,
                 )
             }
@@ -454,11 +443,15 @@ private fun TopBar(
 }
 
 @Composable
-private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit) {
+private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit, round: Boolean = false) {
     Box(
-        Modifier.size(Tk.touchMin).clickable(onClick = onClick).semantics { contentDescription = label; role = Role.Button },
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp)) }
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (round) Tk.D.surface2 else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 /** 全部 / 录音 两档（iOS 的分段选择器）。选中档垫一块 surface，读屏念「已选中」。 */
@@ -487,7 +480,7 @@ private fun DayHeader(day: DaySection) {
         Modifier.fillMaxWidth().background(Tk.D.bg)
             .padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
     ) {
-        Text(day.title.uppercase(), style = Fonts.nano(), color = Color.White.copy(alpha = 0.6f))
+        Text(day.title, style = Fonts.small(), color = Color.White.copy(alpha = 0.6f))
     }
 }
 
@@ -570,11 +563,11 @@ private fun ListRow(item: CaptureItem, selecting: Boolean, checked: Boolean, onM
                     color = Tk.D.fgMuted,
                 )
             }
-            Text(kindLabel(item.kind), style = Fonts.nano(), color = Tk.D.fgMuted)
+            Text(kindLabel(item.kind), style = Fonts.small(), color = Tk.D.fgMuted)
             if (item.state == TransferState.failed) item.lastError?.takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = Fonts.nano(), color = Tk.S.failedText)
+                Text(it, style = Fonts.small(), color = Tk.S.failedText)
             }
-            if (item.project == null && item.state == TransferState.waiting) TextButton(onClick = onAssign) { Text(tr("library.assign")) }
+            if (item.project == null && item.state == TransferState.waiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.S.arrivedOnDark, small = true)
         }
     }
 }
@@ -601,7 +594,7 @@ private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Uni
 /** 别的项目里还没落盘的件不能完全藏起来——「没显示」和「没有」是两回事。 */
 @Composable
 private fun OtherPending(n: Int) {
-    Text(tr("library.otherPending", mapOf("n" to n)), style = Fonts.micro(), color = Tk.D.fgMuted)
+    Text(tr("library.otherPending", mapOf("n" to n)), style = Fonts.small(), color = Tk.D.fgMuted)
 }
 
 @Composable

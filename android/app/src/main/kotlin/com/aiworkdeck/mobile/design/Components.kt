@@ -127,8 +127,9 @@ fun PrimaryButton(
 
 /** Spec 2.5 secondary: the primary's shape on `raised` with an `fg` label. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) =
-    CapsuleButton(text, onClick, modifier, enabled, busy, compact = false, fill = Tk.L.raised, content = Tk.L.fg)
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false,
+                    compact: Boolean = false, fill: Color = Tk.L.raised, content: Color = Tk.L.fg) =
+    CapsuleButton(text, onClick, modifier, enabled, busy, compact = compact, fill = fill, content = content)
 
 @Composable
 private fun CapsuleButton(
@@ -168,9 +169,9 @@ fun RowItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = Tk.touchMin)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
+            .heightIn(min = RowMin)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
     ) {

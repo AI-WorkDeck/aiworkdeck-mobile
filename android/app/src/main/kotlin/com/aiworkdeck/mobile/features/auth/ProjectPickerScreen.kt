@@ -4,6 +4,19 @@ import com.aiworkdeck.mobile.design.readableWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import com.aiworkdeck.mobile.design.FormField
+import com.aiworkdeck.mobile.design.GateState
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.RowMin
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -114,114 +127,81 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, markCurrent: 
     fun choose(p: RelayProject) { ServiceLocator.prefs.useRecentProject(p.id); onSelect(p) }
 
     LightStatusBar()
-    Column(
-        Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth().padding(horizontal = Tk.Sp.gutter),
-    ) {
-        Row(Modifier.padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(titleKey ?: "project.title"), style = Fonts.heading(), color = Tk.L.fg, maxLines = 1, modifier = Modifier.weight(1f))
-            onBrowse?.let { Action(tr("project.files"), modifier = Modifier.padding(end = Tk.Sp.s4), onClick = it) }
-            Action(if (titleKey != null) tr("common.cancel") else tr("workspace.quickCapture"), onClick = onClose)
-        }
-        Text(
-            text = hintKey?.let { tr(it) } ?: tr("project.hint", mapOf("date" to ScreenshotMode.archiveDate())),
-            style = Fonts.micro(), color = Tk.L.fgFaint, modifier = Modifier.padding(bottom = Tk.Sp.s2),
-        )
-        removedProject?.takeIf { markCurrent }?.let {
-            Text(tr("project.removedOnDesktop", mapOf("name" to it)), style = Fonts.micro(), color = Tk.L.fgMuted,
-                modifier = Modifier.padding(bottom = Tk.Sp.s2))
-        }
-        OutlinedTextField(
-            value = query, onValueChange = { query = it }, singleLine = true,
-            placeholder = { Text(tr("workspace.searchProjects")) },
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Tk.L.accentText, unfocusedBorderColor = Tk.L.rule, cursorColor = Tk.L.accentText),
-            modifier = Modifier.fillMaxWidth().padding(bottom = Tk.Sp.s2),
-        )
-
-        // 内容区吃掉中间所有空间，页脚（退出登录）永远贴在底下。
-        Column(Modifier.weight(1f)) {
-            when {
-                loading -> Text(
-                    tr("project.loading"), style = Fonts.small(), color = Tk.L.fgMuted,
-                    modifier = Modifier.heightIn(min = Tk.touchMin).wrapContentHeight(),
-                )
-                error != null -> Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                    PickerRow(tr("project.none"), tr("project.noneHint"), markCurrent && (current == null || current?.isDefault == true), pickNone)
-                    Text(error.orEmpty(), style = Fonts.small(), color = Tk.S.failedText)
-                    Action(tr("project.retry")) { scope.launch { load() } }
-                }
-                else -> LazyColumn {
-                    if (q.isEmpty()) item(key = "none") {
+    // Spec 5 (P6): follows the phone's appearance; the sheet bar with the round X (back to capture) and "Browse files"
+    // as its trailing text button; a search field on `raised`; rows from the kit's measures; loading as a line.
+    Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding()) {
+        SheetTopBar(tr(titleKey ?: "project.title"), onClose = onClose, modifier = Modifier.readableWidth(),
+            trailing = onBrowse?.let { browse -> { TextLinkButton(tr("project.files"), browse, small = false) } })
+        Column(Modifier.weight(1f).readableWidth().padding(horizontal = Tk.Sp.s5)) {
+            hintKey?.let { Text(tr(it), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(bottom = Tk.Sp.s3)) }
+            removedProject?.takeIf { markCurrent }?.let {
+                StatusLine(tr("project.removedOnDesktop", mapOf("name" to it)), error = true, modifier = Modifier.padding(bottom = Tk.Sp.s2))
+            }
+            FormField(query, { query = it }, tr("workspace.searchProjects"), imeAction = androidx.compose.ui.text.input.ImeAction.Search)
+            Box(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2).height(2.dp)) { if (loading) LoadingLine() }
+            // 内容区吃掉中间所有空间，页脚（退出登录）永远贴在底下。
+            Column(Modifier.weight(1f)) {
+                when {
+                    loading && projects.isEmpty() -> {}
+                    error != null -> Column {
                         PickerRow(tr("project.none"), tr("project.noneHint"), markCurrent && (current == null || current?.isDefault == true), pickNone)
+                        StatusLine(error.orEmpty(), error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }))
                     }
-                    if (projects.isEmpty()) item(key = "empty") {
-                        Column(Modifier.padding(top = Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                            Text(tr("project.emptyTitle"), style = Fonts.body(), color = Tk.L.fg)
-                            Text(tr("empty.projects"), style = Fonts.micro(), color = Tk.L.fgFaint)
-                            Action(tr("project.reload")) { scope.launch { load() } }
+                    else -> LazyColumn {
+                        if (q.isEmpty()) item(key = "none") {
+                            PickerRow(tr("project.none"), tr("project.noneHint"), markCurrent && (current == null || current?.isDefault == true), pickNone)
                         }
-                    } else {
-                        if (recent.isNotEmpty()) {
-                            item(key = "h-recent") { Eyebrow(tr("project.recent"), Modifier.padding(top = Tk.Sp.s4, bottom = Tk.Sp.s1)) }
-                            items(recent, key = { "r-" + it.id }) { p ->
+                        if (projects.isEmpty()) item(key = "empty") {
+                            GateState(tr("project.emptyTitle"), tr("empty.projects"), primary = tr("project.reload") to { scope.launch { load() } },
+                                modifier = Modifier.padding(top = Tk.Sp.s8))
+                        } else {
+                            if (recent.isNotEmpty()) {
+                                item(key = "h-recent") { SectionLabel(tr("project.recent")) }
+                                items(recent, key = { "r-" + it.id }) { p ->
+                                    PickerRow(p.name, p.deviceName.takeIf { showsDevice }, markCurrent && current?.isDefault != true && current?.id == p.id) { choose(p) }
+                                }
+                                item(key = "h-all") { SectionLabel(tr("personal.allProjects")) }
+                            }
+                            items(matches, key = { it.id }) { p ->
                                 PickerRow(p.name, p.deviceName.takeIf { showsDevice }, markCurrent && current?.isDefault != true && current?.id == p.id) { choose(p) }
                             }
-                            item(key = "h-all") { Eyebrow(tr("personal.allProjects"), Modifier.padding(top = Tk.Sp.s4, bottom = Tk.Sp.s1)) }
-                        }
-                        items(matches, key = { it.id }) { p ->
-                            PickerRow(p.name, p.deviceName.takeIf { showsDevice }, markCurrent && current?.isDefault != true && current?.id == p.id) { choose(p) }
-                        }
-                        if (matches.isEmpty()) item(key = "no-match") {
-                            Text(tr("project.noMatch"), style = Fonts.small(), color = Tk.L.fgMuted,
-                                modifier = Modifier.heightIn(min = Tk.touchMin).wrapContentHeight())
+                            if (matches.isEmpty()) item(key = "no-match") {
+                                Text(tr("project.noMatch"), style = Fonts.lead(), color = Tk.L.fgMuted, modifier = Modifier.padding(vertical = Tk.Sp.s6))
+                            }
                         }
                     }
                 }
             }
         }
-
         if (titleKey == null) {
-            Hairline(color = Tk.L.rule)
-            Action(
-                text = tr("common.signOut"),
-                modifier = Modifier.padding(bottom = Tk.Sp.s4),
-                color = Tk.L.fgMuted,
-            ) { model.signOut() }
+            TextLinkButton(tr("common.signOut"), { model.signOut() }, color = Tk.L.fgMuted, small = true,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = Tk.Sp.s2))
         }
     }
 }
 
-/** 一行：名称 + 可选小字说明 + 当前项目打勾。 */
+@Composable
+private fun SectionLabel(text: String) =
+    Text(text, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s5, bottom = Tk.Sp.s1))
+
+/** 一行：名称 + 可选说明 + 当前项目打勾。Kit measures: 52 high, lead title, body second line, ripple. */
 @Composable
 private fun PickerRow(title: String, subtitle: String?, current: Boolean, onClick: () -> Unit) {
     Column {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clickable(onClick = onClick)
-                .semantics { selected = current },
+            Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Button, onClick = onClick)
+                .semantics { selected = current }.padding(vertical = Tk.Sp.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = Fonts.body(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 subtitle?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = Fonts.nano(), color = Tk.L.fgFaint, maxLines = 1)
+                    Text(it, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             // 勾选只是图形；读屏靠上面的 selected 语义，不念「对勾」
-            if (current) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
+            if (current) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(22.dp))
         }
         Hairline(color = Tk.L.rule)
     }
-}
-
-/** 文字动作。这套视觉里次级动作不做按钮，只做一段可点的强调色文字——且不带默认的方框水波纹。 */
-@Composable
-private fun Action(
-    text: String,
-    modifier: Modifier = Modifier,
-    color: Color = Tk.L.accentText,
-    onClick: () -> Unit,
-) {
-    Text(
-        text = text, style = Fonts.small(), color = color,
-        modifier = modifier.heightIn(min = Tk.touchMin).noRipple(onClick).wrapContentHeight(),
-    )
 }

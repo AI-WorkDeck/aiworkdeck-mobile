@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,22 +28,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.aiworkdeck.contract.ContractProducts
-import com.aiworkdeck.mobile.design.Fonts
-import com.aiworkdeck.mobile.design.Hairline
-import com.aiworkdeck.mobile.design.LightStatusBar
+import com.aiworkdeck.mobile.design.CheckRow
+import com.aiworkdeck.mobile.design.FullScreenLayer
+import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Tk
-import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.auth.Eyebrow
-import com.aiworkdeck.mobile.features.queue.TextAction
-import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.services.RechargeApi
 import com.aiworkdeck.mobile.services.RechargeResult
 import com.aiworkdeck.mobile.services.ServiceLocator
@@ -152,55 +148,25 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
         } catch (e: CancellationException) { throw e } catch (_: Exception) { }
     }
 
-    Dialog(onDismissRequest = { onClose(paid) }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        LightStatusBar()
-        WorkdeckTheme(dark = false) {
-            Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-                ) {
-                    Box(
-                        Modifier.size(Tk.touchMin).noRipple { onClose(paid) }.semantics { contentDescription = tr("common.close") },
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", style = Fonts.body(), color = Tk.L.fg) }
-                    Text(tr("recharge.title"), style = Fonts.heading(), color = Tk.L.fg)
-                }
-                Hairline(color = Tk.L.rule)
-
-                Column(
-                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                        .padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s16),
-                    verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-                ) {
-                    Eyebrow(tr("recharge.pick"), Modifier.padding(top = Tk.Sp.s6))
-                    for (cents in tiers) {
-                        val on = cents == selected
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).noRipple { if (!busy) selected = cents },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                tr("recharge.tier", mapOf("amount" to formatMoney(cents, CURRENCY))),
-                                style = Fonts.body(), color = if (on) Tk.L.accentText else Tk.L.fg, modifier = Modifier.weight(1f),
-                            )
-                            if (on) Text("✓", style = Fonts.body(), color = Tk.L.accentText)
-                        }
-                        Hairline(color = Tk.L.rule)
-                    }
-
-                    PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } },
-                        enabled = !busy && !paid, modifier = Modifier.padding(top = Tk.Sp.s4))
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.rule)
-                    if (hint.isNotEmpty()) Text(hint, style = Fonts.small(), color = Tk.L.fgMuted)
-
-                    Hairline(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s4))
-                    // 付完没确认到（被杀、断网、微信没回调）的单子：用户手上的那根绳子，对齐 iOS「恢复未完成的购买」
-                    TextAction(tr("recharge.wxpay.resume"), color = if (busy) Tk.L.fgFaint else Tk.L.accentText) {
-                        run { flow.resume(quick = false) }
+    // Spec 5: a grouped page; the amounts as rows in one card with a check on the chosen one; the one primary button
+    // pinned at the bottom; the result as a status line right above it.
+    FullScreenLayer(onDismiss = { onClose(paid) }, dismissible = !busy) { close ->
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
+            SheetTopBar(tr("recharge.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s4)) {
+                GroupedSection(label = tr("recharge.pick")) {
+                    for (cents in tiers) row {
+                        CheckRow(tr("recharge.tier", mapOf("amount" to formatMoney(cents, CURRENCY))), selected = cents == selected,
+                            enabled = !busy && !paid, onClick = { selected = cents })
                     }
                 }
+                // 付完没确认到（被杀、断网、微信没回调）的单子：用户手上的那根绳子，对齐 iOS「恢复未完成的购买」
+                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run { flow.resume(quick = false) } }, enabled = !busy,
+                    modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+            }
+            Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                if (hint.isNotEmpty() && !busy) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } }, enabled = !paid, busy = busy)
             }
         }
     }

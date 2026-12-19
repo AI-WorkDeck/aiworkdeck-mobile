@@ -54,6 +54,27 @@ object ScreenshotMode {
     /** `--es awdAssistant empty|thinking|answer|failed`: which Assistant state the `assistant` screen opens in. */
     const val EXTRA_ASSISTANT: String = "awdAssistant"
 
+    /**
+     * `--es awdSheet recharge|pro|play|postpaid|notice|language|delete|backup|backupFirst`: a sheet or layer opened on
+     * top of the `settings` screen at launch (visual-upgrade review shots).
+     */
+    const val EXTRA_SHEET: String = "awdSheet"
+
+    /**
+     * `--es awdCalendar events|empty|gate|detail`: a seeded Calendar on the `calendar` screen.
+     * `--ez awdFirmFixture true`: the firm portal answered in-process with a fictional firm ([FirmFixture]); with
+     * `--es awdScreen reviews|matter|signoff|reply|edit|conversation` the Reviews tab or a matter layer opens.
+     */
+    const val EXTRA_CALENDAR: String = "awdCalendar"
+    const val EXTRA_FIRM_FIXTURE: String = "awdFirmFixture"
+
+    var sheet: String? = null
+        private set
+    var calendarState: String? = null
+        private set
+    var firmFixture: Boolean = false
+        private set
+
     var demo: Boolean = false
         private set
 
@@ -113,6 +134,16 @@ object ScreenshotMode {
     val demoBalance: BillingBalance
         get() = BillingBalance(balanceCents = 1_091_423, currency = "CNY", subscription = SubscriptionBalance(active = true,
             availableCents = 19_978, monthlyLimitCents = 74_500, monthlyUsedCents = 4_210, weeklyLimitCents = 20_000, weeklyUsedCents = 18_600))
+    /** Review-seed Pro quote (only with [demo]); the shape of the server's answer, not a price promise. */
+    val demoProQuote: com.aiworkdeck.mobile.services.ProQuote
+        get() = com.aiworkdeck.mobile.services.ProQuote(available = true, skuId = "demo-pro", amountCents = 6_800, standardAmountCents = 9_800,
+            introEligible = true, introRemainingMonths = 2, days = 30)
+    /** Review-seed Google Play tiers (only with [demo]): the emulator has no Play store. */
+    val demoPlayTiers: List<com.aiworkdeck.mobile.services.PlayTier>
+        get() = listOf(1_000, 3_000, 10_000).map { com.aiworkdeck.mobile.services.PlayTier("demo_$it", it, "US$" + "%.2f".format(java.util.Locale.ROOT, it / 100.0)) }
+    /** Review-seed backup consent: `backupFirst` = not decided yet (first run), otherwise on. */
+    val demoBackup: com.aiworkdeck.mobile.services.BackupConsent
+        get() = com.aiworkdeck.mobile.services.BackupConsent(enabled = sheet != "backupFirst", decided = sheet != "backupFirst", subscriptionActive = true)
     val demoUsage: MediaUsage
         get() = MediaUsage(usedBytes = 46L * 1024 * 1024, quotaBytes = 200L * 1024 * 1024,
             persistentUsedBytes = 1_240L * 1024 * 1024, persistentQuotaBytes = 3L * 1024 * 1024 * 1024, persistentQuotaAvailable = true)
@@ -122,6 +153,11 @@ object ScreenshotMode {
                 creditLimitCents = 0, debtCents = 0, reservedCreditCents = 0, availableCreditCents = 0,
                 storagePrice = StoragePrice(0, "CNY", 0, 1L shl 30)),
             CloudAccess(canUse = true, canWrite = true, canRead = true, reason = "subscription"))
+
+    /** Made-up calendar items for the `calendar` review screen (`awdCalendar`), in the interface language. */
+    val demoCalendarTitles: List<String>
+        get() = if (L10n.locale.startsWith("zh")) listOf("核对证据清单", "提交验厂报告初稿", "与客户确认补充材料", "工程验收现场踏勘")
+            else listOf("Check the evidence list", "Send the factory audit draft", "Confirm missing documents with the client", "Site acceptance walk-through")
 
     /** One made-up exchange for the `assistant` screen; the answer uses inline Markdown as the model does. */
     val assistantExchange: Pair<String, String>
@@ -146,9 +182,13 @@ object ScreenshotMode {
     /** 归档路径与选项目页提示上的日期：截图模式给定值，平时还是今天。 */
     fun archiveDate(): String = if (enabled) ARCHIVE_DATE else LocalDate.now().toString()
 
-    fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null, demo: Boolean = false, assistant: String? = null) {
+    fun configure(on: Boolean, screen: String?, filesDir: File, locale: String? = null, demo: Boolean = false, assistant: String? = null,
+                  sheet: String? = null, calendar: String? = null, firmFixture: Boolean = false) {
         if (!BuildConfig.DEBUG || !on) return
         enabled = true
+        this.sheet = sheet
+        calendarState = calendar
+        this.firmFixture = firmFixture
         this.demo = demo
         assistantState = assistant
         localeForced = locale != null

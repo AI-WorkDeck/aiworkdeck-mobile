@@ -3,52 +3,56 @@ package com.aiworkdeck.mobile.features.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Fonts
+import com.aiworkdeck.mobile.design.PrimaryButton
+import com.aiworkdeck.mobile.design.TextLinkButton
+import androidx.compose.ui.unit.em
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.readableWidth
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
 import com.aiworkdeck.mobile.services.mobileTermsUrl
 
-/** Shown before restoring a session or requesting device permissions. */
+/**
+ * Shown before restoring a session or requesting device permissions. Spec 5: `page`, 20 margins, the title as
+ * display, the notice text unchanged, the two documents as text buttons under it, then the one primary button with
+ * the way out as a text button, pinned at the bottom.
+ */
 @Composable
 fun PrivacyConsentScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
     LightStatusBar()
     val uriHandler = LocalUriHandler.current
-    Column(
-        modifier = Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth()
-            .verticalScroll(rememberScrollState()).padding(Tk.Sp.gutter),
-        verticalArrangement = Arrangement.spacedBy(Tk.Sp.s6),
-    ) {
-        Text(tr("privacy.title"), style = Fonts.display(), color = Tk.L.fg)
-        Text(tr("privacy.summary"), style = Fonts.body(), color = Tk.L.fg)
-        // The two documents belong together: adjacent rows, flush with the text above (as on iOS).
-        Column {
-            TextButton(onClick = { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
-                Text(tr("login.terms"), color = Tk.L.accentText)
-            }
-            TextButton(onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, contentPadding = PaddingValues(0.dp)) {
-                Text(tr("privacy.policy"), color = Tk.L.accentText)
+    Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding()) {
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth()
+                .padding(horizontal = Tk.Sp.s5).padding(top = Tk.Sp.s10, bottom = Tk.Sp.s4),
+            verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4),
+        ) {
+            Text(tr("privacy.title"), style = Fonts.display(), color = Tk.L.fg)
+            Text(tr("privacy.summary"), style = Fonts.lead().copy(lineHeight = 1.45.em), color = Tk.L.fg)
+            // The two documents belong together: one row of text buttons, flush with the text above.
+            FlowRow(Modifier.fillMaxWidth().offset(x = -Tk.Sp.s2), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                TextLinkButton(tr("login.terms"), { uriHandler.openUri(mobileTermsUrl(BuildConfig.FLAVOR)) })
+                TextLinkButton(tr("privacy.policy"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) })
             }
         }
-        Button(onClick = onAccept, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Tk.L.accent, contentColor = Tk.L.onAccent)) { Text(tr("privacy.accept")) }
-        TextButton(onClick = onDecline, modifier = Modifier.fillMaxWidth()) { Text(tr("privacy.decline"), color = Tk.L.accentText) }
+        Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+            PrimaryButton(tr("privacy.accept"), onClick = onAccept)
+            TextLinkButton(tr("privacy.decline"), onDecline, modifier = Modifier.fillMaxWidth(), color = Tk.L.fgMuted)
+        }
     }
 }

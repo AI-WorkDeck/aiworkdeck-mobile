@@ -72,6 +72,8 @@ import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.Overlay
 import com.aiworkdeck.mobile.ScreenshotMode
 import com.aiworkdeck.mobile.design.Fonts
+import com.aiworkdeck.mobile.design.PrimaryButton
+import com.aiworkdeck.mobile.design.SecondaryButton
 import com.aiworkdeck.mobile.design.Hairline
 import com.aiworkdeck.mobile.design.LocalNightPaper
 import com.aiworkdeck.mobile.design.StatusDot
@@ -308,11 +310,8 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
     }
 
     captureError?.let { message ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { captureError = null },
-            text = { Text(message) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { captureError = null }) { Text(tr("common.ok")) } },
-        )
+        com.aiworkdeck.mobile.design.ConfirmDialog(tr("rec.notice.title"), message, confirm = tr("common.ok"), onConfirm = { captureError = null },
+            onDismiss = { captureError = null }, dismiss = null)
     }
     // 恢复草稿的结果弹窗说一次，不切到录音档：首页该停在用户上次用的档位
     RecordingState.notice?.let { notice ->
@@ -328,24 +327,15 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
         )
     }
     // 舞台里的「丢弃」是常驻按钮，删文件不可撤销，先确认一次
-    if (confirmDiscard) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { confirmDiscard = false },
-        text = { Text(tr("rec.discardUnreadable")) },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false; model.discardUnreadableRecordings() }) { Text(tr("rec.discardUnreadable"), color = Tk.S.failedText) } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDiscard = false }) { Text(tr("common.cancel")) } },
-    )
+    if (confirmDiscard) com.aiworkdeck.mobile.design.ConfirmDialog(tr("rec.discardUnreadable"), null, confirm = tr("rec.discardUnreadable"), destructive = true,
+        onConfirm = { confirmDiscard = false; model.discardUnreadableRecordings() }, onDismiss = { confirmDiscard = false })
 
     val recording = camera.isRecording || RecordingState.isRecording
     val paused = if (camera.isRecording) camera.isPaused else RecordingState.isPaused
     val elapsed = (if (camera.isRecording) camera.elapsedMs else RecordingState.elapsedMs) / 1000
     if (RecordingState.silenceConfirmation && RecordingState.isRecording && !RecordingState.isPaused) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = {},
-            title = { Text(tr("rec.silence.title")) },
-            text = { Text(tr("rec.silence.message")) },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { RecordingService.stop(context) }) { Text(tr("rec.silence.stop")) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { RecordingService.keepRecording(context) }) { Text(tr("rec.silence.continue")) } },
-        )
+        com.aiworkdeck.mobile.design.ConfirmDialog(tr("rec.silence.title"), tr("rec.silence.message"), confirm = tr("rec.silence.stop"),
+            onConfirm = { RecordingService.stop(context) }, onDismiss = {}, dismiss = tr("rec.silence.continue"))
     }
 
     val capturing = camera.isRecording || RecordingState.isRecording
@@ -409,7 +399,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
                     Watermark(now = now, projectName = project?.name ?: tr("project.none"), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
                 }
             }
-            if (recording && paused) Text(tr("rec.pause.remember"), color = if (audio) Tk.L.fg else Color.White, textAlign = TextAlign.Center,
+            if (recording && paused && !audio) Text(tr("rec.pause.remember"), color = if (audio) Tk.L.fg else Color.White, textAlign = TextAlign.Center,
                 modifier = Modifier.align(if (audio) Alignment.BottomCenter else Alignment.Center).padding(Tk.Sp.s4)
                     .then(if (audio) Modifier else Modifier.background(Color.Black.copy(alpha = 0.85f))).padding(Tk.Sp.s4))
             // 快门白闪：唯一的「拍到了」即时反馈，比任何提示都快
@@ -538,14 +528,13 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
         Text(WatermarkFormat.duration(elapsed), style = Fonts.clock(), color = Tk.L.fg, maxLines = 1)
         Text(tr("home.audio.savingTo", mapOf("project" to projectName)), style = Fonts.body(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-            if (recording && !paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-            Text(
-                (if (paused) tr("rec.pause.status") else if (recording) tr("home.recording.audio") else tr("home.audio.hint")).uppercase(),
-                style = Fonts.nano(), color = Tk.L.fgMuted,
-            )
+            if (recording && !paused) Box(Modifier.size(8.dp).clip(CircleShape).background(Tk.S.failed))
+            // The one place that says the state (R1): sentence case, body size. Paused keeps "not recording" (it is what the user acts on).
+            Text(if (paused) tr("rec.pause.status") else if (recording) tr("home.recording.audio") else tr("home.audio.hint"),
+                style = Fonts.body(), color = if (paused) Tk.L.warning else Tk.L.fgMuted)
         }
         // 录音中说一句「退后台也在录」：用户开会时最怕的就是切出去一下就断了
-        if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.nano(), color = Tk.L.fgMuted)
+        if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.small(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
     }
 }
 
@@ -557,12 +546,10 @@ private fun PermissionStage(title: String, hint: String, context: Context) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
     ) {
-        Text(title, style = Fonts.heading(), color = ink(), textAlign = TextAlign.Center)
-        Text(hint, style = Fonts.small(), color = ink(0.7f), textAlign = TextAlign.Center)
-        Text(
-            tr("home.permission.open"), style = Fonts.small(), color = Tk.S.movingOnDark,
-            modifier = Modifier.heightIn(min = Tk.touchMin).clickable { openAppSettings(context) }.wrapContentHeight(),
-        )
+        Text(title, style = Fonts.title(), color = ink(), textAlign = TextAlign.Center)
+        Text(hint, style = Fonts.body(), color = ink(0.75f), textAlign = TextAlign.Center)
+        // The way out is a real button (X5): the kit's primary, on the dark stage or the audio page alike.
+        PrimaryButton(tr("home.permission.open"), onClick = { openAppSettings(context) }, modifier = Modifier.padding(top = Tk.Sp.s2))
     }
 }
 
@@ -611,11 +598,8 @@ private fun Controls(
                         // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
                         if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
                     }
-                    Text(statusLabel, style = Fonts.nano(), color = ink(0.55f), textAlign = TextAlign.Center)
-                    Text(pauseLabel, style = Fonts.small(), color = if (canPause) ink() else ink(0.4f), textAlign = TextAlign.Center,
-                        modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = canPause, role = Role.Button, onClick = onTogglePause).wrapContentHeight())
-                    if (paused) Text(tr("rec.silence.stop"), style = Fonts.small(), color = Tk.S.failedText,
-                        modifier = Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button, onClick = onStop).wrapContentHeight())
+                    if (recordingVideo) Text(statusLabel, style = Fonts.small(), color = ink(0.7f), textAlign = TextAlign.Center)
+                    PauseButton(pauseLabel, canPause, onTogglePause)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2, Alignment.CenterHorizontally)) {
@@ -628,7 +612,7 @@ private fun Controls(
             LibraryEntry(recent, onOpenLibrary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)))
-                Text(desktopLine, style = Fonts.nano(), color = ink(0.55f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(desktopLine, style = Fonts.small(), color = ink(0.7f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         return
@@ -643,17 +627,14 @@ private fun Controls(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2, Alignment.CenterHorizontally),
             ) {
-                if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
-                // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
-                if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
-                Text(statusLabel, style = Fonts.nano(), color = ink(0.55f))
-                if (paused) Text(tr("rec.silence.stop"), style = Fonts.small(), color = Tk.S.failedText,
-                    modifier = Modifier.padding(start = Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable(role = Role.Button, onClick = onStop).wrapContentHeight())
-                Text(
-                    pauseLabel,
-                    style = Fonts.small(), color = if (canPause) ink() else ink(0.4f),
-                    modifier = Modifier.padding(start = Tk.Sp.s3).heightIn(min = Tk.touchMin).clickable(enabled = canPause, role = Role.Button, onClick = onTogglePause).wrapContentHeight(),
-                )
+                // Video shows its time and state here; audio says both on its own page (R1: once, not three times).
+                if (recordingVideo) {
+                    if (!paused) Box(Modifier.size(8.dp).clip(CircleShape).background(Tk.S.failed))
+                    Text(WatermarkFormat.duration(elapsed), style = Fonts.tabular(Fonts.body()), color = ink())
+                    Text(statusLabel, style = Fonts.small(), color = ink(0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+                // One control for pause / resume (R2); stopping is the shutter in the middle, labelled for screen readers.
+                PauseButton(pauseLabel, canPause, onTogglePause)
             }
         } else {
             // 照片与录像显式切换，录音是右下独立一键按钮。不做横滑模式条——手滑录错模式是取证事故。
@@ -683,11 +664,7 @@ private fun Controls(
                 Modifier.size(5.dp).clip(CircleShape)
                     .background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)),
             )
-            Text(
-                desktopLine,
-                style = Fonts.nano(), color = ink(0.55f), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(tr("home.stampFeatures"), style = Fonts.nano(), color = ink(0.4f), maxLines = 1)
+            Text(desktopLine, style = Fonts.small(), color = ink(0.7f), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -704,16 +681,25 @@ private fun AudioEntry(onClick: () -> Unit) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(ink(0.12f)), contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_mic), contentDescription = null, tint = ink(), modifier = Modifier.size(24.dp))
         }
-        Text(label, style = Fonts.nano(), color = ink())
+        Text(label, style = Fonts.small(), color = ink())
     }
+}
+
+/** Pause / resume while recording: one compact capsule (kit secondary), on the viewfinder's dark or the audio page. */
+@Composable
+private fun PauseButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    // Audio page: the kit's secondary (raised, fg). Over the viewfinder: the dark surface step with dark-mode text.
+    val audio = LocalAudioPage.current
+    SecondaryButton(label, onClick = onClick, enabled = enabled, compact = true,
+        fill = if (audio) Tk.L.raised else Tk.D.surface2, content = if (audio) Tk.L.fg else Tk.D.fg)
 }
 
 /** 近期记录：当前项目最近 8 件的缩略图，点开资料库。 */
 @Composable
 private fun RecentStrip(items: List<CaptureItem>, onOpenLibrary: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-        Text(tr("home.recent"), style = Fonts.nano(), color = ink(0.55f))
-        if (items.isEmpty()) Text(tr("home.recent.empty"), style = Fonts.micro(), color = ink(0.55f))
+        Text(tr("home.recent"), style = Fonts.small(), color = ink(0.7f))
+        if (items.isEmpty()) Text(tr("home.recent.empty"), style = Fonts.small(), color = ink(0.7f))
         else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
             for (item in items) Box(Modifier.size(56.dp).clip(RoundedCornerShape(2.dp)).clickable(role = Role.Button, onClickLabel = tr("library.open"), onClick = onOpenLibrary)) {
                 Thumb(item)
@@ -727,7 +713,7 @@ private fun RecentStrip(items: List<CaptureItem>, onOpenLibrary: () -> Unit) {
 private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         // At least a touch target wide, wider for long labels ("Photo" and longer words wrapped mid-word at a fixed 48dp).
-        Modifier.widthIn(min = Tk.touchMin).heightIn(min = Tk.touchMin).clickable(onClick = onClick),
+        Modifier.widthIn(min = Tk.touchMin).heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
@@ -796,7 +782,7 @@ private fun LibraryEntry(item: CaptureItem?, onClick: () -> Unit) {
                 StatusDot(item.state, onDark = onDarkPage(), size = 4.dp, modifier = Modifier.align(Alignment.TopStart).padding(3.dp))
             }
         }
-        Text(label, style = Fonts.nano(), color = ink(0.75f))
+        Text(label, style = Fonts.small(), color = ink(0.75f))
     }
 }
 

@@ -36,7 +36,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import com.aiworkdeck.mobile.ScreenshotMode
-import com.aiworkdeck.mobile.design.Avatar
+import com.aiworkdeck.mobile.design.ConfirmDialog
+import com.aiworkdeck.mobile.design.FormField
+import com.aiworkdeck.mobile.design.KitSheet
+import com.aiworkdeck.mobile.design.LoadingLine
+import com.aiworkdeck.mobile.design.PrimaryButton
+import com.aiworkdeck.mobile.design.SecondaryButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import com.aiworkdeck.mobile.design.GateState
 import com.aiworkdeck.mobile.design.Motion
 import com.aiworkdeck.mobile.design.RoundIconButton
@@ -352,7 +360,10 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
         notificationError = !granted; reminders = granted && CalendarReminders.enable(context)
         if (reminders) scope.launch { CalendarReminders.replace(context, state.calendar?.events ?: emptyList()) }
     }
-    LaunchedEffect(Unit) { if (ScreenshotMode.enabled && ScreenshotMode.assistantState != null) state.seedForScreenshot() else state.load(context) }
+    LaunchedEffect(Unit) {
+        if (ScreenshotMode.enabled && (ScreenshotMode.assistantState != null || ScreenshotMode.calendarState != null)) { state.seedForScreenshot(); state.seedCalendarForScreenshot() }
+        else state.load(context)
+    }
     LaunchedEffect(state.reportConversationId, state.reportId) {
         if (state.reportConversationId != null && state.reportId != null) state.refreshReportProgress()
     }
@@ -362,113 +373,249 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     LightStatusBar()
     if (state.tab == "assistant") {
         AssistantPane(state, account, wxpayPro, onOpen, onProject, onConsent = { consent = it }, onPro = { proOpen = true })
-    } else Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().padding(horizontal = Tk.Sp.gutter).imePadding()) {
-        // R2 (dev-board#2342): the same header as Projects and Reviews, a large title with the account avatar.
-        Row(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("personal." + state.tab), style = com.aiworkdeck.mobile.features.workspace.LargeTitle, color = Tk.L.fg, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
-            AccountButton(account) { onOpen(Overlay.Settings) }
-        }
-        run {
-            val calendar = state.calendar
-            if (calendar != null && (!calendar.enabled || !calendar.canReadCloud)) Notice(tr(if (calendar.canReadCloud) "personal.calendarConsent" else if (calendar.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))) {
-                if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && wxpayPro) Link(tr("subscription.wxpay.title")) { proOpen = true }
-                if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) Link(tr("settings.account")) { onOpen(Overlay.Settings) }
-                if (calendar.canWriteCloud) Link(tr("personal.turnOn")) { consent = "calendar" }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                Segmented(listOf(1, 3, 5).map { it to (if (it == 1) tr("personal.today") else tr("personal.nextDays", mapOf("days" to it))) }, days,
-                    modifier = Modifier.weight(1f)) { days = it }
-                Link(tr("common.refresh")) { scope.launch { state.load(context) } }
-            }
-            var expanded by remember { mutableStateOf(false) }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    Row(Modifier.heightIn(min = Tk.touchMin).clickable(role = Role.Button) { expanded = true }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(calendar?.events?.find { it.projectIdentity == project }?.projectName ?: tr("personal.allProjects"), style = Fonts.body(), color = Tk.L.accentText)
-                        Icon(painterResource(R.drawable.ic_expand), contentDescription = null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        DropdownMenuItem(text = { Text(tr("personal.allProjects")) }, onClick = { project = ""; expanded = false })
-                        calendar?.events?.distinctBy { it.projectIdentity }?.forEach { event -> DropdownMenuItem(text = { Text(event.projectName) }, onClick = { project = event.projectIdentity; expanded = false }) }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("personal.reminders"), style = Fonts.body(), color = Tk.L.fg, modifier = Modifier.weight(1f))
-                Switch(checked = reminders, enabled = calendar?.enabled == true && calendar.canReadCloud, onCheckedChange = { on ->
-                    if (!on) { CalendarReminders.clear(context); reminders = false }
-                    else if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    else { reminders = CalendarReminders.enable(context); notificationError = !reminders; scope.launch { CalendarReminders.replace(context, calendar?.events ?: emptyList()) } }
-                })
-            }
-            Text(tr("personal.remindersHint"), style = Fonts.micro(), color = Tk.L.fgMuted)
-            if (notificationError) Text(tr("personal.remindersUnavailable"), style = Fonts.small(), color = Tk.S.failedText)
-            if (calendar?.isTruncated == true) Text(tr("personal.calendarTruncated"), style = Fonts.micro(), color = Tk.L.fgMuted)
-            HorizontalDivider(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s3))
-            val events = calendar?.events.orEmpty().filter { it.within(days) && (project.isEmpty() || it.projectIdentity == project) }.sortedBy { it.dueDate + (it.dueTime ?: "") }
-            LazyColumn(Modifier.weight(1f)) {
-                if (events.isEmpty()) item { Text(tr("personal.noEvents"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(vertical = Tk.Sp.s8)) }
-                items(events, key = { it.id }) { event ->
-                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { state.selected = event }.padding(vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-                        Text(event.title, style = Fonts.heading(), color = Tk.L.fg)
-                        Text(event.dueDate + " " + (event.dueTime ?: "") + " · " + event.timeZone, style = Fonts.mono(Tk.Ty.small), color = Tk.L.fgMuted)
-                        Text(event.projectName, style = Fonts.small(), color = Tk.L.fgMuted)
-                    }
-                    HorizontalDivider(color = Tk.L.rule)
-                }
-            }
-            state.calendarError?.let { Text(it, style = Fonts.small(), color = Tk.S.failedText) }
-            if (calendar?.enabled == true) Link(tr("personal.turnOff"), muted = true) { scope.launch { state.configure("calendar", false, context); CalendarReminders.clear(context); reminders = false } }
-        }
+    } else CalendarPane(state, account, wxpayPro, days, onDays = { days = it }, project = project, onProjectFilter = { project = it },
+        reminders = reminders, notificationError = notificationError, onOpen = onOpen, onConsent = { consent = it }, onPro = { proOpen = true },
+        onReminders = { on ->
+            if (!on) { CalendarReminders.clear(context); reminders = false }
+            else if (Build.VERSION.SDK_INT >= 33) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else { reminders = CalendarReminders.enable(context); notificationError = !reminders; scope.launch { CalendarReminders.replace(context, state.calendar?.events ?: emptyList()) } }
+        },
+        onTurnOff = { scope.launch { state.configure("calendar", false, context); CalendarReminders.clear(context); reminders = false } })
+    if (state.reportConversationId != null) ReportSheet(state)
+    state.copyTargets?.let { targets -> CopySheet(state, targets) }
+    if (proOpen) ProScreen(onClose = { paid -> proOpen = false; if (paid) scope.launch { state.load(context) } })
+    consent?.let { feature ->
+        ConfirmDialog(tr("personal." + feature), tr("personal." + feature + "Consent"), confirm = tr("personal.turnOn"),
+            onConfirm = { consent = null; scope.launch { state.configure(feature, true, context) } }, onDismiss = { consent = null })
     }
-    if (state.reportConversationId != null) {
-        AlertDialog(onDismissRequest = { if (!state.reporting) state.reportConversationId = null },
-            title = { Text(tr("personal.report.conversation")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (state.reportSubmitted) {
-                    Text(tr("personal.report.sent"))
-                    state.reportProgress?.let { progress ->
-                        Text(tr(if (progress.resolved) "personal.report.resolved" else "personal.report.processing"))
-                        val response = progress.reporterResponse?.takeIf { it.isNotBlank() }
-                        if (response == null) Text(tr("personal.report.noResponse"))
-                        else {
-                            Text(tr("personal.report.response"), style = MaterialTheme.typography.titleSmall)
-                            Text(response)
-                            progress.responsePublishedAt?.let { published ->
-                                Text(tr("personal.report.responsePublishedAt", mapOf("time" to personalSourceDate(published).ifBlank { published })))
-                            }
+    state.selected?.let { event -> EventSheet(event, onDismiss = { state.selected = null }, onFiles = {
+        state.selected = null; onProject(RelayProject(event.deviceId, null, event.projectKey, event.projectName, event.projectUid))
+    }) }
+}
+
+/**
+ * Calendar (spec 5): the quiet top bar of the other tabs (menu, title, avatar), the range switch as the one control,
+ * then a flat list grouped by day: a small day label, and rows with the time in a fixed tabular column, the title and
+ * the project. The project filter, phone reminders and turning sync off live in the menu. Pull down to refresh.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CalendarPane(
+    state: PersonalWorkspaceState, account: AccountUser?, wxpayPro: Boolean, days: Int, onDays: (Int) -> Unit, project: String,
+    onProjectFilter: (String) -> Unit, reminders: Boolean, notificationError: Boolean, onOpen: (Overlay) -> Unit,
+    onConsent: (String) -> Unit, onPro: () -> Unit, onReminders: (Boolean) -> Unit, onTurnOff: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val calendar = state.calendar
+    val gated = calendar != null && (!calendar.enabled || !calendar.canReadCloud)
+    var menu by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding()) {
+        SheetTopBar(tr("personal.calendar"), onClose = null,
+            leading = if (calendar?.enabled == true && calendar.canReadCloud) ({
+                Box {
+                    RoundIconButton(R.drawable.ic_more_horiz, tr("firm.action.more"), { menu = true }, filled = false)
+                    CalendarMenu(calendar, expanded = menu, onDismiss = { menu = false }, project = project, onProjectFilter = onProjectFilter,
+                        reminders = reminders, onReminders = onReminders, onTurnOff = onTurnOff, busy = state.loading)
+                }
+            }) else null,
+            trailing = { AccountButton(account) { onOpen(Overlay.Settings) } })
+        if (gated) {
+            val actions = buildList<Pair<String, () -> Unit>> {
+                if (calendar.canWriteCloud && !calendar.enabled) add(tr("personal.turnOn") to { onConsent("calendar") })
+                if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
+            }
+            val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else if (calendar.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                GateState(title = tr("personal.calendar"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
+                    modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
+            }
+            return@Column
+        }
+        Segmented(listOf(1, 3, 5).map { it to (if (it == 1) tr("personal.today") else tr("personal.nextDays", mapOf("days" to it))) }, days,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2)) { onDays(it) }
+        Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = Tk.Sp.s5)) { if (calendar == null && state.loading) LoadingLine() }
+        Column(Modifier.padding(horizontal = Tk.Sp.s5)) {
+            state.calendarError?.let { StatusLine(it, error = true, actionsEnabled = !state.loading, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } })) }
+            if (notificationError) StatusLine(tr("personal.remindersUnavailable"), error = true)
+            if (calendar?.isTruncated == true) StatusLine(tr("personal.calendarTruncated"))
+        }
+        val zone = remember { java.time.ZoneId.systemDefault() }
+        val open = calendar?.events.orEmpty().filter { project.isEmpty() || it.projectIdentity == project }.sortedBy { it.dueDate + (it.dueTime ?: "") }
+        val events = open.filter { it.within(days) }
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; state.load(context); refreshing = false } },
+            modifier = Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4)) {
+                if (events.isEmpty() && calendar != null) item(key = "empty") {
+                    // Empty: the gate-state block, with the nearest upcoming item when there is one beyond the range.
+                    Column(Modifier.fillMaxWidth().padding(top = Tk.Sp.s10).arrive()) {
+                        Text(tr("personal.noEvents"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.semantics { heading() })
+                        open.firstOrNull { it.within(3650) }?.let { next ->
+                            Text(calendarDayLabel(next.dueDate), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s6, bottom = Tk.Sp.s1))
+                            EventRow(next, zone) { state.selected = next }
                         }
                     }
-                    if (state.reportRefreshing) { Text(tr("common.loading")); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    state.reportProgressError?.let { Text(it, color = Tk.S.failedText) }
-                } else {
-                    Text(tr("personal.report.privacy"))
-                    OutlinedTextField(value = state.reportDescription, onValueChange = { state.reportDescription = it.take(2000) },
-                        enabled = !state.reporting, label = { Text(tr("personal.report.reason")) }, maxLines = 5)
-                    if (state.reporting) { Text(tr("personal.processing")); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                    state.reportError?.let { Text(it, color = Tk.S.failedText) }
                 }
+                events.groupBy { it.dueDate }.forEach { (date, list) ->
+                    item(key = "d-$date") {
+                        Text(calendarDayLabel(date), style = Fonts.small(), color = Tk.L.fgMuted,
+                            modifier = Modifier.padding(top = Tk.Sp.s5, bottom = Tk.Sp.s1).semantics { heading() })
+                    }
+                    itemsIndexed(list, key = { _, e -> e.id }) { i, event ->
+                        if (i > 0) Box(Modifier.padding(start = 64.dp).fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                        EventRow(event, zone) { state.selected = event }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Today · Fri 18 Dec" / "今天 · 12月18日周五": the phone's own date pattern; "Today" only for today. */
+internal fun calendarDayLabel(date: String, today: java.time.LocalDate = java.time.LocalDate.now(), locale: java.util.Locale = java.util.Locale.forLanguageTag(com.aiworkdeck.mobile.design.L10n.locale)): String {
+    val d = runCatching { java.time.LocalDate.parse(date) }.getOrNull() ?: return date
+    val pattern = runCatching { android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdEEE") }.getOrNull() ?: "EEE d MMM"
+    val text = java.time.format.DateTimeFormatter.ofPattern(pattern, locale).format(d)
+    return if (d == today) tr("personal.today") + " · " + text else text
+}
+
+/** One event: the time in a fixed 52dp tabular column, the title (lead) and the project (body); the zone only when it is not the phone's. */
+@Composable
+private fun EventRow(event: PersonalCalendarEvent, zone: java.time.ZoneId, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Button, onClick = onClick)
+        .padding(vertical = Tk.Sp.s3), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+        Text(event.dueTime?.take(5).orEmpty(), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1,
+            modifier = Modifier.width(52.dp).padding(top = 1.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(event.title, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val other = event.timeZone.takeIf { it.isNotBlank() && runCatching { java.time.ZoneId.of(it).normalized() != zone.normalized() }.getOrDefault(true) }
+            Text(listOfNotNull(event.projectName.ifBlank { null }, other).joinToString(" · "), style = Fonts.body(), color = Tk.L.fgMuted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The calendar's secondary controls: which projects, phone reminders (with what they can and cannot do), turning sync off. */
+@Composable
+private fun CalendarMenu(calendar: PersonalCalendar, expanded: Boolean, onDismiss: () -> Unit, project: String, onProjectFilter: (String) -> Unit,
+                         reminders: Boolean, onReminders: (Boolean) -> Unit, onTurnOff: () -> Unit, busy: Boolean) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
+        tonalElevation = 0.dp, shadowElevation = 6.dp, modifier = Modifier.widthIn(max = 320.dp)) {
+        @Composable fun check(on: Boolean) = if (on) Icon(painterResource(R.drawable.ic_check), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp))
+            else Spacer(Modifier.size(20.dp))
+        DropdownMenuItem(text = { Text(tr("personal.allProjects"), style = Fonts.lead(), color = Tk.L.fg) }, leadingIcon = { check(project.isEmpty()) },
+            onClick = { onProjectFilter(""); onDismiss() })
+        calendar.events.distinctBy { it.projectIdentity }.forEach { event ->
+            DropdownMenuItem(text = { Text(event.projectName, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { check(project == event.projectIdentity) }, onClick = { onProjectFilter(event.projectIdentity); onDismiss() })
+        }
+        HorizontalDivider(color = Tk.L.rule)
+        DropdownMenuItem(
+            text = { Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tr("personal.reminders"), style = Fonts.lead(), color = Tk.L.fg)
+                Text(tr("personal.remindersHint"), style = Fonts.small(), color = Tk.L.fgMuted)
             } },
-            confirmButton = {
-                if (state.reportSubmitted) TextButton(onClick = { scope.launch { state.refreshReportProgress() } },
-                    enabled = !state.reportRefreshing) { Text(tr("personal.report.refreshProgress")) }
-                else TextButton(onClick = { scope.launch { state.submitReport() } },
-                    enabled = !state.reporting && state.reportDescription.isNotBlank()) { Text(tr("personal.send")) }
-            },
-            dismissButton = { TextButton(enabled = !state.reporting, onClick = { state.reportConversationId = null }) {
-                Text(tr(if (state.reportSubmitted) "common.close" else "common.cancel"))
-            } })
+            trailingIcon = { Switch(checked = reminders, onCheckedChange = null, colors = SwitchDefaults.colors(
+                checkedTrackColor = Tk.L.accent, checkedThumbColor = Tk.L.onAccent, checkedBorderColor = Tk.L.accent,
+                uncheckedTrackColor = Tk.L.track, uncheckedThumbColor = Tk.L.fgFaint, uncheckedBorderColor = Tk.L.ruleStrong)) },
+            onClick = { onReminders(!reminders) }, contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2))
+        HorizontalDivider(color = Tk.L.rule)
+        DropdownMenuItem(text = { Text(tr("personal.turnOff"), style = Fonts.lead(), color = if (busy) Tk.L.fgFaint else Tk.L.danger) }, enabled = !busy,
+            onClick = { onDismiss(); onTurnOff() })
     }
-    state.copyTargets?.let { targets ->
-        AlertDialog(onDismissRequest = { if (!state.loading) state.copyTargets = null },
-            title = { Text(tr("personal.copy.title")) },
-            text = { Column { Text(tr("personal.copy.hint")); if (state.copyNeedsUpgrade) Text(tr("personal.copy.upgrade")); state.error?.let { Text(it, color = Tk.S.failedText) }; if (targets.isEmpty()) Text(tr("project.emptyTitle")); LazyColumn { items(targets) { target -> TextButton(enabled = !state.loading, onClick = { scope.launch { state.copyTo(target) } }) { Text(target.label) } } } } },
-            confirmButton = {}, dismissButton = { TextButton(enabled = !state.loading, onClick = { state.copyTargets = null }) { Text(tr("common.cancel")) } })
+}
+
+/** An event's detail as a sheet: title, when, project, its files; "Browse files" is the one action. */
+@Composable
+private fun EventSheet(event: PersonalCalendarEvent, onDismiss: () -> Unit, onFiles: () -> Unit) {
+    // The title is the sheet's heading in the body (title size), so the bar carries only the X.
+    KitSheet("", onDismiss) { _ ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s5).padding(bottom = Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+            Text(event.title, style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s2))
+            Text(listOfNotNull(calendarDayLabel(event.dueDate), event.dueTime?.take(5)).joinToString(" "), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted)
+            val zone = java.time.ZoneId.systemDefault()
+            val other = event.timeZone.takeIf { it.isNotBlank() && runCatching { java.time.ZoneId.of(it).normalized() != zone.normalized() }.getOrDefault(true) }
+            Text(listOfNotNull(event.projectName, other).joinToString(" · "), style = Fonts.body(), color = Tk.L.fgMuted)
+            if (event.files.isNotEmpty()) Column(Modifier.padding(top = Tk.Sp.s4)) {
+                event.files.forEachIndexed { i, f ->
+                    if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                    Row(Modifier.fillMaxWidth().heightIn(min = RowMin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+                        Icon(painterResource(R.drawable.ic_file_outline), null, tint = Tk.L.fgMuted, modifier = Modifier.size(20.dp))
+                        Text(f.fileName, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            PrimaryButton(tr("project.files"), onClick = onFiles, modifier = Modifier.padding(top = Tk.Sp.s5))
+        }
     }
-    if (proOpen) ProScreen(onClose = { paid -> proOpen = false; if (paid) scope.launch { state.load(context) } })
-    consent?.let { feature -> AlertDialog(onDismissRequest = { consent = null }, title = { Text(tr("personal." + feature)) }, text = { Text(tr("personal." + feature + "Consent")) }, confirmButton = { TextButton(onClick = { consent = null; scope.launch { state.configure(feature, true, context) } }) { Text(tr("common.ok")) } }, dismissButton = { TextButton(onClick = { consent = null }) { Text(tr("common.cancel")) } }) }
-    state.selected?.let { event -> AlertDialog(onDismissRequest = { state.selected = null }, title = { Text(event.title) }, text = { Column { Text(event.dueDate + " " + (event.dueTime ?: "") + " · " + event.timeZone); Text(event.projectName); event.files.forEach { Text(it.fileName) } } }, confirmButton = { TextButton(onClick = { state.selected = null; onProject(RelayProject(event.deviceId, null, event.projectKey, event.projectName, event.projectUid)) }) { Text(tr("project.files")) } }, dismissButton = { TextButton(onClick = { state.selected = null }) { Text(tr("common.close")) } }) }
+}
+
+/** Report this conversation (AS9): a sheet with the privacy line, the description field and Send as the one primary button. */
+@Composable
+private fun ReportSheet(state: PersonalWorkspaceState) {
+    val scope = rememberCoroutineScope()
+    KitSheet(tr("personal.report.conversation"), onDismiss = { state.reportConversationId = null }, dismissible = !state.reporting) { _ ->
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Tk.Sp.s5).padding(bottom = Tk.Sp.s4),
+            verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+            if (state.reportSubmitted) {
+                Text(tr("personal.report.sent"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s2))
+                state.reportProgress?.let { progress ->
+                    Text(tr(if (progress.resolved) "personal.report.resolved" else "personal.report.processing"), style = Fonts.body(), color = Tk.L.fgMuted)
+                    val response = progress.reporterResponse?.takeIf { it.isNotBlank() }
+                    if (response == null) Text(tr("personal.report.noResponse"), style = Fonts.body(), color = Tk.L.fgMuted)
+                    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.R.md)).background(Tk.L.raised).padding(Tk.Sp.s4),
+                        verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+                        Text(tr("personal.report.response"), style = Fonts.small(), color = Tk.L.fgMuted)
+                        Text(response, style = Fonts.lead(), color = Tk.L.fg)
+                        progress.responsePublishedAt?.let { published ->
+                            Text(tr("personal.report.responsePublishedAt", mapOf("time" to personalSourceDate(published).ifBlank { published })), style = Fonts.small(), color = Tk.L.fgMuted)
+                        }
+                    }
+                }
+                state.reportProgressError?.let { StatusLine(it, error = true) }
+                SecondaryButton(tr("personal.report.refreshProgress"), onClick = { scope.launch { state.refreshReportProgress() } }, busy = state.reportRefreshing,
+                    modifier = Modifier.padding(top = Tk.Sp.s2))
+            } else {
+                Text(tr("personal.report.privacy"), style = Fonts.body(), color = Tk.L.fgMuted)
+                FormField(state.reportDescription, { state.reportDescription = it.take(2000) }, tr("personal.report.reason"), minLines = 4, maxLines = 8,
+                    enabled = !state.reporting)
+                state.reportError?.let { StatusLine(it, error = true) }
+                PrimaryButton(tr("personal.send"), onClick = { scope.launch { state.submitReport() } }, busy = state.reporting,
+                    enabled = state.reportDescription.isNotBlank(), modifier = Modifier.padding(top = Tk.Sp.s1))
+            }
+        }
+    }
+}
+
+/** Copy the conversation to a project: a sheet with what is copied, then the projects as rows; tapping one copies. */
+@Composable
+private fun CopySheet(state: PersonalWorkspaceState, targets: List<PersonalCopyDestination>) {
+    val scope = rememberCoroutineScope()
+    KitSheet(tr("personal.copy.title"), onDismiss = { state.copyTargets = null }, dismissible = !state.loading) { _ ->
+        Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = Tk.Sp.s5)) { if (state.loading) LoadingLine() }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s6)) {
+            item(key = "hint") {
+                Column(Modifier.padding(top = Tk.Sp.s2, bottom = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                    Text(tr("personal.copy.hint"), style = Fonts.body(), color = Tk.L.fgMuted)
+                    if (state.copyNeedsUpgrade) Text(tr("personal.copy.upgrade"), style = Fonts.body(), color = Tk.L.fgMuted)
+                    state.error?.let { StatusLine(it, error = true) }
+                }
+            }
+            if (targets.isEmpty()) item(key = "none") { Text(tr("project.emptyTitle"), style = Fonts.lead(), color = Tk.L.fgMuted, modifier = Modifier.padding(vertical = Tk.Sp.s4)) }
+            itemsIndexed(targets, key = { i, t -> "$i:" + t.id }) { i, target ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                Row(Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm))
+                    .clickable(enabled = !state.loading, role = Role.Button) { scope.launch { state.copyTo(target) } }.padding(vertical = Tk.Sp.s2),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+                    Icon(painterResource(R.drawable.ic_folder), null, tint = Tk.L.fgMuted, modifier = Modifier.size(20.dp))
+                    Text(target.label, style = Fonts.lead(), color = if (state.loading) Tk.L.fgMuted else Tk.L.fg, modifier = Modifier.weight(1f),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -485,12 +632,8 @@ internal fun sendFailureReason(e: Exception): String? = when (e) {
 
 /** The account avatar (30) in a 48dp touch target; opens the Account sheet. */
 @Composable
-private fun AccountButton(account: AccountUser?, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = tr("home.settings") }.testTag("personal.settings"), contentAlignment = Alignment.Center) {
-        Avatar(name = account?.let { a -> listOf(a.displayName, a.username).firstOrNull { PersonalName.of(it).isNotEmpty() } }, avatarUrl = account?.avatarUrl, size = 30.dp)
-    }
-}
+private fun AccountButton(account: AccountUser?, onClick: () -> Unit) =
+    com.aiworkdeck.mobile.design.AccountAvatarButton(account, onClick, Modifier.testTag("personal.settings"))
 
 /**
  * The Assistant (visual upgrade spec 3): quiet top bar (menu, title, avatar), the conversation on `page`, a thinking
@@ -686,21 +829,30 @@ internal fun PersonalWorkspaceState.seedForScreenshot() {
         }
         "failed" -> { pending = PersonalQuestion(message = question); messages.add("user" to question); sendFailed = true; sendFailedReason = tr("postpaid.restricted") }
         "gate" -> status = PersonalStatus(enabled = false, subscriptionActive = true, backupEnabled = true, summaryCount = 2)
+        "report", "reported" -> {
+            messages.add("user" to question); messages.add("assistant" to answer); conversationId = "shot-conversation"; reportConversationId = conversationId
+            if (kind == "reported") { reportSubmitted = true; reportId = 1; reportProgress = AssistantReport(1, "OPEN") }
+        }
+        "copy" -> {
+            messages.add("user" to question); messages.add("assistant" to answer); conversationId = "shot-conversation"
+            copyTargets = ScreenshotMode.projects.map { PersonalCopyDestination(it) }
+        }
     }
 }
 
-/** 浅底提示块：说明 + 一排操作。 */
-@Composable
-private fun Notice(text: String, actions: @Composable RowScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2).clip(RoundedCornerShape(10.dp)).background(Tk.L.sunken).padding(Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-        Text(text, style = Fonts.small(), color = Tk.L.fg)
-        Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4), content = actions)
+/** Debug screenshot runs (`--es awdCalendar events|empty|gate|detail`): a seeded Calendar, no account and no request. */
+internal fun PersonalWorkspaceState.seedCalendarForScreenshot() {
+    val kind = ScreenshotMode.calendarState ?: return
+    val today = java.time.LocalDate.now()
+    val names = ScreenshotMode.projects.map { it.name }
+    val titles = ScreenshotMode.demoCalendarTitles
+    fun ev(i: Int, day: Long, time: String?, project: Int) = PersonalCalendarEvent(id = "e$i", deviceId = "mac-1", projectKey = "p-${project + 1}",
+        projectName = names[project], title = titles[i], dueDate = today.plusDays(day).toString(), dueTime = time, timeZone = java.time.ZoneId.systemDefault().id,
+        status = "OPEN", files = if (i == 0) listOf(PersonalCalendarFile(kotlinx.serialization.json.JsonPrimitive(1), "evidence-list-v3.xlsx")) else emptyList())
+    val events = when (kind) {
+        "empty" -> listOf(ev(3, 9, "09:30", 2))
+        else -> listOf(ev(0, 0, "14:30", 0), ev(1, 0, "17:00", 1), ev(2, 1, "10:00", 0), ev(3, 2, "09:30", 2))
     }
-}
-
-/** 文字操作：品牌色、至少一个触摸高度。 */
-@Composable
-private fun Link(text: String, enabled: Boolean = true, muted: Boolean = false, onClick: () -> Unit) {
-    Text(text, style = Fonts.small(), color = if (!enabled) Tk.L.fgFaint else if (muted) Tk.L.fgMuted else Tk.L.accentText,
-        modifier = Modifier.heightIn(min = Tk.touchMin).clickable(enabled = enabled, role = Role.Button, onClick = onClick).wrapContentHeight())
+    calendar = PersonalCalendar(enabled = kind != "gate", subscriptionActive = true, events = if (kind == "gate") emptyList() else events)
+    if (kind == "detail") selected = events.first()
 }

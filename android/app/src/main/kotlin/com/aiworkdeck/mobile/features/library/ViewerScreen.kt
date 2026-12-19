@@ -2,6 +2,8 @@ package com.aiworkdeck.mobile.features.library
 
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -103,11 +105,15 @@ fun ViewerScreen(items: List<CaptureItem>, start: Int, onClose: () -> Unit) {
 }
 
 @Composable
-private fun BarIcon(icon: Int, label: String, onClick: () -> Unit) {
+private fun BarIcon(icon: Int, label: String, onClick: () -> Unit, round: Boolean = false) {
     Box(
-        Modifier.size(Tk.touchMin).clickable(onClick = onClick).semantics { contentDescription = label; role = Role.Button },
+        Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp)) }
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (round) Tk.D.surface2 else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = Tk.D.fg, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable
@@ -118,19 +124,19 @@ private fun TopBar(item: CaptureItem, index: Int, total: Int, onDetails: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
     ) {
-        BarIcon(R.drawable.ic_close, tr("common.close"), onClose)
+        BarIcon(R.drawable.ic_close, tr("common.close"), onClose, round = true)
 
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 StatusDot(item.state, onDark = true)
                 Text(item.state.caption, style = Fonts.small(), color = Tk.D.fg)
-                Text(LibraryTime.precise(item.capturedAt), style = Fonts.mono(Tk.Ty.micro), color = Tk.D.fgMuted)
+                Text(LibraryTime.precise(item.capturedAt), style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted)
             }
             // 第二行写明类型（照片 / 录像 / 录音）：录音没有画面，播放器是一整片黑，靠这里说清它是声音
-            Text(LibraryTime.day(item.capturedAt) + " · " + kindLabel(item.kind), style = Fonts.nano(), color = Tk.D.fgMuted)
+            Text(LibraryTime.day(item.capturedAt) + " · " + kindLabel(item.kind), style = Fonts.small(), color = Tk.D.fgMuted)
         }
         BarIcon(R.drawable.ic_info, tr("viewer.details"), onDetails)
-        Text("$index / $total", style = Fonts.mono(Tk.Ty.micro), color = Tk.D.fgMuted)
+        Text("$index / $total", style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted)
     }
 }
 
@@ -160,7 +166,7 @@ private fun Details(item: CaptureItem) {
 @Composable
 private fun DetailRow(label: String, value: String, ltr: Boolean = false, mono: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = Fonts.nano(), color = Tk.D.fgMuted)
+        Text(label, style = Fonts.small(), color = Tk.D.fgMuted)
         // 哈希、坐标保持 LTR（RTL 语言下也不翻转）
         CompositionLocalProvider(LocalLayoutDirection provides if (ltr) LayoutDirection.Ltr else LocalLayoutDirection.current) {
             Text(value, style = if (mono) Fonts.mono(Tk.Ty.nano) else Fonts.small(), color = Tk.D.fg)
