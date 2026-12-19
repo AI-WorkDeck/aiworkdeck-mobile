@@ -40,24 +40,24 @@ struct FirmMatterView: View {
                     flags(m)
                     changes(m)
                     document(m)
-                    Button { showConversation = true } label: {
-                        HStack {
-                            Text(tr("firm.matter.conversation", ["count": String(m.transcript.filter { $0.role != "event" }.count)]))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote)
-                        }
-                        .font(T.F.body()).frame(minHeight: T.touchMin)
+                    GroupCard {
+                        NavRow(title: tr("firm.matter.conversation", ["count": String(m.transcript.filter { $0.role != "event" }.count)])) { showConversation = true }
+                            .accessibilityIdentifier("firm.conversation")
                     }
-                    .accessibilityIdentifier("firm.conversation")
                 }
-                .padding(.horizontal, T.Sp.gutter).padding(.vertical, T.Sp.s4)
+                .padding(.horizontal, T.Sp.s4).padding(.top, T.Sp.s2).padding(.bottom, T.Sp.s6)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+                .transition(.opacity)
             } else if let error {
-                Text(error).font(T.F.body()).foregroundStyle(FirmColor.urgent).padding(T.Sp.s8)
+                StatusLine(text: error, isError: true, retry: { Task { await load() } })
+                    .padding(.horizontal, T.Sp.s5).padding(.top, T.Sp.s4)
             } else {
-                ProgressView().padding(T.Sp.s16)
+                LoadingSlot().padding(.top, T.Sp.s4)
             }
         }
-        .background(FirmColor.background)
+        .animation(T.A.arrive, value: matter == nil)
+        .background(FirmColor.background.ignoresSafeArea())
         .navigationTitle(matter?.template?.text ?? "")
         .navigationBarTitleDisplayMode(.inline)
         // A matter is a focused task: its own action bar replaces the tab bar instead of stacking on it.
@@ -65,8 +65,9 @@ struct FirmMatterView: View {
         .safeAreaInset(edge: .bottom) { if let m = matter, !["signed", "closed"].contains(m.status) { actionBar(m) } }
         .overlay(alignment: .top) {
             if let toast {
-                Text(toast).font(T.F.small()).padding(.horizontal, T.Sp.s4).padding(.vertical, T.Sp.s2)
-                    .background(.regularMaterial, in: Capsule()).padding(.top, T.Sp.s2)
+                Text(toast).font(T.F.body()).foregroundStyle(T.LD.fg)
+                    .padding(.horizontal, T.Sp.s4).frame(minHeight: 40)
+                    .background(T.LD.raised, in: Capsule()).padding(.top, T.Sp.s2)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .accessibilityIdentifier("firm.toast")
             }
@@ -97,40 +98,44 @@ struct FirmMatterView: View {
     // MARK: Sections
 
     private func header(_ m: FirmMatter) -> some View {
-        VStack(alignment: .leading, spacing: T.Sp.s2) {
+        VStack(alignment: .leading, spacing: T.Sp.s1) {
             Text(FirmText.title(m.client, m.company, m.template?.text ?? FirmMarkdown.firstHeading(m.latest?.markdown))).font(T.F.title()).foregroundStyle(T.LD.fg)
+                .fixedSize(horizontal: false, vertical: true)
             if let name = m.lawyerDisplayName {
-                Text(tr("firm.matter.requestedLawyer", ["name": name])).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                Text(tr("firm.matter.requestedLawyer", ["name": name])).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
             }
             if let c = m.consult, c.status == "requested" || c.status == "scheduled" {
                 HStack(spacing: T.Sp.s2) {
                     Image(systemName: "phone")
                     Text(c.status == "scheduled" ? tr("firm.matter.callScheduled") : FirmText.callLine(c.times))
                 }
-                .font(T.F.small()).foregroundStyle(c.status == "requested" ? FirmColor.urgent : FirmColor.accent)
+                .font(T.F.body()).foregroundStyle(c.status == "requested" ? FirmColor.urgent : FirmColor.accent)
+                .padding(.top, T.Sp.s1)
                 .accessibilityIdentifier("firm.call")
             }
         }
+        .padding(.horizontal, T.Sp.s4)
+        .padding(.top, T.Sp.s2)
     }
 
     private func forLawyer(_ m: FirmMatter) -> some View {
         let items = m.forLawyer ?? []
         return section(tr("firm.matter.forLawyer") + (items.isEmpty ? "" : " · \(items.count)")) {
             if items.isEmpty {
-                Text(tr("firm.matter.forLawyerEmpty")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                cardLine { Text(tr("firm.matter.forLawyerEmpty")).font(T.F.body()).foregroundStyle(T.LD.fgMuted) }
             }
             ForEach(Array(items.enumerated()), id: \.offset) { i, q in
-                HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-                    Text("\(i + 1)").font(T.F.mono(T.Ty.small, .semibold)).foregroundStyle(FirmColor.accent)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let s = FirmText.section(q.section), !q.text.hasPrefix(q.section ?? "") {
-                            Text(s).font(T.F.small().weight(.semibold)).foregroundStyle(T.LD.fgMuted)
+                cardLine {
+                    HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                        Text("\(i + 1)").font(T.F.body().weight(.semibold)).monospacedDigit().foregroundStyle(FirmColor.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let s = FirmText.section(q.section), !q.text.hasPrefix(q.section ?? "") {
+                                Text(s).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                            }
+                            Text(q.text).font(T.F.lead()).foregroundStyle(T.LD.fg).fixedSize(horizontal: false, vertical: true)
                         }
-                        Text(q.text).font(.body).foregroundStyle(T.LD.fg).fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(T.Sp.s3).frame(maxWidth: .infinity, alignment: .leading)
-                .background(FirmColor.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .accessibilityIdentifier("firm.forLawyer")
@@ -139,14 +144,16 @@ struct FirmMatterView: View {
     @ViewBuilder private func flags(_ m: FirmMatter) -> some View {
         if let v = m.flagsVersion, let flags = v.notes?.flags, !flags.isEmpty {
             section(tr("firm.matter.flags") + " · " + tr("firm.matter.version", ["n": String(v.n)])) {
-                ForEach(flags) { f in flagRow(f, settlement: m.settlement(of: f)) }
+                ForEach(flags) { f in cardLine { flagRow(f, settlement: m.settlement(of: f)) } }
                 let fresh = m.newFlags
                 if !fresh.isEmpty, let latest = m.latest {
                     // Flags the newest draft raised after the client settled the others: never hidden behind them.
-                    Text(tr("firm.matter.flagsNew", ["n": String(latest.n)])).font(T.F.small().weight(.semibold))
-                        .foregroundStyle(FirmColor.urgent).padding(.top, T.Sp.s2)
-                        .accessibilityIdentifier("firm.flags.new")
-                    ForEach(fresh) { f in flagRow(f, settlement: nil) }
+                    cardLine {
+                        Text(tr("firm.matter.flagsNew", ["n": String(latest.n)])).font(T.F.body().weight(.semibold))
+                            .foregroundStyle(FirmColor.urgent)
+                            .accessibilityIdentifier("firm.flags.new")
+                    }
+                    ForEach(fresh) { f in cardLine { flagRow(f, settlement: nil) } }
                 }
             }
             .accessibilityIdentifier("firm.flags")
@@ -155,9 +162,10 @@ struct FirmMatterView: View {
 
     private func flagRow(_ f: FirmFlag, settlement s: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-            Circle().fill(f.level == "high" ? FirmColor.urgent : FirmColor.waiting).frame(width: 7, height: 7)
+            Circle().fill(f.level == "high" ? FirmColor.urgent : FirmColor.waiting).frame(width: 8, height: 8)
+                .alignmentGuide(.firstTextBaseline) { d in d[.bottom] }
             Text([FirmText.section(f.section), f.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(T.F.body()).foregroundStyle(T.LD.fg).fixedSize(horizontal: false, vertical: true)
+                .font(T.F.lead()).foregroundStyle(T.LD.fg).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: T.Sp.s2)
             FirmChip(text: tr(Self.settlementKey(s)), color: s == "lawyer" ? FirmColor.waiting : s == nil ? T.LD.fgMuted : FirmColor.accent)
         }
@@ -177,25 +185,29 @@ struct FirmMatterView: View {
             section(tr("firm.matter.changes", ["n": String(v.n)])) {
                 if m.previous != nil {
                     let notes = v.notes?.changes ?? []
-                    ForEach(notes, id: \.self) { Text("• " + $0).font(T.F.body()).foregroundStyle(T.LD.fg) }
-                    ForEach(Array(edits.enumerated()), id: \.offset) { _, e in
-                        switch e {
-                        case .removed(let t): Text(Self.whole(tr("firm.change.removed"), t, color: FirmColor.urgent, removed: true)).font(T.F.small())
-                        case .added(let t): Text(Self.whole(tr("firm.change.added"), t, color: FirmColor.accent, removed: false)).font(T.F.small())
-                        case .changed(let old, let new):
-                            // Both versions of a reworded sentence, one right under the other, differing words marked.
-                            VStack(alignment: .leading, spacing: T.Sp.s1) {
-                                Text(Self.sentence(tr("firm.change.before"), old, text: T.LD.fgMuted, mark: FirmColor.urgent, removed: true))
-                                Text(Self.sentence(tr("firm.change.after"), new, text: T.LD.fg, mark: FirmColor.accent, removed: false))
+                    cardLine {
+                        VStack(alignment: .leading, spacing: T.Sp.s2) {
+                            ForEach(notes, id: \.self) { Text("• " + $0).font(T.F.body()).foregroundStyle(T.LD.fg).fixedSize(horizontal: false, vertical: true) }
+                            ForEach(Array(edits.enumerated()), id: \.offset) { _, e in
+                                switch e {
+                                case .removed(let t): Text(Self.whole(tr("firm.change.removed"), t, color: FirmColor.urgent, removed: true)).font(T.F.body()).fixedSize(horizontal: false, vertical: true)
+                                case .added(let t): Text(Self.whole(tr("firm.change.added"), t, color: FirmColor.accent, removed: false)).font(T.F.body()).fixedSize(horizontal: false, vertical: true)
+                                case .changed(let old, let new):
+                                    // Both versions of a reworded sentence, one right under the other, differing words marked.
+                                    VStack(alignment: .leading, spacing: T.Sp.s1) {
+                                        Text(Self.sentence(tr("firm.change.before"), old, text: T.LD.fgMuted, mark: FirmColor.urgent, removed: true))
+                                        Text(Self.sentence(tr("firm.change.after"), new, text: T.LD.fg, mark: FirmColor.accent, removed: false))
+                                    }
+                                    .font(T.F.body())
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityElement(children: .combine)
+                                    .accessibilityIdentifier("firm.change")
+                                }
                             }
-                            .font(T.F.small())
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("firm.change")
                         }
                     }
                 } else {
-                    Text(tr("firm.matter.firstVersion")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    cardLine { Text(tr("firm.matter.firstVersion")).font(T.F.body()).foregroundStyle(T.LD.fgMuted) }
                 }
             }
             .accessibilityIdentifier("firm.changes")
@@ -228,51 +240,79 @@ struct FirmMatterView: View {
 
     @ViewBuilder private func document(_ m: FirmMatter) -> some View {
         if let v = m.latest {
-            VStack(alignment: .leading, spacing: T.Sp.s3) {
-                HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline) {
                     FirmSectionTitle(text: tr("firm.matter.document") + " · " + tr("firm.matter.version", ["n": String(v.n)]))
                     Spacer()
                     if let s = v.pdfUrl, let url = URL(string: s) {
-                        Button(tr("firm.matter.pdf")) { sheet = .pdf(url) }.font(T.F.small()).accessibilityIdentifier("firm.pdf")
+                        Button(tr("firm.matter.pdf")) { sheet = .pdf(url) }
+                            .buttonStyle(TextButtonStyle(font: T.F.body().weight(.semibold)))
+                            .accessibilityIdentifier("firm.pdf")
                     }
                 }
-                FirmMarkdownView(markdown: v.markdown)
-                    .padding(T.Sp.s4)
-                    .background(FirmColor.card, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(T.LD.rule))
+                .padding(.horizontal, T.Sp.s4)
+                GroupCard {
+                    FirmMarkdownView(markdown: v.markdown).padding(T.Sp.s4)
+                }
             }
         } else {
-            section(tr("firm.matter.document")) { Text(tr("firm.matter.noDraft")).foregroundStyle(T.LD.fgMuted) }
+            section(tr("firm.matter.document")) { cardLine { Text(tr("firm.matter.noDraft")).font(T.F.body()).foregroundStyle(T.LD.fgMuted) } }
         }
     }
 
+    /// A small label, then one card whose lines are divided by hairlines (the kit's grouped section).
     private func section<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: T.Sp.s3) {
-            FirmSectionTitle(text: title)
-            content()
+        VStack(alignment: .leading, spacing: T.Sp.s2) {
+            FirmSectionTitle(text: title).padding(.horizontal, T.Sp.s4)
+            GroupCard { content() }
         }
+    }
+
+    /// One line of a section card: row padding, 52 high at least, hairline above (hidden on the first).
+    private func cardLine<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        content()
+            .padding(.horizontal, T.Sp.s4).padding(.vertical, T.Sp.s3)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .rowSeparator()
     }
 
     // MARK: Actions
 
     private func actionBar(_ m: FirmMatter) -> some View {
         HStack(spacing: T.Sp.s3) {
-            Button { sheet = .reply } label: { Label(tr("firm.action.reply"), systemImage: "arrowshape.turn.up.left").frame(maxWidth: .infinity, minHeight: T.touchMin) }
-                .buttonStyle(.bordered).accessibilityIdentifier("firm.reply")
+            // The icon gives way before the word does (long languages, large text).
+            Button { sheet = .reply } label: {
+                ViewThatFits(in: .horizontal) {
+                    Label(tr("firm.action.reply"), systemImage: "arrowshape.turn.up.left")
+                    Text(tr("firm.action.reply"))
+                    Image(systemName: "arrowshape.turn.up.left")
+                }
+            }
+            .accessibilityLabel(tr("firm.action.reply"))
+                .buttonStyle(SecondaryButtonStyle()).accessibilityIdentifier("firm.reply")
             Menu {
                 if m.consult?.status == "requested" { Button(tr("firm.call.confirm"), systemImage: "phone.badge.checkmark") { Task { await act { try await $0.consult(id, status: "scheduled") } } } }
                 if m.consult?.status == "scheduled" { Button(tr("firm.call.done"), systemImage: "checkmark") { Task { await act { try await $0.consult(id, status: "done") } } } }
                 if m.latest != nil { Button(tr("firm.edit.title"), systemImage: "pencil") { sheet = .edit } }
                 if m.status != "awaiting_client" { Button(tr("firm.sendBack"), systemImage: "arrow.uturn.backward") { confirmSendBack = true } }
-            } label: { Label(tr("firm.action.more"), systemImage: "ellipsis").labelStyle(.iconOnly).frame(width: T.touchMin, height: T.touchMin) }
-                .buttonStyle(.bordered).accessibilityIdentifier("firm.more").accessibilityLabel(tr("firm.action.more"))
-            Button { sheet = .signoff } label: { Text(tr("firm.action.signoff")).fontWeight(.semibold).frame(maxWidth: .infinity, minHeight: T.touchMin) }
-                .buttonStyle(.borderedProminent).tint(T.LD.accent).foregroundStyle(T.LD.onAccent).disabled(m.latest == nil).accessibilityIdentifier("firm.signoff")
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg)
+                    .frame(width: 50, height: 50)
+                    .background(T.LD.raised, in: Circle())
+                    .contentShape(Circle())
+            }
+                .buttonStyle(PressFeedbackStyle()).accessibilityIdentifier("firm.more").accessibilityLabel(tr("firm.action.more"))
+            Button { sheet = .signoff } label: { RingLabel(title: tr("firm.action.signoff"), busy: busy, tint: T.LD.onAccent) }
+                .buttonStyle(PrimaryButtonStyle()).disabled(m.latest == nil).accessibilityIdentifier("firm.signoff")
         }
-        .controlSize(.large)
         .disabled(busy)
-        .padding(.horizontal, T.Sp.gutter).padding(.vertical, T.Sp.s3)
-        .background(.bar)
+        .padding(.horizontal, T.Sp.s4).padding(.vertical, T.Sp.s3)
+        .frame(maxWidth: 720)
+        .frame(maxWidth: .infinity)
+        // The bar sits on the card surface so the raised Reply and More buttons read as buttons in both modes.
+        .background(FirmColor.card.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Hairline(color: T.LD.rule) }
     }
 
     private func load() async {
@@ -352,10 +392,11 @@ struct FirmMarkdownView: View {
             ForEach(Array(FirmMarkdown.blocks(markdown).enumerated()), id: \.offset) { _, block in
                 if block.level > 0 {
                     Text(FirmMarkdown.inline(block.text))
-                        .font(block.level <= 1 ? .title3.weight(.semibold) : .headline)
-                        .padding(.top, T.Sp.s2)
+                        .font(T.F.lead(.semibold))
+                        .padding(.top, block.level <= 1 ? 0 : T.Sp.s1)
+                        .accessibilityAddTraits(.isHeader)
                 } else {
-                    Text(FirmMarkdown.inline(block.text)).font(.body).lineSpacing(3)
+                    Text(FirmMarkdown.inline(block.text)).font(T.F.body()).lineSpacing(4)
                 }
             }
         }
@@ -370,7 +411,7 @@ struct FirmMarkdownView: View {
 struct FirmSectionTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(.footnote.weight(.semibold)).foregroundStyle(T.LD.fgMuted)
+        Text(text).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
             .accessibilityAddTraits(.isHeader)
     }
 }

@@ -190,6 +190,6 @@ final class FirmReviewFlowTests: AWDUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["firm.signoff.signer"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.textFields["firm.signoff.firm"].exists, "a trial code is no lawyer: no detail fields")
         shot("live-04-finalise", app)
-        app.buttons["Cancel"].tap()
+        app.buttons["firm.signoff.close"].tap()
     }
 }

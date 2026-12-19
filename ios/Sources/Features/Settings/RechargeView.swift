@@ -26,81 +26,75 @@ struct RechargeView: View {
     /// 不画空档位列表，也不假装还在加载。
     @State private var storeUnavailable = false
     @State private var busy = false
+    @State private var buying = false
+    @State private var restoring = false
+    /// The amount the primary button buys; the smallest one until the user picks another.
+    @State private var selectedID: String?
     @State private var hint = ""
+    @State private var hintIsError = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: T.Sp.s3) {
-                    Eyebrow(text: tr("recharge.pick"))
-                        .padding(.top, T.Sp.s6)
-
-                    if loading {
-                        Text(tr("recharge.ios.priceLoading"))
-                            .font(T.F.small())
-                            .foregroundStyle(T.L.fgFaint)
-                    } else if storeUnavailable || tiers.isEmpty {
-                        Text(tr("recharge.ios.storeUnavailable"))
-                            .font(T.F.small())
-                            .foregroundStyle(T.L.fgFaint)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        ForEach(tiers) { tier in
-                            tierRow(tier)
+                VStack(alignment: .leading, spacing: T.Sp.s6) {
+                    // The amounts as rows of one card with a check on the chosen one (visual upgrade round 2).
+                    GroupedSection(label: tr("recharge.pick")) {
+                        if loading {
+                            LoadingSlot()
+                                .accessibilityLabel(tr("recharge.ios.priceLoading"))
+                        } else if storeUnavailable || tiers.isEmpty {
+                            CardText(text: tr("recharge.ios.storeUnavailable"), font: T.F.lead(), color: T.LD.fg)
+                        } else {
+                            ForEach(tiers) { tier in
+                                // 展示价一律来自 StoreKit：本地化、含税口径都由苹果给，我们不复算
+                                SelectRow(title: tr("recharge.tier", ["amount": tier.product.displayPrice]),
+                                          selected: selectedID == tier.id) { selectedID = tier.id }
+                                    .disabled(busy)
+                                    .accessibilityIdentifier("recharge.tier.\(tier.id)")
+                            }
                         }
                     }
-
-                    if !hint.isEmpty {
-                        Text(hint)
-                            .font(T.F.nano())
-                            .foregroundStyle(T.L.fgFaint)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.top, T.Sp.s2)
-                    }
-
-                    Hairline().padding(.vertical, T.Sp.s4)
-
                     // 钱已经付了但没入账的交易（进程被杀、confirm 失败）留在 Transaction.unfinished 里。
-                    // 启动时自动重放一次，这个按钮是用户手上的那根绳子。
-                    Button(tr("recharge.ios.restore")) { Task { await restore() } }
-                        .font(T.F.small())
-                        .foregroundStyle(T.L.accent)
-                        .frame(minHeight: T.touchMin, alignment: .leading)
-                        .disabled(busy)
+                    // 启动时自动重放一次，这一行是用户手上的那根绳子。
+                    GroupedSection {
+                        ActionRow(title: tr("recharge.ios.restore"), busy: restoring) { Task { await restore() } }
+                            .disabled(busy)
+                            .accessibilityIdentifier("recharge.restore")
+                    }
                 }
-                .padding(.horizontal, T.Sp.gutter)
-                .padding(.bottom, T.Sp.s16)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, T.Sp.s4)
+                .padding(.top, T.Sp.s2)
+                .padding(.bottom, T.Sp.s6)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .animation(T.A.arrive, value: loading)
             }
-            .background(T.L.bg)
-            .navigationTitle(tr("recharge.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button(tr("common.close"), action: onClose) }
+            .background(T.LD.groupedPage.ignoresSafeArea())
+            .pinnedActions(on: T.LD.groupedPage) {
+                if !hint.isEmpty {
+                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError ? T.LD.danger : T.LD.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, T.Sp.s2)
+                        .accessibilityIdentifier("recharge.result")
+                        .transition(.opacity)
+                }
+                if !tiers.isEmpty {
+                    Button { if let tier = selectedTier { Task { await buy(tier) } } } label: {
+                        BusyLabel(title: tr("recharge.entry"), busy: buying)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(busy || selectedTier == nil)
+                    .accessibilityIdentifier("recharge.buy")
+                }
             }
+            .animation(T.A.arrive, value: hint)
+            .sheetTopBar(tr("recharge.title"), closeID: "recharge.close", onClose: onClose)
             .task { await loadTiers() }
         }
     }
 
-    private func tierRow(_ tier: Tier) -> some View {
-        Button {
-            Task { await buy(tier) }
-        } label: {
-            HStack {
-                // 展示价一律来自 StoreKit：本地化、含税口径都由苹果给，我们不复算
-                Text(tr("recharge.tier", ["amount": tier.product.displayPrice]))
-                    .font(T.F.body())
-                    .foregroundStyle(T.L.fg)
-                Spacer()
-                Text(tr("recharge.entry"))
-                    .font(T.F.small())
-                    .foregroundStyle(T.L.accent)
-            }
-            .frame(minHeight: T.touchMin)
-        }
-        .buttonStyle(.plain)
-        .disabled(busy)
-    }
+    private var selectedTier: Tier? { tiers.first { $0.id == selectedID } }
 
     // MARK: 行为
 
@@ -116,21 +110,22 @@ struct RechargeView: View {
         tiers = usable.compactMap { p in
             byId[p.productId].map { Tier(productId: p.productId, amountCents: p.amountCents, product: $0) }
         }
+        selectedID = selectedID ?? tiers.first?.id
         loading = false
         storeUnavailable = tiers.isEmpty
     }
 
     private func buy(_ tier: Tier) async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        busy = true; buying = true; hint = ""; hintIsError = false
+        defer { busy = false; buying = false }
         do {
             try await purchase(tier, retryOnKeyConflict: true)
         } catch let e as API.BillingError {
             // 服务端 message 经 LangText 已是可读话术，原样展示；不按措辞分支
-            hint = e.message
+            fail(e.message)
         } catch {
-            hint = tr("recharge.failed")
+            fail(tr("recharge.failed"))
         }
     }
 
@@ -161,7 +156,7 @@ struct RechargeView: View {
         case .success(let verification):
             guard case .verified(let tx) = verification else {
                 // StoreKit 自己都不认这份签名，送去服务端也只会被 REJECTED
-                hint = tr("recharge.failed")
+                fail(tr("recharge.failed"))
                 return
             }
             if await IAP.confirm(tx, jws: verification.jwsRepresentation, outTradeNo: order.outTradeNo) {
@@ -178,14 +173,17 @@ struct RechargeView: View {
             // Ask to Buy 等家长批准：批准后 Transaction.updates 会补发，那条路自己会去 confirm
             hint = tr("recharge.pendingLong")
         @unknown default:
-            hint = tr("recharge.failed")
+            fail(tr("recharge.failed"))
         }
     }
 
+    /// A purchase that did not go through: the line above the button turns to the danger colour.
+    private func fail(_ message: String) { hint = message; hintIsError = true }
+
     private func restore() async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
+        busy = true; restoring = true; hintIsError = false
+        defer { busy = false; restoring = false }
         hint = tr("recharge.ios.pending")
         let landed = await IAP.replayUnfinished()
         hint = landed > 0 ? tr("recharge.success") : tr("recharge.ios.restoreNone")
