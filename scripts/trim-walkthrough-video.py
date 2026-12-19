@@ -126,7 +126,8 @@ def compute_trim_window(
             threshold = min(12.0, best_s + 1.5)
             for idx, val in enumerate(start_mads[:search_limit]):
                 if val <= threshold:
-                    start_t = idx / SAMPLE_FPS
+                    # Step 0.2s past the earliest matching frame so tab-bar/status-bar transitions are 100% settled.
+                    start_t = min(raw_duration - 1.0, idx / SAMPLE_FPS + 0.2)
                     break
         else:
             print(f"start.png MAD too high ({best_s:.2f}), falling back to epoch offset {fallback_start:.2f}s", file=sys.stderr)
@@ -146,12 +147,12 @@ def compute_trim_window(
                     threshold = min(12.0, best_e + 1.5)
                     for rel_idx, val in enumerate(window):
                         if val <= threshold:
-                            end_t = min(raw_duration, (lo + rel_idx) / SAMPLE_FPS + 0.6)
+                            end_t = min(raw_duration, (lo + rel_idx) / SAMPLE_FPS + 0.3)
                             break
                 else:
-                    end_t = min(raw_duration, start_t + expected_dur + 0.6)
+                    end_t = min(raw_duration, start_t + expected_dur + 0.3)
             else:
-                end_t = min(raw_duration, start_t + expected_dur + 0.6)
+                end_t = min(raw_duration, start_t + expected_dur + 0.3)
         else:
             min_idx = min(len(end_mads) - 1, int((start_t + 20.0) * SAMPLE_FPS))
             tail = end_mads[min_idx:]
@@ -162,7 +163,7 @@ def compute_trim_window(
                 run_start = last_match
                 while run_start > 0 and tail[run_start - 1] <= threshold + 1.5:
                     run_start -= 1
-                end_t = min(raw_duration, (min_idx + run_start) / SAMPLE_FPS + 0.6)
+                end_t = min(raw_duration, (min_idx + run_start) / SAMPLE_FPS + 0.3)
 
     if end_t <= start_t + 10.0:
         print(f"Warning: computed window [{start_t:.2f}, {end_t:.2f}] too short; clamping to raw end", file=sys.stderr)

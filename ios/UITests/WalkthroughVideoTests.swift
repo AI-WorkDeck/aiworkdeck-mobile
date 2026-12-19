@@ -59,9 +59,18 @@ final class WalkthroughVideoTests: AWDUITestCase {
 
     /// Smooth, human-paced vertical scroll inside the main viewport / sheet.
     @MainActor private func gentleScrollDown(_ app: XCUIApplication) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.14))
         start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.0)
+    }
+
+    /// Wake the simulator compositor with a harmless tap on the non-interactive clock label so
+    /// `simctl io recordVideo` flushes static single-frame state transitions (e.g. audio pause).
+    @MainActor private func flushAudioFrame(_ app: XCUIApplication) {
+        let clock = app.staticTexts["recording.elapsed"]
+        if clock.exists {
+            clock.tap()
+        }
     }
 
     @MainActor private func writeMarkerFrame(_ name: String) -> TimeInterval {
@@ -148,7 +157,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
         waitAndTap(tab(app, ["bubble.left.and.bubble.right"]), "assistant tab", timeout: 20)
         let starter = app.buttons["personal.suggest.today"]
         XCTAssertTrue(starter.waitForExistence(timeout: 15), "Assistant starter suggestion did not appear")
-        pause(0.4)
+        pause(0.9)
 
         let startEpoch = writeMarkerFrame("start")
 
@@ -175,9 +184,11 @@ final class WalkthroughVideoTests: AWDUITestCase {
         pause(1.2)
 
         gentleScrollDown(app)
-        pause(0.9)
+        pause(0.8)
         gentleScrollDown(app)
-        pause(1.1)
+        pause(0.8)
+        gentleScrollDown(app)
+        pause(1.0)
 
         settingsClose.tap()
         XCTAssertTrue(app.buttons["personal.settings"].waitForExistence(timeout: 10))
@@ -217,23 +228,30 @@ final class WalkthroughVideoTests: AWDUITestCase {
         dismissSystemAlertsIfAny(rounds: 2)
         pause(3.0)
 
-        pauseBtn.tap()
+        pauseBtn.press(forDuration: 0.12)
         XCTAssertTrue(app.staticTexts["recording.paused"].waitForExistence(timeout: 10), "Paused status did not appear")
-        pause(1.2)
+        flushAudioFrame(app)
+        pause(1.4)
+        flushAudioFrame(app)
+        pause(0.2)
 
         // Tap big shutter to resume recording.
-        app.buttons["capture.shutter"].tap()
+        app.buttons["capture.shutter"].press(forDuration: 0.12)
         XCTAssertTrue(pauseBtn.waitForExistence(timeout: 10), "Recording did not resume")
-        pause(2.0)
+        pause(2.2)
 
-        pauseBtn.tap()
+        pauseBtn.press(forDuration: 0.12)
         let stopPaused = app.buttons["capture.stopPaused"]
         XCTAssertTrue(stopPaused.waitForExistence(timeout: 10), "capture.stopPaused did not appear")
-        pause(0.5)
-        stopPaused.tap()
+        flushAudioFrame(app)
+        pause(1.1)
+        flushAudioFrame(app)
+        pause(0.15)
+        stopPaused.press(forDuration: 0.12)
         XCTAssertTrue(app.buttons["capture.mode.photo"].waitForExistence(timeout: 15), "Did not settle into idle audio mode")
         // Ensure save(draft) + AppModel.refresh() completes before opening Queue, then hold 1.5s on saved idle audio state.
         _ = app.buttons["录音已保存 · 打开资料库播放"].waitForExistence(timeout: 12)
+        flushAudioFrame(app)
         pause(1.5)
 
         // 5. Queue: open -> tap item -> verify 未归类 status -> back (zero Duo placeholder flash) -> close
@@ -272,10 +290,12 @@ final class WalkthroughVideoTests: AWDUITestCase {
 
         waitAndTap(app.buttons["library.close"], "library.close", timeout: 10)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
-        pause(0.3)
+        pause(1.0)
+        flushAudioFrame(app)
+        pause(0.2)
 
         let endEpoch = writeMarkerFrame("end")
         writeMarkerMeta(startEpoch: startEpoch, endEpoch: endEpoch)
-        pause(0.3)
+        pause(0.7)
     }
 }
