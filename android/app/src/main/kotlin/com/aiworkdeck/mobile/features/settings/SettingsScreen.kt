@@ -7,22 +7,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,9 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,14 +41,25 @@ import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.design.Fonts
-import com.aiworkdeck.mobile.design.Hairline
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import com.aiworkdeck.mobile.design.Avatar
+import com.aiworkdeck.mobile.design.DestructiveRow
+import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.PrimaryButton
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.TextLinkButton
+import com.aiworkdeck.mobile.design.ToggleRow
+import com.aiworkdeck.mobile.design.UsageBar
+import com.aiworkdeck.mobile.design.ValueRow
+import com.aiworkdeck.mobile.design.usageFraction
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
-import com.aiworkdeck.mobile.features.auth.Eyebrow
-import com.aiworkdeck.mobile.features.queue.TextAction
 import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.model.maskedPhone
 import com.aiworkdeck.mobile.services.ApiError
@@ -71,9 +76,6 @@ import com.aiworkdeck.mobile.services.MediaUsage
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.userFacingMessage
 import kotlinx.coroutines.launch
-import androidx.compose.material3.Icon
-import androidx.compose.ui.res.painterResource
-import com.aiworkdeck.mobile.R
 
 /** 用量读不到时的占位。一条「—」比一行报错更符合这行信息的分量。 */
 private const val DASH = "—"
@@ -149,7 +151,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     // 进页面拉一次用量。失败静默——占位「—」比一条报错更符合这行信息的分量。
     LaunchedEffect(Unit) { usage = try { model.mediaUsage() } catch (_: Exception) { null } }
     // 备份行右侧的「已开启 / 未开启」。读不到就不写状态，只留入口。
-    LaunchedEffect(Unit) { backupEnabled = try { ServiceLocator.backend.backupConsent().enabled } catch (_: Exception) { null } }
+    LaunchedEffect(Unit) { backupEnabled = if (com.aiworkdeck.mobile.ScreenshotMode.demo) true else try { ServiceLocator.backend.backupConsent().enabled } catch (_: Exception) { null } }
     // 同上，余额读不到时不能拖垮整个设置页；两种业务失败态分别降级显示。
     LaunchedEffect(billingReload) {
         // 国际站计费未开通（dev-board#664）：不拉、不显示，hideBalanceRow 保持默认 true
@@ -175,69 +177,58 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     }
 
     LightStatusBar()
+    // The sheet asks the server who is signed in each time it opens (a restored session starts without a name).
+    LaunchedEffect(Unit) { model.refreshAccount() }
     WorkdeckTheme(dark = false) {
-        Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().readableWidth()) {
-            TopBar(onClose)
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
+            SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth().testTag("settings.close"))
 
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = Tk.Sp.gutter).padding(bottom = Tk.Sp.s16),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()
+                    .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s10),
             ) {
-                // 账号：名字放最上面，一眼知道登的是谁。
-                Column(Modifier.padding(top = Tk.Sp.s4)) {
-                    // 手机号注册的账号可能两个都空，或者是手机号 / 邮箱：都不当名字（dev-board#2256），至少告诉用户「已登录」
-                    val name = account?.let { a ->
-                        listOf(a.displayName, a.username).map(PersonalName::of).firstOrNull { it.isNotEmpty() } ?: tr("settings.signedIn")
-                    } ?: tr("settings.signedIn")
-                    Text(name, style = Fonts.heading(), color = Tk.L.fg)
-                    // 手机号注册的账号 username 就是手机号：像小程序一样只露前三后四。
-                    account?.username?.trim()?.takeIf { it.isNotEmpty() && it != name }?.let { Text(maskedPhone(it), style = Fonts.nano(), color = Tk.L.fgFaint) }
-                }
+                AccountHeader(account)
 
-                // 费用：余额、充值、订阅、后付费放一起；国际站计费未开通（dev-board#664）时整组不出现。
+                // 本期只展示余额：不放任何指向官网充值的文案或链接（App Store 3.1.3）。NOT_CONNECTED/DISABLED/REVIEW_ACCOUNT
+                // 与「还没拉完」共用 hideBalanceRow 默认 true：金额不渲染（N6 不闪）。充值入口不跟着余额行显隐
+                // （2026-09-09「充值在哪」事故，contract/schema/billing.schema.json 的 UI 映射）。
+                // 国际站计费未开通（dev-board#664）时整组不出现。
                 if (region.showsBilling) {
-                    Group(tr("settings.billing")) {
-                        // 本期只展示余额：不放充值入口、不放任何指向官网充值的文案或链接
-                        // （App Store 3.1.3 一旦出现站外购买行动号召就会触发强制内购）。
-                        // NOT_CONNECTED/DISABLED/REVIEW_ACCOUNT 与「还没拉完」共用 hideBalanceRow
-                        // 默认 true：这三个终态整行不渲染，不给任何误导性的补救指引；未知态借同一
-                        // 默认值不闪烁（N6）。
-                        val showRecharge = canPlayRecharge || (
-                            balance?.billingLine != "bqt" && showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL)
-                        )
-                        if (!hideBalanceRow) {
-                            // 充值紧跟在金额右边，像 iOS：一眼看到余额，顺手就能充。
-                            InfoRow(tr("balance.title"), balanceCaption(balance, balanceErrorKey)) {
-                                if (showRecharge) TextAction(tr("recharge.entry"), color = Tk.L.accentText, onClick = openRecharge)
+                    val showRecharge = canPlayRecharge || (
+                        balance?.billingLine != "bqt" && showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL)
+                    )
+                    val amount = balance?.takeIf { !hideBalanceRow }?.let { balanceCaption(it, null) }
+                    val failure = balanceErrorKey?.takeIf { !hideBalanceRow && balance == null }?.let { tr(it) }
+                        ?: tr("recharge.openHint").takeIf { showRecharge && balanceNotConnected }
+                    val sub = balance?.subscription?.takeIf { it.active }
+                    // 包晴天律师只在包晴天 App 充值：收起充值与后付费段，只留一句去哪里充。
+                    val bqt = balance?.billingLine == "bqt"
+                    GroupedSection {
+                        if (!hideBalanceRow || showRecharge) row {
+                            BalanceBlock(amount, failure, if (showRecharge) openRecharge else null)
+                        }
+                        if (bqt) row { Text(tr("bqt.rechargeInBqt"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.s4)) }
+                        sub?.let { sb ->
+                            row { ValueRow(tr("subscription.available"), creditsCaption(sb.availableCents)) }
+                            row {
+                                Column {
+                                    UsageBar(tr("subscription.weekly"), creditsUsage(sb.weeklyUsedCents, sb.weeklyLimitCents),
+                                        usageFraction(sb.weeklyUsedCents, sb.weeklyLimitCents))
+                                    UsageBar(tr("subscription.monthly"), creditsUsage(sb.monthlyUsedCents, sb.monthlyLimitCents),
+                                        usageFraction(sb.monthlyUsedCents, sb.monthlyLimitCents))
+                                }
                             }
-                        } else if (showRecharge) {
-                            TextAction(tr("recharge.entry"), color = Tk.L.accentText, onClick = openRecharge)
                         }
-                        if (showRecharge && balanceNotConnected) {
-                            Text(tr("recharge.openHint"), style = Fonts.nano(), color = Tk.L.fgFaint)
-                        }
-                        // 订阅状态与 iOS 同一行；安卓尚无商店内购通道，只读、不放购买入口（《上架和渠道》）。
-                        if (balance != null && showsSubscriptionRow(BuildConfig.FLAVOR, balance?.subscription?.active == true)) {
+                    }
+                    GroupedSection {
+                        // 订阅状态；安卓尚无商店内购通道，只读、不放购买入口（《上架和渠道》），微信 Pro 除外。
+                        if (balance != null && showsSubscriptionRow(BuildConfig.FLAVOR, balance?.subscription?.active == true)) row {
                             val active = balance?.subscription?.active == true
                             val status = tr(if (active) "subscription.status.active" else "subscription.status.none")
-                            if (!active && showsWxpayPro(BuildConfig.FLAVOR, region)) NavRow(tr("subscription.store.title"), status) { proOpen = true }
-                            else InfoRow(tr("subscription.store.title"), status)
+                            if (!active && showsWxpayPro(BuildConfig.FLAVOR, region)) ValueRow(tr("subscription.store.title"), status, onClick = { proOpen = true })
+                            else ValueRow(tr("subscription.store.title"), status)
                         }
-                        balance?.subscription?.takeIf { it.active }?.let { sub ->
-                            InfoRow(tr("subscription.available"), creditsCaption(sub.availableCents))
-                            InfoRow(tr("subscription.weekly"), "${creditsCaption(sub.weeklyUsedCents)} / ${creditsCaption(sub.weeklyLimitCents)}")
-                            InfoRow(tr("subscription.monthly"), "${creditsCaption(sub.monthlyUsedCents)} / ${creditsCaption(sub.monthlyLimitCents)}")
-                        }
-                        // 安卓还没接通支付通道（微信开放平台 APP 支付未开通，dev-board#428），
-                        // 契约 capabilities.recharge = "external"：入口照放，点开只说明去哪里充。
-                        // **不跟着余额行显隐**——入口依赖新用户没有的状态正是 2026-09-09
-                        // 「充值在哪」那起事故本身（contract/schema/billing.schema.json 的 UI 映射、
-                        // docs/MOBILE_DEV_DISCIPLINE.md §1）。
-                        // 包晴天律师只在包晴天 App 充值（本站充值会被服务端以 bqt_recharge_via_bqt 拒绝）：
-                        // 收起充值与后付费段，只留一句去哪里充。
-                        if (balance?.billingLine == "bqt") {
-                            Text(tr("bqt.rechargeInBqt"), style = Fonts.small(), color = Tk.L.fgMuted)
-                        } else {
+                        if (!bqt) row {
                             androidx.compose.runtime.key(billingReload) {
                                 PostpaidSection(canRepay = showRecharge, repay = openRecharge)
                             }
@@ -246,21 +237,25 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 }
 
                 // 云端：用量与备份，都是「我的东西在云上占多少、有没有备份」。
-                Group(tr("settings.cloud")) {
-                    InfoRow(tr("settings.relay"), usageCaption(usage))
-                    UsageBar(usage)
-                    usage?.persistentUsedBytes?.let { used ->
-                        val quota = usage?.persistentQuotaBytes
-                        val caption = if (quota != null && usage?.persistentQuotaAvailable != false)
-                            "${formatBytes(used)} / ${formatBytes(quota)}"
-                        else tr("settings.quotaUnavailable", mapOf("used" to formatBytes(used)))
-                        InfoRow(tr("settings.persistent"), caption)
+                GroupedSection(label = tr("settings.cloud")) {
+                    row {
+                        Column {
+                            UsageBar(tr("settings.relay"), usageCaption(usage), usage?.let { usageFraction(it.usedBytes, it.quotaBytes) })
+                            usage?.persistentUsedBytes?.let { used ->
+                                val quota = usage?.persistentQuotaBytes
+                                val available = quota != null && usage?.persistentQuotaAvailable != false
+                                val caption = if (available) "${formatBytes(used)} / ${formatBytes(quota!!)}"
+                                else tr("settings.quotaUnavailable", mapOf("used" to formatBytes(used)))
+                                UsageBar(tr("settings.persistent"), caption, if (available) usageFraction(used, quota) else null)
+                            }
+                        }
                     }
-                    NavRow(tr("backup.title"), backupEnabled?.let { tr(if (it) "backup.enabled" else "backup.disabled") }) {
-                        onOpen(com.aiworkdeck.mobile.Overlay.Backup)
+                    row {
+                        ValueRow(tr("backup.title"), backupEnabled?.let { tr(if (it) "backup.enabled" else "backup.disabled") },
+                            onClick = { onOpen(com.aiworkdeck.mobile.Overlay.Backup) })
                     }
                     // 不计费区域也照旧渲染后付费段（它自己决定显示什么），参数不变。
-                    if (!region.showsBilling) {
+                    if (!region.showsBilling) row {
                         PostpaidSection(canRepay = showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL), repay = openRecharge)
                     }
                 }
@@ -271,82 +266,55 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     val firmLinks by firm.overview.collectAsState(initial = emptyList())
                     LaunchedEffect(Unit) { if (firm.scope == null) firm.restore() }
                     val value = com.aiworkdeck.mobile.services.firm.FirmStatus.settings(firmLinks.map { (l, s) -> s.access to (s.me?.firm?.text?.takeIf { it.isNotEmpty() } ?: l.portalID) })
-                    Group(tr("firm.settings.title")) {
-                        NavRow(tr("firm.settings.title"), when (value) {
-                            is com.aiworkdeck.mobile.services.firm.FirmStatus.SettingsValue.Text -> value.text
-                            is com.aiworkdeck.mobile.services.firm.FirmStatus.SettingsValue.Key -> tr(value.key, value.vars)
-                            null -> null
-                        }) { onOpen(com.aiworkdeck.mobile.Overlay.Firm) }
+                    GroupedSection {
+                        row {
+                            ValueRow(tr("firm.settings.title"), when (value) {
+                                is com.aiworkdeck.mobile.services.firm.FirmStatus.SettingsValue.Text -> value.text
+                                is com.aiworkdeck.mobile.services.firm.FirmStatus.SettingsValue.Key -> tr(value.key, value.vars)
+                                null -> null
+                            }, onClick = { onOpen(com.aiworkdeck.mobile.Overlay.Firm) }, modifier = Modifier.testTag("settings.firm"))
+                        }
                     }
                 }
 
-                Group(tr("settings.media")) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("organize.title"), style = Fonts.body(), color = Tk.L.fg)
-                            Text(tr("organize.hint"), style = Fonts.nano(), color = Tk.L.fgFaint)
-                        }
-                        Switch(checked = organizeCaptures, onCheckedChange = {
+                // Local originals are not a switch but a note (iOS SettingsView): the group's footnote.
+                GroupedSection(label = tr("settings.media"), footnote = tr("settings.originals") + " · " + tr("settings.originals.hint")) {
+                    row {
+                        ToggleRow(tr("organize.title"), tr("organize.hint"), organizeCaptures, onChange = {
                             if (organizationScope == ServiceLocator.backend.personalAccountScope()) {
                                 prefs.setOrganizeCaptures(organizationScope, it); organizeCaptures = it
                             }
-                        }, colors = SwitchDefaults.colors(checkedTrackColor = Tk.L.accent))
+                        })
                     }
-
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(tr("settings.saveToAlbum"), style = Fonts.body(), color = Tk.L.fg)
-                            // 把权衡摆在这儿，让每次选择都是知情的：尽调影像进相册，
-                            // 手机丢了或被查时它就躺在那儿。
-                            Text(tr("settings.saveToAlbum.hint"), style = Fonts.nano(), color = Tk.L.fgFaint)
-                        }
-                        Switch(
-                            checked = saveToAlbum,
-                            onCheckedChange = { saveToAlbum = it; prefs.saveToAlbum = it },
-                            colors = SwitchDefaults.colors(checkedTrackColor = Tk.L.accent),
-                        )
-                    }
-                    // Local originals are not a switch but a note (iOS SettingsView): a footnote, not another toggle.
-                    Text(tr("settings.originals") + " · " + tr("settings.originals.hint"), style = Fonts.nano(), color = Tk.L.fgFaint)
+                    // 把权衡摆在这儿，让每次选择都是知情的：尽调影像进相册，手机丢了或被查时它就躺在那儿。
+                    row { ToggleRow(tr("settings.saveToAlbum"), tr("settings.saveToAlbum.hint"), saveToAlbum, onChange = { saveToAlbum = it; prefs.saveToAlbum = it }) }
                 }
 
-                Group(tr("settings.general")) {
-                    NavRow(tr("settings.switchProject"), project?.name ?: DASH) {
-                        onOpen(com.aiworkdeck.mobile.Overlay.Projects)
-                    }
-                    NavRow(tr("settings.language"), L10n.currentDisplayName) { showLanguagePicker = true }
+                GroupedSection(label = tr("settings.general")) {
+                    row { ValueRow(tr("settings.switchProject"), project?.name ?: DASH, onClick = { onOpen(com.aiworkdeck.mobile.Overlay.Projects) }) }
+                    row { ValueRow(tr("settings.language"), L10n.currentDisplayName, onClick = { showLanguagePicker = true }) }
                     // 区域登录后固定，这里只读；换区要退出登录后在登录页重选。
-                    InfoRow(tr("settings.region"), tr(region.labelKey))
+                    row { ValueRow(tr("settings.region"), tr(region.labelKey)) }
                 }
 
-                Group(tr("settings.about")) {
-                    InfoRow(tr("settings.version"), BuildConfig.VERSION_NAME)
-                    InfoRow(tr("settings.package"), BuildConfig.APPLICATION_ID)
-                    NavRow(tr("settings.help"), HELP_EMAIL) { uriHandler.openUri("mailto:$HELP_EMAIL") }
-                    InfoRow(tr("settings.server"), Uri.parse(com.aiworkdeck.mobile.services.DebugAccountBase.base ?: region.baseUrl).host ?: DASH)
-                    TextAction(tr("privacy.policy"), color = Tk.L.accentText) {
-                        uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR))
-                    }
-                    if (BuildConfig.FLAVOR == "cn") {
-                        TextAction(ContractCapabilities.androidAppFiling, color = Tk.L.accentText) {
-                            uriHandler.openUri("https://beian.miit.gov.cn/")
-                        }
+                GroupedSection(label = tr("settings.about")) {
+                    row { ValueRow(tr("settings.version"), BuildConfig.VERSION_NAME) }
+                    row { ValueRow(tr("settings.package"), BuildConfig.APPLICATION_ID) }
+                    row { ValueRow(tr("settings.help"), HELP_EMAIL, onClick = { uriHandler.openUri("mailto:$HELP_EMAIL") }, valueColor = Tk.L.accentText, chevron = false) }
+                    row { ValueRow(tr("settings.server"), Uri.parse(com.aiworkdeck.mobile.services.DebugAccountBase.base ?: region.baseUrl).host ?: DASH) }
+                    row { ValueRow(tr("privacy.policy"), onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }) }
+                    if (BuildConfig.FLAVOR == "cn") row {
+                        ValueRow(ContractCapabilities.androidAppFiling, onClick = { uriHandler.openUri("https://beian.miit.gov.cn/") })
                     }
                 }
 
-                TextAction(tr("common.signOut"), color = Tk.S.failedText, modifier = Modifier.padding(top = Tk.Sp.s4)) { model.signOut(); onClose() }
+                GroupedSection {
+                    row { DestructiveRow(tr("common.signOut"), onClick = { model.signOut(); onClose() }) }
+                }
                 // 各应用商店的账号删除要求（与 App Store 5.1.1(v)）都指向这个入口。
                 // 放在退出登录下面、字号更小：它比退出重得多，不该长得一样容易误点。
-                Text(
-                    tr("settings.deleteAccount"), style = Fonts.micro(), color = Tk.L.fgMuted,
-                    modifier = Modifier.heightIn(min = Tk.touchMin).noRipple { confirmingDelete = true }
-                        .wrapContentHeight(),
-                )
+                TextLinkButton(tr("settings.deleteAccount"), { confirmingDelete = true }, color = Tk.L.fgMuted, small = true,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Tk.Sp.s3))
             }
         }
 
@@ -458,8 +426,12 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
 }
 
 /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
-private fun creditsCaption(cents: Long): String = tr("subscription.credits",
-    mapOf("amount" to String.format(java.util.Locale.ROOT, "%.2f", cents / 100.0)))
+private fun creditsCaption(cents: Long): String = tr("subscription.credits", mapOf("amount" to creditsNumber(cents)))
+
+private fun creditsNumber(cents: Long): String = String.format(java.util.Locale.ROOT, "%.2f", cents / 100.0)
+
+/** "186.00 / 200.00 credits": the unit once, on the limit (same as iOS). */
+internal fun creditsUsage(usedCents: Long, limitCents: Long): String = "${creditsNumber(usedCents)} / ${creditsCaption(limitCents)}"
 
 private fun usageCaption(usage: MediaUsage?): String {
     val u = usage ?: return DASH
@@ -477,76 +449,57 @@ private fun balanceCaption(balance: BillingBalance?, errorKey: String?): String 
     return errorKey?.let { tr(it) } ?: DASH
 }
 
-/** 细条。配额本身不是状态，所以用中性的强调色而不是状态点那三色。 */
+/**
+ * Header (spec 4, A1): the avatar (64) centred, the name (title) 12 below, the masked phone or email (body, fgMuted)
+ * 2 below. Without a personal name the masked phone or email is the title line. "Signed in" is no longer shown.
+ */
 @Composable
-private fun UsageBar(usage: MediaUsage?) {
-    val fraction = usage?.takeIf { it.quotaBytes > 0 }
-        ?.let { (it.usedBytes.toDouble() / it.quotaBytes).coerceIn(0.0, 1.0).toFloat() } ?: 0f
-    Box(Modifier.fillMaxWidth().height(2.dp).background(Tk.L.sunken)) {
-        if (fraction > 0f) {
-            Box(Modifier.fillMaxWidth(fraction).height(2.dp).background(Tk.L.accentText))
+private fun AccountHeader(account: com.aiworkdeck.mobile.services.AccountUser?) {
+    val name = account?.let { a -> listOf(a.displayName, a.username).map(PersonalName::of).firstOrNull { it.isNotEmpty() } }
+    val contact = account?.username?.trim()?.takeIf { it.isNotEmpty() && it != name }?.let(::maskedPhone)
+    val first = name ?: contact
+    val second = contact.takeIf { name != null }
+    Column(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), horizontalAlignment = Alignment.CenterHorizontally) {
+        Avatar(name = name, avatarUrl = account?.avatarUrl, size = 64.dp)
+        first?.let {
+            Text(it, style = Fonts.title(), color = Tk.L.fg, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = Tk.Sp.s3))
+        }
+        second?.let {
+            Text(it, style = Fonts.body(), color = Tk.L.fgMuted, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
 
+/**
+ * The balance (spec 4, A3): label (small, fgFaint), the amount as the page's one figure with its currency sign in
+ * title size, and the compact Top up capsule at the trailing edge. [amount] is formatMoney's output unchanged (the
+ * contract fixtures fix it); [failure] is the existing mapped text shown in its place.
+ */
 @Composable
-private fun TopBar(onClose: () -> Unit) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().padding(start = Tk.Sp.s2, end = Tk.Sp.gutter, bottom = Tk.Sp.s2),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
-        ) {
-            Box(
-                Modifier.size(Tk.touchMin).noRipple(onClose)
-                    .semantics { contentDescription = tr("common.close") },
-                contentAlignment = Alignment.Center,
-            ) { Text("✕", style = Fonts.body(), color = Tk.L.fg) }
-            Text(tr("home.settings"), style = Fonts.heading(), color = Tk.L.fg)
+private fun BalanceBlock(amount: String?, failure: String?, onRecharge: (() -> Unit)?) {
+    // Nothing known yet (or a terminal state that shows no figure): only the way to top up, as before.
+    if (amount == null && failure == null) {
+        onRecharge?.let { ValueRow(tr("recharge.entry"), onClick = it, titleColor = Tk.L.accentText) }
+        return
+    }
+    Column(Modifier.fillMaxWidth().padding(Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+        Text(tr("balance.title"), style = Fonts.small(), color = Tk.L.fgFaint)
+        // The figure is never cut: with large text the capsule moves under it.
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
+            itemVerticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(end = Tk.Sp.s3)) {
+                if (amount != null) {
+                    val split = amount.indexOfFirst { it.isDigit() || it == '-' }.coerceAtLeast(0)
+                    val sign = Fonts.title().copy(fontWeight = FontWeight.Normal).toSpanStyle()
+                    Text(buildAnnotatedString {
+                        withStyle(sign) { append(amount.substring(0, split)) }
+                        append(amount.substring(split))
+                    }, style = Fonts.figure(), color = Tk.L.fg)
+                } else if (failure != null) Text(failure, style = Fonts.body(), color = Tk.L.fgMuted)
+            }
+            onRecharge?.let { PrimaryButton(tr("recharge.entry"), onClick = it, compact = true) }
         }
-        Hairline(color = Tk.L.rule)
-    }
-}
-
-@Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-        Eyebrow(title, Modifier.padding(top = Tk.Sp.s6, bottom = Tk.Sp.s1))
-        content()
-        Hairline(color = Tk.L.rule, modifier = Modifier.padding(top = Tk.Sp.s2))
-    }
-}
-
-/** 一行一项：名称在左，值在右，单行。 */
-@Composable
-private fun InfoRow(key: String, value: String, valueColor: Color = Tk.L.fgMuted, trailing: (@Composable () -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 32.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-    ) {
-        Text(key, style = Fonts.small(), color = Tk.L.fg, maxLines = 1)
-        Text(
-            value, style = Fonts.small(), color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-        )
-        trailing?.invoke()
-    }
-}
-
-/** 可点的一行：名称、可选值、右箭头。 */
-@Composable
-private fun NavRow(title: String, value: String?, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).noRipple(onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-    ) {
-        Text(title, style = Fonts.small(), color = Tk.L.fg, maxLines = 1)
-        Text(
-            value.orEmpty(), style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-        )
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
     }
 }

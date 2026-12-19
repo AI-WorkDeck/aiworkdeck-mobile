@@ -8,8 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +19,33 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import com.aiworkdeck.mobile.R
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import com.aiworkdeck.mobile.ScreenshotMode
+import com.aiworkdeck.mobile.design.Avatar
+import com.aiworkdeck.mobile.design.GateState
+import com.aiworkdeck.mobile.design.Motion
+import com.aiworkdeck.mobile.design.RoundIconButton
+import com.aiworkdeck.mobile.design.RowMin
+import com.aiworkdeck.mobile.design.SheetTopBar
+import com.aiworkdeck.mobile.design.StatusLine
+import com.aiworkdeck.mobile.design.arrive
+import com.aiworkdeck.mobile.design.reduceMotion
+import com.aiworkdeck.mobile.model.PersonalName
 import com.aiworkdeck.mobile.design.Segmented
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +84,13 @@ class PersonalWorkspaceState(
     var sources by mutableStateOf<List<PersonalSource>>(emptyList())
     var draft by mutableStateOf("")
     var busy by mutableStateOf(false)
+    /**
+     * The pending question was not answered (send failed, or a relaunch found it failed): its bubble stays with
+     * "Not sent" and Retry under it, and Retry re-sends the same request id ([retry]). The text is not put back.
+     */
+    var sendFailed by mutableStateOf(false)
+    /** The server's own reason for the failure (quota, access, rate limit...), shown under Retry; null for network failures. */
+    var sendFailedReason by mutableStateOf<String?>(null)
     var loading by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
     var calendarError by mutableStateOf<String?>(null)
@@ -205,22 +237,26 @@ class PersonalWorkspaceState(
     }
     private val operations = Mutex()
     private fun saveConversation() { conversationStore?.save(PersonalConversation(conversationId, pending, desktopCopy)) }
-    fun newConversation() { desktopCopy = null; copySuccess = false; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; draft = ""; saveConversation() }
+    fun newConversation() { desktopCopy = null; copySuccess = false; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; sendFailedReason = null; draft = ""; saveConversation() }
+    /** The pending question's bubble is the last message (it never got an answer); added once, never twice. */
+    private fun showPending() { pending?.let { if (messages.lastOrNull() != ("user" to it.message)) messages.add("user" to it.message) } }
     internal suspend fun restoreConversation(store: PersonalConversationStore) {
         conversationStore = store
         if (!store.isCurrent()) return
         val saved = store.load()
         conversationId = saved.conversationId; pending = saved.pending; desktopCopy = saved.desktopCopy?.takeIf { it.request.sourceConversationId == conversationId }
         pending?.let { question ->
-            draft = question.message; busy = true
+            // The unanswered question shows as its bubble with the thinking line under it, not as text in the field.
+            showPending(); sendFailed = false; sendFailedReason = null; busy = true
             try {
                 val reply = backend.personalRequest(question.requestId)
-                if (!store.isCurrent() || pending?.requestId != question.requestId) return
+                if (!store.isCurrent()) { messages.clear(); return }
+                if (pending?.requestId != question.requestId) return
                 conversationId = reply.conversationId
-                if (reply.status == "completed") { pending = null; draft = "" }
-                else error = tr("error.network")
+                if (reply.status == "completed") pending = null
+                else sendFailed = true
                 saveConversation()
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (store.isCurrent()) error = userFacingMessage(e) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { if (store.isCurrent()) { sendFailed = true; sendFailedReason = sendFailureReason(e) } }
             finally { busy = false }
         }
         conversationId?.let { id ->
@@ -228,6 +264,7 @@ class PersonalWorkspaceState(
                 val history = backend.personalHistory(id)
                 if (!store.isCurrent() || conversationId != id || history.conversationId != id) return
                 messages.clear(); messages.addAll(history.messages.map { it.role to it.content })
+                showPending()
                 sources = history.messages.lastOrNull { it.role == "assistant" }?.sources.orEmpty()
             } catch (e: CancellationException) { throw e } catch (e: Exception) { if (store.isCurrent()) error = userFacingMessage(e) }
         }
@@ -241,7 +278,7 @@ class PersonalWorkspaceState(
                 status = backend.personalStatus(); error = null
                 if (status?.consentEnabled == false) {
                     PersonalConversationStore.clear(context); conversationStore = null
-                    desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; draft = ""
+                    desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
                 } else if (status?.enabled == true && status?.canUseCloud == true) restore = true
                 else { messages.clear(); sources = emptyList() }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { error = userFacingMessage(e) }
@@ -256,34 +293,50 @@ class PersonalWorkspaceState(
             backend.personalSettings(feature, enabled)
             if (feature == "assistant" && !enabled) {
                 PersonalConversationStore.clear(context); conversationStore = null
-                desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; draft = ""
+                desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
             }
             fetch(context)
         }
         catch (e: CancellationException) { throw e } catch (e: Exception) { if (feature == "calendar") calendarError = userFacingMessage(e) else error = userFacingMessage(e) }
         finally { loading = false }
     }
-    suspend fun send() {
-        if (busy || loading || draft.isBlank() || status?.enabled != true || status?.canUseCloud != true) return
+    /**
+     * Sends [text] (the field by default) optimistically (spec 3, C7): the question is persisted as [pending] with its
+     * request id, its bubble is appended and the field clears at once; the answer is appended when it arrives. On
+     * failure the bubble stays, [sendFailed] is set and [retry] re-sends the same request id. Sending the pending
+     * question's text again is that same retry; a new question replaces an unanswered one (its bubble is removed).
+     */
+    suspend fun send(text: String = draft) {
+        val message = text.trim()
+        if (busy || loading || message.isEmpty() || status?.enabled != true || status?.canUseCloud != true) return
         val store = conversationStore ?: return
         if (!store.isCurrent()) return
-        val question = pending?.takeIf { it.message == draft.trim() } ?: PersonalQuestion(conversationId, draft.trim())
-        pending = question; saveConversation(); busy = true; error = null
+        val previous = pending
+        val question = previous?.takeIf { it.message == message } ?: PersonalQuestion(conversationId, message)
+        if (previous != null && previous != question && messages.lastOrNull() == ("user" to previous.message)) messages.removeAt(messages.lastIndex)
+        pending = question; saveConversation()
+        showPending()
+        if (text === draft || draft.trim() == message) draft = ""
+        busy = true; error = null; sendFailed = false; sendFailedReason = null
         try {
             val reply = backend.personalChat(question)
             if (!store.isCurrent() || pending?.requestId != question.requestId) return
             check(reply.requestId == question.requestId && reply.status == "completed") { tr("error.network") }
-            if (messages.lastOrNull() != ("user" to question.message)) messages.add("user" to question.message)
+            showPending()
             messages.add("assistant" to reply.answer)
-            sources = reply.sources; conversationId = reply.conversationId; pending = null; draft = ""; saveConversation()
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (store.isCurrent()) error = userFacingMessage(e) }
+            sources = reply.sources; conversationId = reply.conversationId; pending = null; saveConversation()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { if (store.isCurrent() && pending?.requestId == question.requestId) { sendFailed = true; sendFailedReason = sendFailureReason(e) } }
         finally { busy = false }
     }
+
+    /** Re-sends the unanswered question with its original request id (the "Retry" under its bubble). */
+    suspend fun retry() { pending?.let { send(it.message) } }
 }
 
 @Composable
 /** 日程 / 助理两栏的内容；切哪一栏由外壳的底部栏决定（[tab] = "calendar" | "assistant"）。 */
-fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notificationEventId: String?, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit) {
+fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notificationEventId: String?, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit,
+                            account: AccountUser? = null) {
     state.tab = tab
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -299,7 +352,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
         notificationError = !granted; reminders = granted && CalendarReminders.enable(context)
         if (reminders) scope.launch { CalendarReminders.replace(context, state.calendar?.events ?: emptyList()) }
     }
-    LaunchedEffect(Unit) { state.load(context) }
+    LaunchedEffect(Unit) { if (ScreenshotMode.enabled && ScreenshotMode.assistantState != null) state.seedForScreenshot() else state.load(context) }
     LaunchedEffect(state.reportConversationId, state.reportId) {
         if (state.reportConversationId != null && state.reportId != null) state.refreshReportProgress()
     }
@@ -307,85 +360,16 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
         if (notificationEventId != null) { state.selected = state.calendar?.events?.find { it.id == notificationEventId } }
     }
     LightStatusBar()
-    Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().padding(horizontal = Tk.Sp.gutter).imePadding()) {
-        // R2 (dev-board#2342): the same header as Projects and Reviews, a large title with the account button as a pill.
+    if (state.tab == "assistant") {
+        AssistantPane(state, account, wxpayPro, onOpen, onProject, onConsent = { consent = it }, onPro = { proOpen = true })
+    } else Column(Modifier.fillMaxSize().background(Tk.L.bg).safeDrawingPadding().padding(horizontal = Tk.Sp.gutter).imePadding()) {
+        // R2 (dev-board#2342): the same header as Projects and Reviews, a large title with the account avatar.
         Row(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("personal." + state.tab), style = com.aiworkdeck.mobile.features.workspace.LargeTitle, color = Tk.L.fg, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
-            com.aiworkdeck.mobile.features.workspace.PillButton(onClick = { onOpen(Overlay.Settings) }, label = tr("home.settings"), square = true) {
-                Icon(painterResource(R.drawable.ic_account), null, tint = com.aiworkdeck.mobile.features.workspace.pillText, modifier = Modifier.size(22.dp))
-            }
+            AccountButton(account) { onOpen(Overlay.Settings) }
         }
-        if (state.tab == "assistant") {
-            state.status?.let { status ->
-                if (!status.enabled || !status.canUseCloud) Notice(tr(if (status.canUseCloud) "personal.assistantConsent" else if (status.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))) {
-                    if (status.canUseCloud && !status.backupEnabled) Link(tr("backup.title")) { onOpen(Overlay.Backup) }
-                    if (!status.canUseCloud && status.cloudAccess?.frozen != true && wxpayPro) Link(tr("subscription.wxpay.title")) { proOpen = true }
-                    if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) Link(tr("settings.account")) { onOpen(Overlay.Settings) }
-                    if (status.canUseCloud && status.backupEnabled) Link(tr("personal.turnOn")) { consent = "assistant" }
-                }
-            }
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s5), contentPadding = PaddingValues(vertical = Tk.Sp.s4)) {
-                if (state.messages.isEmpty()) item {
-                    Column(Modifier.padding(vertical = Tk.Sp.s8), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                        Text(tr("personal.ask"), style = Fonts.title(), color = Tk.L.fg)
-                        Text(tr("personal.summaries", mapOf("count" to (state.status?.summaryCount ?: 0))), style = Fonts.small(), color = Tk.L.fgMuted)
-                    }
-                }
-                items(state.messages) { message -> PersonalMessage(message.first, message.second) }
-                if (state.sources.isNotEmpty()) item { Text(tr("personal.sources"), style = Fonts.small(), color = Tk.L.fgMuted) }
-                items(state.sources) { source ->
-                    // R2: each source is a hairline pill with a document icon (prototype .a-src), as on the iPhone.
-                    Box(Modifier.heightIn(min = Tk.touchMin), contentAlignment = Alignment.CenterStart) {
-                        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp))
-                            .clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }
-                            .padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                            Icon(painterResource(R.drawable.ic_file_outline), null, tint = Tk.L.fg, modifier = Modifier.size(18.dp))
-                            Text(source.projectName, style = Fonts.small(), color = Tk.L.fg)
-                            personalSourceDate(source.sourceUpdatedAt).takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted) }
-                        }
-                    }
-                }
-                if (state.busy) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                        Text(tr("personal.processing"), style = Fonts.small(), color = Tk.L.fgMuted)
-                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Tk.L.accentText, trackColor = Tk.L.sunken)
-                    }
-                }
-            }
-            state.error?.let { Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(it, style = Fonts.small(), color = Tk.S.failedText, modifier = Modifier.weight(1f))
-                Link(tr("project.retry"), !state.busy) { scope.launch { if (state.pending != null) { state.draft = state.pending!!.message; state.send() } else state.load(context) } }
-            } }
-            state.desktopCopy?.let { copy -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr(copy.statusKey), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.weight(1f))
-                Link(tr("common.refresh"), !state.loading && !state.busy) { scope.launch { state.refreshDesktopCopy() } }
-                if (copy.canRetry) Link(tr("project.retry"), !state.loading && !state.busy) { scope.launch { state.retryDesktopCopy() } }
-            } }
-            if (state.copySuccess) Text(tr("personal.copy.success"), style = Fonts.small(), color = Tk.L.fgMuted)
-            // Capped at the readable width and kept at the start edge, under the left-aligned conversation.
-            Row(Modifier.widthIn(max = ReadableWidth).fillMaxWidth().padding(vertical = Tk.Sp.s2), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                OutlinedTextField(value = state.draft, onValueChange = { state.draft = it }, enabled = !state.busy && !state.loading,
-                    placeholder = { Text(tr("personal.askShort"), style = Fonts.body(), color = Tk.L.fgMuted) }, textStyle = Fonts.body().copy(color = Tk.L.fg), shape = RoundedCornerShape(24.dp),
-                    // R2: filled with a hairline edge (prototype .a-field).
-                    colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Tk.L.sunken, unfocusedContainerColor = Tk.L.sunken, disabledContainerColor = Tk.L.sunken,
-                        focusedBorderColor = Tk.L.rule, unfocusedBorderColor = Tk.L.rule, disabledBorderColor = Tk.L.rule, cursorColor = Tk.L.accentText),
-                    modifier = Modifier.weight(1f), maxLines = 5)
-                val canSend = !state.busy && !state.loading && state.draft.isNotBlank() && state.status?.canUseCloud == true
-                Box(Modifier.size(Tk.touchMin + 4.dp).clip(CircleShape).background(if (canSend) Tk.L.accent else Tk.L.sunken)
-                    .clickable(enabled = canSend, role = Role.Button, onClickLabel = tr("personal.send")) {
-                        if (state.status?.enabled != true) consent = "assistant" else scope.launch { state.send() }
-                    }.semantics { contentDescription = tr("personal.send") }, contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_send), contentDescription = null, tint = if (canSend) Tk.L.onAccent else Tk.L.fgFaint, modifier = Modifier.size(20.dp))
-                }
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
-                Link(tr("personal.newChat"), !state.busy && !state.loading && state.pending == null) { state.newConversation() }
-                Link(tr("personal.copy.title"), !state.busy && !state.loading && state.pending == null && state.messages.isNotEmpty()) { scope.launch { state.prepareCopy() } }
-                if (state.messages.any { it.first == "assistant" }) Link(tr("personal.report.conversation"), !state.reporting && state.conversationId != null) { state.openReport() }
-                if (state.status?.enabled == true) Link(tr("personal.turnOff"), !state.busy && !state.loading, muted = true) { scope.launch { state.configure("assistant", false, context) } }
-            }
-        } else {
+        run {
             val calendar = state.calendar
             if (calendar != null && (!calendar.enabled || !calendar.canReadCloud)) Notice(tr(if (calendar.canReadCloud) "personal.calendarConsent" else if (calendar.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))) {
                 if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && wxpayPro) Link(tr("subscription.wxpay.title")) { proOpen = true }
@@ -485,6 +469,224 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     if (proOpen) ProScreen(onClose = { paid -> proOpen = false; if (paid) scope.launch { state.load(context) } })
     consent?.let { feature -> AlertDialog(onDismissRequest = { consent = null }, title = { Text(tr("personal." + feature)) }, text = { Text(tr("personal." + feature + "Consent")) }, confirmButton = { TextButton(onClick = { consent = null; scope.launch { state.configure(feature, true, context) } }) { Text(tr("common.ok")) } }, dismissButton = { TextButton(onClick = { consent = null }) { Text(tr("common.cancel")) } }) }
     state.selected?.let { event -> AlertDialog(onDismissRequest = { state.selected = null }, title = { Text(event.title) }, text = { Column { Text(event.dueDate + " " + (event.dueTime ?: "") + " · " + event.timeZone); Text(event.projectName); event.files.forEach { Text(it.fileName) } } }, confirmButton = { TextButton(onClick = { state.selected = null; onProject(RelayProject(event.deviceId, null, event.projectKey, event.projectName, event.projectUid)) }) { Text(tr("project.files")) } }, dismissButton = { TextButton(onClick = { state.selected = null }) { Text(tr("common.close")) } }) }
+}
+
+/**
+ * What to say under "Not sent · Retry": the server's own reason when it gave one the user can act on (quota, access,
+ * rate limit, signed out); nothing for network failures, HTTP errors without a message or a malformed reply.
+ */
+internal fun sendFailureReason(e: Exception): String? = when (e) {
+    is Unauthorized -> e.message
+    is ApiError -> e.message?.trim()?.takeIf {
+        it.isNotEmpty() && it != tr("error.network") && it != tr("error.badResponse") && it != tr("error.server", mapOf("code" to e.code))
+    }
+    else -> null
+}
+
+/** The account avatar (30) in a 48dp touch target; opens the Account sheet. */
+@Composable
+private fun AccountButton(account: AccountUser?, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = tr("home.settings") }.testTag("personal.settings"), contentAlignment = Alignment.Center) {
+        Avatar(name = account?.let { a -> listOf(a.displayName, a.username).firstOrNull { PersonalName.of(it).isNotEmpty() } }, avatarUrl = account?.avatarUrl, size = 30.dp)
+    }
+}
+
+/**
+ * The Assistant (visual upgrade spec 3): quiet top bar (menu, title, avatar), the conversation on `page`, a thinking
+ * line at the answer's position, inline status lines and the composer. When the assistant is off or there is no
+ * cloud access a gate replaces the conversation and the composer is hidden.
+ */
+@Composable
+private fun AssistantPane(
+    state: PersonalWorkspaceState, account: AccountUser?, wxpayPro: Boolean, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit,
+    onConsent: (String) -> Unit, onPro: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val status = state.status
+    val gated = status != null && (!status.enabled || !status.canUseCloud)
+    val usable = status?.enabled == true && status.canUseCloud
+    Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding().imePadding()) {
+        var menu by remember { mutableStateOf(false) }
+        SheetTopBar(tr("personal.assistant"), onClose = null,
+            leading = {
+                Box {
+                    RoundIconButton(R.drawable.ic_more_horiz, tr("firm.action.more"), { menu = true }, filled = false)
+                    AssistantMenu(state, expanded = menu, onDismiss = { menu = false }, scope = scope, context = context)
+                }
+            },
+            trailing = { AccountButton(account) { onOpen(Overlay.Settings) } })
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (gated) {
+                // Same rules as before for which way out is offered; the first is the one primary button.
+                val actions = buildList<Pair<String, () -> Unit>> {
+                    if (status.canUseCloud && !status.backupEnabled) add(tr("backup.title") to { onOpen(Overlay.Backup) })
+                    if (!status.canUseCloud && status.cloudAccess?.frozen != true && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                    if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
+                    if (status.canUseCloud && status.backupEnabled) add(tr("personal.turnOn") to { onConsent("assistant") })
+                }
+                val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else if (status.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))
+                GateState(title = tr("personal.assistant"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
+                    modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
+            } else Conversation(state, usable, onProject, onRetry = { scope.launch { state.retry() } },
+                onSuggest = { text -> haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { state.send(text) } })
+        }
+        Column(Modifier.padding(horizontal = Tk.Sp.s5)) {
+            state.error?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } }), actionsEnabled = !state.loading) }
+            state.desktopCopy?.let { copy ->
+                StatusLine(tr(copy.statusKey), actionsEnabled = !state.loading && !state.busy, actions = buildList {
+                    add(tr("common.refresh") to { scope.launch { state.refreshDesktopCopy() } })
+                    if (copy.canRetry) add(tr("project.retry") to { scope.launch { state.retryDesktopCopy() } })
+                })
+            }
+            if (state.copySuccess) StatusLine(tr("personal.copy.success"))
+        }
+        if (!gated) Composer(state) {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            if (status?.enabled != true) onConsent("assistant") else scope.launch { state.send() }
+        }
+    }
+}
+
+/** The ⋯ menu: the conversation actions that used to sit in a row under the composer. */
+@Composable
+private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDismiss: () -> Unit, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
+        tonalElevation = 0.dp, shadowElevation = 6.dp) {
+        @Composable fun item(label: String, enabled: Boolean, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
+            text = { Text(label, style = Fonts.lead(), color = if (!enabled) Tk.L.fgFaint else if (danger) Tk.L.danger else Tk.L.fg) },
+            enabled = enabled, onClick = { onDismiss(); action() })
+        val idle = !state.busy && !state.loading
+        item(tr("personal.newChat"), idle && state.pending == null) { state.newConversation() }
+        item(tr("personal.copy.title"), idle && state.pending == null && state.messages.isNotEmpty()) { scope.launch { state.prepareCopy() } }
+        if (state.messages.any { it.first == "assistant" }) item(tr("personal.report.conversation"), !state.reporting && state.conversationId != null) { state.openReport() }
+        if (state.status?.enabled == true) item(tr("personal.turnOff"), idle, danger = true) { scope.launch { state.configure("assistant", false, context) } }
+    }
+}
+
+/** Messages, sources and the thinking line; the empty state with three starter questions when there is nothing yet. */
+@Composable
+private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProject: (RelayProject) -> Unit, onRetry: () -> Unit, onSuggest: (String) -> Unit) {
+    val list = rememberLazyListState()
+    val empty = state.messages.isEmpty() && !state.busy
+    // Empty: the title and questions sit at the bottom, 24dp above the composer field (12 here + its own 12).
+    // Messages present at the first frame (a restored history) appear without the arrival motion when scrolled back.
+    var settled by remember { mutableStateOf(state.messages.size) }
+    LaunchedEffect(state.messages.size) { kotlinx.coroutines.delay(Motion.baseMs.toLong()); settled = state.messages.size }
+    LaunchedEffect(state.messages.size, state.busy) {
+        val last = list.layoutInfo.totalItemsCount - 1
+        if (last >= 0) list.animateScrollToItem(last)
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list,
+            verticalArrangement = if (empty) Arrangement.Bottom else Arrangement.spacedBy(Tk.Sp.s5),
+            contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, top = Tk.Sp.s4, bottom = if (empty) Tk.Sp.s3 else Tk.Sp.s4)) {
+            if (empty) item(key = "empty") {
+                Column(Modifier.fillMaxWidth().arrive()) {
+                    Text(tr("personal.ask"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(bottom = Tk.Sp.s3).semantics { heading() })
+                    if (usable) for (key in listOf("personal.suggest.today", "personal.suggest.week", "personal.suggest.projects")) {
+                        val text = tr(key)
+                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onSuggest(text) }.testTag(key)) {
+                            Text(text, style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.heightIn(min = RowMin).wrapContentHeight().padding(vertical = Tk.Sp.s3))
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                        }
+                    }
+                }
+            }
+            itemsIndexed(state.messages, key = { i, _ -> "m$i" }) { i, message ->
+                val pendingBubble = state.sendFailed && i == state.messages.lastIndex && message.first == "user" && state.pending?.message == message.second
+                Box(Modifier.arrive(enabled = i >= settled)) {
+                    PersonalMessage(message.first, message.second, failed = pendingBubble, failedReason = state.sendFailedReason.takeIf { pendingBubble },
+                        retryEnabled = !state.busy && !state.loading, onRetry = onRetry)
+                }
+            }
+            if (state.sources.isNotEmpty() && !state.busy) {
+                item(key = "sources-label") { Text(tr("personal.sources"), style = Fonts.small(), color = Tk.L.fgMuted) }
+                items(state.sources) { source ->
+                    // R2: each source is a hairline pill with a document icon (prototype .a-src), as on the iPhone.
+                    Box(Modifier.heightIn(min = Tk.touchMin), contentAlignment = Alignment.CenterStart) {
+                        Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp))
+                            .clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }
+                            .padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                            Icon(painterResource(R.drawable.ic_file_outline), null, tint = Tk.L.fg, modifier = Modifier.size(18.dp))
+                            Text(source.projectName, style = Fonts.small(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false))
+                            personalSourceDate(source.sourceUpdatedAt).takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.micro(), color = Tk.L.fgMuted, maxLines = 1, softWrap = false) }
+                        }
+                    }
+                }
+            }
+            if (state.busy && state.pending != null) item(key = "thinking-${state.pending?.requestId}") { ThinkingLine(state.pending?.requestId, Modifier.animateItem()) }
+        }
+    }
+}
+
+/**
+ * Thinking (spec 3, C5): at the answer's position, an 8dp accentText dot pulsing between 1 and 0.35 every 900 ms and
+ * `personal.processing`; after 8 s the text becomes `personal.thinkingLong`. With reduced motion the dot stays still.
+ */
+@Composable
+private fun ThinkingLine(requestId: String?, modifier: Modifier = Modifier) {
+    var long by remember(requestId) { mutableStateOf(false) }
+    LaunchedEffect(requestId) { kotlinx.coroutines.delay(8_000); long = true }
+    val still = reduceMotion()
+    val pulse = if (still) 1f else rememberInfiniteTransition(label = "thinking").animateFloat(1f, 0.35f,
+        infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "dot").value
+    Row(modifier.fillMaxWidth().heightIn(min = Tk.touchMin).arrive(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+        Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse }.clip(CircleShape).background(Tk.L.accentText))
+        Crossfade(long, animationSpec = tween(Motion.baseMs), label = "thinking-text") { late ->
+            Text(tr(if (late) "personal.thinkingLong" else "personal.processing"), style = Fonts.body(), color = Tk.L.fgMuted)
+        }
+    }
+}
+
+/**
+ * Composer (spec 3, C6): one field on `raised` (radius field, at least 44 high, grows to 5 lines) with a 32dp round
+ * send button inside at the trailing bottom: accent with an up arrow when there is text, `track` when empty or busy.
+ * Return inserts a line break. 12 around it; imePadding on the pane keeps it above the keyboard.
+ */
+@Composable
+private fun Composer(state: PersonalWorkspaceState, onSend: () -> Unit) {
+    val canSend = !state.busy && !state.loading && state.draft.isNotBlank() && state.status?.canUseCloud == true
+    Box(Modifier.fillMaxWidth().widthIn(max = ReadableWidth).padding(Tk.Sp.s3).heightIn(min = 44.dp)
+        .clip(RoundedCornerShape(Tk.R.field)).background(Tk.L.raised)) {
+        BasicTextField(value = state.draft, onValueChange = { state.draft = it },
+            textStyle = Fonts.lead().copy(color = Tk.L.fg), cursorBrush = SolidColor(Tk.L.accentText), maxLines = 5,
+            modifier = Modifier.fillMaxWidth().padding(start = Tk.Sp.s4, end = 48.dp, top = 11.dp, bottom = 11.dp).testTag("personal.input")
+                .semantics { contentDescription = tr("personal.askShort") },
+            decorationBox = { inner ->
+                Box { if (state.draft.isEmpty()) Text(tr("personal.askShort"), style = Fonts.lead(), color = Tk.L.fgFaint, maxLines = 1); inner() }
+            })
+        Box(Modifier.align(Alignment.BottomEnd).size(44.dp).clip(CircleShape)
+            .clickable(enabled = canSend, role = Role.Button, onClickLabel = tr("personal.send"), onClick = onSend)
+            .semantics { contentDescription = tr("personal.send") }.testTag("personal.send"), contentAlignment = Alignment.Center) {
+            val fill by animateColorAsState(if (canSend) Tk.L.accent else Tk.L.track, tween(Motion.fastMs), label = "send")
+            Box(Modifier.size(32.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_arrow_upward), contentDescription = null, tint = if (canSend) Tk.L.onAccent else Tk.L.fgFaint,
+                    modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/** Debug screenshot runs (`--es awdAssistant ...`): one of the four states, with no account and no request. */
+internal fun PersonalWorkspaceState.seedForScreenshot() {
+    val kind = ScreenshotMode.assistantState ?: return
+    val (question, answer) = ScreenshotMode.assistantExchange
+    status = PersonalStatus(enabled = true, subscriptionActive = true, backupEnabled = true, summaryCount = 2)
+    messages.clear(); sources = emptyList(); error = null; sendFailed = false; busy = false; pending = null
+    when (kind) {
+        "thinking" -> { pending = PersonalQuestion(message = question); messages.add("user" to question); busy = true }
+        "answer" -> {
+            messages.add("user" to question); messages.add("assistant" to answer)
+            sources = listOf(PersonalSource("mac-1", "hc-a", ScreenshotMode.projects.first().name, "2026-12-18T08:00:00Z"))
+        }
+        "failed" -> { pending = PersonalQuestion(message = question); messages.add("user" to question); sendFailed = true; sendFailedReason = tr("postpaid.restricted") }
+        "gate" -> status = PersonalStatus(enabled = false, subscriptionActive = true, backupEnabled = true, summaryCount = 2)
+    }
 }
 
 /** 浅底提示块：说明 + 一排操作。 */

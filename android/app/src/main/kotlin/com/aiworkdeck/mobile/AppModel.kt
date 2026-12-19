@@ -61,7 +61,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val isSignedIn: StateFlow<Boolean> = _isSignedIn.asStateFlow()
 
     private val _account = MutableStateFlow<AccountUser?>(null)
-    /** 本次登录拿到的账号。冷启动只恢复会话不恢复账号（那要多打一次网络），所以可能为 null。 */
+    /** 本次登录拿到的账号；冷启动恢复会话后由 [refreshAccount] 在后台补上，拿到之前为 null。 */
     val account: StateFlow<AccountUser?> = _account.asStateFlow()
 
     private val _selectedProject = MutableStateFlow<RelayProject?>(null)
@@ -164,7 +164,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 kickArchiveMoves()
                 refresh()
             }
-            if (_isSignedIn.value) replayPendingPlayPurchases()
+            if (_isSignedIn.value) { replayPendingPlayPurchases(); refreshAccount() }
             startHeartbeat()
         }
     }
@@ -234,6 +234,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         replayPendingPlayPurchases()
         startHeartbeat()
         viewModelScope.launch { refresh() }
+    }
+
+    /**
+     * Name, username and photo of the signed-in account from /api/auth/me (visual upgrade spec 4, code-map 5.3): a
+     * restored session starts with no account, so the sheet showed a glyph and no name. Called on session restore and
+     * when the account sheet opens; it never blocks the UI and a failure keeps whatever is shown.
+     */
+    fun refreshAccount() {
+        if (ScreenshotMode.enabled || !backend.hasSession()) return
+        val snapshot = backend.accountSnapshot()
+        viewModelScope.launch {
+            restoredAccount(snapshot)?.let { if (_isSignedIn.value && backend.personalAccountScope() == snapshot.personalAccountScope()) _account.value = it }
+        }
     }
 
     private fun recordingDrafts() = com.aiworkdeck.mobile.services.RecordingDrafts(File(getApplication<Application>().filesDir, "recording-drafts"))
@@ -409,10 +422,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** 云端中转区用量。设置页进页面拉一次；失败让调用方自己决定怎么显示（那里用「—」占位）。 */
-    suspend fun mediaUsage(): MediaUsage = backend.mediaUsage()
+    suspend fun mediaUsage(): MediaUsage = if (ScreenshotMode.demo) ScreenshotMode.demoUsage else backend.mediaUsage()
 
     /** 统一账户余额。同样交调用方决定失败态怎么显示（读不到 vs 未关联账户）。 */
-    suspend fun billingBalance(): BillingBalance = backend.billingBalance()
+    suspend fun billingBalance(): BillingBalance = if (ScreenshotMode.demo) ScreenshotMode.demoBalance else backend.billingBalance()
 
     // MARK: - 影像
 

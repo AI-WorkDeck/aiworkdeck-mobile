@@ -51,7 +51,8 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
         busy = true; failed = false
         try {
             if (resume) { com.aiworkdeck.mobile.services.CloudEpoch.invalidate(); ServiceLocator.queue.pauseCloudUploads() }
-            state = if (accept || (resume && state?.cloudAccess?.frozen == true)) backend.acceptPostpaid(requireNotNull(state).billing.policyVersion, resume) else backend.cloudBillingState()
+            state = if (com.aiworkdeck.mobile.ScreenshotMode.demo) com.aiworkdeck.mobile.ScreenshotMode.demoPostpaid
+            else if (accept || (resume && state?.cloudAccess?.frozen == true)) backend.acceptPostpaid(requireNotNull(state).billing.policyVersion, resume) else backend.cloudBillingState()
             if (accept || resume) { backend.reconnectCloud() }
         }
         catch (e: CancellationException) { throw e }
@@ -70,18 +71,7 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
         else -> tr("postpaid.status.restricted")
     }
     val statusColor = if (b != null && (b.debtCents > 0 || (b.accepted && state?.cloudAccess?.canUse == false))) Tk.S.failedText else Tk.L.fgMuted
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).noRipple { open = true },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
-    ) {
-        Text(tr("postpaid.title"), style = Fonts.small(), color = Tk.L.fg, maxLines = 1)
-        Text(
-            status.orEmpty(), style = Fonts.small(), color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End, modifier = Modifier.weight(1f),
-        )
-        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
-    }
+    ValueRow(tr("postpaid.title"), status, onClick = { open = true }, valueColor = statusColor)
 
     if (open) {
         val close = { open = false; scope.launch { load() }; Unit }

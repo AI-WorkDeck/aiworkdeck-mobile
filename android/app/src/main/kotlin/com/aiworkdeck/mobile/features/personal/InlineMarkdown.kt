@@ -1,0 +1,83 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package com.aiworkdeck.mobile.features.personal
+
+/**
+ * One styled run of an Assistant answer. Inline Markdown only (spec 3): bold, italic, code and links; headings read as
+ * a bold line, "- " and "* " list markers as bullets; every line break is kept. Anything unclosed stays literal.
+ */
+data class MdRun(val text: String, val bold: Boolean = false, val italic: Boolean = false, val code: Boolean = false, val link: String? = null)
+
+/** Pure, no Android or Compose: the view maps the runs to an AnnotatedString. */
+fun inlineMarkdown(source: String): List<MdRun> {
+    val out = mutableListOf<MdRun>()
+    val lines = source.replace("\r\n", "\n").split('\n')
+    lines.forEachIndexed { i, raw ->
+        val heading = Regex("^\\s{0,3}#{1,6}\\s+").find(raw)
+        val bullet = Regex("^(\\s*)[-*+]\\s+").find(raw)
+        when {
+            heading != null -> parseInline(raw.substring(heading.range.last + 1).trimEnd().trimEnd('#').trimEnd(), bold = true, italic = false, out = out)
+            bullet != null -> { out += MdRun(bullet.groupValues[1] + "• "); parseInline(raw.substring(bullet.range.last + 1), false, false, out) }
+            else -> parseInline(raw, false, false, out)
+        }
+        if (i < lines.lastIndex) out += MdRun("\n")
+    }
+    return merge(out)
+}
+
+private fun parseInline(s: String, bold: Boolean, italic: Boolean, out: MutableList<MdRun>) {
+    val plain = StringBuilder()
+    fun flush() { if (plain.isNotEmpty()) { out += MdRun(plain.toString(), bold, italic); plain.clear() } }
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        // Code span: `code`
+        if (c == '`') {
+            val end = s.indexOf('`', i + 1)
+            if (end > i + 1) { flush(); out += MdRun(s.substring(i + 1, end), bold, italic, code = true); i = end + 1; continue }
+        }
+        // Link: [label](http...)
+        if (c == '[') {
+            val close = s.indexOf("](", i + 1)
+            val end = if (close > i) s.indexOf(')', close + 2) else -1
+            val url = if (end > close && close > i) s.substring(close + 2, end).trim() else ""
+            if (end > 0 && (url.startsWith("https://") || url.startsWith("http://"))) {
+                flush(); out += MdRun(s.substring(i + 1, close), bold, italic, link = url); i = end + 1; continue
+            }
+        }
+        // Bold: **text** or __text__
+        if ((c == '*' || c == '_') && s.startsWith("$c$c", i)) {
+            val end = s.indexOf("$c$c", i + 2)
+            if (end > i + 2 && delimiterOk(s, i, end + 2, c)) { flush(); parseInline(s.substring(i + 2, end), true, italic, out); i = end + 2; continue }
+        }
+        // Italic: *text* or _text_ (an underscore inside a word, as in snake_case, is literal)
+        if ((c == '*' || c == '_') && i + 1 < s.length && !s[i + 1].isWhitespace() && s[i + 1] != c) {
+            var end = s.indexOf(c, i + 1)
+            while (end > 0 && end + 1 < s.length && s[end + 1] == c) end = s.indexOf(c, end + 2)
+            if (end > i + 1 && !s[end - 1].isWhitespace() && delimiterOk(s, i, end + 1, c)) {
+                flush(); parseInline(s.substring(i + 1, end), bold, true, out); i = end + 1; continue
+            }
+        }
+        plain.append(c); i++
+    }
+    flush()
+}
+
+/** Underscore emphasis needs a non-word character (or the edge) outside both delimiters; asterisks do not. */
+private fun delimiterOk(s: String, start: Int, after: Int, c: Char): Boolean {
+    if (c != '_') return true
+    val before = if (start > 0) s[start - 1] else ' '
+    val next = if (after < s.length) s[after] else ' '
+    return !before.isLetterOrDigit() && !next.isLetterOrDigit()
+}
+
+private fun merge(runs: List<MdRun>): List<MdRun> {
+    val out = mutableListOf<MdRun>()
+    for (r in runs) {
+        if (r.text.isEmpty()) continue
+        val last = out.lastOrNull()
+        if (last != null && last.copy(text = "") == r.copy(text = "")) out[out.lastIndex] = last.copy(text = last.text + r.text)
+        else out += r
+    }
+    return out
+}

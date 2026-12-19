@@ -1,0 +1,382 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package com.aiworkdeck.mobile.design
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.aiworkdeck.mobile.R
+import com.aiworkdeck.mobile.model.PersonalName
+import com.aiworkdeck.mobile.services.ServiceLocator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+// Shared components of the visual upgrade (spec section 2). One implementation, used by the Account sheet, the
+// Assistant and, later, every other screen. Colours, type and radii only from Tk / Fonts.
+
+/** Spec 1.3: rows are at least 52 high; Android controls keep a 48dp touch area. */
+val RowMin: Dp = 52.dp
+private val TouchMin: Dp = 48.dp
+/** Inset of a card's content and of the hairline between its rows (spec 2.2). */
+private val CardInset: Dp = Tk.Sp.s4
+
+// MARK: - Avatar
+
+/**
+ * Initials for the avatar (spec 2.1), or null when there is no usable name (then a person glyph is drawn).
+ * A Chinese name gives its last two Han characters (a two-character name both); any other name the first letters of
+ * its first and last word. Phone numbers, emails and the desktop placeholder are not names ([PersonalName]).
+ */
+fun avatarInitials(name: String?): String? {
+    val n = PersonalName.of(name)
+    if (n.isEmpty()) return null
+    val first = n.codePointAt(0)
+    if (Character.UnicodeScript.of(first) == Character.UnicodeScript.HAN) {
+        val han = n.codePoints().filter { Character.UnicodeScript.of(it) == Character.UnicodeScript.HAN }.toArray()
+        return String(han, maxOf(0, han.size - 2), minOf(2, han.size))
+    }
+    val words = n.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    fun initial(w: String) = String(Character.toChars(w.codePointAt(0)))
+    val out = initial(words.first()) + (if (words.size > 1) initial(words.last()) else "")
+    return out.uppercase()
+}
+
+/** Decoded account photos for this process, keyed by the server's avatarUrl; a failed load is not retried. */
+private object AvatarCache {
+    val images = HashMap<String, ImageBitmap?>()
+    suspend fun load(url: String): ImageBitmap? {
+        if (images.containsKey(url)) return images[url]
+        val bytes = runCatching { ServiceLocator.backend.avatarBytes(url) }.getOrNull()
+        val image = bytes?.let { withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+        images[url] = image
+        return image
+    }
+}
+
+/**
+ * Round avatar (spec 2.1): the photo when [avatarUrl] loads; else the initials of [name] on the accent fill; else a
+ * filled person glyph. Sizes in use: 30 (top bar, inside a 48dp touch area) and 64 (account header).
+ */
+@Composable
+fun Avatar(name: String?, avatarUrl: String?, size: Dp, modifier: Modifier = Modifier) {
+    val url = avatarUrl?.trim()?.takeIf { it.isNotEmpty() }
+    var image by remember(url) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(url) { if (url != null && !com.aiworkdeck.mobile.ScreenshotMode.enabled) image = AvatarCache.load(url) }
+    val initials = remember(name) { avatarInitials(name) }
+    Box(modifier.size(size).clip(CircleShape).background(Tk.L.accent), contentAlignment = Alignment.Center) {
+        val photo = image
+        when {
+            photo != null -> Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            initials != null -> {
+                // A fraction of the circle, not of the reader's font scale: large text must not burst the circle.
+                val fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() }
+                Text(initials, style = Fonts.lead(FontWeight.SemiBold).copy(fontSize = fontSize, lineHeight = fontSize),
+                    color = Tk.L.onAccent, maxLines = 1)
+            }
+            else -> Icon(painterResource(R.drawable.ic_person), contentDescription = null, tint = Tk.L.onAccent,
+                modifier = Modifier.size(size * 0.6f))
+        }
+    }
+}
+
+// MARK: - Grouped section and rows
+
+/** Rows of one [GroupedSection]; a hairline is drawn between consecutive rows, never after the last. */
+class SectionScope internal constructor() {
+    internal val rows = mutableListOf<@Composable () -> Unit>()
+    fun row(content: @Composable () -> Unit) { rows += content }
+}
+
+/**
+ * Spec 2.2: an optional label (small, fgFaint, inset 16, 8 above the card), a `card` with radius lg, rows separated by
+ * a `rule` hairline inset 16 from the leading edge, and an optional footnote under the card. A section with no rows is
+ * not drawn at all. Never a card inside a card.
+ */
+@Composable
+fun GroupedSection(label: String? = null, footnote: String? = null, modifier: Modifier = Modifier, rows: SectionScope.() -> Unit) {
+    val rowList = SectionScope().apply(rows).rows
+    if (rowList.isEmpty()) return
+    Column(modifier.fillMaxWidth().padding(top = Tk.Sp.s6)) {
+        label?.let {
+            Text(it, style = Fonts.small(), color = Tk.L.fgFaint,
+                modifier = Modifier.padding(start = CardInset, end = CardInset, bottom = Tk.Sp.s2).semantics { heading() })
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.card)) {
+            rowList.forEachIndexed { i, content ->
+                if (i > 0) Box(Modifier.padding(start = CardInset).fillMaxWidth().height(1.dp).background(Tk.L.rule))
+                content()
+            }
+        }
+        footnote?.let {
+            Text(it, style = Fonts.small(), color = Tk.L.fgFaint, modifier = Modifier.padding(start = CardInset, end = CardInset, top = Tk.Sp.s2))
+        }
+    }
+}
+
+/**
+ * Title and value side by side when both fit. When they do not, a short value keeps its full width and the title
+ * wraps; a long value (large text, long German or a long name) moves under the title instead of being cut, and only
+ * then is it tail-truncated at the full row width.
+ */
+@Composable
+private fun TitleValue(title: @Composable () -> Unit, value: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    val gap = with(LocalDensity.current) { Tk.Sp.s3.roundToPx() }
+    Layout(contents = listOf(title, value), modifier = modifier) { (t, v), c ->
+        val width = c.maxWidth
+        val vMeasurable = v.firstOrNull(); val tMeasurable = t.first()
+        val vWanted = vMeasurable?.maxIntrinsicWidth(Constraints.Infinity) ?: 0
+        val tWanted = tMeasurable.maxIntrinsicWidth(Constraints.Infinity)
+        val room = width - (if (vWanted > 0) gap else 0)
+        if (vMeasurable == null || tWanted + vWanted <= room || vWanted <= room * 2 / 5) {
+            val vp = vMeasurable?.measure(Constraints(maxWidth = minOf(vWanted, room)))
+            val tp = tMeasurable.measure(Constraints(maxWidth = maxOf(0, room - (vp?.width ?: 0))))
+            val height = maxOf(tp.height, vp?.height ?: 0)
+            layout(width, height) {
+                tp.placeRelative(0, (height - tp.height) / 2)
+                vp?.placeRelative(width - vp.width, (height - vp.height) / 2)
+            }
+        } else {
+            val tp = tMeasurable.measure(Constraints(maxWidth = width))
+            val vp = vMeasurable.measure(Constraints(maxWidth = width))
+            layout(width, tp.height + vp.height) {
+                tp.placeRelative(0, 0)
+                vp.placeRelative(width - vp.width, tp.height)
+            }
+        }
+    }
+}
+
+/**
+ * Spec 2.3 value / navigation row: title (lead, fg) at the leading edge, value (lead, fgMuted, one line) at the trailing
+ * edge, a chevron only when [onClick] opens something. The whole row is the touch target, with a ripple.
+ */
+@Composable
+fun ValueRow(
+    title: String, value: String? = null, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier,
+    valueColor: Color = Tk.L.fgMuted, titleColor: Color = Tk.L.fg, chevron: Boolean = onClick != null,
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = RowMin)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(start = CardInset, end = if (chevron) Tk.Sp.s3 else CardInset, top = Tk.Sp.s2, bottom = Tk.Sp.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
+    ) {
+        TitleValue(
+            title = { Text(title, style = Fonts.lead(), color = titleColor) },
+            value = { if (!value.isNullOrEmpty()) Text(value, style = Fonts.tabular(Fonts.lead()), color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.weight(1f),
+        )
+        if (chevron) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.L.fgFaint, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Spec 2.3 toggle row: title plus an optional second line (body, fgMuted), a switch tinted with the accent fill. */
+@Composable
+fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = RowMin)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = CardInset, vertical = Tk.Sp.s3),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+            Text(title, style = Fonts.lead(), color = Tk.L.fg)
+            detail?.let { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) }
+        }
+        Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors(
+            checkedTrackColor = Tk.L.accent, checkedThumbColor = Tk.L.onAccent, checkedBorderColor = Tk.L.accent,
+            uncheckedTrackColor = Tk.L.track, uncheckedThumbColor = Tk.L.fgFaint, uncheckedBorderColor = Tk.L.ruleStrong,
+        ))
+    }
+}
+
+/** Spec 2.3 destructive row: the title centred in `danger`. */
+@Composable
+fun DestructiveRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier.fillMaxWidth().heightIn(min = RowMin).clickable(role = Role.Button, onClick = onClick).padding(horizontal = CardInset),
+        contentAlignment = Alignment.Center,
+    ) { Text(title, style = Fonts.lead(), color = Tk.L.danger, textAlign = TextAlign.Center) }
+}
+
+// MARK: - Usage bar
+
+/**
+ * Spec 2.4: label left and "used / limit" right (body, fgMuted, tabular), then a 4dp bar with radius 2: `track` with
+ * the accent fill (dark: accentText), `warning` at 90% or more. A used value above zero shows at least 2dp of fill.
+ * [fraction] null draws the track only (nothing known yet).
+ */
+@Composable
+fun UsageBar(label: String, value: String, fraction: Float?, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().heightIn(min = RowMin).padding(horizontal = CardInset, vertical = Tk.Sp.s3),
+        verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+        TitleValue(
+            title = { Text(label, style = Fonts.body(), color = Tk.L.fgMuted) },
+            value = { Text(value, style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End) },
+        )
+        val f = fraction?.coerceIn(0f, 1f)
+        val fill = when {
+            f != null && f >= 0.9f -> Tk.L.warning
+            LocalNightPaper.current -> Tk.L.accentText
+            else -> Tk.L.accent
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.track)) {
+            if (f != null && f > 0f) {
+                Box(Modifier.widthIn(min = 2.dp).size(width = maxWidth * f, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp)).background(fill))
+            }
+        }
+    }
+}
+
+/** used / limit for [UsageBar], or null when the limit is unknown or zero. */
+fun usageFraction(used: Long?, limit: Long?): Float? =
+    if (used == null || limit == null || limit <= 0) null else (used.toDouble() / limit).toFloat()
+
+// MARK: - Top bar, text button, empty / gate state, status line
+
+/**
+ * Spec 2.6: a round close button at the leading edge and the inline title (lead, semibold, fg) centred. The close
+ * button reads `common.close` to accessibility services. [trailing] is the slot for one more round control.
+ */
+@Composable
+fun SheetTopBar(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null,
+                trailing: (@Composable () -> Unit)? = null) {
+    Box(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.CenterStart)) {
+            when {
+                leading != null -> leading()
+                onClose != null -> RoundIconButton(R.drawable.ic_close, tr("common.close"), onClose)
+            }
+        }
+        Text(title, style = Fonts.lead(FontWeight.SemiBold), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 56.dp).semantics { heading() })
+        trailing?.let { Box(Modifier.align(Alignment.CenterEnd)) { it() } }
+    }
+}
+
+/** A 36dp round icon on `raised` inside a 48dp touch area (the system close style). */
+@Composable
+fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
+    Box(modifier.size(TouchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(if (filled) Tk.L.raised else Color.Transparent), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = Tk.L.fg, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Spec 2.5 text button: lead in accentText (or [color]), at least the touch height, with a ripple. */
+@Composable
+fun TextLinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+                   color: Color = Tk.L.accentText, small: Boolean = false) {
+    Box(modifier.heightIn(min = TouchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        .padding(horizontal = Tk.Sp.s2), contentAlignment = Alignment.Center) {
+        Text(text, style = if (small) Fonts.small() else Fonts.lead(), color = if (enabled) color else Tk.L.fgFaint, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Spec 2.7: a block left aligned inside the page margins: an optional title, one sentence, one primary button and
+ * optionally one text button. No icon, no illustration. The caller centres it vertically.
+ */
+@Composable
+fun GateState(title: String?, body: String, primary: Pair<String, () -> Unit>?, secondary: Pair<String, () -> Unit>? = null,
+              modifier: Modifier = Modifier, busy: Boolean = false) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+        title?.let { Text(it, style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.semantics { heading() }) }
+        Text(body, style = if (title == null) Fonts.lead() else Fonts.body(), color = if (title == null) Tk.L.fg else Tk.L.fgMuted)
+        primary?.let { (label, action) ->
+            Spacer(Modifier.height(Tk.Sp.s4))
+            PrimaryButton(label, onClick = action, busy = busy)
+        }
+        secondary?.let { (label, action) -> TextLinkButton(label, action, Modifier.align(Alignment.CenterHorizontally)) }
+    }
+}
+
+/** Spec 2.8: one quiet line (small); errors in `danger` with a Retry text button beside them; never an alert. */
+@Composable
+fun StatusLine(text: String, modifier: Modifier = Modifier, error: Boolean = false, actions: List<Pair<String, () -> Unit>> = emptyList(),
+               actionsEnabled: Boolean = true) {
+    Row(modifier.fillMaxWidth().heightIn(min = TouchMin), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
+        Text(text, style = Fonts.small(), color = if (error) Tk.L.danger else Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false))
+        for ((label, action) in actions) TextLinkButton(label, action, enabled = actionsEnabled, small = true)
+    }
+}
+
+// MARK: - Motion (spec 1.3)
+
+/** Motion tokens from the contract with the ease-out curve cubic-bezier(0.22, 1, 0.36, 1). */
+object Motion {
+    val fastMs: Int = com.aiworkdeck.contract.T.Motion.fastMs
+    val baseMs: Int = com.aiworkdeck.contract.T.Motion.baseMs
+    val easeOut: androidx.compose.animation.core.Easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+}
+
+/** The system's "remove animations" setting: then only fades, and nothing pulses. */
+@Composable
+fun reduceMotion(): Boolean {
+    val resolver = androidx.compose.ui.platform.LocalContext.current.contentResolver
+    return remember(resolver) { android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+}
+
+/** Something arriving (spec 1.3): fade plus an 8dp rise in [Motion.baseMs]; a fade only with [reduceMotion]. */
+@Composable
+fun Modifier.arrive(enabled: Boolean = true): Modifier {
+    if (!enabled) return this
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { progress.animateTo(1f, androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) }
+    val rise = if (reduceMotion()) 0f else with(LocalDensity.current) { 8.dp.toPx() }
+    return this.then(Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * rise })
+}
