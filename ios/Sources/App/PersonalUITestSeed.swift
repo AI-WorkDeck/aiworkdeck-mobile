@@ -14,6 +14,13 @@ enum PersonalUITestSeed {
         if args.contains("-AWDPauseRecordingUITest") { AudioRecorderService.shared.beginFakeRecording(seconds: 35, paused: true) }
         if args.contains("-AWDPausedVideoUITest") { CameraService.shared.beginFakePausedVideo() }
     }
+    /// A made-up answer with paragraphs, a list and inline Markdown, in the interface language.
+    static var richAnswer: String {
+        if L10n.locale.hasPrefix("zh") {
+            return "\u{4ECA}\u{5929}\u{6709}\u{4E24}\u{4EF6}\u{4E8B}\u{FF1A}\n\n1. **14:30** \u{6838}\u{5BF9}\u{8BC1}\u{636E}\u{6E05}\u{5355}\u{FF08}Alpha project\u{FF09}\n2. \u{4E0B}\u{5348}\u{4E94}\u{70B9}\u{524D}\u{63D0}\u{9192}\u{5BA2}\u{6237}\u{8865}\u{9F50}\u{7F3A}\u{5931}\u{6750}\u{6599}\n\n\u{5982}\u{9700}\u{67E5}\u{770B}\u{539F}\u{4EF6}\u{FF0C}\u{6253}\u{5F00} *evidence.pdf*\u{3002}"
+        }
+        return "Two things today:\n\n1. **14:30** review the evidence checklist (Alpha project)\n2. Remind the client about missing exhibits before 5 pm\n\nThe source file is *evidence.pdf*."
+    }
     static func service() -> PersonalWorkspaceService {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [PersonalUITestProtocol.self]
@@ -24,6 +31,7 @@ private final class PersonalUITestProtocol: URLProtocol {
     nonisolated(unsafe) private static var desktopReceipt: [String: Any] = [:]
     nonisolated(unsafe) private static var reportAttempts = 0
     nonisolated(unsafe) private static var reportRefreshes = 0
+    nonisolated(unsafe) private static var failedOnce = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -42,7 +50,10 @@ private final class PersonalUITestProtocol: URLProtocol {
             }
             value = ["items": [["id": 1778, "status": "RESOLVED", "aiContentReport": true, "reporterResponse": "Synthetic human review response", "responsePublishedAt": "2026-11-17T01:00:00Z"]]]
         } else if path.hasSuffix("assistant/status") {
-            value = ["enabled": true, "subscriptionActive": true, "backupEnabled": true, "summaryCount": 2]
+            // -AWDAssistantGate: not turned on yet; -AWDAssistantNoAccess: no cloud subscription (the two gate states).
+            let args = ProcessInfo.processInfo.arguments
+            value = ["enabled": !args.contains("-AWDAssistantGate") && !args.contains("-AWDAssistantNoAccess"),
+                     "subscriptionActive": !args.contains("-AWDAssistantNoAccess"), "backupEnabled": true, "summaryCount": 2]
         } else if path.hasSuffix("calendar/events") {
             let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
             value = ["enabled": true, "subscriptionActive": true, "events": [
@@ -63,9 +74,30 @@ private final class PersonalUITestProtocol: URLProtocol {
             var data = request.httpBody ?? Data()
             if let stream = request.httpBodyStream { stream.open(); defer { stream.close() }; var bytes = [UInt8](repeating: 0, count: 1024); while stream.hasBytesAvailable { let n = stream.read(&bytes, maxLength: bytes.count); if n <= 0 { break }; data.append(bytes, count: n) } }
             let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
-            value = ["status": "completed", "conversationId": "00000000-0000-4000-8000-000000001778", "requestId": body["requestId"] ?? "", "answer": "Review the evidence checklist today. The source is Alpha project.", "sources": [["deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "sourceUpdatedAt": "2026-10-27T00:00:00Z"]]]
+            let args = ProcessInfo.processInfo.arguments
+            // Visual upgrade pictures: -AWDAssistantFailOnce fails the first question (then Retry works),
+            // -AWDAssistantFailReason refuses the first one with a server message, -AWDAssistantSlow answers after 60 s (the thinking line), -AWDAssistantRich answers with Markdown.
+            if args.contains("-AWDAssistantFailReason") && !Self.failedOnce {
+                Self.failedOnce = true
+                let refusal = try! JSONSerialization.data(withJSONObject: ["code": 1, "message": tr("error.rateLimited")])
+                finish(refusal); return
+            }
+            if args.contains("-AWDAssistantFailOnce") && !Self.failedOnce {
+                Self.failedOnce = true
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return
+            }
+            let answer = args.contains("-AWDAssistantRich") ? PersonalUITestSeed.richAnswer : "Review the evidence checklist today. The source is Alpha project."
+            value = ["status": "completed", "conversationId": "00000000-0000-4000-8000-000000001778", "requestId": body["requestId"] ?? "", "answer": answer, "sources": [["deviceId": "synthetic-desktop", "projectKey": "alpha", "projectName": "Alpha project", "sourceUpdatedAt": "2026-10-27T00:00:00Z"]]]
+            if args.contains("-AWDAssistantSlow") {
+                let data = try! JSONSerialization.data(withJSONObject: ["code": 0, "data": value])
+                DispatchQueue.global().asyncAfter(deadline: .now() + 60) { [weak self] in self?.finish(data) }
+                return
+            }
         }
         let data = try! JSONSerialization.data(withJSONObject: ["code": 0, "data": value])
+        finish(data)
+    }
+    private func finish(_ data: Data) {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
     }

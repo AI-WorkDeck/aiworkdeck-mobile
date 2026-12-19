@@ -45,6 +45,10 @@ final class PersonalWorkspaceModel {
     var conversationID: String?
     var draft = ""
     var pending: PendingPersonalQuestion?
+    /// The shown question whose request failed: it stays in the list with "Not sent" and Retry (same request id).
+    var failedRequestID: String?
+    /// What the server said about that failure, when it is something the user can act on (quota, access, rate limit).
+    var failedReason: String?
     var busy = false
     var loading = false
     var error: String?
@@ -55,7 +59,9 @@ final class PersonalWorkspaceModel {
     private let storageScope = PersonalConversationStore.scope
     private var restored = false
     init() {
-        if let saved = PersonalConversationStore.read(scope: storageScope) { conversationID = saved.conversationId; pending = saved.pending; draft = saved.pending?.message ?? ""; desktopCopy = saved.desktopCopy }
+        // A question still waiting after a relaunch shows as its bubble (recovered in `restore`), not as text in the field.
+        if let saved = PersonalConversationStore.read(scope: storageScope) { conversationID = saved.conversationId; pending = saved.pending; desktopCopy = saved.desktopCopy }
+        if let pending { showQuestion(pending) }
 #if DEBUG
         if PersonalUITestSeed.isOn { service = PersonalUITestSeed.service() }
 #endif
@@ -69,7 +75,7 @@ final class PersonalWorkspaceModel {
     private func fetch() async {
         do {
             status = try await service.status(); error = nil
-            if status?.consentEnabled == false { messages = []; sources = []; conversationID = nil; pending = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
+            if status?.consentEnabled == false { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
         } catch is CancellationError { return } catch { self.error = userFacingMessage(for: error) }
         do {
             calendar = try await service.calendar(); calendarError = nil
@@ -84,26 +90,51 @@ final class PersonalWorkspaceModel {
             CalendarReminders.shared.replace(allowed ? (calendar?.events ?? []) : [])
         } catch is CancellationError {} catch { calendarError = userFacingMessage(for: error) }
     }
-    func send() async {
+    /// Waiting for the answer to the question at the end of the list (drawn as the thinking line).
+    var thinking: Bool { busy && pending != nil && failedRequestID == nil }
+
+    /// Optimistic send (spec 3, C7): the field clears and the question appears at once; the request keeps its UUID
+    /// (persisted as `pending`) so Retry and recovery after a relaunch never ask twice. `text` sends a suggestion.
+    func send(_ text: String? = nil) async {
         guard !busy, status?.enabled == true else { return }
-        let message = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let message = (text ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
         // Keep the same request UUID for retries, including after switching tabs.
         let question = pending?.message == message ? pending! : PendingPersonalQuestion(conversationId: conversationID, message: message)
-        pending = question; save(); busy = true; error = nil
+        if text == nil { draft = "" }
+        // A different question replaces one that was never answered.
+        if let old = pending, old.requestId != question.requestId { messages.removeAll { $0.role == "user" && $0.createdAt == old.requestId } }
+        showQuestion(question)
+        pending = question; failedRequestID = nil; failedReason = nil; save(); busy = true; error = nil
         defer { busy = false }
         do {
             let reply = try await service.ask(question)
             guard reply.requestId == question.requestId else { throw APIError(message: tr("error.badResponse")) }
-            messages.append(PersonalMessage(role: "user", content: question.message, createdAt: question.requestId))
             messages.append(PersonalMessage(role: "assistant", content: reply.answer, createdAt: reply.requestId))
-            conversationID = reply.conversationId; sources = reply.sources; pending = nil; draft = ""; save()
-        } catch is CancellationError {} catch { self.error = userFacingMessage(for: error) }
+            conversationID = reply.conversationId; sources = reply.sources; pending = nil; save()
+        } catch { failedRequestID = question.requestId; failedReason = Self.failureReason(error) }
+    }
+    /// A reason worth showing under "Not sent": a message the server or the access check gave for this account.
+    /// Transport failures and generic texts give nil, since "Not sent" and Retry already say everything.
+    static func failureReason(_ error: Error) -> String? {
+        guard !(error is CancellationError), let known = error as? UserFacingError,
+              let text = known.errorDescription?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        let generic = Set(["error.network", "error.unreachable", "error.badResponse", "error.generic"].map { tr($0) })
+        return generic.contains(text) ? nil : text
+    }
+    /// Sends the question that was not sent again, with the same request id.
+    func retry() async {
+        guard let pending else { return }
+        await send(pending.message)
+    }
+    private func showQuestion(_ question: PendingPersonalQuestion) {
+        guard !messages.contains(where: { $0.role == "user" && $0.createdAt == question.requestId }) else { return }
+        messages.append(PersonalMessage(role: "user", content: question.message, createdAt: question.requestId))
     }
     private func save() { PersonalConversationStore.write(SavedPersonalConversation(conversationId: conversationID, pending: pending, desktopCopy: desktopCopy), scope: storageScope) }
     func newConversation() {
         guard !busy, !copyBusy, pending == nil else { return }
-        messages = []; sources = []; conversationID = nil; desktopCopy = nil; draft = ""; save()
+        messages = []; sources = []; conversationID = nil; desktopCopy = nil; failedRequestID = nil; failedReason = nil; draft = ""; save()
     }
     func queueDesktopCopy(_ target: PersonalCopyDestination) async throws {
         guard !busy, !copyBusy, pending == nil, let source = conversationID,
@@ -156,9 +187,17 @@ final class PersonalWorkspaceModel {
         defer { busy = false }
         do {
             if let question = pending {
-                let reply = try await service.recover(question)
-                let history = try await service.history(reply.conversationId)
-                messages = history.messages; sources = reply.sources; conversationID = reply.conversationId; pending = nil; draft = ""; save()
+                showQuestion(question); failedRequestID = nil; failedReason = nil
+                do {
+                    let reply = try await service.recover(question)
+                    let history = try await service.history(reply.conversationId)
+                    messages = history.messages; sources = reply.sources; conversationID = reply.conversationId; pending = nil; save()
+                } catch {
+                    // Still unanswered: show the earlier turns if they load, and the question with Retry (same id).
+                    if let conversationID, let history = try? await service.history(conversationID) { messages = history.messages; showQuestion(question) }
+                    failedRequestID = question.requestId; failedReason = Self.failureReason(error)
+                    return
+                }
             } else if let conversationID {
                 messages = try await service.history(conversationID).messages
             }
@@ -175,7 +214,7 @@ final class PersonalWorkspaceModel {
         defer { loading = false }
         do {
             try await service.configure(feature, enabled: enabled)
-            if feature == "assistant" && !enabled { messages = []; sources = []; conversationID = nil; pending = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
+            if feature == "assistant" && !enabled { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
             await fetch()
         }
         catch { if feature == "calendar" { calendarError = userFacingMessage(for: error) } else { self.error = userFacingMessage(for: error) }; loading = false }
@@ -207,7 +246,9 @@ struct PersonalWorkspaceView: View {
         // Status bar and tab bar go dark with the viewfinder only; the other tabs, and Capture's audio mode, follow the system (POLISH M42, R2).
         .preferredColorScheme(model.selectedTab == "capture" && !account.captureAudioMode ? .dark : nil)
         .task { await model.load() }
-        .task(id: account.account?.id) { await firm.restore(userID: account.account?.id) }
+        // Keyed on the account generation, not the id: the id of a restored session changes from 0 to the real one when
+        // its details arrive (AppModel.refreshAccount), and that must not reset the Reviews tab under the user.
+        .task(id: account.accountGeneration) { await firm.restore(userID: account.account?.id) }
         .onChange(of: reminders.selectedEventID, initial: true) { _, value in
             model.requestCalendarEvent(value, cameraBusy: cameraBusy)
         }
@@ -228,7 +269,6 @@ struct PersonalWorkspaceView: View {
 
 private struct AssistantView: View {
     @Bindable var model: PersonalWorkspaceModel
-    @Environment(\.colorScheme) private var colorScheme
     @State private var showConsent = false
     @State private var presentedReport: PersonalAssistantReportModel?
     @State private var report: PersonalAssistantReportModel?
@@ -238,78 +278,38 @@ private struct AssistantView: View {
     @State private var showSettings = false
     @State private var showSubscription = false
     @State private var showBackup = false
+    @State private var sendTick = 0
     @FocusState private var inputFocused: Bool
     @State private var source: AssistantSource?
     @Environment(AppModel.self) private var account
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Not enabled, or no cloud access: the gate replaces the conversation and the composer is hidden.
+    private var gated: Bool { model.status.map { !$0.enabled || !$0.canUseCloud } ?? false }
+    private var canSend: Bool {
+        !model.busy && model.status?.enabled == true && model.status?.canUseCloud == true
+            && !model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                if let status = model.status, !status.enabled || !status.canUseCloud {
-                    Text(status.canUseCloud ? tr("personal.assistantConsent") : tr(status.cloudAccess?.frozen == true ? "postpaid.restricted" : "personal.subscription")).font(.callout).foregroundStyle(T.LD.fgMuted)
-                    if status.canUseCloud && !status.backupEnabled { Button(tr("backup.title")) { showBackup = true } }
-                    if !status.canUseCloud && AccountRegion.current.billingEnabled && status.cloudAccess?.frozen != true {
-                        Button(tr("subscription.store.title")) { showSubscription = true }
+            VStack(spacing: 0) {
+                if let status = model.status, gated {
+                    gate(status)
+                } else {
+                    if model.messages.isEmpty && !model.thinking {
+                        empty
+                    } else {
+                        conversation
                     }
-                    if !status.canUseCloud { Button(tr("settings.account")) { showSettings = true } }
-                    if status.canUseCloud && status.backupEnabled { Button(tr("personal.turnOn")) { showConsent = true }.disabled(model.loading) }
+                    footer
                 }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 20) {
-                        if model.messages.isEmpty {
-                            Text(tr("personal.ask")).font(.title3).foregroundStyle(T.LD.fg).padding(.vertical, 32)
-                            if let status = model.status { Text(tr("personal.summaries", ["count": String(status.summaryCount)])).font(T.F.small()).foregroundStyle(T.LD.fgMuted) }
-                        }
-                        ForEach(model.messages) { message in
-                            PersonalMessageView(message: message)
-                        }
-                        if !model.sources.isEmpty {
-                            Text(tr("personal.sources")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
-                            ForEach(model.sources, id: \.self) { item in
-                                // R2: each source is a hairline pill with a document icon (prototype .a-src).
-                                Button { source = item } label: {
-                                    HStack(spacing: 8) {
-                                        Image(systemName: "doc.text").font(T.F.small()).accessibilityHidden(true)
-                                        Text(item.projectName).font(T.F.small()).foregroundStyle(T.LD.fg)
-                                        if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
-                                    }
-                                    .padding(.horizontal, 16).frame(minHeight: 40)
-                                    .overlay(Capsule().stroke(T.LD.rule, lineWidth: 1))
-                                    .contentShape(Capsule())
-                                }
-                                .frame(minHeight: 44)
-                            }
-                        }
-                        if model.busy { ProgressView(tr("personal.processing")) }
-                    }
-                }
-                if let error = model.error { Text(error).font(.caption).foregroundStyle(T.LD.failedText); Button(tr("project.retry")) { Task { if model.pending != nil { await model.send() } else { await model.load() } } }.disabled(model.busy) }
-                if let copy = model.desktopCopy {
-                    VStack(alignment: .leading) {
-                        Text(tr(copy.statusKey)).font(.caption).accessibilityIdentifier("personal.copyStatus")
-                        HStack {
-                            Button(tr("common.refresh")) { Task { await model.refreshDesktopCopy() } }.accessibilityIdentifier("personal.copyRefresh")
-                            if copy.canRetry { Button(tr("project.retry")) { Task { await model.retryDesktopCopy() } }.accessibilityIdentifier("personal.copyRetry") }
-                        }.disabled(model.copyBusy)
-                    }
-                }
-                HStack(alignment: .bottom) {
-                    TextField(tr("personal.askShort"), text: $model.draft, prompt: Text(tr("personal.askShort")).foregroundStyle(colorScheme == .dark ? T.D.fgMuted : T.L.fgMuted), axis: .vertical)
-                        .foregroundStyle(colorScheme == .dark ? T.D.fg : T.L.fg)
-                        .lineLimit(1...5).focused($inputFocused).disabled(model.busy).accessibilityIdentifier("personal.input")
-                    Button(tr("personal.send")) { inputFocused = false; Task { await model.send() } }.disabled(model.busy || model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.status?.enabled != true || model.status?.canUseCloud != true).accessibilityIdentifier("personal.send")
-                }.padding(.horizontal, 16).padding(.vertical, 12)
-                    // R2: a rounded field with a hairline edge (prototype .a-field).
-                    .background(T.LD.field, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(T.LD.rule, lineWidth: 1))
-                    .tint(T.LD.pillText)
             }
-            .padding().background(T.LD.page).navigationTitle(tr("personal.assistant")).toolbarTitleDisplayMode(.inlineLarge)
+            .background(T.LD.page)
+            .navigationTitle(tr("personal.assistant"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { AccountAvatar() }
-                        .accessibilityLabel(tr("home.settings"))
-                        .accessibilityIdentifier("personal.settings")
-                }
+                AccountToolbarItem { showSettings = true }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button(tr("personal.copy.title")) { copied = false; showCopy = true }
@@ -323,10 +323,11 @@ private struct AssistantView: View {
                         .accessibilityIdentifier("personal.reportConversation")
                         Button(tr("personal.newChat")) { model.newConversation() }.disabled(model.busy || model.copyBusy || model.pending != nil)
                         if model.status?.enabled == true { Button(tr("personal.turnOff")) { Task { await model.configure("assistant", enabled: false) } }.disabled(model.loading || model.busy) }
-                    } label: { Image(systemName: "ellipsis.circle").accessibilityLabel(tr("personal.assistant")) }
-                    .accessibilityIdentifier("personal.actions").tint(T.LD.pillText)
+                    } label: { Image(systemName: "ellipsis").accessibilityLabel(tr("personal.assistant")) }
+                    .accessibilityIdentifier("personal.actions").tint(T.LD.fg)
                 }
             }
+            .sensoryFeedback(.impact(weight: .light), trigger: sendTick)
             .alert(tr("personal.assistant"), isPresented: $showConsent) {
                 Button(tr("common.ok")) { Task { await model.configure("assistant", enabled: true) } }; Button(tr("common.cancel"), role: .cancel) {}
             } message: { Text(tr("personal.assistantConsent")) }
@@ -345,6 +346,187 @@ private struct AssistantView: View {
                 if let source { NavigationStack { ProjectContentsView(project: source.project, client: account.workspaceFiles()).navigationTitle(source.projectName) } }
             }
         }
+    }
+
+    private func send(_ text: String? = nil) {
+        sendTick += 1
+        Task { await model.send(text) }
+    }
+
+    // MARK: Conversation
+
+    private var conversation: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: T.Sp.s5) {
+                    ForEach(model.messages) { message in
+                        PersonalMessageView(
+                            message: message,
+                            failed: message.role == "user" && message.createdAt != nil && message.createdAt == model.failedRequestID,
+                            failureReason: model.failedReason,
+                            retry: { sendTick += 1; Task { await model.retry() } }
+                        )
+                        .arrivalTransition(reduceMotion: reduceMotion)
+                    }
+                    if !model.sources.isEmpty {
+                        VStack(alignment: .leading, spacing: T.Sp.s1) {
+                            Text(tr("personal.sources")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                            ForEach(model.sources, id: \.self) { item in sourcePill(item) }
+                        }
+                        .arrivalTransition(reduceMotion: reduceMotion)
+                    }
+                    if model.thinking {
+                        ThinkingLine().transition(.opacity)
+                    }
+                    Color.clear.frame(height: 1).id(Self.bottom)
+                }
+                .padding(.horizontal, T.Sp.s5)
+                .padding(.vertical, T.Sp.s4)
+                .animation(T.A.arrive, value: model.messages.count)
+                .animation(T.A.arrive, value: model.thinking)
+                .animation(T.A.arrive, value: model.failedRequestID)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+            .onChange(of: model.messages.count) { _, _ in withAnimation(T.A.arrive) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+            .onChange(of: model.thinking) { _, _ in withAnimation(T.A.arrive) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+        }
+    }
+
+    private static let bottom = "assistant.bottom"
+
+    // R2: each source is a hairline pill with a document icon (prototype .a-src); unchanged by the visual upgrade.
+    private func sourcePill(_ item: AssistantSource) -> some View {
+        Button { source = item } label: {
+            HStack(spacing: T.Sp.s2) {
+                Image(systemName: "doc.text").font(T.F.small()).accessibilityHidden(true)
+                Text(item.projectName).font(T.F.small()).foregroundStyle(T.LD.fg)
+                if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
+            }
+            .padding(.horizontal, T.Sp.s4).frame(minHeight: 40)
+            .overlay(Capsule().stroke(T.LD.rule, lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .tint(T.LD.accentText)
+        .frame(minHeight: T.touchMin)
+    }
+
+    // MARK: Empty and gate
+
+    /// A question and three plain questions to tap (C10), anchored 24 pt above the composer so they read as the start
+    /// of the conversation; scrolls when the text is large or the keyboard is up.
+    private var empty: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer(minLength: 0)
+                    if model.status?.enabled == true {
+                        Text(tr("personal.ask"))
+                            .font(T.F.title())
+                            .foregroundStyle(T.LD.fg)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, T.Sp.s3)
+                        ForEach(["personal.suggest.today", "personal.suggest.week", "personal.suggest.projects"], id: \.self) { key in
+                            Button { send(tr(key)) } label: {
+                                Text(tr(key))
+                                    .font(T.F.lead())
+                                    .foregroundStyle(T.LD.fg)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.vertical, T.Sp.s2)
+                                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                    .overlay(alignment: .bottom) { Hairline(color: T.LD.rule) }
+                            }
+                            .buttonStyle(PressFeedbackStyle())
+                            .disabled(model.busy || model.status?.canUseCloud != true)
+                            .accessibilityIdentifier(key)
+                        }
+                    }
+                }
+                .padding(.horizontal, T.Sp.s5)
+                .padding(.top, T.Sp.s6)
+                .padding(.bottom, T.Sp.s6)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .bottomLeading)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+        }
+    }
+
+    /// One sentence and one primary button, as today's logic decides: subscribe (or account) without cloud access,
+    /// back up first, or turn on.
+    private func gate(_ status: AssistantStatus) -> some View {
+        let frozen = status.cloudAccess?.frozen == true
+        let message = status.canUseCloud ? tr("personal.assistantConsent") : tr(frozen ? "postpaid.restricted" : "personal.subscription")
+        return GateState(title: tr("personal.assistant"), message: message) {
+            if !status.canUseCloud {
+                if AccountRegion.current.billingEnabled && !frozen {
+                    Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
+                    Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
+                } else {
+                    Button(tr("settings.account")) { showSettings = true }.buttonStyle(PrimaryButtonStyle())
+                }
+            } else if !status.backupEnabled {
+                Button(tr("backup.title")) { showBackup = true }.buttonStyle(PrimaryButtonStyle())
+            } else {
+                Button(tr("personal.turnOn")) { showConsent = true }.buttonStyle(PrimaryButtonStyle()).disabled(model.loading)
+            }
+        }
+    }
+
+    // MARK: Status lines and composer
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: T.Sp.s2) {
+            if let error = model.error {
+                StatusLine(text: error, isError: true, retry: { Task { await model.load() } }).disabled(model.busy)
+            }
+            if let copy = model.desktopCopy {
+                HStack(alignment: .firstTextBaseline, spacing: T.Sp.s2) {
+                    Text(tr(copy.statusKey)).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("personal.copyStatus")
+                    Spacer(minLength: 0)
+                    Button(tr("common.refresh")) { Task { await model.refreshDesktopCopy() } }
+                        .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                        .accessibilityIdentifier("personal.copyRefresh")
+                    if copy.canRetry {
+                        Button(tr("project.retry")) { Task { await model.retryDesktopCopy() } }
+                            .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                            .accessibilityIdentifier("personal.copyRetry")
+                    }
+                }
+                .disabled(model.copyBusy)
+            }
+            composer
+        }
+        .padding(.horizontal, T.Sp.s3)
+        .padding(.top, T.Sp.s2)
+        .padding(.bottom, T.Sp.s3)
+        .animation(T.A.arrive, value: model.error)
+    }
+
+    /// One rounded field; the round send button sits inside it at the trailing bottom (C6). Return adds a line break.
+    private var composer: some View {
+        HStack(alignment: .bottom, spacing: T.Sp.s2) {
+            TextField(tr("personal.askShort"), text: $model.draft, prompt: Text(tr("personal.askShort")).foregroundStyle(T.LD.fgFaint), axis: .vertical)
+                .font(T.F.lead())
+                .foregroundStyle(T.LD.fg)
+                .tint(T.LD.accentText)
+                .lineLimit(1...5)
+                .focused($inputFocused)
+                .padding(.vertical, 11)
+                .accessibilityIdentifier("personal.input")
+            RoundSendButton(enabled: canSend) { inputFocused = false; send() }
+                .accessibilityLabel(tr("personal.send"))
+                .accessibilityIdentifier("personal.send")
+        }
+        .padding(.leading, T.Sp.s4)
+        .padding(.trailing, 0)
+        .frame(minHeight: 44)
+        .background(T.LD.raised, in: RoundedRectangle(cornerRadius: T.R.field, style: .continuous))
     }
 }
 
@@ -409,11 +591,7 @@ private struct PersonalCalendarView: View {
             }.paperList()
             .navigationTitle(tr("personal.calendar"))
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSettings = true } label: { AccountAvatar() }
-                        .accessibilityLabel(tr("home.settings"))
-                        .accessibilityIdentifier("personal.settings")
-                }
+                AccountToolbarItem { showSettings = true }
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button(tr("common.refresh")) { Task { await model.load() } }.disabled(model.loading)
@@ -458,18 +636,32 @@ private struct PersonalCalendarView: View {
     }
 }
 
-/// One account entry on each main screen, with the signed-in avatar when available.
+/// The account avatar at the trailing end of a top bar, opening the account sheet. On iOS 26 and later the avatar is
+/// drawn on its own, not inside the toolbar's glass capsule.
+struct AccountToolbarItem: ToolbarContent {
+    let action: () -> Void
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
+    }
+    private var item: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(action: action) { AccountAvatar() }
+                .accessibilityLabel(tr("home.settings"))
+                .accessibilityIdentifier("personal.settings")
+        }
+    }
+}
+
+/// One account entry on each main screen: the person's photo or initials, 30 pt inside a 44 pt target (spec 2.1).
 struct AccountAvatar: View {
     @Environment(AppModel.self) private var model
     var body: some View {
-        AsyncImage(url: URL(string: model.account?.avatarUrl ?? "")) { image in
-            image.resizable().scaledToFill()
-        } placeholder: {
-            Image(systemName: "person.crop.circle").resizable().scaledToFit()
-        }
-        .frame(width: 28, height: 28).clipShape(Circle())
-        .frame(width: T.touchMin, height: T.touchMin)
-        .contentShape(Rectangle())
-        .accessibilityHidden(true)
+        Avatar(name: model.account?.personalName, url: model.account?.avatarURL, size: 30)
+            .frame(width: T.touchMin, height: T.touchMin)
+            .contentShape(Rectangle())
     }
 }
