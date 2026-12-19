@@ -72,7 +72,7 @@ fun FirmInboxScreen(portal: FirmPortal, onOpenSettings: () -> Unit, onOpenMatter
                     Column(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2).testTag("firm.inbox.error")) {
                         StatusLine(tr(key), error = true, actionsEnabled = !refreshing, actions = listOf(tr("project.retry") to {
                             scope.launch { refreshing = true; portal.retry(); portal.refresh(); refreshing = false }
-                        }), modifier = Modifier.testTag("firm.inbox.retry"))
+                        }), actionTags = listOf("firm.inbox.retry"))
                         approved.mapNotNull { it.second.refreshedAt }.minOrNull()?.let { at ->
                             val (k, n) = FirmTabs.agoKey(java.time.Instant.ofEpochMilli(at))
                             Text(tr("firm.inbox.updated", mapOf("t" to tr(k, mapOf("n" to n)))), style = Fonts.small(), color = Tk.L.fgMuted)

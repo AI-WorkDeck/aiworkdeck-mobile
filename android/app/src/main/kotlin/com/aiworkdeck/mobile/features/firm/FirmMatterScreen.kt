@@ -113,7 +113,7 @@ fun FirmMatterScreen(portal: FirmPortal, ref: FirmMatterSummary, onClose: () -> 
                         if (m == null) Text(FirmText.title(ref.client, ref.company, ref.template?.text), style = Fonts.title(), color = Tk.L.fg)
                         StatusLine(msg, error = true, actionsEnabled = !busy, actions = listOf(tr("project.retry") to {
                             scope.launch { busy = true; try { load() } finally { busy = false } }
-                        }), modifier = Modifier.testTag("firm.matter.retry"))
+                        }), actionTags = listOf("firm.matter.retry"))
                     }
                 }
                 if (m != null) {

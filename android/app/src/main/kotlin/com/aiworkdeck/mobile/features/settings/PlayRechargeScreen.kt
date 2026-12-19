@@ -62,7 +62,9 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
     var selected by remember { mutableStateOf<PlayTier?>(null) }
     var loading by remember { mutableStateOf(true) }
     var storeUnavailable by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
+    var buying by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    val busy = buying || restoring
     var hint by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -82,8 +84,8 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
 
     fun purchase(tier: PlayTier) {
         if (busy || activity == null) return
-        busy = true
-        hint = ""
+        buying = true
+        hint = tr("recharge.paying")
         scope.launch {
             try {
                 hint = when (coordinator.purchase(activity, tier, accountScope)) {
@@ -99,14 +101,14 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
             } catch (_: Exception) {
                 hint = tr("recharge.failed")
             } finally {
-                busy = false
+                buying = false
             }
         }
     }
 
     fun restore() {
         if (busy) return
-        busy = true
+        restoring = true
         hint = ""
         scope.launch {
             try {
@@ -117,7 +119,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
             } catch (_: Exception) {
                 hint = tr("recharge.failed")
             } finally {
-                busy = false
+                restoring = false
             }
         }
     }
@@ -144,11 +146,12 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                     }
                 }
                 TextLinkButton(tr("recharge.ios.restore"), onClick = ::restore, enabled = !busy, modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+                if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty() && !busy) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
                 selected?.takeIf { !storeUnavailable }?.let { tier ->
-                    PrimaryButton(tr("recharge.entry"), onClick = { purchase(tier) }, enabled = activity != null, busy = busy)
+                    PrimaryButton(tr("recharge.entry"), onClick = { purchase(tier) }, enabled = activity != null && !restoring, busy = buying)
                 }
             }
         }

@@ -86,7 +86,9 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
     val scope = rememberCoroutineScope()
     val tiers = ContractProducts.wxpayApp
     var selected by remember { mutableStateOf(tiers.getOrNull(1) ?: tiers.first()) }
-    var busy by remember { mutableStateOf(false) }
+    var buying by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    val busy = buying || restoring
     var hint by remember { mutableStateOf("") }
     var paid by remember { mutableStateOf(false) }
 
@@ -127,16 +129,16 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
         }
     }
 
-    fun run(block: suspend () -> RechargeResult) {
+    fun run(isRestore: Boolean = false, block: suspend () -> RechargeResult) {
         if (busy) return
-        busy = true
+        if (isRestore) restoring = true else buying = true
         hint = tr("recharge.paying")
         scope.launch {
             try { settle(block()) }
             catch (e: CancellationException) { throw e }
             // 服务端 message 经 LangText 已是可读话术，原样展示；不按措辞分支
             catch (e: Exception) { hint = userFacingMessage(e, tr("recharge.failed")) }
-            finally { busy = false }
+            finally { buying = false; restoring = false }
         }
     }
 
@@ -161,12 +163,13 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
                     }
                 }
                 // 付完没确认到（被杀、断网、微信没回调）的单子：用户手上的那根绳子，对齐 iOS「恢复未完成的购买」
-                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run { flow.resume(quick = false) } }, enabled = !busy,
+                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run(isRestore = true) { flow.resume(quick = false) } }, enabled = !busy,
                     modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+                if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty() && !busy) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
-                PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } }, enabled = !paid, busy = busy)
+                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } }, enabled = !paid && !restoring, busy = buying)
             }
         }
     }

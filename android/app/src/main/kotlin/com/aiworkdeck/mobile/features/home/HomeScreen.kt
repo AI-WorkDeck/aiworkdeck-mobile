@@ -315,19 +315,21 @@ fun HomeScreen(model: AppModel, active: Boolean = true, onBusy: (Boolean) -> Uni
     }
     // 恢复草稿的结果弹窗说一次，不切到录音档：首页该停在用户上次用的档位
     RecordingState.notice?.let { notice ->
-        // The kit's dialog look: card surface, title and body roles, text buttons (one per action the notice allows).
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { RecordingState.notice = null }, containerColor = Tk.L.card,
-            shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
-            title = { Text(tr("rec.notice.title"), style = Fonts.title(), color = Tk.L.fg) },
-            text = { Text(notice, style = Fonts.body(), color = Tk.L.fgMuted) },
-            confirmButton = {
-                if (RecordingState.canRetrySave) com.aiworkdeck.mobile.design.TextLinkButton(tr("rec.retrySave"), { model.retryRecordingDrafts() }, enabled = !RecordingState.isSaving)
-                if (RecordingState.canDiscardUnreadable) com.aiworkdeck.mobile.design.TextLinkButton(tr("rec.discardUnreadable"), { model.discardUnreadableRecordings() },
-                    enabled = !RecordingState.isSaving, color = Tk.L.danger)
-            },
-            dismissButton = { com.aiworkdeck.mobile.design.TextLinkButton(tr("common.close"), { RecordingState.notice = null }, color = Tk.L.fgMuted) },
-        )
+        // The kit's dialog look: follows the phone's light/dark theme even when opened over the dark viewfinder.
+        com.aiworkdeck.mobile.design.WorkdeckTheme(dark = false) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { RecordingState.notice = null }, containerColor = Tk.L.card,
+                shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
+                title = { Text(tr("rec.notice.title"), style = Fonts.title(), color = Tk.L.fg) },
+                text = { Text(notice, style = Fonts.body(), color = Tk.L.fgMuted) },
+                confirmButton = {
+                    if (RecordingState.canRetrySave) com.aiworkdeck.mobile.design.TextLinkButton(tr("rec.retrySave"), { model.retryRecordingDrafts() }, enabled = !RecordingState.isSaving)
+                    if (RecordingState.canDiscardUnreadable) com.aiworkdeck.mobile.design.TextLinkButton(tr("rec.discardUnreadable"), { model.discardUnreadableRecordings() },
+                        enabled = !RecordingState.isSaving, color = Tk.L.danger)
+                },
+                dismissButton = { com.aiworkdeck.mobile.design.TextLinkButton(tr("common.close"), { RecordingState.notice = null }, color = Tk.L.fgMuted) },
+            )
+        }
     }
     // 舞台里的「丢弃」是常驻按钮，删文件不可撤销，先确认一次
     if (confirmDiscard) com.aiworkdeck.mobile.design.ConfirmDialog(tr("rec.discardUnreadable"), null, confirm = tr("rec.discardUnreadable"), destructive = true,
@@ -609,7 +611,7 @@ private fun Controls(
                 }
             }
             if (!recording) AudioEntry(onRecordAudio)
-            Shutter(mode, recording, paused, if (recording && paused) onTogglePause else onShoot)
+            Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
             LibraryEntry(recent, onOpenLibrary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Box(Modifier.size(5.dp).clip(CircleShape).background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)))
@@ -653,7 +655,7 @@ private fun Controls(
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 LibraryEntry(recent, onOpenLibrary)
             }
-            Shutter(mode, recording, paused, if (recording && paused) onTogglePause else onShoot)
+            Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 if (!recording) AudioEntry(onRecordAudio)
             }
@@ -740,7 +742,7 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** 快门。照片单击即拍；录像/录音单击切换开始与停止，录制中变红方块。R2: in audio mode one round accent button (prototype .c-btn). */
 @Composable
-private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, onClick: () -> Unit) {
+private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val label = when {
         recording && paused -> tr(if (mode == CapMode.video) "rec.resume.video" else "rec.resume.audio")
         recording && mode == CapMode.video -> tr("home.shutter.stopVideo")
@@ -752,7 +754,7 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, onClick:
     if (LocalAudioPage.current) {
         Box(
             Modifier.size(100.dp).border(1.dp, Tk.L.rule, CircleShape).padding(8.dp).clip(CircleShape).background(Tk.L.accent)
-                .clickable(onClick = onClick).semantics { contentDescription = label },
+                .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
             if (recording && paused) Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Tk.L.onAccent, modifier = Modifier.size(40.dp))
@@ -763,7 +765,7 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, onClick:
     }
     Box(
         Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
-            .clickable(onClick = onClick).semantics { contentDescription = label },
+            .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         if (recording && paused) {

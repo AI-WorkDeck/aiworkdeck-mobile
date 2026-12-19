@@ -32,6 +32,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -368,11 +370,14 @@ fun GateState(title: String?, body: String, primary: Pair<String, () -> Unit>?, 
 /** Spec 2.8: one quiet line (small); errors in `danger` with a Retry text button beside them; never an alert. */
 @Composable
 fun StatusLine(text: String, modifier: Modifier = Modifier, error: Boolean = false, actions: List<Pair<String, () -> Unit>> = emptyList(),
-               actionsEnabled: Boolean = true) {
+               actionsEnabled: Boolean = true, actionTags: List<String?> = emptyList()) {
     Row(modifier.fillMaxWidth().heightIn(min = TouchMin), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
         Text(text, style = Fonts.small(), color = if (error) Tk.L.danger else Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false))
-        for ((label, action) in actions) TextLinkButton(label, action, enabled = actionsEnabled, small = true)
+        actions.forEachIndexed { i, (label, action) ->
+            val tag = actionTags.getOrNull(i)
+            TextLinkButton(label, action, modifier = if (tag != null) Modifier.testTag(tag) else Modifier, enabled = actionsEnabled, small = true)
+        }
     }
 }
 
@@ -480,6 +485,7 @@ fun KitSheet(
         it != androidx.compose.material3.SheetValue.Hidden || canClose
     })
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val layoutDirection = LocalLayoutDirection.current
     val close: () -> Unit = { if (canClose) scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = { if (canClose) onDismiss() }, sheetState = state, modifier = modifier,
@@ -487,9 +493,12 @@ fun KitSheet(
         tonalElevation = 0.dp, scrimColor = Color.Black.copy(alpha = 0.32f),
         dragHandle = { Box(Modifier.padding(top = Tk.Sp.s2).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Tk.L.track)) },
     ) {
-        Column(Modifier.fillMaxWidth().readableWidth().imePadding()) {
-            SheetTopBar(title, onClose = close, trailing = trailing)
-            content(close)
+        // ModalBottomSheet opens a separate dialog window; forward the app's RTL/LTR direction into it.
+        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+            Column(Modifier.fillMaxWidth().readableWidth().imePadding()) {
+                SheetTopBar(title, onClose = close, trailing = trailing)
+                content(close)
+            }
         }
     }
 }
@@ -497,19 +506,22 @@ fun KitSheet(
 /**
  * A confirmation (delete account, discard, send back, accept terms): the system dialog shape, skinned with the tokens.
  * Only for true confirmations; anything that shows content is a [KitSheet] or a full-screen layer.
+ * Wrapped in [WorkdeckTheme] (`dark = false`) so dialogs opened over always-dark Capture/Library still follow the phone's light/dark theme.
  */
 @Composable
 fun ConfirmDialog(
     title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
     dismiss: String? = tr("common.cancel"), destructive: Boolean = false, enabled: Boolean = true,
 ) {
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss, containerColor = Tk.L.card, shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
-        title = { Text(title, style = Fonts.title(), color = Tk.L.fg) },
-        text = text?.let { { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) } },
-        confirmButton = { TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText) },
-        dismissButton = dismiss?.let { { TextLinkButton(it, onDismiss, enabled = enabled, color = Tk.L.fgMuted) } },
-    )
+    WorkdeckTheme(dark = false) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = onDismiss, containerColor = Tk.L.card, shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
+            title = { Text(title, style = Fonts.title(), color = Tk.L.fg) },
+            text = text?.let { { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) } },
+            confirmButton = { TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText) },
+            dismissButton = dismiss?.let { { TextLinkButton(it, onDismiss, enabled = enabled, color = Tk.L.fgMuted) } },
+        )
+    }
 }
 
 /** Overlays arriving and leaving (spec 1.3): fade plus a short rise in `base`, out in `fast`; fades only with reduced motion. */

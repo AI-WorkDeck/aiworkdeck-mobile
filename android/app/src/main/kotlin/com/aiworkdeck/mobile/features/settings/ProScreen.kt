@@ -95,7 +95,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     var quote by remember { mutableStateOf<ProQuote?>(null) }
     var quoteError by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var buying by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(false) }
+    val busy = buying || restoring
     var hint by remember { mutableStateOf("") }
     var paid by remember { mutableStateOf(false) }
 
@@ -140,9 +142,9 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
         }
     }
 
-    fun run(block: suspend () -> RechargeResult) {
+    fun run(isRestore: Boolean = false, block: suspend () -> RechargeResult) {
         if (busy) return
-        busy = true
+        if (isRestore) restoring = true else buying = true
         hint = tr("recharge.paying")
         scope.launch {
             try { settle(block()) }
@@ -153,7 +155,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                 // Price changed or Apple Pro became active: re-quote so the sheet shows what is true now
                 if (e is ApiError && e.kind == EnvelopeKind.REJECTED) loadQuote()
             }
-            finally { busy = false }
+            finally { buying = false; restoring = false }
         }
     }
 
@@ -201,14 +203,15 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                         }
                     } }
                 }
-                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run { flow("").resume(quick = false) } }, enabled = !busy,
+                TextLinkButton(tr("recharge.wxpay.resume"), onClick = { run(isRestore = true) { flow("").resume(quick = false) } }, enabled = !busy,
                     modifier = Modifier.padding(top = Tk.Sp.s3, start = Tk.Sp.s2))
+                if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty() && !busy) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
                 if (buyable) PrimaryButton(
                     tr("subscription.wxpay.pay", mapOf("price" to formatMoney(q!!.amountCents, PRO_CURRENCY))),
-                    onClick = { run { flow(skuId!!).purchase(q.amountCents) } }, enabled = !paid, busy = busy,
+                    onClick = { run { flow(skuId!!).purchase(q.amountCents) } }, enabled = !paid && !restoring, busy = buying,
                 )
             }
         }

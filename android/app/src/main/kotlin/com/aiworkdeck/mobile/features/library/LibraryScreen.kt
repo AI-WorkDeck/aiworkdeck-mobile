@@ -379,7 +379,7 @@ private fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
         ) {
             // The sheet bar's round X at the leading edge (spec 2.6), on the dark surface step.
-            if (!embedded) ToolIcon(R.drawable.ic_close, tr("common.back"), onClose, round = true)
+            if (!embedded) ToolIcon(R.drawable.ic_close, tr("common.close"), onClose, round = true)
 
             // 项目名就是切换入口。只切看的对象，不动拍摄目标。
             Box(Modifier.weight(1f)) {

@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import com.aiworkdeck.mobile.ScreenshotMode
@@ -481,18 +482,32 @@ internal fun calendarDayLabel(date: String, today: java.time.LocalDate = java.ti
     return if (d == today) tr("personal.today") + " · " + text else text
 }
 
-/** One event: the time in a fixed 52dp tabular column, the title (lead) and the project (body); the zone only when it is not the phone's. */
+/**
+ * One event: the time in a fixed 52dp tabular column, the title (lead) and the project (body); the zone only when it is
+ * not the phone's. At large font scales (>= 1.5x) the time stacks above the title so `14:30` is never clipped.
+ */
 @Composable
 private fun EventRow(event: PersonalCalendarEvent, zone: java.time.ZoneId, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Button, onClick = onClick)
-        .padding(vertical = Tk.Sp.s3), horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-        Text(event.dueTime?.take(5).orEmpty(), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1,
-            modifier = Modifier.width(52.dp).padding(top = 1.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val time = event.dueTime?.take(5).orEmpty()
+    val other = event.timeZone.takeIf { it.isNotBlank() && runCatching { java.time.ZoneId.of(it).normalized() != zone.normalized() }.getOrDefault(true) }
+    val sub = listOfNotNull(event.projectName.ifBlank { null }, other).joinToString(" · ")
+    val largeFont = LocalDensity.current.fontScale >= 1.5f
+    val rowMod = Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm))
+        .clickable(role = Role.Button, onClick = onClick).padding(vertical = Tk.Sp.s3)
+    if (largeFont) {
+        Column(rowMod, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (time.isNotEmpty()) Text(time, style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
             Text(event.title, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val other = event.timeZone.takeIf { it.isNotBlank() && runCatching { java.time.ZoneId.of(it).normalized() != zone.normalized() }.getOrDefault(true) }
-            Text(listOfNotNull(event.projectName.ifBlank { null }, other).joinToString(" · "), style = Fonts.body(), color = Tk.L.fgMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else {
+        Row(rowMod, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+            Text(time, style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1,
+                modifier = Modifier.width(52.dp).padding(top = 1.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(event.title, style = Fonts.lead(), color = Tk.L.fg, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(sub, style = Fonts.body(), color = Tk.L.fgMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

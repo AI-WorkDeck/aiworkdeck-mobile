@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -144,11 +146,13 @@ private fun CapsuleButton(
             .clip(CircleShape)
             .background(fill)
             .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (compact) Tk.Sp.s4 else Tk.Sp.s5),
+            .padding(horizontal = if (compact) Tk.Sp.s4 else Tk.Sp.s5, vertical = if (compact) 0.dp else Tk.Sp.s2),
         contentAlignment = Alignment.Center,
     ) {
         // The label stays laid out (invisible) under the ring, so the button keeps its width while busy.
-        Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content, maxLines = 1,
+        // Non-compact primary/secondary capsules wrap up to 2 lines so long German labels never clip at 2.0x font scale.
+        Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content,
+            maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (busy) 0f else 1f))
         if (busy) CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
     }
