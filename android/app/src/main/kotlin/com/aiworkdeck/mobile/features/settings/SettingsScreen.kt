@@ -181,7 +181,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     LaunchedEffect(Unit) { model.refreshAccount() }
     WorkdeckTheme(dark = false) {
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
-            SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth().testTag("settings.close"))
+            SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
 
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readableWidth()
@@ -491,11 +491,18 @@ private fun BalanceBlock(amount: String?, failure: String?, onRecharge: (() -> U
             itemVerticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(end = Tk.Sp.s3)) {
                 if (amount != null) {
-                    val split = amount.indexOfFirst { it.isDigit() || it == '-' }.coerceAtLeast(0)
                     val sign = Fonts.title().copy(fontWeight = FontWeight.Normal).toSpanStyle()
+                    val firstDigit = amount.indexOfFirst { it.isDigit() }
+                    val lastDigit = amount.indexOfLast { it.isDigit() }
                     Text(buildAnnotatedString {
-                        withStyle(sign) { append(amount.substring(0, split)) }
-                        append(amount.substring(split))
+                        if (firstDigit >= 0 && lastDigit >= firstDigit) {
+                            val numStart = if (firstDigit > 0 && amount[firstDigit - 1] == '-') firstDigit - 1 else firstDigit
+                            if (numStart > 0) withStyle(sign) { append(amount.substring(0, numStart)) }
+                            append(amount.substring(numStart, lastDigit + 1))
+                            if (lastDigit + 1 < amount.length) withStyle(sign) { append(amount.substring(lastDigit + 1)) }
+                        } else {
+                            append(amount)
+                        }
                     }, style = Fonts.figure(), color = Tk.L.fg)
                 } else if (failure != null) Text(failure, style = Fonts.body(), color = Tk.L.fgMuted)
             }

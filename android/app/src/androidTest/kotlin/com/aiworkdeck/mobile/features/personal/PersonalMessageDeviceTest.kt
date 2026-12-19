@@ -39,8 +39,8 @@ class PersonalMessageDeviceTest {
         compose.onAllNodesWithText(label).assertCountEquals(1)
         compose.onNodeWithText(user).assertIsDisplayed()
         compose.onNodeWithText(answer).assertIsDisplayed()
-        compose.onAllNodesWithText(tr("personal.copyMessage")).assertCountEquals(1)
-        compose.onNodeWithText(tr("personal.copyMessage")).performClick()
+        compose.onAllNodesWithContentDescription(tr("personal.copyMessage")).assertCountEquals(1)
+        compose.onNodeWithTag("personal.copyMessage").performClick()
         compose.runOnIdle {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val clipboard = context.getSystemService(ClipboardManager::class.java)
@@ -56,7 +56,8 @@ class PersonalMessageDeviceTest {
     @Test fun userMessageAloneHasNoAiLabelOrAssistantCopyAction() {
         compose.setContent { WorkdeckTheme(dark = false) { PersonalMessage("user", "User text") } }
         compose.onNodeWithText(tr("personal.aiGenerated")).assertDoesNotExist()
-        compose.onNodeWithText(tr("personal.copyMessage")).assertDoesNotExist()
+        compose.onNodeWithContentDescription(tr("personal.copyMessage")).assertDoesNotExist()
+        compose.onNodeWithTag("personal.copyMessage").assertDoesNotExist()
         compose.onNodeWithText("User text").assertIsDisplayed()
     }
 }

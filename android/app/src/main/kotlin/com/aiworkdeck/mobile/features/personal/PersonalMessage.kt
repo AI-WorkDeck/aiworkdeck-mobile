@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -67,7 +66,9 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
         val shown = stripEmoji(content)
         val text = markdownText(shown)
         Column(Modifier.fillMaxWidth()) {
-            SelectionContainer { Text(text, style = Fonts.answer(), color = Tk.L.fg) }
+            // Not natively selectable (matches iOS): native copy would strip the required AI-generated notice.
+            // Users copy via the one-tap copy icon below, which always includes the AI notice.
+            Text(text, style = Fonts.answer(), color = Tk.L.fg)
             var copied by remember { mutableStateOf(false) }
             LaunchedEffect(copied) { if (copied) { delay(1_500); copied = false } }
             // The copy glyph's own edge lines up with the text above; its 48dp touch area reaches past it.

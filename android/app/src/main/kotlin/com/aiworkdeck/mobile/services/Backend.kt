@@ -171,18 +171,34 @@ class Backend(
     }
 
     /**
-     * The account photo's bytes, or null. A path on this server is resolved against it and sent with the session;
-     * a photo on any other host is fetched without it. Photos over 2 MB are not loaded.
+     * The account photo's bytes, or null. A path on this server is resolved against it and sent with the session
+     * only when scheme, host and port all match (and never across redirects); a photo on any other origin is
+     * fetched without credentials. Photos over 2 MB are rejected without buffering the full body.
      */
     suspend fun avatarBytes(raw: String): ByteArray? = withContext(Dispatchers.IO) {
         val origin = baseUrl
+        val originUrl = origin.toHttpUrlOrNull()
         val url = resolveAvatarUrl(raw, origin)?.toHttpUrlOrNull() ?: return@withContext null
+        val sameOrigin = originUrl != null && url.scheme == originUrl.scheme && url.host == originUrl.host && url.port == originUrl.port
         val b = Request.Builder().url(url).get()
-        if (url.host == origin.toHttpUrlOrNull()?.host) session.current()?.let { b.header("X-Session-Id", it) }
-        client.newCall(b.build()).execute().use { resp ->
+        if (sameOrigin) session.current()?.let { b.header("X-Session-Id", it) }
+        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else client
+        callClient.newCall(b.build()).execute().use { resp ->
             val body = resp.body ?: return@use null
-            if (!resp.isSuccessful || body.contentLength() > AVATAR_MAX_BYTES) null
-            else body.bytes().takeIf { it.size <= AVATAR_MAX_BYTES }
+            if (!resp.isSuccessful || body.contentLength() > AVATAR_MAX_BYTES) return@use null
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            body.byteStream().use { stream ->
+                var total = 0
+                while (true) {
+                    val n = stream.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > AVATAR_MAX_BYTES) return@use null
+                    out.write(buf, 0, n)
+                }
+            }
+            out.toByteArray()
         }
     }
 
