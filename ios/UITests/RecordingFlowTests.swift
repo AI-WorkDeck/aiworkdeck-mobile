@@ -22,7 +22,8 @@ final class RecordingFlowTests: AWDUITestCase {
         XCTAssertTrue(paused.waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["capture.stopPaused"].isHittable)
         XCTAssertEqual(app.buttons["capture.shutter"].label, resume)
-        let controls = [paused, app.buttons["capture.shutter"], app.buttons["capture.stopPaused"], app.buttons["capture.resume"]]
+        // Paused: the big shutter resumes; "Stop and save" is the one smaller control (no separate resume button).
+        let controls = [paused, app.buttons["capture.shutter"], app.buttons["capture.stopPaused"]]
         let geometry = XCTAttachment(string: (["app=\(app.frame)"] + controls.map { "\($0.identifier): \($0.frame), hittable=\($0.isHittable)" }).joined(separator: "\n"))
         geometry.name = argument + " geometry"; geometry.lifetime = .keepAlways; add(geometry)
         for control in controls {
@@ -33,7 +34,7 @@ final class RecordingFlowTests: AWDUITestCase {
         screenshot.name = argument
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        app.buttons["capture.resume"].tap()
+        app.buttons["capture.shutter"].tap()
         XCTAssertFalse(paused.exists)
         XCTAssertEqual(app.buttons["capture.shutter"].label, stop)
         app.buttons["capture.pause"].tap()

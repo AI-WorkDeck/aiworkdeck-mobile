@@ -200,7 +200,7 @@ final class VisualUpgradeShotsPartBTests: AWDUITestCase {
             language = code
             let video = launch(["-AWDRecordingUITest", "-AWDPausedVideoUITest"])
             if !video.buttons["capture.shutter"].waitForExistence(timeout: 8) { tap(captureTab(video), "capture tab") }
-            if wait(video.buttons["capture.resume"], "capture.resume", 15) { shot("29b-video-paused", settle: 2) }
+            if wait(video.staticTexts["recording.paused"], "recording.paused", 15) { shot("29b-video-paused", settle: 2) }
             video.terminate()
         }
     }

@@ -385,19 +385,16 @@ struct HomeView: View {
         .padding(.bottom, T.Sp.s2)
     }
 
-    /// While recording: only what the user can do here. The state itself is shown once, by the clock and its status
-    /// line (audio) or by the red dot and running time (video); paused is spelled out by the pause notice.
+    /// While recording: only what the user can do here (the big button stops; Pause; or, when paused, Stop and save:
+    /// the big button then resumes). The state itself is shown once, by the clock and its status line (audio) or by
+    /// the red dot and running time (video); paused is spelled out by the pause notice.
     @ViewBuilder
     private var captureStatusRow: some View {
         if recorder.isRecording {
             if capturePaused {
-                HStack(spacing: T.Sp.s6) {
-                    Button(resumeLabel, action: toggleCapturePause)
-                        .buttonStyle(TextButtonStyle(font: T.F.lead(.semibold)))
-                        .disabled(recorder.isBusy)
-                        .accessibilityIdentifier("capture.resume")
-                    stopPausedButton
-                }
+                // Paused: the big round button resumes (an accidental tap never ends a recording);
+                // ending it is this one smaller, deliberate action.
+                stopPausedButton
             } else {
                 Button(action: toggleCapturePause) {
                     Label(tr("rec.pause.audio"), systemImage: "pause.fill")
@@ -822,7 +819,7 @@ struct HomeView: View {
         recentViewer = RecentViewer(items: items, index: index)
     }
 
-    /// Paused audio: said once, in the warning colour, above the button. Resume and stop sit under the clock.
+    /// Paused audio: said once, in the warning colour, above the button. The big button resumes.
     private var audioPauseNotice: some View {
         VStack(spacing: T.Sp.s1) {
             Label(tr("rec.pause.status"), systemImage: "pause.fill")
@@ -835,7 +832,7 @@ struct HomeView: View {
         .transition(.opacity)
     }
 
-    /// Paused video, over the viewfinder: the state, the reminder and the one way back.
+    /// Paused video, over the viewfinder: the state and the reminder. The big button under it resumes.
     private var pauseNotice: some View {
         VStack(spacing: T.Sp.s3) {
             Label(tr("rec.pause.status"), systemImage: "pause.fill")
@@ -846,13 +843,8 @@ struct HomeView: View {
             Text(tr("rec.pause.remember"))
                 .font(T.F.body())
                 .foregroundStyle(.white)
-            Button(action: toggleCapturePause) {
-                Label(resumeLabel, systemImage: "play.fill")
-            }
-            .buttonStyle(PrimaryButtonStyle(compact: true))
-            .disabled(recorder.isBusy || camera.isChangingRecordingPause)
-            .accessibilityIdentifier("capture.resume")
         }
+        .multilineTextAlignment(.center)
     }
 
     private var micDenied: some View {
