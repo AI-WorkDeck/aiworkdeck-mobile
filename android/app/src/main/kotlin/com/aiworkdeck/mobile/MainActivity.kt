@@ -263,23 +263,25 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
 
     // 上架截图：由启动参数直接落到某一屏，不靠脚本点坐标（debug-only，见 ScreenshotMode）
     val shotItems by model.currentItems.collectAsStateWithLifecycle()
+    var appliedShotScreen by remember(isSignedIn, ScreenshotMode.screen) { mutableStateOf(false) }
     // Keyed on sign-in too: the sign-in effect resets overlays, so a target screen is applied after it.
+    // Guarded with appliedShotScreen so later shotItems mutations (e.g. saving a recording during walkthrough) never reset tab.
     LaunchedEffect(shotItems, ScreenshotMode.screen, isSignedIn) {
-        if (!isSignedIn) return@LaunchedEffect
+        if (!isSignedIn || appliedShotScreen) return@LaunchedEffect
         when (ScreenshotMode.screen) {
-            "queue" -> overlay = Overlay.Queue
-            "library" -> overlay = Overlay.Library
-            "settings" -> overlay = Overlay.Settings
-            "files" -> overlay = Overlay.Files
-            "firm" -> overlay = Overlay.Firm
-            "backup" -> overlay = Overlay.Backup
-            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> tab = MainTab.firm
-            "assistant" -> tab = MainTab.assistant
-            "calendar" -> tab = MainTab.calendar
+            "queue" -> { overlay = Overlay.Queue; appliedShotScreen = true }
+            "library" -> { overlay = Overlay.Library; appliedShotScreen = true }
+            "settings" -> { overlay = Overlay.Settings; appliedShotScreen = true }
+            "files" -> { overlay = Overlay.Files; appliedShotScreen = true }
+            "firm" -> { overlay = Overlay.Firm; appliedShotScreen = true }
+            "backup" -> { overlay = Overlay.Backup; appliedShotScreen = true }
+            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> { tab = MainTab.firm; appliedShotScreen = true }
+            "assistant" -> { tab = MainTab.assistant; appliedShotScreen = true }
+            "calendar" -> { tab = MainTab.calendar; appliedShotScreen = true }
             "viewer" -> {
                 overlay = Overlay.Library
                 val shown = shotItems.filter { it.kind != com.aiworkdeck.mobile.model.MediaKind.audio }
-                if (shown.isNotEmpty() && viewer == null) viewer = shown to 0
+                if (shown.isNotEmpty() && viewer == null) { viewer = shown to 0; appliedShotScreen = true }
             }
         }
     }

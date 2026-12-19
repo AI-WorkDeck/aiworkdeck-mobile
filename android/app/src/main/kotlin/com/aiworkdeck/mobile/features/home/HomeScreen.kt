@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -606,7 +607,7 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
                 style = Fonts.body(), color = if (paused) Tk.L.warning else Tk.L.fgMuted)
         }
         // Keep a stable subtitle slot height between recording and paused so the clock never jumps vertically on pause.
-        Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
             if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.small(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
             else if (recording && paused) Text(tr("rec.pause.remember"), style = Fonts.small(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
         }
@@ -730,8 +731,10 @@ private fun Controls(
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
-                if (recording && paused) {
-                    Text(pauseLabel, style = Fonts.small(), color = ink(0.75f), maxLines = 1)
+                if (mode == CapMode.audio || (recording && paused)) {
+                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                        if (recording && paused) Text(pauseLabel, style = Fonts.small(), color = ink(0.75f), maxLines = 1)
+                    }
                 }
             }
             Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {}
