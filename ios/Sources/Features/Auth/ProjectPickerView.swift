@@ -11,6 +11,8 @@ struct ProjectPickerView: View {
     var onBrowse: (() -> Void)? = nil
     var projectFilter: ((RelayProject) -> Bool)? = nil
     @State private var choosing = false
+    /// The row being chosen shows its progress in place of the check (immediate feedback, no overlay).
+    @State private var choosingID: String?
 
     @State private var projects: [RelayProject] = []
     @State private var loading = true
@@ -24,59 +26,60 @@ struct ProjectPickerView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 0) {
-                if let hint = hintText {
-                    Text(hint)
-                        .font(T.F.micro())
-                        .foregroundStyle(T.L.fgFaint)
-                        .padding(.vertical, T.Sp.s2)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    notices
+                    if loading {
+                        LoadingLine(text: tr("project.loading"))
+                    } else if let error {
+                        StatusLine(text: error, isError: true, retry: { Task { await load() } })
+                            .padding(.horizontal, T.Sp.s5)
+                            .frame(minHeight: 52)
+                    } else if projects.isEmpty {
+                        EmptyBlock(title: tr("project.emptyTitle"), message: tr("project.emptyHint")) {
+                            Button(tr("project.reload")) { Task { await load() } }
+                                .buttonStyle(PrimaryButtonStyle(compact: true))
+                        }
+                    } else {
+                        list
+                    }
                 }
-                if captureInProgress {
-                    Text(tr("project.captureInProgress"))
-                        .font(T.F.micro()).foregroundStyle(T.L.fgMuted)
-                        .padding(.bottom, T.Sp.s3)
-                }
-                // Capture picker only (R1 D1): a move/assign sheet neither clears the capture project nor explains it.
-                if onSelect == nil, let removed = model.removedProjectName {
-                    Text(tr("project.removedOnDesktop", ["name": removed]))
-                        .font(T.F.micro()).foregroundStyle(T.L.fgMuted)
-                        .padding(.bottom, T.Sp.s3)
-                        .accessibilityIdentifier("projectPicker.removed")
-                }
-
-                if loading {
-                    loadingRow
-                } else if let error {
-                    errorBlock(error)
-                } else if projects.isEmpty {
-                    emptyBlock
-                } else {
-                    list
-                }
-
-                Spacer(minLength: 0)
+                .padding(.bottom, T.Sp.s6)
             }
-            .padding(.horizontal, T.Sp.gutter)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background(T.L.bg)
+            .scrollDismissesKeyboard(.immediately)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(T.LD.page)
             .task { await load() }
-            .navigationTitle(tr(titleKey ?? (onSelect == nil ? "project.title" : "library.move")))
-            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("workspace.searchProjects"))
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(tr("common.back"), action: onClose)
-                        .accessibilityIdentifier("projectPicker.back")
-                }
-            }
+            .sheetTopBar(tr(titleKey ?? (onSelect == nil ? "project.title" : "library.move")), closeID: "projectPicker.back", onClose: onClose)
             .disabled(choosing)
-            .overlay { if choosing { ProgressView(tr("common.loading")).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
-
         }
+        .tint(T.LD.accentText)
     }
 
     private var hintText: String? {
         hintKey.map { tr($0) } ?? (onSelect == nil ? tr("project.hint", ["date": AppModel.today]) : tr("library.moveHint"))
+    }
+
+    /// Where the media goes, and the notices that change what can be chosen: one quiet block above the rows.
+    private var notices: some View {
+        VStack(alignment: .leading, spacing: T.Sp.s2) {
+            if let hint = hintText {
+                Text(hint).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if captureInProgress {
+                StatusLine(text: tr("project.captureInProgress"))
+            }
+            // Capture picker only (R1 D1): a move/assign sheet neither clears the capture project nor explains it.
+            if onSelect == nil, let removed = model.removedProjectName {
+                StatusLine(text: tr("project.removedOnDesktop", ["name": removed]))
+                    .accessibilityIdentifier("projectPicker.removed")
+            }
+        }
+        .padding(.horizontal, T.Sp.s5)
+        .padding(.top, T.Sp.s2)
+        .padding(.bottom, T.Sp.s3)
     }
 
     /// 选择页只做一件事：尽快点到要的项目。
@@ -93,129 +96,78 @@ struct ProjectPickerView: View {
     /// 只有项目分布在多台电脑上时，电脑名才帮得上忙。
     private var showsDevice: Bool { Set(candidates.compactMap(\.deviceName)).count > 1 }
 
+    @ViewBuilder
     private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if onSelect == nil, query.isEmpty { noneRow }
-                if !recent.isEmpty {
-                    sectionTitle(tr("project.recent"))
-                    ForEach(recent) { row($0) }
-                    sectionTitle(tr("personal.allProjects"))
-                }
-                ForEach(matches) { row($0) }
-                if matches.isEmpty {
-                    Text(tr("project.noMatch"))
-                        .font(T.F.small()).foregroundStyle(T.L.fgMuted)
-                        .frame(minHeight: T.touchMin)
-                }
-            }
+        if onSelect == nil, query.isEmpty { noneRow }
+        if !recent.isEmpty {
+            FlatSectionLabel(text: tr("project.recent"))
+            ForEach(recent) { row($0) }
+            FlatSectionLabel(text: tr("personal.allProjects"))
         }
-        .scrollDismissesKeyboard(.immediately)
-    }
-
-    private func sectionTitle(_ text: String) -> some View {
-        Eyebrow(text: text).padding(.top, T.Sp.s4).padding(.bottom, T.Sp.s1)
+        ForEach(matches) { row($0) }
+        if matches.isEmpty {
+            Text(tr("project.noMatch"))
+                .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                .padding(.horizontal, T.Sp.s5)
+                .frame(minHeight: 52)
+        }
     }
 
     private var noneRow: some View {
-        VStack(spacing: 0) {
-            Button {
-                Task {
-                    choosing = true
-                    do {
-                        let cloud = try await model.selectDefaultProject()
-                        if cloud, let onBrowse { onBrowse() } else { onClose() }
-                    }
-                    catch { self.error = userFacingMessage(for: error) }
-                    choosing = false
+        Button {
+            Task {
+                choosing = true; choosingID = "none"
+                do {
+                    let cloud = try await model.selectDefaultProject()
+                    if cloud, let onBrowse { onBrowse() } else { onClose() }
                 }
-            } label: {
-                rowLabel(title: tr("project.none"), subtitle: tr("project.noneHint"),
-                         icon: "tray", current: model.selectedProject == nil || model.selectedProject?.isDefault == true)
+                catch { self.error = userFacingMessage(for: error) }
+                choosing = false; choosingID = nil
             }
-            .buttonStyle(.plain)
-            .disabled(captureInProgress)
-            .accessibilityIdentifier("projectPicker.none")
-            Hairline()
+        } label: {
+            rowLabel(title: tr("project.none"), subtitle: tr("project.noneHint"), icon: "tray", id: "none",
+                     current: model.selectedProject == nil || model.selectedProject?.isDefault == true)
         }
+        .buttonStyle(RowPressStyle())
+        .flatRowSeparator()
+        .disabled(captureInProgress)
+        .accessibilityIdentifier("projectPicker.none")
     }
 
     private func row(_ p: RelayProject) -> some View {
-        VStack(spacing: 0) {
-            Button {
-                Task {
-                    choosing = true
-                    do {
-                        if let onSelect { try await onSelect(p) }
-                        else { await model.selectProject(p) }
-                        RecentProjects.use(p.id)
-                        onClose()
-                    } catch { self.error = userFacingMessage(for: error) }
-                    choosing = false
-                }
-            } label: {
-                rowLabel(title: p.name, subtitle: showsDevice ? p.deviceName : nil,
-                         icon: nil, current: onSelect == nil && model.selectedProject?.id == p.id)
+        Button {
+            Task {
+                choosing = true; choosingID = p.id
+                do {
+                    if let onSelect { try await onSelect(p) }
+                    else { await model.selectProject(p) }
+                    RecentProjects.use(p.id)
+                    onClose()
+                } catch { self.error = userFacingMessage(for: error) }
+                choosing = false; choosingID = nil
             }
-            .buttonStyle(.plain)
-            .disabled(captureInProgress)
-            .accessibilityIdentifier("projectPicker.project.\(p.key)")
-            Hairline()
+        } label: {
+            rowLabel(title: p.name, subtitle: showsDevice ? p.deviceName : nil, icon: nil, id: p.id,
+                     current: onSelect == nil && model.selectedProject?.id == p.id)
         }
+        .buttonStyle(RowPressStyle())
+        .flatRowSeparator()
+        .disabled(captureInProgress)
+        .accessibilityIdentifier("projectPicker.project.\(p.key)")
     }
 
-    private func rowLabel(title: String, subtitle: String?, icon: String?, current: Bool) -> some View {
-        HStack(spacing: T.Sp.s3) {
-            if let icon {
-                Image(systemName: icon).foregroundStyle(T.L.accent).frame(width: 22)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(T.F.body()).foregroundStyle(T.L.fg).lineLimit(1)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle).font(T.F.nano()).foregroundStyle(T.L.fgFaint).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            if current {
-                Image(systemName: "checkmark").font(.system(size: 14, weight: .semibold)).foregroundStyle(T.L.accent)
+    private func rowLabel(title: String, subtitle: String?, icon: String?, id: String, current: Bool) -> some View {
+        FlatRowLabel(title: title, subtitle: subtitle, icon: icon, titleLines: 2) {
+            if choosingID == id {
+                ProgressView().controlSize(.small)
+            } else if current {
+                Image(systemName: "checkmark")
+                    .font(T.F.lead(.semibold))
+                    .foregroundStyle(T.LD.accentText)
+                    .accessibilityHidden(true)
             }
         }
-        .frame(minHeight: T.touchMin)
-        .contentShape(Rectangle())
-    }
-
-    private var loadingRow: some View {
-        HStack(spacing: T.Sp.s2) {
-            ProgressView().controlSize(.small)
-            Text(tr("project.loading")).font(T.F.small()).foregroundStyle(T.L.fgMuted)
-        }
-        .frame(minHeight: T.touchMin)
-    }
-
-    private func errorBlock(_ msg: String) -> some View {
-        VStack(alignment: .leading, spacing: T.Sp.s3) {
-            Text(msg).font(T.F.small()).foregroundStyle(T.S.failed)
-            Button(tr("project.retry")) { Task { await load() } }
-                .font(T.F.small())
-                .foregroundStyle(T.L.accent)
-        }
-        .frame(minHeight: T.touchMin, alignment: .leading)
-    }
-
-    private var emptyBlock: some View {
-        VStack(alignment: .leading, spacing: T.Sp.s2) {
-            Text(tr("project.emptyTitle"))
-                .font(T.F.body())
-                .foregroundStyle(T.L.fg)
-            Text(tr("project.emptyHint"))
-                .font(T.F.micro())
-                .foregroundStyle(T.L.fgFaint)
-            Button(tr("project.reload")) { Task { await load() } }
-                .font(T.F.small())
-                .foregroundStyle(T.L.accent)
-                .padding(.top, T.Sp.s2)
-        }
-        .frame(minHeight: T.touchMin, alignment: .leading)
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 
     private func load() async {

@@ -9,6 +9,7 @@ struct WorkspaceView: View {
     var initialProject: RelayProject? = nil
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var projects: [RelayProject] = []
     @State private var selected: RelayProject?
     @State private var search = ""
@@ -32,10 +33,15 @@ struct WorkspaceView: View {
         ), preferredCompactColumn: $compactColumn) {
             List(selection: $selected) {
                 Group {
-                    if loading { ProgressView().accessibilityIdentifier("workspace.loading") }
+                    if loading {
+                        HStack(spacing: T.Sp.s2) {
+                            ProgressView().controlSize(.small)
+                            Text(tr("project.loading")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        }
+                        .accessibilityIdentifier("workspace.loading")
+                    }
                     if let error {
-                        Text(error).foregroundStyle(T.LD.failedText)
-                        Button(tr("project.retry")) { Task { await load() } }
+                        StatusLine(text: error, isError: true, retry: { Task { await load() } })
                     }
                     if AccountRegion.current == .cn {
                         Button { route = .dueDiligence } label: {
@@ -45,12 +51,12 @@ struct WorkspaceView: View {
                     }
                     ForEach(projects.filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) }) { project in
                         NavigationLink(value: project) {
-                            VStack(alignment: .leading, spacing: T.Sp.s1) {
+                            VStack(alignment: .leading, spacing: 2) {
                                 // A lawyer finds a project by its name: two lines before it is cut.
-                                Text(project.name).foregroundStyle(T.LD.fg).lineLimit(2)
+                                Text(project.name).font(T.F.lead()).foregroundStyle(T.LD.fg).lineLimit(2)
                                 // 电脑名只在项目分布在多台电脑上时才帮得上忙；内部 id 不给用户看。
                                 if Set(projects.compactMap(\.deviceName)).count > 1, let device = project.deviceName {
-                                    Text(device).font(.caption).foregroundStyle(T.LD.fgMuted)
+                                    Text(device).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                                 }
                             }
                         }
@@ -58,13 +64,17 @@ struct WorkspaceView: View {
                         .listRowBackground(selected == project ? T.LD.selection : T.LD.page)
                     }
                     if !loading, error == nil, projects.isEmpty {
-                        Text(tr("project.emptyHint")).foregroundStyle(T.LD.fgMuted)
+                        VStack(alignment: .leading, spacing: T.Sp.s2) {
+                            Text(tr("project.emptyTitle")).font(T.F.title()).foregroundStyle(T.LD.fg)
+                            Text(tr("project.emptyHint")).foregroundStyle(T.LD.fgMuted)
+                        }
+                        .padding(.vertical, T.Sp.s4)
                     }
                 }
-                .font(T.F.body())
-                .frame(minHeight: T.touchMin)
+                .font(T.F.lead())
+                .frame(minHeight: 52 - 2 * T.Sp.s1)
                 // Same margin as the system title and search field above, lines included.
-                .listRowInsets(EdgeInsets(top: T.Sp.s2, leading: T.Sp.s4, bottom: T.Sp.s2, trailing: T.Sp.s4))
+                .listRowInsets(EdgeInsets(top: T.Sp.s1, leading: T.Sp.s4, bottom: T.Sp.s1, trailing: T.Sp.s4))
                 .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                 .listRowSeparatorTint(T.LD.rule)
                 .listSectionSeparator(.hidden, edges: .top)
@@ -79,23 +89,24 @@ struct WorkspaceView: View {
             .toolbarTitleDisplayMode(.inlineLarge)
             .refreshable { await load() }
             // Reserve list space above the global tabs instead of sharing their system bar.
+            // Two real buttons on the page: capture now is the one primary action of this screen.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack {
-                    Button {
-                        if !AudioRecorderService.shared.isRecording && !AudioRecorderService.shared.isBusy { model.captureWithoutProject() }
-                        route = .capture
-                    } label: { Label(tr("workspace.quickCapture"), systemImage: "mic") }
-                    .accessibilityIdentifier("workspace.quickCapture")
-                    Spacer()
-                    Button { route = .library } label: { Label(tr("library.open"), systemImage: "photo.on.rectangle") }
-                        .accessibilityIdentifier("workspace.library")
+                // Side by side when both labels fit; stacked (capture now on top) with long words or large text,
+                // except when the window is short (landscape), where two stacked buttons would cover the list.
+                Group {
+                    if verticalSizeClass == .compact {
+                        HStack(spacing: T.Sp.s3) { libraryButton; quickCaptureButton }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: T.Sp.s3) { libraryButton; quickCaptureButton }
+                            VStack(spacing: T.Sp.s2) { quickCaptureButton; libraryButton }
+                        }
+                    }
                 }
-                .frame(minHeight: T.touchMin)
-                .font(T.F.body())
                 .padding(.horizontal, T.Sp.s4)
-                .padding(.vertical, T.Sp.s2)
-                .background(T.LD.bar)
-                .overlay(alignment: .top) { T.LD.rule.frame(height: 1) }
+                .padding(.top, T.Sp.s3)
+                .padding(.bottom, T.Sp.s2)
+                .background(T.LD.page)
             }
             .toolbar {
                 if let onClose {
@@ -144,7 +155,8 @@ struct WorkspaceView: View {
                         }
                     }
             } else {
-                ContentUnavailableView(tr("workspace.choose"), systemImage: "folder", description: Text(tr("workspace.unassignedHint")))
+                GateState(title: tr("workspace.choose"), message: tr("workspace.unassignedHint")) { EmptyView() }
+                    .background(T.LD.page)
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -180,6 +192,21 @@ struct WorkspaceView: View {
                 #endif
             }
         }
+    }
+
+    private var libraryButton: some View {
+        Button { route = .library } label: { Label(tr("library.open"), systemImage: "photo.on.rectangle").fixedSize() }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("workspace.library")
+    }
+
+    private var quickCaptureButton: some View {
+        Button {
+            if !AudioRecorderService.shared.isRecording && !AudioRecorderService.shared.isBusy { model.captureWithoutProject() }
+            route = .capture
+        } label: { Label(tr("workspace.quickCapture"), systemImage: "mic.fill").fixedSize() }
+        .buttonStyle(PrimaryButtonStyle())
+        .accessibilityIdentifier("workspace.quickCapture")
     }
 
     private func load() async {
@@ -228,7 +255,7 @@ struct CaptureProjectContentsView: View {
         Group {
             if let client {
                 ProjectContentsView(project: project, client: client)
-            } else { ProgressView() }
+            } else { LoadingLine(text: tr("workspace.loading")).frame(maxHeight: .infinity, alignment: .top) }
         }
         .task { if client == nil { client = model.workspaceFiles() } }
     }
@@ -285,8 +312,10 @@ struct ProjectContentsView: View {
             }
             .pickerStyle(.segmented)
             .disabled(downloadBusy)
-            .padding()
+            .padding(.horizontal, T.Sp.s4)
+            .padding(.vertical, T.Sp.s2)
             .onChange(of: tab) { _, _ in closeReading() }
+            if tab != "records" { readerBar }
             if tab == "records" {
                 LibraryView(onClose: { tab = "files" }, fixedProject: project, embedded: true)
                     .environment(model)
@@ -305,7 +334,7 @@ struct ProjectContentsView: View {
                         ZStack {
                             if let target = download {
                                 FileDownloadView(project: target.project, file: target.file, client: client,
-                                                 onClose: closeReading, onBusyChanged: { busy in
+                                                 onBusyChanged: { busy in
                                                      if download?.id == target.id { downloadBusy = busy }
                                                  })
                                     .id(target.id)
@@ -321,28 +350,6 @@ struct ProjectContentsView: View {
             }
         }
         .background(T.LD.page)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if download != nil {
-                HStack {
-                    Button {
-                        showingFileList.toggle()
-                        focusReading = false
-                    } label: {
-                        Label(tr(showingFileList ? "workspace.returnReading" : "workspace.fileList"), systemImage: "list.bullet")
-                    }
-                    .accessibilityIdentifier("workspace.toggleFileList")
-                    Spacer()
-                    Button {
-                        focusReading.toggle(); showingFileList = false
-                    } label: {
-                        Label(tr("workspace.focusReading"), systemImage: "arrow.up.left.and.arrow.down.right")
-                    }
-                    .accessibilityIdentifier("workspace.focusReading")
-                }
-                .buttonStyle(.bordered)
-                .padding(.horizontal)
-            }
-        }
         .onChange(of: download?.id) { _, value in onReadingChanged(value != nil) }
         .onChange(of: downloadBusy) { _, value in onBusyChanged(value) }
         .task(id: storageKey) {
@@ -351,6 +358,43 @@ struct ProjectContentsView: View {
                 closeReading()
                 await load()
             }
+        }
+    }
+
+    /// While a file is open: one bar with the file's name and its controls (list, focus, close the file).
+    @ViewBuilder
+    private var readerBar: some View {
+        if let target = download {
+            HStack(spacing: 0) {
+                BarIconButton(symbol: showingFileList ? "doc.text" : "list.bullet",
+                              label: tr(showingFileList ? "workspace.returnReading" : "workspace.fileList")) {
+                    showingFileList.toggle()
+                    focusReading = false
+                }
+                .accessibilityIdentifier("workspace.toggleFileList")
+                Text(target.file.name)
+                    .font(T.F.lead(.semibold))
+                    .foregroundStyle(T.LD.fg)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, T.Sp.s1)
+                BarIconButton(symbol: focusReading ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                              label: tr("workspace.focusReading")) {
+                    focusReading.toggle(); showingFileList = false
+                }
+                .accessibilityIdentifier("workspace.focusReading")
+                Button(tr("workspace.closeFile"), action: closeReading)
+                    .buttonStyle(TextButtonStyle())
+                    .disabled(downloadBusy)
+                    .fixedSize()
+                    .padding(.leading, T.Sp.s2)
+                    .accessibilityIdentifier("workspace.closeReading")
+            }
+            .padding(.horizontal, T.Sp.s3)
+            .background(T.LD.page)
+            .flatRowSeparator(inset: 0)
+            .transition(.opacity)
         }
     }
 
@@ -386,56 +430,57 @@ struct ProjectContentsView: View {
                 .disabled(downloadBusy)
             }
             // Same look as the project list's system search field: pill with a magnifier (lane X review of #177).
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(T.LD.fgMuted).accessibilityHidden(true)
+            HStack(spacing: T.Sp.s2) {
+                Image(systemName: "magnifyingglass").foregroundStyle(T.LD.fgFaint).accessibilityHidden(true)
                 TextField(tr("workspace.searchFiles"), text: $query)
+                    .font(T.F.lead())
                     .focused($searchFocused)
                     .submitLabel(.search)
                     .onSubmit { searchFocused = false }
                     .accessibilityIdentifier("workspace.fileSearch")
             }
-            .padding(.horizontal, 10).padding(.vertical, 8)
-            .background(T.LD.field, in: Capsule())
-            .padding(.horizontal)
+            .padding(.horizontal, T.Sp.s3)
+            .frame(minHeight: T.touchMin)
+            .background(T.LD.raised, in: Capsule())
+            .padding(.horizontal, T.Sp.s4)
+            .padding(.bottom, T.Sp.s1)
             if query.isEmpty {
-                HStack {
+                HStack(spacing: T.Sp.s1) {
                     Button(tr("workspace.folderRoot")) { directory = ""; scrollID = nil }
+                        .buttonStyle(TextButtonStyle(font: T.F.body()))
+                        .fixedSize()
                         .accessibilityIdentifier("workspace.folderRoot")
                     if !directory.isEmpty {
-                        Text("/ " + directory).lineLimit(2).font(.caption)
-                        Spacer()
-                        Button {
+                        Text("/ " + directory).lineLimit(1).truncationMode(.head)
+                            .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        Spacer(minLength: T.Sp.s2)
+                        BarIconButton(symbol: "arrow.up", label: tr("workspace.folderUp")) {
                             directory = directory.split(separator: "/").dropLast().joined(separator: "/")
                             scrollID = nil
-                        } label: { Image(systemName: "arrow.up") }
-                        .accessibilityLabel(tr("workspace.folderUp"))
+                        }
                         .accessibilityIdentifier("workspace.folderUp")
                     }
-                }.padding()
+                }
+                .padding(.horizontal, T.Sp.s5)
             }
             if listing?.truncated == true, loadedProjectID == storageKey {
-                Text(tr("workspace.limit")).font(.caption).foregroundStyle(T.LD.fgMuted).padding()
+                StatusLine(text: tr("workspace.limit")).padding(.horizontal, T.Sp.s5).padding(.vertical, T.Sp.s2)
             }
-            if loading { ProgressView(tr("workspace.loading")).padding() }
+            if loading { LoadingLine(text: tr("workspace.loading")) }
             if let error {
-                Text(error).foregroundStyle(T.LD.failedText).padding()
-                Button(tr("project.retry")) { Task { await load() } }.padding(.horizontal)
+                StatusLine(text: error, isError: true, retry: { Task { await load() } })
+                    .padding(.horizontal, T.Sp.s5)
+                    .frame(minHeight: 52)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(visibleFolders) { folder in
                         Button { directory = folder.path; scrollID = nil } label: {
-                            HStack {
-                                Image(systemName: "folder")
-                                Text(folder.name)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                            }.padding().frame(maxWidth: .infinity, minHeight: T.touchMin, alignment: .leading)
-                                .contentShape(Rectangle())
+                            FlatRowLabel(title: folder.name, icon: "folder") { Chevron() }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowPressStyle())
+                        .flatRowSeparator(inset: T.Sp.s5 + 24 + T.Sp.s3)
                         .accessibilityIdentifier("workspace.folder.\(folder.path)")
-                        Hairline(color: T.LD.rule)
                     }
                     ForEach(visibleFiles, id: \.rowID) { file in
                         Button {
@@ -444,29 +489,22 @@ struct ProjectContentsView: View {
                             download = DownloadSelection(file: file, project: storageProject)
                             showingFileList = false
                         } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "doc")
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(file.name).foregroundStyle(T.LD.fg)
-                                    Text(file.path).font(.caption).foregroundStyle(T.LD.fgMuted)
-                                        .lineLimit(2)
-                                }
-                                Spacer()
+                            // The folder is already on screen; the path only helps when a search spans folders.
+                            FlatRowLabel(title: file.name, subtitle: query.isEmpty ? nil : file.path, icon: "doc", titleLines: 2) {
                                 Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                                    .font(.caption).foregroundStyle(T.LD.fgMuted)
+                                    .font(T.F.body()).monospacedDigit().foregroundStyle(T.LD.fgMuted)
                             }
-                            .padding().frame(maxWidth: .infinity, minHeight: T.touchMin, alignment: .leading)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowPressStyle())
                         .disabled(downloadBusy)
                         .background(download?.file.rowID == file.rowID ? T.LD.selection : Color.clear)
+                        .flatRowSeparator(inset: T.Sp.s5 + 24 + T.Sp.s3)
                         .id(file.rowID)
                         .accessibilityIdentifier("workspace.file.\(file.id)")
-                        Hairline(color: T.LD.rule)
                     }
                     if !loading, error == nil, visibleFiles.isEmpty, visibleFolders.isEmpty {
-                        ContentUnavailableView(tr(query.isEmpty ? "workspace.noFiles" : "workspace.noMatches"), systemImage: "doc", description: Text(tr(storageProject.isCloud ? "workspace.cloudHint" : "workspace.desktopHint")))
+                        EmptyBlock(title: tr(query.isEmpty ? "workspace.noFiles" : "workspace.noMatches"),
+                                   message: tr(storageProject.isCloud ? "workspace.cloudHint" : "workspace.desktopHint"))
                     }
                 }
                 .scrollTargetLayout()
@@ -506,55 +544,74 @@ private struct FileDownloadView: View {
     @State private var preview: ProjectFilePreview?
     private var url: URL? { preview?.url }
     @State private var busy = false
-    let onClose: () -> Void
     let onBusyChanged: (Bool) -> Void
     @State private var approved = false
     @State private var error: String?
 
+    private var fromCloud: Bool { project.isCloud || file.source == "backup" || file.source == "cloud" }
+
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(file.name).font(.headline).lineLimit(2)
-                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                Button(tr("workspace.closeFile"), action: onClose).disabled(busy)
-                    .fixedSize().frame(minHeight: T.touchMin).layoutPriority(1)
-                    .accessibilityIdentifier("workspace.closeReading")
-            }.padding()
-            Group {
-                if let url {
-                    FileQuickLook(url: url)
-                        .accessibilityIdentifier("workspace.preview")
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: T.Sp.s4) {
-                            Text(file.path).font(.subheadline).foregroundStyle(T.LD.fgMuted)
-                            if !file.supportsPreview { Text(tr("workspace.unsupportedPreview")).accessibilityIdentifier("workspace.unsupported") }
-                            if busy { ProgressView(tr((project.isCloud || file.source == "backup" || file.source == "cloud") ? "workspace.cloudDownload" : "workspace.downloading")) }
-                            if let error { Text(error).foregroundStyle(T.LD.failedText) }
-                            if let quote, !approved {
-                                if let amount = quote.monetaryEstimate {
-                                    Text(tr("postpaid.estimate", ["amount": amount]))
-                                    Text(tr("postpaid.partialCharge"))
-                                } else { Text(tr("workspace.quote", ["name": file.name, "credits": String(quote.credits)])) }
-                                Button(tr((project.isCloud || file.source == "backup" || file.source == "cloud") ? "workspace.cloudOpen" : "workspace.download")) { approved = true; Task { await download() } }
-                                    .buttonStyle(.borderedProminent).tint(T.LD.accent).foregroundStyle(T.LD.onAccent)
-                                    .accessibilityIdentifier("workspace.confirmDownload")
-                                    .disabled(busy)
-                            } else if approved, !busy {
-                                Text(tr("workspace.downloadRetryHint"))
-                                Button(tr("workspace.retryDownload")) { Task { await download() } }
-                                    .accessibilityIdentifier("workspace.retryDownload")
-                            } else if !busy, error != nil {
-                                Button(tr("project.retry")) { Task { await loadQuote() } }
+        Group {
+            if let url {
+                FileQuickLook(url: url)
+                    .accessibilityIdentifier("workspace.preview")
+                    .transition(.opacity)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: T.Sp.s4) {
+                        if !file.supportsPreview {
+                            Text(tr("workspace.unsupportedPreview"))
+                                .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("workspace.unsupported")
+                        }
+                        if busy {
+                            HStack(spacing: T.Sp.s2) {
+                                ProgressView().controlSize(.small).tint(T.LD.fgMuted)
+                                Text(tr(fromCloud ? "workspace.cloudDownload" : "workspace.downloading"))
+                                    .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                             }
-                            Spacer()
-                        }.padding().frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(minHeight: T.touchMin)
+                        }
+                        if let error { StatusLine(text: error, isError: true) }
+                        if let quote, !approved {
+                            VStack(alignment: .leading, spacing: T.Sp.s2) {
+                                if let amount = quote.monetaryEstimate {
+                                    Text(tr("postpaid.estimate", ["amount": amount])).font(T.F.lead()).foregroundStyle(T.LD.fg)
+                                    Text(tr("postpaid.partialCharge")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                } else {
+                                    Text(tr("workspace.quote", ["name": file.name, "credits": String(quote.credits)]))
+                                        .font(T.F.lead()).foregroundStyle(T.LD.fg)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            Button { approved = true; Task { await download() } } label: {
+                                BusyLabel(title: tr(fromCloud ? "workspace.cloudOpen" : "workspace.download"), busy: busy)
+                            }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("workspace.confirmDownload")
+                            .disabled(busy)
+                            .padding(.top, T.Sp.s2)
+                        } else if approved, !busy {
+                            Text(tr("workspace.downloadRetryHint")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button(tr("workspace.retryDownload")) { Task { await download() } }
+                                .buttonStyle(PrimaryButtonStyle())
+                                .accessibilityIdentifier("workspace.retryDownload")
+                        } else if !busy, error != nil {
+                            Button(tr("project.retry")) { Task { await loadQuote() } }
+                                .buttonStyle(SecondaryButtonStyle())
+                        }
                     }
+                    .frame(maxWidth: 560, alignment: .leading)
+                    .padding(.horizontal, T.Sp.s5)
+                    .padding(.vertical, T.Sp.s5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .animation(T.A.arrive, value: url != nil)
         .task { await loadQuote() }
         .onChange(of: busy) { _, value in onBusyChanged(value) }
     }

@@ -84,28 +84,35 @@ struct ViewerView: View {
                 onClose()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(T.F.body().weight(.semibold))
                     .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(.white.opacity(0.16), in: Circle())
                     .frame(width: T.touchMin, height: T.touchMin)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(PressFeedbackStyle())
             .accessibilityLabel(tr("common.close"))
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: T.Sp.s1) {
-                    StatusDot(state: item.state, size: 5, onDark: true)
+                HStack(spacing: T.Sp.s2) {
+                    StatusDot(state: item.state, size: 6, onDark: true)
                     Text(item.state.caption)
-                        .font(T.F.small())
+                        .font(T.F.body().weight(.semibold))
                         .foregroundStyle(.white)
                     Text(RelativeTime.clock(item.capturedAt))
-                        .font(T.F.mono(11))
-                        .foregroundStyle(.white.opacity(0.6))
+                        .font(T.F.body())
+                        .monospacedDigit()
+                        .foregroundStyle(T.D.fgMuted)
                 }
+                .lineLimit(1)
                 Text(item.capturedAt.formatted(.dateTime.month().day().locale(L10n.formatLocale)) + " · " + kindLabel(item.kind))
-                    .font(T.F.nano())
-                    .foregroundStyle(.white.opacity(0.6))
+                    .font(T.F.small())
+                    .foregroundStyle(T.D.fgMuted)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
-            Button { showingDetails.toggle() } label: {
+            Button { withAnimation(T.A.arrive) { showingDetails.toggle() } } label: {
                 Image(systemName: "info.circle")
                     .frame(width: T.touchMin, height: T.touchMin)
             }
@@ -120,8 +127,9 @@ struct ViewerView: View {
                 .accessibilityIdentifier("viewer.focus")
             }
             Text("\(index + 1) / \(items.count)")
-                .font(T.F.mono(11))
-                .foregroundStyle(.white.opacity(0.6))
+                .font(T.F.small())
+                .monospacedDigit()
+                .foregroundStyle(T.D.fgMuted)
                 .padding(.trailing, T.Sp.s3)
         }
         .padding(.leading, T.Sp.s2)
@@ -137,9 +145,11 @@ struct ViewerView: View {
     private var details: some View {
         let item = items[selectedIndex]
         return ScrollView {
-            VStack(alignment: .leading, spacing: T.Sp.s2) {
-                Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.heading())
-                Text(item.state.detail + " · " + item.state.whereItIs).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: T.Sp.s3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
+                    Text(item.state.detail + " · " + item.state.whereItIs).font(T.F.body()).foregroundStyle(T.D.fgMuted)
+                }
                 detailRow(tr("details.capturedAt"),
                           item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
                 if let lat = item.manifest.latitude, let lon = item.manifest.longitude {
@@ -149,21 +159,22 @@ struct ViewerView: View {
                 detailRow(tr("details.device"), item.manifest.deviceModel)
                 // 文件指纹：质证时证明文件未被改动；平时用不到，所以只放在详情里、可选中复制。
                 detailRow(tr("details.fingerprint"), item.manifest.sha256, mono: true)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(T.Sp.gutter)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(T.Sp.s5)
         }
-        .frame(maxHeight: 260)
-        .background(T.D.bg)
+        .frame(maxHeight: 300)
+        .background(T.D.surface)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private func detailRow(_ label: String, _ value: String, mono: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(T.F.nano()).foregroundStyle(.white.opacity(0.5))
+            Text(label).font(T.F.small()).foregroundStyle(T.D.fgMuted)
             if mono {
                 // 哈希保持 LTR（RTL 语言下也不翻转）
-                Text(value).font(T.F.mono(10)).textSelection(.enabled)
+                Text(value).font(T.F.mono(13)).foregroundStyle(T.D.fg).textSelection(.enabled)
                     .environment(\.layoutDirection, .leftToRight)
             } else {
-                Text(value).font(T.F.small()).textSelection(.enabled)
+                Text(value).font(T.F.body()).foregroundStyle(T.D.fg).textSelection(.enabled)
             }
         }
     }
@@ -368,11 +379,11 @@ private struct MediaPlayerPage: View {
     var body: some View {
         Group {
             if selected, let message = playback.message {
-                Text(message).foregroundStyle(.white).padding(T.Sp.gutter)
+                Text(message).font(T.F.body()).foregroundStyle(T.D.fg).padding(T.Sp.s5)
             } else if item.kind == .audio {
                 VStack(spacing: T.Sp.s4) {
                     Image(systemName: "waveform").font(.system(size: 44, weight: .light))
-                    Text(tr("home.mode.audio")).font(T.F.heading())
+                    Text(tr("home.mode.audio")).font(T.F.lead(.semibold))
                     AudioScrubber(playback: playback, enabled: selected && playback.player != nil)
                     HStack(spacing: T.Sp.s8) {
                         Button { playback.skip(-15) } label: {
@@ -431,9 +442,9 @@ private struct AudioScrubber: View {
                 Spacer()
                 Text(Self.clock(playback.duration))
             }
-            .font(T.F.mono(11))
+            .font(T.F.small())
             .monospacedDigit()
-            .foregroundStyle(.white.opacity(0.6))
+            .foregroundStyle(T.D.fgMuted)
             .environment(\.layoutDirection, .leftToRight)
         }
         .disabled(!enabled)
