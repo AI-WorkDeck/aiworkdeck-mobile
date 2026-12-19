@@ -66,21 +66,22 @@ struct BackupConsentView: View {
     /// quiet destructive button; "Not now" is a text button under the primary.
     @ViewBuilder private var actions: some View {
         if let consent = model.backupConsent {
+            if !consent.canWriteCloud && AccountRegion.current.billingEnabled && consent.cloudAccess?.frozen != true {
+                Button(tr("subscription.store.title")) { showSubscription = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(busy)
+                    .accessibilityIdentifier("backup.subscribe")
+            } else if !consent.enabled && consent.canWriteCloud {
+                Button { save(true) } label: { BusyLabel(title: tr("backup.enable"), busy: saving == true) }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(busy)
+                    .accessibilityIdentifier("backup.enable")
+            }
             if consent.enabled {
                 Button { confirmDisable = true } label: { RingLabel(title: tr("backup.disable"), busy: saving == false, tint: T.LD.danger) }
                     .buttonStyle(DestructiveButtonStyle())
                     .disabled(busy)
                     .accessibilityIdentifier("backup.disable")
-            } else if consent.canWriteCloud {
-                Button { save(true) } label: { BusyLabel(title: tr("backup.enable"), busy: saving == true) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(busy)
-                    .accessibilityIdentifier("backup.enable")
-            } else if AccountRegion.current.billingEnabled && consent.cloudAccess?.frozen != true {
-                Button(tr("subscription.store.title")) { showSubscription = true }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(busy)
-                    .accessibilityIdentifier("backup.subscribe")
             }
             if !consent.decided {
                 Button { save(false) } label: { RingLabel(title: tr("backup.decline"), busy: saving == false) }

@@ -52,7 +52,7 @@ struct FirmReplySheet: View {
                 .accessibilityIdentifier("firm.reply.send")
             }
             .sheetTopBar(FirmText.title(matter.client, matter.company, matter.template?.text ?? FirmMarkdown.firstHeading(matter.latest?.markdown)),
-                         closeID: "firm.reply.close") { dismiss() }
+                         closeID: "firm.reply.close", closeDisabled: sending) { dismiss() }
             .onAppear { focused = true }
         }
         .presentationDetents([.medium, .large])
@@ -105,7 +105,7 @@ struct FirmEditSheet: View {
                 .disabled(saving || markdown == version.markdown)
                 .accessibilityIdentifier("firm.edit.save")
             }
-            .sheetTopBar(tr("firm.edit.title"), closeID: "firm.edit.close") { dismiss() }
+            .sheetTopBar(tr("firm.edit.title"), closeID: "firm.edit.close", closeDisabled: saving) { dismiss() }
         }
         .interactiveDismissDisabled(markdown != version.markdown || saving)
     }
@@ -197,7 +197,7 @@ struct FirmSignoffSheet: View {
                 .disabled(!ready || signing)
                 .accessibilityIdentifier("firm.signoff.confirm")
             }
-            .sheetTopBar(tr("firm.signoff.title", ["n": String(version.n)]), closeID: "firm.signoff.close") { dismiss() }
+            .sheetTopBar(tr("firm.signoff.title", ["n": String(version.n)]), closeID: "firm.signoff.close", closeDisabled: signing) { dismiss() }
         }
         .interactiveDismissDisabled(signing)
         .onAppear { if details.isEmpty { details = link?.savedDetails ?? [:] } }
@@ -428,8 +428,9 @@ struct FirmJoinView: View {
                     .disabled(working || link.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("firm.join.connect")
             }
-            .sheetTopBar(tr("firm.settings.title"), closeID: "firm.join.close") { dismiss() }
+            .sheetTopBar(tr("firm.settings.title"), closeID: "firm.join.close", closeDisabled: working) { dismiss() }
         }
+        .interactiveDismissDisabled(working)
     }
 
     static func status(_ l: FirmLink) -> String {

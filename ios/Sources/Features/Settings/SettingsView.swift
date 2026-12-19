@@ -316,20 +316,28 @@ struct SettingsView: View {
         let sub = activeSubscription
         if caption != nil || plan.showRecharge || sub != nil {
             GroupCard {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: T.Sp.s3) {
-                        balanceFigure(caption)
-                        Spacer(minLength: T.Sp.s3)
-                        // 充值入口与余额行分开算：NOT_CONNECTED 时行在、入口也要在
-                        // （dev-board#535：触发 NOT_CONNECTED 的正是最该去充值把账户开出来的人）。
-                        if plan.showRecharge { rechargeButton }
+                if caption == nil && plan.showRecharge {
+                    Button { showRecharge = true } label: {
+                        RowLabel(title: tr("recharge.entry"), titleColor: T.LD.accentText)
                     }
-                    VStack(alignment: .leading, spacing: T.Sp.s3) {
-                        balanceFigure(caption)
-                        if plan.showRecharge { rechargeButton }
+                    .buttonStyle(RowPressStyle())
+                    .rowSeparator()
+                } else if caption != nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: T.Sp.s3) {
+                            balanceFigure(caption)
+                            Spacer(minLength: T.Sp.s3)
+                            // 充值入口与余额行分开算：NOT_CONNECTED 时行在、入口也要在
+                            // （dev-board#535：触发 NOT_CONNECTED 的正是最该去充值把账户开出来的人）。
+                            if plan.showRecharge { rechargeButton }
+                        }
+                        VStack(alignment: .leading, spacing: T.Sp.s3) {
+                            balanceFigure(caption)
+                            if plan.showRecharge { rechargeButton }
+                        }
                     }
+                    .padding(T.Sp.s4)
                 }
-                .padding(T.Sp.s4)
                 if plan.showRecharge, case .failed(.notConnected) = balanceState {
                     Text(tr("recharge.openHint"))
                         .font(T.F.small())
@@ -364,14 +372,37 @@ struct SettingsView: View {
     }
 
     /// The contract-formatted amount, drawn with the currency sign in the title size and the number in `figure`.
-    /// The text itself is exactly `formatAmount`'s output.
+    /// Handles both prefix currency signs (¥10914.23, -$12.34) and suffix currencies (12,34 €).
     static func figure(_ amount: String) -> AttributedString {
-        let split = amount.firstIndex { $0.isNumber || $0 == "-" } ?? amount.startIndex
-        var sign = AttributedString(String(amount[..<split]))
-        sign.font = T.F.title().weight(.regular)
-        var number = AttributedString(String(amount[split...]))
+        guard let firstDigit = amount.firstIndex(where: \.isNumber),
+              let lastDigit = amount.lastIndex(where: \.isNumber) else {
+            var plain = AttributedString(amount)
+            plain.font = T.F.figure()
+            return plain
+        }
+        let numStart: String.Index
+        if firstDigit > amount.startIndex {
+            let prev = amount.index(before: firstDigit)
+            numStart = amount[prev] == "-" ? prev : firstDigit
+        } else {
+            numStart = firstDigit
+        }
+        let numEnd = amount.index(after: lastDigit)
+        var result = AttributedString()
+        if numStart > amount.startIndex {
+            var prefix = AttributedString(String(amount[..<numStart]))
+            prefix.font = T.F.title().weight(.regular)
+            result += prefix
+        }
+        var number = AttributedString(String(amount[numStart..<numEnd]))
         number.font = T.F.figure()
-        return sign + number
+        result += number
+        if numEnd < amount.endIndex {
+            var suffix = AttributedString(String(amount[numEnd...]))
+            suffix.font = T.F.title().weight(.regular)
+            result += suffix
+        }
+        return result
     }
 
     private var activeSubscription: API.SubscriptionBalance? {

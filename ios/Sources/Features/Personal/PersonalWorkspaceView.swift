@@ -249,6 +249,9 @@ struct PersonalWorkspaceView: View {
         // Keyed on the account generation, not the id: the id of a restored session changes from 0 to the real one when
         // its details arrive (AppModel.refreshAccount), and that must not reset the Reviews tab under the user.
         .task(id: account.accountGeneration) { await firm.restore(userID: account.account?.id) }
+        .onChange(of: account.account?.id) { _, id in
+            if (id ?? 0) > 0, firm.scope == nil { Task { await firm.restore(userID: id) } }
+        }
         .onChange(of: reminders.selectedEventID, initial: true) { _, value in
             model.requestCalendarEvent(value, cameraBusy: cameraBusy)
         }
