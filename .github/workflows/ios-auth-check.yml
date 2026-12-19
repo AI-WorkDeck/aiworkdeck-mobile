@@ -45,7 +45,7 @@ jobs:
   simulator:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-build')
     runs-on: xcode-27
-    timeout-minutes: 100
+    timeout-minutes: 150
     # The large-iPhone runner fails for environmental reasons (empty accessibility
     # trees, app launch failures, timeouts) while the same tests pass locally on the
     # same device and runtime. It still runs and reports, but does not block the
