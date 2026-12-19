@@ -4,8 +4,9 @@ import XCTest
 
 /// Single-launch, human-paced zh-Hans operation walkthrough for dev-board#2528 video recording.
 ///
-/// Runs inside `xcrun simctl io <udid> recordVideo` on CI (iPhone and iPhone Duo, Light and Dark).
-/// Every screen transition uses native iOS animations with zero jump cuts; synthetic UI-test seeds only.
+/// Runs inside `xcrun simctl io <udid> recordVideo --display=primary` on CI (iPhone and iPhone Duo,
+/// Light and Dark). Every screen transition uses native iOS animations with zero jump cuts;
+/// synthetic UI-test seeds only.
 final class WalkthroughVideoTests: AWDUITestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
 
@@ -25,7 +26,6 @@ final class WalkthroughVideoTests: AWDUITestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = .portrait
     }
 
     // MARK: - Helpers
@@ -38,34 +38,30 @@ final class WalkthroughVideoTests: AWDUITestCase {
         Thread.sleep(forTimeInterval: seconds)
     }
 
-    @MainActor @discardableResult private func tapElement(
+    /// Single-query wait + tap (avoids double waitForExistence / isHittable overhead on CI VMs).
+    @MainActor private func waitAndTap(
         _ element: XCUIElement,
         _ name: String,
         timeout: TimeInterval = 15
-    ) -> Bool {
+    ) {
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing \(name)")
-        if !element.isHittable {
-            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            return true
-        }
         element.tap()
-        return true
     }
 
     @MainActor private func tapSegment(_ app: XCUIApplication, _ label: String) {
         let seg = app.segmentedControls.buttons[label].firstMatch
-        if seg.waitForExistence(timeout: 5) {
-            tapElement(seg, "segment \(label)", timeout: 5)
+        if seg.exists {
+            seg.tap()
             return
         }
-        tapElement(app.buttons[label].firstMatch, "button \(label)", timeout: 5)
+        waitAndTap(app.buttons[label].firstMatch, "segment \(label)", timeout: 8)
     }
 
     /// Smooth, human-paced vertical scroll inside the main viewport / sheet.
     @MainActor private func gentleScrollDown(_ app: XCUIApplication) {
-        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24))
-        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.0)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.74))
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.18))
+        start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0.0)
     }
 
     @MainActor private func writeMarkerFrame(_ name: String) -> TimeInterval {
@@ -102,7 +98,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
     @MainActor private func dismissSystemAlertsIfAny(rounds: Int = 5) {
         for _ in 0..<rounds {
             if allowVisibleRecordingPermission() {
-                pause(0.8)
+                pause(0.6)
             } else {
                 break
             }
@@ -111,32 +107,37 @@ final class WalkthroughVideoTests: AWDUITestCase {
 
     // MARK: - Pre-recording permission warmup
 
-    /// Grants microphone and notification prompts before `recordVideo` starts so zero OS popups interrupt the film.
+    /// Grants microphone and delayed notification prompts before `recordVideo` starts so zero OS popups interrupt the film.
     @MainActor func testWarmupPermissions() {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = baseArgs
         launchReady(app)
         dismissEarlierRecordingNotice(in: app)
-        XCTAssertTrue(app.buttons["capture.recordAudio"].waitForExistence(timeout: 20))
-        app.buttons["capture.recordAudio"].tap()
-        for _ in 0..<8 {
+        waitAndTap(app.buttons["capture.recordAudio"], "warmup capture.recordAudio", timeout: 20)
+        for _ in 0..<12 {
             if allowVisibleRecordingPermission() { pause(0.8) }
             if app.buttons["capture.pause"].exists { break }
-            pause(0.4)
+            pause(0.5)
         }
         XCTAssertTrue(app.buttons["capture.pause"].waitForExistence(timeout: 15), "Warmup recording did not start")
-        // Catch any delayed notification authorization prompt.
-        for _ in 0..<4 {
-            if allowVisibleRecordingPermission() { pause(0.8) } else { pause(0.4) }
+        // Wait long enough for the asynchronous notification permission alert to appear and be accepted.
+        for _ in 0..<12 {
+            if allowVisibleRecordingPermission() {
+                pause(0.8)
+                break
+            }
+            pause(0.6)
         }
-        tapElement(app.buttons["capture.pause"], "warmup pause", timeout: 10)
-        tapElement(app.buttons["capture.stopPaused"], "warmup stopPaused", timeout: 10)
-        _ = app.buttons["capture.mode.photo"].waitForExistence(timeout: 10)
+        app.buttons["capture.pause"].tap()
+        waitAndTap(app.buttons["capture.stopPaused"], "warmup stopPaused", timeout: 10)
+        _ = app.buttons["录音已保存 · 打开资料库播放"].waitForExistence(timeout: 15)
     }
 
     // MARK: - Main continuous walkthrough
 
     @MainActor func testHumanWalkthrough() {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = baseArgs
         launchReady(app)
@@ -144,7 +145,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 20))
 
         // Navigate to Assistant first so the trimmed video begins directly on the settled Assistant screen.
-        tapElement(tab(app, ["bubble.left.and.bubble.right"]), "assistant tab", timeout: 20)
+        waitAndTap(tab(app, ["bubble.left.and.bubble.right"]), "assistant tab", timeout: 20)
         let starter = app.buttons["personal.suggest.today"]
         XCTAssertTrue(starter.waitForExistence(timeout: 15), "Assistant starter suggestion did not appear")
         pause(0.4)
@@ -152,130 +153,126 @@ final class WalkthroughVideoTests: AWDUITestCase {
         let startEpoch = writeMarkerFrame("start")
 
         // 1. Assistant: empty -> tap starter -> answer -> copy -> ... menu -> dismiss
-        pause(1.6)
-        tapElement(starter, "personal.suggest.today", timeout: 10)
+        pause(0.8)
+        starter.tap()
         let copyButton = app.buttons["personal.copyMessage"]
         XCTAssertTrue(copyButton.waitForExistence(timeout: 15), "Assistant answer did not appear")
-        pause(2.0)
-
-        tapElement(copyButton, "personal.copyMessage", timeout: 10)
         pause(1.2)
 
-        tapElement(app.buttons["personal.actions"], "personal.actions", timeout: 10)
-        pause(1.6)
+        copyButton.tap()
+        pause(0.5)
+
+        app.buttons["personal.actions"].tap()
+        pause(0.9)
         // Dismiss native SwiftUI Menu popover by tapping lower-center neutral area.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).tap()
-        pause(0.7)
+        pause(0.3)
 
-        // 2. Settings / Account sheet: header + balance + usage -> smooth scroll to Cloud/Firm/Capture/General/About/Sign out -> close
-        tapElement(app.buttons["personal.settings"], "personal.settings", timeout: 10)
+        // 2. Settings / Account sheet: header + balance + usage -> smooth scroll -> close
+        app.buttons["personal.settings"].tap()
         let settingsClose = app.buttons["settings.close"]
         XCTAssertTrue(settingsClose.waitForExistence(timeout: 15), "Settings sheet did not open")
-        pause(2.0)
+        pause(1.2)
 
         gentleScrollDown(app)
-        pause(1.6)
+        pause(0.9)
         gentleScrollDown(app)
-        pause(1.5)
-        let terms = app.buttons["settings.terms"]
-        for _ in 0..<2 where !(terms.exists && terms.isHittable) {
-            gentleScrollDown(app)
-            pause(1.1)
-        }
-        pause(1.6)
+        pause(1.1)
 
-        tapElement(settingsClose, "settings.close", timeout: 10)
+        settingsClose.tap()
         XCTAssertTrue(app.buttons["personal.settings"].waitForExistence(timeout: 10))
-        pause(0.6)
+        pause(0.2)
 
         // 3. Calendar: Today / Next 3 days / Next 5 days -> Event detail sheet -> dismiss
-        tapElement(tab(app, ["calendar"]), "calendar tab", timeout: 15)
+        tab(app, ["calendar"]).tap()
         let event = app.staticTexts["Review evidence checklist"]
         XCTAssertTrue(event.waitForExistence(timeout: 15), "Calendar event did not load")
-        pause(1.5)
+        pause(0.8)
 
         tapSegment(app, "今天")
-        pause(1.5)
+        pause(0.7)
         tapSegment(app, "未来 3 天")
-        pause(1.2)
+        pause(0.5)
         tapSegment(app, "未来 5 天")
-        pause(1.5)
+        pause(0.7)
 
-        tapElement(event, "calendar event", timeout: 10)
+        event.tap()
         let eventClose = app.buttons["calendar.event.close"]
         XCTAssertTrue(eventClose.waitForExistence(timeout: 10), "Calendar event detail did not open")
-        pause(1.8)
-        tapElement(eventClose, "calendar.event.close", timeout: 10)
+        pause(1.1)
+        eventClose.tap()
         XCTAssertTrue(event.waitForExistence(timeout: 10))
-        pause(0.6)
+        pause(0.2)
 
-        // 4. Capture + Audio recording: record ~3s -> pause (hold 1.8s) -> resume ~2.2s -> pause -> stopPaused -> saved idle audio
-        tapElement(tab(app, ["camera"]), "capture tab", timeout: 15)
+        // 4. Capture + Audio recording: record -> pause -> resume -> pause -> stopPaused -> saved idle audio
+        tab(app, ["camera"]).tap()
         let recordAudio = app.buttons["capture.recordAudio"]
         XCTAssertTrue(recordAudio.waitForExistence(timeout: 15), "Capture tab did not appear")
-        pause(1.5)
+        pause(0.7)
 
-        tapElement(recordAudio, "capture.recordAudio", timeout: 10)
-        dismissSystemAlertsIfAny(rounds: 4)
+        recordAudio.tap()
+        dismissSystemAlertsIfAny(rounds: 3)
         let pauseBtn = app.buttons["capture.pause"]
         XCTAssertTrue(pauseBtn.waitForExistence(timeout: 15), "Audio recording did not enter active state")
         dismissSystemAlertsIfAny(rounds: 2)
-        pause(3.0)
-
-        tapElement(pauseBtn, "capture.pause", timeout: 10)
-        XCTAssertTrue(app.staticTexts["recording.paused"].waitForExistence(timeout: 10), "Paused status did not appear")
-        pause(1.8)
-
-        // Tap big shutter to resume recording.
-        tapElement(app.buttons["capture.shutter"], "capture.shutter resume", timeout: 10)
-        XCTAssertTrue(pauseBtn.waitForExistence(timeout: 10), "Recording did not resume")
         pause(2.2)
 
-        tapElement(pauseBtn, "capture.pause second", timeout: 10)
+        pauseBtn.tap()
+        XCTAssertTrue(app.staticTexts["recording.paused"].waitForExistence(timeout: 10), "Paused status did not appear")
+        pause(1.0)
+
+        // Tap big shutter to resume recording.
+        app.buttons["capture.shutter"].tap()
+        XCTAssertTrue(pauseBtn.waitForExistence(timeout: 10), "Recording did not resume")
+        pause(1.5)
+
+        pauseBtn.tap()
         let stopPaused = app.buttons["capture.stopPaused"]
         XCTAssertTrue(stopPaused.waitForExistence(timeout: 10), "capture.stopPaused did not appear")
-        pause(0.8)
-        tapElement(stopPaused, "capture.stopPaused", timeout: 10)
+        pause(0.4)
+        stopPaused.tap()
         XCTAssertTrue(app.buttons["capture.mode.photo"].waitForExistence(timeout: 15), "Did not settle into idle audio mode")
-        pause(1.8)
+        // Ensure save(draft) + AppModel.refresh() completes before opening Queue.
+        _ = app.buttons["录音已保存 · 打开资料库播放"].waitForExistence(timeout: 12)
+        pause(0.9)
 
         // 5. Queue: open -> tap recording item -> Transfer detail -> back -> close
-        tapElement(app.buttons["capture.queue"], "capture.queue", timeout: 10)
+        app.buttons["capture.queue"].tap()
         let queueItem = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.item.'")).firstMatch
         XCTAssertTrue(queueItem.waitForExistence(timeout: 15), "Recording item did not appear in Queue")
-        pause(1.5)
+        pause(0.8)
 
-        tapElement(queueItem, "queue.item", timeout: 10)
+        queueItem.tap()
         let queueBack = app.buttons["queue.back"]
         XCTAssertTrue(queueBack.waitForExistence(timeout: 10), "Queue transfer detail did not open")
-        pause(1.8)
+        pause(1.1)
 
-        tapElement(queueBack, "queue.back", timeout: 10)
-        pause(0.7)
-        tapElement(app.buttons["queue.close"], "queue.close", timeout: 10)
+        queueBack.tap()
+        pause(0.3)
+        waitAndTap(app.buttons["queue.close"], "queue.close", timeout: 10)
         XCTAssertTrue(app.buttons["capture.library"].waitForExistence(timeout: 10))
-        pause(0.7)
+        pause(0.3)
 
-        // 6. Library: open -> tap recording item -> Audio viewer (hold 2s) -> close viewer -> close library
-        tapElement(app.buttons["capture.library"], "capture.library", timeout: 10)
+        // 6. Library: open -> tap recording item -> Audio viewer -> close viewer -> close library
+        app.buttons["capture.library"].tap()
         let libraryItem = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'library.item.'")).firstMatch
         XCTAssertTrue(libraryItem.waitForExistence(timeout: 15), "Recording item did not appear in Library")
-        pause(1.5)
+        pause(0.8)
 
-        tapElement(libraryItem, "library.item", timeout: 10)
+        libraryItem.tap()
         XCTAssertTrue(app.buttons["viewer.details"].waitForExistence(timeout: 15), "Audio viewer did not open")
-        pause(2.0)
+        pause(1.3)
 
         let closeViewer = app.buttons.matching(NSPredicate(format: "label IN %@", ["关闭", "Close"])).firstMatch
-        tapElement(closeViewer, "viewer close", timeout: 10)
-        pause(0.7)
+        waitAndTap(closeViewer, "viewer close", timeout: 10)
+        pause(0.3)
 
-        tapElement(app.buttons["library.close"], "library.close", timeout: 10)
+        waitAndTap(app.buttons["library.close"], "library.close", timeout: 10)
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
-        pause(0.5)
+        pause(0.3)
 
         let endEpoch = writeMarkerFrame("end")
         writeMarkerMeta(startEpoch: startEpoch, endEpoch: endEpoch)
-        pause(0.4)
+        pause(0.3)
     }
 }
