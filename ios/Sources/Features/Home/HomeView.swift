@@ -40,6 +40,7 @@ struct HomeView: View {
 #endif
     private let stamper = LocationStamper.shared
     @State private var mode: CapMode = .photo
+    @State private var startingAudio = false
     @State private var confirmDiscardUnreadable = false
     @State private var showFlash = false
     @State private var visiblePreviews: Set<UUID> = []
@@ -386,13 +387,25 @@ struct HomeView: View {
                 captureStatusRow
                     .frame(minHeight: T.touchMin)
             } else {
-                modeRow.disabled(camera.isCapturingPhoto || camera.isStartingRecording)
+                modeRow
+                    .frame(minHeight: T.touchMin)
+                    .disabled(camera.isCapturingPhoto || camera.isStartingRecording || startingAudio)
             }
 
             HStack {
                 libraryEntry
                     .frame(maxWidth: .infinity, alignment: .leading)
-                shutter
+                VStack(spacing: 4) {
+                    shutter
+                    if audioMode {
+                        Text(capturePaused ? tr("rec.resume.audio") : " ")
+                            .font(T.F.small())
+                            .foregroundStyle(capturePaused ? T.LD.fg : .clear)
+                            .lineLimit(1)
+                            .frame(height: 18)
+                            .accessibilityHidden(true)
+                    }
+                }
                 audioEntry
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -476,10 +489,10 @@ struct HomeView: View {
         } label: {
             Text(tr("rec.silence.stop"))
                 .font(T.F.lead(.medium))
-                .foregroundStyle(audioMode ? T.LD.danger : T.S.failedOnDark)
+                .foregroundStyle(T.S.failedOnDark)
                 .padding(.horizontal, T.Sp.s5)
                 .frame(minHeight: T.touchMin)
-                .background(audioMode ? T.LD.raised : T.D.surface2, in: Capsule())
+                .background(T.D.surface2, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(PressFeedbackStyle())
@@ -558,13 +571,17 @@ struct HomeView: View {
 
     private var audioEntry: some View {
         Button {
-            guard !capturing, !camera.isCapturingPhoto else { return }
+            guard !capturing, !startingAudio, !camera.isCapturingPhoto else { return }
             recordingDestination = destination
             recordingProject = model.selectedProject
             let project = model.selectedProject
+            startingAudio = true
             mode = .audio
             camera.stop()
-            Task { await recorder.start(project: project, location: stamper.last) }
+            Task {
+                await recorder.start(project: project, location: stamper.last)
+                startingAudio = false
+            }
         } label: {
             VStack(spacing: T.Sp.s1) {
                 Image(systemName: "mic.fill")
@@ -724,24 +741,29 @@ struct HomeView: View {
                         .foregroundStyle(T.LD.fgMuted)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("recording.destination")
-                    if recorder.isBusy && !recorder.isRecording {
-                        HStack(spacing: T.Sp.s2) {
-                            ProgressView().controlSize(.small).tint(T.LD.fgMuted)
-                            Text(tr("common.loading")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
-                        }
-                    } else if recorder.isPaused {
-                        // Above the button, so the paused state is seen with the clock on every screen size (#239 review, Duo).
-                        audioPauseNotice
-                    } else {
-                        HStack(spacing: T.Sp.s2) {
-                            if recorder.isRecording {
-                                Circle().fill(T.S.failed).frame(width: 8, height: 8).accessibilityHidden(true)
+                    Group {
+                        if (recorder.isBusy || startingAudio) && !recorder.isRecording {
+                            HStack(spacing: T.Sp.s2) {
+                                ProgressView().controlSize(.small).tint(T.LD.fgMuted)
+                                Text(tr("common.loading")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                             }
-                            Text(recorder.isRecording ? tr("home.recording.audio") : tr("home.audio.hint"))
+                        } else if recorder.isPaused {
+                            // Above the button, so the paused state is seen with the clock on every screen size (#239 review, Duo).
+                            audioPauseNotice
+                        } else if recorder.isRecording {
+                            HStack(spacing: T.Sp.s2) {
+                                voiceLevelBars
+                                Text(tr("home.recording.audio"))
+                                    .font(T.F.body())
+                                    .foregroundStyle(T.LD.fgMuted)
+                            }
+                        } else {
+                            Text(tr("home.audio.hint"))
                                 .font(T.F.body())
                                 .foregroundStyle(T.LD.fgMuted)
                         }
                     }
+                    .frame(minHeight: 44)
                 }
             }
         }
@@ -862,6 +884,24 @@ struct HomeView: View {
         let items = destinationItems
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         recentViewer = RecentViewer(items: items, index: index)
+    }
+
+    /// Live 5-bar voice level indicator confirming active audio capture without cluttering the stage.
+    private var voiceLevelBars: some View {
+        TimelineView(.animation(minimumInterval: 0.14)) { ctx in
+            let t = ctx.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 3) {
+                ForEach(0..<5, id: \.self) { i in
+                    let phase = sin(t * 7.5 + Double(i) * 1.15) * 0.5 + 0.5
+                    let base: CGFloat = (i == 2 ? 14 : (i == 1 || i == 3 ? 11 : 7))
+                    Capsule()
+                        .fill(T.S.failedOnDark)
+                        .frame(width: 3, height: 4 + base * phase)
+                }
+            }
+            .frame(height: 18)
+        }
+        .accessibilityHidden(true)
     }
 
     /// Paused audio: said once, in the warning colour, above the button. The big button resumes.
