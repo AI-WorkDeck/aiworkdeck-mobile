@@ -243,10 +243,24 @@ def main() -> int:
     start_t, end_t = compute_trim_window(raw_duration, start_mads, end_mads, meta, args.rec_start_epoch)
     print(f"Trimming to [{start_t:.3f}s, {end_t:.3f}s] (final ~{end_t - start_t:.2f}s)", file=sys.stderr)
 
-    if os.path.isfile(paused_png):
-        matched_5fps, max_amber = count_paused_frames(args.input, start_t, end_t)
+    final_dur = end_t - start_t
+    if final_dur > 145.0:
         print(
-            f"Paused-state check: {matched_5fps} frames at 5fps (~{matched_5fps / 5.0:.1f}s), max_amber={max_amber}",
+            f"::warning::Walkthrough duration {final_dur:.1f}s exceeds 145s (likely VM stall); requesting retry",
+            file=sys.stderr,
+        )
+        return 2
+
+    if os.path.isfile(paused_png):
+        p_start, p_end = start_t, end_t
+        if meta and isinstance(meta.get("start_epoch"), (int, float)) and isinstance(meta.get("paused_epoch"), (int, float)):
+            p_offset = float(meta["paused_epoch"]) - float(meta["start_epoch"])
+            # Restrict scan strictly to the audio recording/paused window so Settings' orange storage bar never causes a false positive.
+            p_start = max(start_t, start_t + p_offset - 3.0)
+            p_end = min(end_t, start_t + p_offset + 14.0)
+        matched_5fps, max_amber = count_paused_frames(args.input, p_start, p_end)
+        print(
+            f"Paused-state check [{p_start:.1f}s..{p_end:.1f}s]: {matched_5fps} frames at 5fps (~{matched_5fps / 5.0:.1f}s), max_amber={max_amber}",
             file=sys.stderr,
         )
         if matched_5fps < 6:

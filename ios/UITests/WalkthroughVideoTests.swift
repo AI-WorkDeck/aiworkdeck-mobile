@@ -80,12 +80,13 @@ final class WalkthroughVideoTests: AWDUITestCase {
         return now
     }
 
-    private func writeMarkerMeta(startEpoch: TimeInterval, endEpoch: TimeInterval) {
+    private func writeMarkerMeta(startEpoch: TimeInterval, pausedEpoch: TimeInterval, endEpoch: TimeInterval) {
         guard let dir = env["AWD_MARKER_DIR"], !dir.isEmpty else { return }
         let folder = URL(fileURLWithPath: dir)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let payload: [String: Any] = [
             "start_epoch": startEpoch,
+            "paused_epoch": pausedEpoch,
             "end_epoch": endEpoch,
             "duration": endEpoch - startEpoch,
             "appearance": env["AWD_APPEARANCE"] ?? "light",
@@ -215,7 +216,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
         pauseBtn.tap()
         XCTAssertTrue(app.staticTexts["recording.paused"].waitForExistence(timeout: 10), "Paused status did not appear")
         pause(0.25)
-        _ = writeMarkerFrame("paused")
+        let pausedEpoch = writeMarkerFrame("paused")
         pause(1.5)
 
         // Tap big shutter to resume recording.
@@ -280,7 +281,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
         pause(1.5)
 
         let endEpoch = writeMarkerFrame("end")
-        writeMarkerMeta(startEpoch: startEpoch, endEpoch: endEpoch)
+        writeMarkerMeta(startEpoch: startEpoch, pausedEpoch: pausedEpoch, endEpoch: endEpoch)
         pause(0.8)
     }
 }
