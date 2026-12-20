@@ -913,7 +913,7 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled:
                     Box(Modifier.size(width = 7.dp, height = 26.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.onAccent))
                 }
             } else {
-                Box(Modifier.size(28.dp).clip(CircleShape).background(Tk.S.failed))
+                Box(Modifier.size(28.dp).clip(CircleShape).background(Tk.L.onAccent))
             }
         }
         return

@@ -9,6 +9,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.focus.onFocusChanged
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
@@ -556,22 +558,22 @@ fun ConfirmDialog(
     }
 }
 
-/** Overlays arriving and leaving (spec 1.3): opaque horizontal slide in `base`/`fast` (zero translucent double-exposure ghosting, never crosses bottom 3-button nav bar). */
+/** Modal overlays arriving and leaving (matching X close icon): 100% opaque vertical slide clipped above the nav bar. */
 @Composable
 fun overlayEnter(): androidx.compose.animation.EnterTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
-    else androidx.compose.animation.slideInHorizontally(
+    else androidx.compose.animation.slideInVertically(
         androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
 @Composable
 fun overlayExit(): androidx.compose.animation.ExitTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
-    else androidx.compose.animation.slideOutHorizontally(
+    else androidx.compose.animation.slideOutVertically(
         androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
 }
 
-/** A screen pushed on top of a list (a matter over the inbox): opaque horizontal slide from trailing edge, back out the same way. */
+/** A screen pushed on top of a list (a matter over the inbox, queue detail): symmetric opaque horizontal slide. */
 @Composable
 fun pushEnter(): androidx.compose.animation.EnterTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
@@ -583,18 +585,19 @@ fun pushEnter(): androidx.compose.animation.EnterTransition {
 fun pushExit(): androidx.compose.animation.ExitTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
     else androidx.compose.animation.slideOutHorizontally(
-        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
-/** Shows [content] with the overlay motion while [visible]; keeps it on screen while it leaves.
- *  Opaque backdrop prevents sliding content from visually colliding with transparent 3-button nav icons. */
+/** Shows [content] with the overlay motion while [visible]; modal sheets clip above the nav bar so sliding content never overlaps 3-button icons. */
 @Composable
 fun OverlayHost(visible: Boolean, push: Boolean = false, content: @Composable () -> Unit) {
     androidx.compose.animation.AnimatedVisibility(
         visible = visible,
         enter = if (push) pushEnter() else overlayEnter(),
         exit = if (push) pushExit() else overlayExit(),
-        modifier = Modifier.fillMaxSize().clip(androidx.compose.ui.graphics.RectangleShape),
+        modifier = Modifier.fillMaxSize()
+            .then(if (push) Modifier else Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars))
+            .clip(androidx.compose.ui.graphics.RectangleShape),
     ) { content() }
 }
 

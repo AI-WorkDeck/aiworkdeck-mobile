@@ -425,20 +425,12 @@ private fun TopBar(
                 }
             }
 
-            // 列数只在网格下有意义；列表下只留视图切换。图标按钮，读屏念契约里的 a11y 文案
-            if (!selecting && isGrid) {
-                ToolIcon(
-                    if (columns == 2) R.drawable.ic_grid_view else R.drawable.ic_grid_on,
-                    tr("library.columns.a11y", mapOf("n" to columns)), onColumns,
-                )
-            }
+            // 视图切换（单按钮直接表明可切换的另一视图，避免顶栏挤满两个同色线框图标产生选中态歧义）
             if (!selecting) {
-                // 图标画的是**切过去**的那一档：用轻底托标识当前所处视图态
                 ToolIcon(
                     if (isGrid) R.drawable.ic_list else R.drawable.ic_grid_view,
                     if (isGrid) tr("library.toList.a11y") else tr("library.toGrid.a11y"),
                     onToggleView,
-                    active = !isGrid,
                 )
             }
             Box(

@@ -402,6 +402,20 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             }
                         }
                     }
+                    // Opaque navigation-bar backing while a modal overlay is open: keeps 3-button icons readable over
+                    // matching light/dark surface and prevents sliding modal content from crossing the system nav bar.
+                    if (overlay != Overlay.None && viewer == null) {
+                        WorkdeckTheme(dark = false) {
+                            val navBg = if (overlay == Overlay.Settings) Tk.L.groupedPage else Tk.L.page
+                            Box(
+                                Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .background(navBg)
+                                    .windowInsetsPadding(WindowInsets.navigationBars),
+                            )
+                        }
+                    }
                 }
             }
           }
