@@ -81,18 +81,26 @@ struct LibraryView: View {
                             .accessibilityHidden(viewer != nil)
                         if viewer != nil { detail(wide: false) }
                     }
-                } else {
+                } else if wide {
                     NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                         browser
                             .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 320)
                             .toolbar(.hidden, for: .navigationBar)
                     } detail: {
-                        detail(wide: wide)
+                        detail(wide: true)
                             .toolbar(.hidden, for: .navigationBar)
                     }
                     .navigationSplitViewStyle(.automatic)
-                    .environment(\.horizontalSizeClass, wide ? .regular : .compact)
-                    .clipped()
+                    .environment(\.horizontalSizeClass, .regular)
+                } else {
+                    browser
+                        .fullScreenCover(item: $viewer) { target in
+                            let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
+                            ViewerView(items: currentItems, index: target.index, onClose: closePreview,
+                                       onSelect: { viewer?.index = $0 })
+                                .id(target.id)
+                                .preferredColorScheme(.dark)
+                        }
                 }
             }
             .onChange(of: wide, initial: true) { _, wide in
@@ -167,7 +175,7 @@ struct LibraryView: View {
                 if selecting { deleteDock } else { dock }
             }
         }
-        .background(T.LD.page)
+        .background(T.LD.page.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.browser")
     }
@@ -409,9 +417,18 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: T.Sp.s2) {
                 if !embedded {
-                    SheetCloseButton(action: onClose)
-                        .accessibilityLabel(tr("common.close"))
-                        .accessibilityIdentifier("library.close")
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(T.LD.fgMuted)
+                            .frame(width: 30, height: 30)
+                            .background(T.LD.raised, in: Circle())
+                            .frame(width: T.touchMin, height: T.touchMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("common.close"))
+                    .accessibilityIdentifier("library.close")
                 }
                 if let fixedProject { Text(fixedProject.name).font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg).lineLimit(1) }
                 else { projectMenu }
