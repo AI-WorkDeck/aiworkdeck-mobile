@@ -70,6 +70,10 @@ struct LibraryView: View {
         GeometryReader { geometry in
             let wide = horizontalSizeClass == .regular && geometry.size.width >= 700 &&
                 geometry.size.width > geometry.size.height && !dynamicTypeSize.isAccessibilitySize
+            let compactViewer = Binding<ViewerTarget?>(
+                get: { wide || embedded ? nil : viewer },
+                set: { if $0 == nil { closePreview() } else { viewer = $0 } }
+            )
             Group {
                 if embedded {
                     // The workspace already owns split navigation. Keep its record
@@ -79,7 +83,7 @@ struct LibraryView: View {
                             .opacity(viewer == nil ? 1 : 0)
                             .allowsHitTesting(viewer == nil)
                             .accessibilityHidden(viewer != nil)
-                        if viewer != nil { detail(wide: false) }
+                        if viewer != nil { detail(wide: false, inlineCompact: true) }
                     }
                 } else {
                     NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
@@ -92,14 +96,21 @@ struct LibraryView: View {
                     }
                     .navigationSplitViewStyle(.automatic)
                     .environment(\.horizontalSizeClass, wide ? .regular : .compact)
-                    .clipped()
+                    .fullScreenCover(item: compactViewer) { target in
+                        let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
+                        ViewerView(items: currentItems, index: target.index, onClose: closePreview,
+                                   onSelect: { viewer?.index = $0 })
+                            .id(target.id)
+                            .preferredColorScheme(.dark)
+                    }
                 }
             }
             .onChange(of: wide, initial: true) { _, wide in
-                columnVisibility = focusPreview || (!wide && viewer != nil) ? .detailOnly : .all
+                columnVisibility = focusPreview && wide ? .detailOnly : .all
+                if !wide { compactColumn = .sidebar }
             }
             .onChange(of: viewer?.id) { _, _ in
-                columnVisibility = focusPreview || (!wide && viewer != nil) ? .detailOnly : .all
+                columnVisibility = focusPreview && wide ? .detailOnly : .all
             }
         }
         .onAppear { appeared = true }
@@ -167,14 +178,14 @@ struct LibraryView: View {
                 if selecting { deleteDock } else { dock }
             }
         }
-        .background(T.LD.page)
+        .background(T.LD.page.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.browser")
     }
 
     @ViewBuilder
-    private func detail(wide: Bool) -> some View {
-        if let target = viewer {
+    private func detail(wide: Bool, inlineCompact: Bool = false) -> some View {
+        if let target = viewer, wide || inlineCompact {
             let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
             ViewerView(items: currentItems, index: target.index, onClose: closePreview,
                        onSelect: { viewer?.index = $0 },
@@ -228,7 +239,6 @@ struct LibraryView: View {
     private func open(_ item: CaptureItem, in day: LibraryGrouping.DaySection) {
         guard let i = day.items.firstIndex(where: { $0.id == item.id }) else { return }
         viewer = ViewerTarget(dayID: day.id, items: day.items, index: i)
-        compactColumn = .detail
     }
 
     private func cell(_ item: CaptureItem, in day: LibraryGrouping.DaySection) -> some View {
@@ -409,9 +419,18 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: T.Sp.s2) {
                 if !embedded {
-                    SheetCloseButton(action: onClose)
-                        .accessibilityLabel(tr("common.close"))
-                        .accessibilityIdentifier("library.close")
+                    Button(action: onClose) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(T.LD.fgMuted)
+                            .frame(width: 30, height: 30)
+                            .background(T.LD.raised, in: Circle())
+                            .frame(width: T.touchMin, height: T.touchMin)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("common.close"))
+                    .accessibilityIdentifier("library.close")
                 }
                 if let fixedProject { Text(fixedProject.name).font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg).lineLimit(1) }
                 else { projectMenu }

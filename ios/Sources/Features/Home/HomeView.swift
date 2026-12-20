@@ -194,6 +194,14 @@ struct HomeView: View {
             }
             else if !camera.isRecording { camera.stop() }
         }
+        .onChange(of: paused) { _, isPaused in
+            if isPaused && recorder.lastSavedID != nil { recorder.clearSavedBanner() }
+        }
+        .task(id: recorder.lastSavedID) {
+            guard recorder.lastSavedID != nil else { return }
+            try? await Task.sleep(for: .seconds(4))
+            recorder.clearSavedBanner()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
@@ -233,8 +241,18 @@ struct HomeView: View {
             .accessibilityHidden(paused)
             Spacer(minLength: T.Sp.s1)
             Button(action: onOpenQueue) {
+                let hasFailed = model.items.contains { $0.state == .failed }
+                let hasPending = model.items.contains { $0.state == .uploading || $0.state == .waiting }
                 Image(systemName: "arrow.up.circle")
                     .font(.title3).frame(width: T.touchMin, height: T.touchMin)
+                    .overlay(alignment: .topTrailing) {
+                        if hasFailed || hasPending {
+                            Circle()
+                                .fill(hasFailed ? (onDark ? T.S.failedOnDark : T.S.failed) : (onDark ? T.S.waitingOnDark : T.S.waiting))
+                                .frame(width: 7, height: 7)
+                                .offset(x: -8, y: 8)
+                        }
+                    }
             }
             .accessibilityLabel(tr("queue.title"))
             .accessibilityIdentifier("capture.queue")
@@ -384,7 +402,7 @@ struct HomeView: View {
                 BreathingDot(isOn: model.link.isOnline, color: onDark ? T.S.arrivedOnDark : T.S.arrived)
                 Text(linkCaption)
                     .font(T.F.small())
-                    .foregroundStyle(ink(0.6))
+                    .foregroundStyle(ink(0.78))
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }

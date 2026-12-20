@@ -47,7 +47,7 @@ struct QueueView: View {
                     .padding(.bottom, T.Sp.s6)
                 }
                 .overlay { if scoped.isEmpty { empty } }
-                .background(T.LD.page)
+                .background(T.LD.page.ignoresSafeArea())
                 .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 340)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -79,8 +79,7 @@ struct QueueView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(T.LD.groupedPage)
-                .clipped()
+                .background(T.LD.groupedPage.ignoresSafeArea())
                 .onChange(of: selectedID, initial: true) { _, id in if let id { lastDisplayedID = id } }
                 .navigationBarBackButtonHidden()
                 .navigationTitle(tr("queue.details"))
@@ -101,7 +100,6 @@ struct QueueView: View {
             }
             .navigationSplitViewStyle(.automatic)
             .environment(\.horizontalSizeClass, wide ? .regular : .compact)
-            .clipped()
             // Compact navigation uses compactColumn. Hiding the sidebar there
             // can be written back by UIKit after the window expands again.
             .onChange(of: wide, initial: true) { _, _ in
@@ -320,9 +318,10 @@ struct QueueView: View {
                         .foregroundStyle(T.LD.fgMuted)
                 }
 
-                Text(item.project?.name ?? tr("library.unknownProject"))
+                Text(item.project?.name ?? (item.isUnassignedWaiting ? tr("queue.unassigned") : tr("library.unknownProject")))
                     .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
+                    .accessibilityLabel(item.project?.name ?? tr("library.unknownProject"))
                     .accessibilityIdentifier("queue.project." + item.id.uuidString)
 
                 if item.state == .uploading {

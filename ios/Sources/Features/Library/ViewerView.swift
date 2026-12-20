@@ -63,6 +63,8 @@ struct ViewerView: View {
         .onChange(of: CameraService.shared.isRecording) { _, recording in
             if recording { playback.blockRecording() }
         }
+        .environment(\.colorScheme, .dark)
+        .tint(.white)
         .preferredColorScheme(.dark)
     }
 
@@ -114,8 +116,14 @@ struct ViewerView: View {
             Spacer(minLength: 0)
             Button { withAnimation(T.A.arrive) { showingDetails.toggle() } } label: {
                 Image(systemName: "info.circle")
+                    .font(T.F.body().weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(.white.opacity(0.16), in: Circle())
                     .frame(width: T.touchMin, height: T.touchMin)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(PressFeedbackStyle())
             .accessibilityLabel(tr("viewer.details"))
             .accessibilityIdentifier("viewer.details")
             if let onToggleFocus {
@@ -148,7 +156,10 @@ struct ViewerView: View {
             VStack(alignment: .leading, spacing: T.Sp.s3) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
-                    Text(item.state.detail + " · " + item.state.whereItIs).font(T.F.body()).foregroundStyle(T.D.fgMuted)
+                    let statusLine = item.isUnassignedWaiting
+                        ? tr("library.unknownProject") + " · " + tr("queue.unassigned")
+                        : item.state.detail + " · " + item.state.whereItIs
+                    Text(statusLine).font(T.F.body()).foregroundStyle(T.D.fgMuted)
                 }
                 detailRow(tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                           item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
@@ -156,7 +167,9 @@ struct ViewerView: View {
                     detailRow(tr("details.location"), String(format: "%.5f, %.5f", lat, lon)
                               + (item.manifest.horizontalAccuracy.map { " ±\(Int($0.rounded()))m" } ?? ""))
                 }
-                detailRow(tr("details.device"), item.manifest.deviceModel)
+                if !item.manifest.deviceModel.isEmpty, item.manifest.deviceModel != "arm64", item.manifest.deviceModel != "x86_64" {
+                    detailRow(tr("details.device"), item.manifest.deviceModel)
+                }
                 // 文件指纹：质证时证明文件未被改动；平时用不到，所以只放在详情里、可选中复制。
                 detailRow(tr("details.fingerprint"), item.manifest.sha256, mono: true)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(T.Sp.s5)

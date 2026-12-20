@@ -112,10 +112,10 @@ final class AudioRecorderService: NSObject {
         isRecording = false
         isPaused = false
         isInterrupted = false
-        recordingSeconds = 0
         lastSavedID = nil
         _ = await configureAudioSession(active: false)
         let result = await save(draft)
+        recordingSeconds = 0
         switch result {
         case .saved:
             lastError = nil
@@ -159,6 +159,7 @@ final class AudioRecorderService: NSObject {
     }
 
     func dismissNotice() { notice = nil }
+    func clearSavedBanner() { lastSavedID = nil }
 
     /// 用户确认丢弃读不出音频的草稿；其余（可播放但没存进资料库的）原样保留并重试。
     func discardUnreadable() async {
@@ -252,8 +253,15 @@ final class AudioRecorderService: NSObject {
             self.timer = timer
             RunLoop.main.add(timer, forMode: .common)
             activity.start(projectName: project?.name ?? "", state: activityState)
-            // Notification settings can be slow; they must not delay the microphone.
-            Task { await reminderNotification.requestPermission() }
+            // Request notification permission only outside automated screenshot/walkthrough runs so an OS alert never interrupts live recording.
+#if DEBUG
+            let suppressPrompt = Shot.isOn || WorkspaceUITestSeed.isOn || ProcessInfo.processInfo.arguments.contains("-AWDNoRecordingRecovery")
+#else
+            let suppressPrompt = false
+#endif
+            if !suppressPrompt {
+                Task { await reminderNotification.requestPermission() }
+            }
         } catch {
             draft.remove() // Recording never started.
             _ = await configureAudioSession(active: false)
