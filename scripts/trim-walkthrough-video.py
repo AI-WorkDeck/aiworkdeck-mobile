@@ -111,6 +111,48 @@ def count_paused_frames(video_path: str, start_t: float, end_t: float) -> tuple[
     return matched, max_amber
 
 
+def count_viewer_frames(video_path: str, start_t: float, end_t: float) -> int:
+    """Count 2fps frames in [start_t, end_t] showing the pure-black full-screen audio ViewerView."""
+    cmd = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-ss",
+        f"{start_t:.3f}",
+        "-to",
+        f"{end_t:.3f}",
+        "-i",
+        video_path,
+        "-vf",
+        "fps=2,crop=iw*0.85:ih*0.50:0:ih*0.08,scale=160:120",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    assert proc.stdout is not None
+    frame_size = 160 * 120 * 3
+    total_px = 160 * 120
+    matched = 0
+    while True:
+        buf = proc.stdout.read(frame_size)
+        if len(buf) < frame_size:
+            break
+        black = 0
+        for i in range(0, frame_size, 3):
+            if buf[i] <= 3 and buf[i + 1] <= 3 and buf[i + 2] <= 3:
+                black += 1
+        if black / total_px >= 0.70:
+            matched += 1
+    proc.wait()
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg viewer-frame scan failed with code {proc.returncode}")
+    return matched
+
+
 def scan_video_mads(
     video_path: str,
     start_ref: bytes | None,
@@ -361,6 +403,21 @@ def main() -> int:
             if os.path.exists(args.output):
                 os.remove(args.output)
             return 2
+
+    v_start = max(0.0, final_dur - 35.0)
+    viewer_2fps = count_viewer_frames(args.output, v_start, final_dur)
+    print(
+        f"Final MP4 viewer-state check [{v_start:.1f}s..{final_dur:.1f}s]: {viewer_2fps} frames at 2fps (~{viewer_2fps / 2.0:.1f}s)",
+        file=sys.stderr,
+    )
+    if viewer_2fps < 6:
+        print(
+            f"::warning::Final MP4 ViewerView only visible for {viewer_2fps / 2.0:.1f}s (<3.0s); deleting output and requesting retry",
+            file=sys.stderr,
+        )
+        if os.path.exists(args.output):
+            os.remove(args.output)
+        return 2
 
     info = subprocess.check_output(
         [
