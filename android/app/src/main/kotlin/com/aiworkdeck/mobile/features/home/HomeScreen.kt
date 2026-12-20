@@ -381,11 +381,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
         }
     }
 
-    val surfaceBg by androidx.compose.animation.animateColorAsState(
-        targetValue = if (audio) Tk.L.bg else Tk.D.bg,
-        animationSpec = androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.baseMs),
-        label = "capture-bg",
-    )
+    val surfaceBg = Tk.D.bg
     CompositionLocalProvider(LocalAudioPage provides audio) {
     Column(Modifier.fillMaxSize().background(surfaceBg).safeDrawingPadding()) {
         TopBar(
@@ -446,22 +442,31 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
             if (mode == CapMode.audio) {
                 RecordingState.message?.let { message ->
                     val isErrorMsg = RecordingState.canRetrySave || RecordingState.canDiscardUnreadable
-                    Text(
-                        message,
-                        style = Fonts.small(),
-                        color = if (isErrorMsg) Tk.L.danger else Tk.L.accentText,
-                        textAlign = TextAlign.Center,
+                    Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(bottom = Tk.Sp.s3)
                             .clip(RoundedCornerShape(Tk.R.pill))
-                            .background(if (isErrorMsg) Tk.L.card else Tk.L.accentWash)
+                            .background(if (isErrorMsg) Tk.D.surface2 else Tk.D.surface)
+                            .border(1.dp, Tk.D.rule, RoundedCornerShape(Tk.R.pill))
                             .clickable {
                                 if (!isErrorMsg) RecordingState.message = null
                                 onOpen(Overlay.Library)
                             }
                             .padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
+                    ) {
+                        Text(
+                            message,
+                            style = Fonts.small(),
+                            color = if (isErrorMsg) Tk.S.failedOnDark else Tk.D.fg,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (!isErrorMsg) {
+                            Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = Tk.D.fgMuted, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             }
             // Paused is said once, in the status line by the controls; no second banner over the viewfinder.
@@ -527,17 +532,15 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
 
 private val LocalAudioPage = staticCompositionLocalOf { false }
 
-/** White over the viewfinder; in audio mode the page's ink, light or dark as the phone is set. Strong alphas map to fg, the rest to fgMuted. */
+/** Entire Capture tab (photo/video/audio) stays unified dark for zero light/dark strobe across capture modes. */
 @Composable @ReadOnlyComposable
-private fun ink(alpha: Float = 1f): Color =
-    if (LocalAudioPage.current) (if (alpha >= 0.7f) Tk.L.fg else Tk.L.fgMuted) else Color.White.copy(alpha = alpha)
+private fun ink(alpha: Float = 1f): Color = Color.White.copy(alpha = alpha)
 
 @Composable @ReadOnlyComposable
-private fun pageRule(): Color = if (LocalAudioPage.current) Tk.L.rule else Tk.D.rule
+private fun pageRule(): Color = Tk.D.rule
 
-/** The surface under the controls is dark: always over the viewfinder, in audio mode only when the phone is dark. */
 @Composable @ReadOnlyComposable
-private fun onDarkPage(): Boolean = !LocalAudioPage.current || LocalNightPaper.current
+private fun onDarkPage(): Boolean = true
 
 /** Width of the end-edge control column in phone landscape (M36): fits the shutter, two mode labels and a 2-line foot. */
 private val SIDE_CONTROLS_WIDTH = 232.dp
@@ -587,7 +590,7 @@ private fun TopBar(
         com.aiworkdeck.mobile.design.AccountAvatarButton(
             account = account,
             onClick = onSettings,
-            borderColor = if (LocalAudioPage.current) null else Color.White.copy(alpha = 0.28f),
+            borderColor = Color.White.copy(alpha = 0.28f),
         )
     }
 }
@@ -633,13 +636,13 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
         )
     } else listOf(0.25f, 0.25f, 0.25f, 0.25f, 0.25f)
     Column(Modifier.padding(horizontal = Tk.Sp.gutter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-        Text(WatermarkFormat.duration(elapsed), style = Fonts.clock(), color = Tk.L.fg, maxLines = 1)
-        Text(tr("home.audio.savingTo", mapOf("project" to projectName)), style = Fonts.body(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
+        Text(WatermarkFormat.duration(elapsed), style = Fonts.clock(), color = Tk.D.fg, maxLines = 1)
+        Text(tr("home.audio.savingTo", mapOf("project" to projectName)), style = Fonts.body(), color = Tk.D.fgMuted, textAlign = TextAlign.Center)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
             if (recording && !paused) Box(Modifier.size(8.dp).clip(CircleShape).background(Tk.S.failed.copy(alpha = dotAlpha)))
             // The one place that says the state (R1): sentence case, body size. Paused keeps "not recording" (it is what the user acts on).
             Text(if (paused) tr("rec.pause.status") else if (recording) tr("home.recording.audio") else tr("home.audio.hint"),
-                style = Fonts.body(), color = if (paused) Tk.L.warning else Tk.L.fgMuted)
+                style = Fonts.body(), color = if (paused) Tk.S.waitingOnDark else Tk.D.fgMuted)
         }
         // Subtle 5-bar live voice indicator while recording; fixed height keeps the clock vertically locked across all states.
         Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
@@ -651,7 +654,7 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
                                 .width(3.dp)
                                 .height((18f * frac).dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(if (paused) Tk.L.track else Tk.L.accentText.copy(alpha = 0.75f)),
+                                .background(if (paused) Tk.D.surface2 else Tk.S.arrivedOnDark.copy(alpha = 0.85f)),
                         )
                     }
                 }
@@ -659,8 +662,8 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
         }
         // Keep a stable subtitle slot height between recording and paused so the clock never jumps vertically on pause.
         Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-            if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.small(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
-            else if (recording && paused) Text(tr("rec.pause.remember"), style = Fonts.small(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
+            if (recording && !paused) Text(tr("home.audio.backgroundOk"), style = Fonts.small(), color = Tk.D.fgMuted, textAlign = TextAlign.Center)
+            else if (recording && paused) Text(tr("rec.pause.remember"), style = Fonts.small(), color = Tk.D.fgMuted, textAlign = TextAlign.Center)
         }
     }
 }
@@ -719,14 +722,14 @@ private fun Controls(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             if (recording) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         if (!paused) Box(Modifier.size(7.dp).clip(CircleShape).background(Tk.S.failed))
                         // Audio shows its time on the large clock (R2, as on iPhone); video keeps it here.
                         if (recordingVideo) Text(WatermarkFormat.duration(elapsed), style = Fonts.mono(Tk.Ty.small), color = ink())
                     }
                     if (recordingVideo) Text(statusLabel, style = Fonts.small(), color = ink(0.7f), textAlign = TextAlign.Center)
-                    if (paused) StopButton(onStop) else PauseButton(pauseLabel, canPause, onTogglePause)
+                    StopButton(onStop)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2, Alignment.CenterHorizontally)) {
@@ -735,7 +738,7 @@ private fun Controls(
                     ModeButton(tr("home.mode.audio"), mode == CapMode.audio) { onMode(CapMode.audio) }
                 }
             }
-            Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
+            Shutter(mode, recording, paused, enabled = !(recording && !canPause), onClick = if (recording) onTogglePause else onShoot)
             LibraryEntry(recent, onOpenLibrary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (desktopOnline) (if (onDarkPage()) Tk.S.arrivedOnDark else Tk.S.arrived) else ink(0.3f)))
@@ -773,20 +776,19 @@ private fun Controls(
             }
         }
 
-        // Spatial separation prevents double-tap traps: Pause sits on the LEFT while recording, Stop-and-save sits on the RIGHT while paused.
+        // Fixed spatial roles throughout recording: center big button ALWAYS controls start/pause/resume (reversible);
+        // right button is ALWAYS Stop-and-save (never swaps roles or teleports between recording and paused).
         val shutterCaption = when {
-            recording && paused -> pauseLabel
-            recording -> tr("rec.silence.stop")
+            recording -> pauseLabel
             mode == CapMode.audio -> tr("home.shutter.startAudio")
             else -> null
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(end = Tk.Sp.s2), contentAlignment = Alignment.CenterStart) {
                 if (!recording) LibraryEntry(recent, onOpenLibrary)
-                else if (!paused) PauseButton(pauseLabel, canPause, onTogglePause)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-                Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
+                Shutter(mode, recording, paused, enabled = !(recording && !canPause), onClick = if (recording) onTogglePause else onShoot)
                 if (mode == CapMode.audio || recording) {
                     Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
                         shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
@@ -794,7 +796,7 @@ private fun Controls(
                 }
             }
             Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {
-                if (recording && paused) StopButton(onStop)
+                if (recording) StopButton(onStop)
             }
         }
 
@@ -826,12 +828,11 @@ private fun AudioEntry(onClick: () -> Unit) {
     }
 }
 
-/** "Stop and save" while paused: the one secondary control then (the big button resumes), styled with danger ink. */
+/** Fixed right-side "Stop and save" throughout the recording session (never teleports or swaps with Pause). */
 @Composable
 private fun StopButton(onClick: () -> Unit) {
-    val audio = LocalAudioPage.current
     SecondaryButton(tr("rec.silence.stop"), onClick = onClick, compact = true,
-        fill = if (audio) Tk.L.raised else Tk.D.surface2, content = if (audio) Tk.L.danger else Tk.S.failedOnDark)
+        fill = Tk.D.surface2, content = Tk.S.failedOnDark)
 }
 
 /** Pause / resume while recording: one compact capsule (kit secondary), on the viewfinder's dark or the audio page. */
@@ -867,7 +868,13 @@ private fun RecentStrip(items: List<CaptureItem>, onOpenLibrary: () -> Unit) {
 private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         // At least a touch target wide, wider for long labels ("Photo" and longer words wrapped mid-word at a fixed 48dp).
-        Modifier.widthIn(min = Tk.touchMin).heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Tab, onClick = onClick),
+        Modifier.widthIn(min = Tk.touchMin).heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm))
+            .clickable(
+                role = Role.Tab,
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
@@ -882,26 +889,32 @@ private fun ModeButton(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** 快门。照片单击即拍；录像/录音单击切换开始与停止，录制中变红方块。R2: in audio mode one round accent button (prototype .c-btn). */
+/** 快门。照片单击即拍；录像/录音空闲单击开始，录制中单击暂停/继续（可逆），右侧固定「停止并保存」。 */
 @Composable
 private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val label = when {
         recording && paused -> tr(if (mode == CapMode.video) "rec.resume.video" else "rec.resume.audio")
-        recording && mode == CapMode.video -> tr("home.shutter.stopVideo")
-        recording -> tr("home.shutter.stopAudio")
+        recording -> tr(if (mode == CapMode.video) "rec.pause.video" else "rec.pause.audio")
         mode == CapMode.photo -> tr("home.shutter.photo")
         mode == CapMode.video -> tr("home.shutter.startVideo")
         else -> tr("home.shutter.startAudio")
     }
     if (LocalAudioPage.current) {
         Box(
-            Modifier.size(100.dp).border(1.dp, Tk.L.rule, CircleShape).padding(8.dp).clip(CircleShape).background(Tk.L.accent)
+            Modifier.size(100.dp).border(1.5.dp, Tk.D.rule, CircleShape).padding(8.dp).clip(CircleShape).background(Tk.D.accent)
                 .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            if (recording && paused) Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Tk.L.onAccent, modifier = Modifier.size(40.dp))
-            else if (recording) Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(Tk.L.onAccent))
-            else Box(Modifier.size(28.dp).clip(CircleShape).background(Tk.L.onAccent))
+            if (recording && paused) {
+                Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Tk.L.onAccent, modifier = Modifier.size(40.dp))
+            } else if (recording) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = 7.dp, height = 26.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.onAccent))
+                    Box(Modifier.size(width = 7.dp, height = 26.dp).clip(RoundedCornerShape(2.dp)).background(Tk.L.onAccent))
+                }
+            } else {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(Tk.S.failed))
+            }
         }
         return
     }
@@ -913,7 +926,10 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled:
         if (recording && paused) {
             Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
         } else if (recording) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(5.dp)).background(Tk.S.failed))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            }
         } else {
             Box(
                 Modifier.size(60.dp).clip(CircleShape)
@@ -948,8 +964,8 @@ private fun LibraryEntry(item: CaptureItem?, onClick: () -> Unit) {
 
 @Composable
 private fun Thumb(item: CaptureItem) {
-    if (item.kind == MediaKind.audio) Box(Modifier.fillMaxSize().background(if (LocalAudioPage.current) Tk.L.sunken else Tk.D.surface), contentAlignment = Alignment.Center) {
-        Icon(painterResource(R.drawable.ic_graphic_eq), contentDescription = null, tint = ink(0.7f), modifier = Modifier.size(20.dp))
+    if (item.kind == MediaKind.audio) Box(Modifier.fillMaxSize().background(Tk.D.surface), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.ic_graphic_eq), contentDescription = null, tint = ink(0.75f), modifier = Modifier.size(20.dp))
     } else AsyncImage(model = item.localFile, contentDescription = tr("home.thumb"), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
 }
 

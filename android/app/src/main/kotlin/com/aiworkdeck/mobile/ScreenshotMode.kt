@@ -143,7 +143,7 @@ object ScreenshotMode {
     /** Review-seed money and usage (only with [demo]): balance, an active subscription, relay and cloud storage. */
     val demoBalance: BillingBalance
         get() = BillingBalance(balanceCents = 1_091_423, currency = "CNY", subscription = SubscriptionBalance(active = true,
-            availableCents = 19_978, monthlyLimitCents = 74_500, monthlyUsedCents = 54_210, weeklyLimitCents = 20_000, weeklyUsedCents = 18_600))
+            availableCents = 20_290, monthlyLimitCents = 74_500, monthlyUsedCents = 54_210, weeklyLimitCents = 20_000, weeklyUsedCents = 14_200))
     /** Review-seed Pro quote (only with [demo]); the shape of the server's answer, not a price promise. */
     val demoProQuote: com.aiworkdeck.mobile.services.ProQuote
         get() = com.aiworkdeck.mobile.services.ProQuote(available = true, skuId = "demo-pro", amountCents = 6_800, standardAmountCents = 9_800,
