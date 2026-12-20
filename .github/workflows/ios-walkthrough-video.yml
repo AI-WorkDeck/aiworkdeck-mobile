@@ -1,0 +1,187 @@
+# SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: ios-walkthrough-video
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: ios-walkthrough-video-${{ github.head_ref }}
+  cancel-in-progress: true
+jobs:
+  record:
+    if: github.head_ref == 'ci/ios-walkthrough-video-r4b-20261219'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, duo]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Duo runtime
+        if: matrix.device == 'duo'
+        run: |
+          if ! python3 scripts/create-ios-ci-simulator.py duo --check-only; then
+            xcodebuild -downloadPlatform iOS -buildVersion 27.1 -architectureVariant arm64
+          fi
+          python3 scripts/create-ios-ci-simulator.py duo --check-only
+      - name: Install xcodegen and ffmpeg
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          ffmpeg -version | head -n 1
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build and record zh-Hans Light & Dark walkthroughs
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          DEVICE_ID=$(python3 ../scripts/create-ios-ci-simulator.py '${{ matrix.device }}')
+          trap 'xcrun simctl delete "$DEVICE_ID" || true' EXIT
+
+          boot_and_style() {
+            xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
+            xcrun simctl bootstatus "$DEVICE_ID" -b
+            xcrun simctl status_bar "$DEVICE_ID" override \
+              --time "9:41" \
+              --batteryState charged \
+              --batteryLevel 100 \
+              --wifiBars 3 \
+              --cellularBars 4 || true
+          }
+
+          boot_and_style
+
+          xcodebuild build-for-testing \
+            -scheme Workdeck \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -only-testing:WorkdeckUITests/WalkthroughVideoTests \
+            CODE_SIGNING_ALLOWED=NO
+
+          xcrun simctl privacy "$DEVICE_ID" grant microphone com.aiworkdeck.mobile.cn || true
+
+          # Pre-warm microphone permission once before recording.
+          xcodebuild test-without-building \
+            -scheme Workdeck \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -parallel-testing-enabled NO \
+            -collect-test-diagnostics never \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 300 \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -only-testing:WorkdeckUITests/WalkthroughVideoTests/testWarmupPermissions \
+            CODE_SIGNING_ALLOWED=NO
+
+          mkdir -p "$RUNNER_TEMP/videos"
+          PASS_INDEX=0
+
+          record_pass() {
+            local appearance="$1"
+            local attempt="$2"
+            PASS_INDEX=$((PASS_INDEX + 1))
+            echo "=== Recording ${{ matrix.device }} zh-Hans $appearance (attempt $attempt, pass $PASS_INDEX) ==="
+
+            # Reboot simulator on subsequent passes/retries so WindowServer/simctl recordVideo never stalls paused frames.
+            if [ "$PASS_INDEX" -gt 1 ]; then
+              xcrun simctl shutdown "$DEVICE_ID" 2>/dev/null || true
+              sleep 2
+              boot_and_style
+            else
+              xcrun simctl terminate "$DEVICE_ID" com.aiworkdeck.mobile.cn 2>/dev/null || true
+            fi
+
+            # Clear recorded media from previous pass while retaining granted permissions.
+            local data_dir
+            data_dir=$(xcrun simctl get_app_container "$DEVICE_ID" com.aiworkdeck.mobile.cn data 2>/dev/null || true)
+            if [ -n "$data_dir" ]; then
+              rm -rf "$data_dir/Library/Application Support/FieldEvidence"
+            fi
+
+            xcrun simctl ui "$DEVICE_ID" appearance "$appearance"
+            sleep 2
+
+            local marker_dir="$RUNNER_TEMP/markers-$appearance"
+            rm -rf "$marker_dir"
+            mkdir -p "$marker_dir"
+
+            local raw_mp4="$RUNNER_TEMP/raw-$appearance.mp4"
+            local rec_log="$RUNNER_TEMP/rec-$appearance.log"
+            rm -f "$raw_mp4" "$rec_log"
+
+            xcrun simctl io "$DEVICE_ID" recordVideo --display=primary --codec=h264 --force "$raw_mp4" 2>"$rec_log" &
+            local rec_pid=$!
+
+            for _ in $(seq 1 40); do
+              if ! kill -0 "$rec_pid" 2>/dev/null; then
+                echo "::error::simctl recordVideo exited prematurely for ${{ matrix.device }} $appearance:"
+                cat "$rec_log" || true
+                return 1
+              fi
+              if grep -q "Recording started" "$rec_log" 2>/dev/null; then
+                break
+              fi
+              sleep 0.25
+            done
+            local rec_start_epoch
+            rec_start_epoch=$(python3 -c 'import time; print(f"{time.time():.3f}")')
+            cat "$rec_log" || true
+
+            local test_status=0
+            TEST_RUNNER_AWD_MARKER_DIR="$marker_dir" \
+            TEST_RUNNER_AWD_APPEARANCE="$appearance" \
+            xcodebuild test-without-building \
+              -scheme Workdeck \
+              -derivedDataPath "$RUNNER_TEMP/dd" \
+              -parallel-testing-enabled NO \
+              -collect-test-diagnostics never \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 300 \
+              -maximum-test-execution-time-allowance 300 \
+              -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+              -only-testing:WorkdeckUITests/WalkthroughVideoTests/testHumanWalkthrough \
+              CODE_SIGNING_ALLOWED=NO || test_status=$?
+
+            kill -INT "$rec_pid" 2>/dev/null || true
+            wait "$rec_pid" || true
+            cat "$rec_log" || true
+
+            if [ "$test_status" -ne 0 ]; then
+              echo "::warning::WalkthroughVideoTests failed for ${{ matrix.device }} $appearance attempt $attempt (exit $test_status)"
+              return "$test_status"
+            fi
+
+            local out_mp4="$RUNNER_TEMP/videos/ios-${{ matrix.device }}-zh-${appearance}.mp4"
+            python3 ../scripts/trim-walkthrough-video.py \
+              --input "$raw_mp4" \
+              --output "$out_mp4" \
+              --marker-dir "$marker_dir" \
+              --rec-start-epoch "$rec_start_epoch"
+          }
+
+          for appearance in light dark; do
+            ok=0
+            for attempt in 1 2 3 4; do
+              if record_pass "$appearance" "$attempt"; then
+                ok=1
+                break
+              fi
+              echo "Retrying ${{ matrix.device }} $appearance (next attempt)..."
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "::error::Failed to record verified ${{ matrix.device }} $appearance walkthrough after 4 attempts"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-walkthrough-videos-${{ matrix.device }}
+          path: ${{ runner.temp }}/videos/*.mp4
+          if-no-files-found: error
