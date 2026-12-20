@@ -189,8 +189,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     WorkdeckTheme(dark = false) {
         val scroll = rememberScrollState()
         val scrolled = scroll.value > 0
+        val night = com.aiworkdeck.mobile.design.LocalNightPaper.current
+        val scrolledBg = if (night) Tk.D.surface2 else Tk.L.page
+        val scrolledRule = if (night) Tk.D.fgFaint.copy(alpha = 0.45f) else Tk.L.ruleStrong
         val topBarBg by androidx.compose.animation.animateColorAsState(
-            if (scrolled) Tk.L.page else Tk.L.groupedPage,
+            if (scrolled) scrolledBg else Tk.L.groupedPage,
             androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.fastMs),
             label = "settings-topbar-bg",
         )
@@ -202,7 +205,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             ) {
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
                     SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
-                    if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.ruleStrong)
+                    if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = scrolledRule)
                 }
             }
 

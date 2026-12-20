@@ -778,21 +778,16 @@ private fun Controls(
 
         // Fixed spatial roles throughout recording: center big button ALWAYS controls start/pause/resume (reversible);
         // right button is ALWAYS Stop-and-save (never swaps roles or teleports between recording and paused).
-        val shutterCaption = when {
-            recording -> pauseLabel
-            mode == CapMode.audio -> tr("home.shutter.startAudio")
-            else -> null
-        }
+        // Keeping the 20dp caption slot permanently mounted across Photo/Video/Audio prevents any vertical shift on mode switch.
+        val shutterCaption = if (recording) pauseLabel else null
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(end = Tk.Sp.s2), contentAlignment = Alignment.CenterStart) {
                 if (!recording) LibraryEntry(recent, onOpenLibrary)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Shutter(mode, recording, paused, enabled = !(recording && !canPause), onClick = if (recording) onTogglePause else onShoot)
-                if (mode == CapMode.audio || recording) {
-                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                        shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
-                    }
+                Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                    shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
                 }
             }
             Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {

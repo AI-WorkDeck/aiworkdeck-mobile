@@ -208,11 +208,16 @@ fun <T> Segmented(
     a11yLabel: String? = null,
     onSelect: (T) -> Unit,
 ) {
+    val night = LocalNightPaper.current
+    val trackBg = if (night) Tk.D.bg else Tk.L.sunken
+    val selectedBg = if (night) Tk.D.surface2 else Tk.L.bg
+    val selectedBorder = if (night) Tk.D.fgFaint.copy(alpha = 0.45f) else Tk.L.rule
     Row(
         modifier
             .heightIn(min = Tk.touchMin)
             .clip(CircleShape)
-            .background(Tk.L.sunken)
+            .background(trackBg)
+            .then(if (night) Modifier.border(0.5.dp, Tk.D.rule, CircleShape) else Modifier)
             .padding(3.dp)
             .then(if (a11yLabel != null) Modifier.semantics { contentDescription = a11yLabel } else Modifier),
     ) {
@@ -222,8 +227,8 @@ fun <T> Segmented(
                 Modifier.weight(1f)
                     .heightIn(min = Tk.touchMin - 6.dp)
                     .clip(CircleShape)
-                    .background(if (on) Tk.L.bg else Color.Transparent)
-                    .then(if (on) Modifier.border(0.5.dp, Tk.L.rule, CircleShape) else Modifier)
+                    .background(if (on) selectedBg else Color.Transparent)
+                    .then(if (on) Modifier.border(0.75.dp, selectedBorder, CircleShape) else Modifier)
                     .selectable(
                         selected = on,
                         enabled = enabled,

@@ -171,7 +171,7 @@ fun LoginScreen(model: AppModel) {
                 imeAction = ImeAction.Next, onFocus = { editing = true }, modifier = Modifier.focusRequester(focus))
             FormField(password, { if (!busy) password = it }, tr("login.passwordPlaceholder"), keyboardType = KeyboardType.Password,
                 secret = true, enabled = !busy, imeAction = ImeAction.Done, onFocus = { editing = true })
-            Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).toggleable(agreementsAccepted, enabled = !busy, role = Role.Checkbox) { agreementsAccepted = it; if (it) error = null },
+            Row(Modifier.fillMaxWidth().heightIn(min = Tk.touchMin).clip(RoundedCornerShape(Tk.R.sm)).toggleable(agreementsAccepted, enabled = !busy, role = Role.Checkbox) { agreementsAccepted = it; if (it) error = null },
                 verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = agreementsAccepted, onCheckedChange = null, enabled = !busy,
                     colors = CheckboxDefaults.colors(checkedColor = Tk.L.accent, uncheckedColor = Tk.L.fgFaint, checkmarkColor = Tk.L.onAccent))
