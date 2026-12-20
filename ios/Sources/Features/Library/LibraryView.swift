@@ -27,6 +27,8 @@ struct LibraryView: View {
     @State private var scrollID: UUID?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    private var onDark: Bool { colorScheme == .dark }
     @State private var appeared = false
     @State private var movingItem: CaptureItem?
     @State private var deleteError: String?
@@ -90,6 +92,7 @@ struct LibraryView: View {
                     }
                     .navigationSplitViewStyle(.automatic)
                     .environment(\.horizontalSizeClass, wide ? .regular : .compact)
+                    .clipped()
                 }
             }
             .onChange(of: wide, initial: true) { _, wide in
@@ -158,13 +161,13 @@ struct LibraryView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, T.Sp.gutter)
                     .padding(.bottom, T.Sp.s2)
-                }.background(T.D.bg)
+                }.background(T.LD.page)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if selecting { deleteDock } else { dock }
             }
         }
-        .background(T.D.bg)
+        .background(T.LD.page)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.browser")
     }
@@ -184,9 +187,9 @@ struct LibraryView: View {
         } else if wide {
             GateState(message: tr("library.chooseRecord")) { EmptyView() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(T.D.bg)
+                .background(T.LD.page)
         } else {
-            T.D.bg.ignoresSafeArea()
+            T.LD.page.ignoresSafeArea()
         }
     }
 
@@ -230,32 +233,38 @@ struct LibraryView: View {
 
     private func cell(_ item: CaptureItem, in day: LibraryGrouping.DaySection) -> some View {
         let checked = selected.contains(item.id)
+        let isAudio = item.kind == .audio
         return Button {
             if selecting { toggle(item.id) } else { open(item, in: day) }
         } label: {
-            EvidenceThumb(item: item, onDark: true)
+            EvidenceThumb(item: item, onDark: isAudio ? onDark : true)
                 .aspectRatio(1, contentMode: .fill)
+                .overlay {
+                    if isAudio { Rectangle().stroke(T.LD.rule, lineWidth: 0.75) }
+                }
                 .overlay(alignment: .topTrailing) {
-                    StatusDot(state: item.state, onDark: true)
-                        .padding(2)
-                        .background(.black.opacity(0.6), in: Circle())
+                    StatusDot(state: item.state, onDark: isAudio ? onDark : true)
+                        .padding(2.5)
+                        .background(isAudio && !onDark ? T.LD.page.opacity(0.9) : Color.black.opacity(0.75), in: Circle())
                         .padding(6)
                 }
                 .overlay(alignment: .bottom) {
-                    LinearGradient(
-                        colors: [.clear, .black.opacity(0.62)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: 34)
-                    .allowsHitTesting(false)
+                    if !isAudio {
+                        LinearGradient(
+                            colors: [.clear, .black.opacity(0.62)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 34)
+                        .allowsHitTesting(false)
+                    }
                 }
                 .overlay(alignment: .bottomLeading) {
                     Text(RelativeTime.clock(item.capturedAt))
                         .font(T.F.small())
                         .monospacedDigit()
-                        .foregroundStyle(.white.opacity(0.92))
-                        .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                        .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
+                        .shadow(color: isAudio ? .clear : .black.opacity(0.6), radius: 2, y: 1)
                         .padding(T.Sp.s2)
                 }
                 .overlay(alignment: .bottom) {
@@ -263,9 +272,9 @@ struct LibraryView: View {
                         // 进度直接画在图上。单独开一栏进度条会把注意力从影像上拉走。
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
-                                Rectangle().fill(.black.opacity(0.45))
+                                Rectangle().fill(isAudio && !onDark ? T.LD.track : .black.opacity(0.45))
                                 Rectangle()
-                                    .fill(T.S.arrivedOnDark)
+                                    .fill(isAudio && !onDark ? T.LD.accent : T.S.arrivedOnDark)
                                     .frame(width: max(geo.size.width * item.progress, geo.size.width * 0.05), height: 3)
                             }
                         }
@@ -275,7 +284,7 @@ struct LibraryView: View {
                 .overlay { if selecting { selectionMark(checked) } }
                 .overlay {
                     if !selecting, viewer?.items[viewer?.index ?? 0].id == item.id {
-                        Rectangle().stroke(T.D.accent, lineWidth: 3)
+                        Rectangle().stroke(T.LD.accent, lineWidth: 3)
                     }
                 }
                 .contentShape(Rectangle())
@@ -285,7 +294,7 @@ struct LibraryView: View {
         .accessibilityElement()
         .accessibilityIdentifier("library.item.\(item.id)")
         .accessibilityLabel(
-            "\(kindLabel(item.kind))，\(RelativeTime.clock(item.capturedAt))，\(item.state.caption)"
+            "\(kindLabel(item.kind))，\(RelativeTime.clock(item.capturedAt))，\(item.queueCaption)"
         )
         .accessibilityAddTraits(selecting && checked ? [.isButton, .isSelected] : .isButton)
     }
@@ -295,19 +304,19 @@ struct LibraryView: View {
             Color.black.opacity(checked ? 0.35 : 0)
             Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(checked ? T.S.movingOnDark : .white.opacity(0.8))
+                .foregroundStyle(checked ? T.LD.accent : .white.opacity(0.85))
                 .padding(8)
         }
     }
 
     private func dayHeader(_ day: LibraryGrouping.DaySection) -> some View {
         HStack {
-            Text(day.title).font(T.F.small()).foregroundStyle(T.D.fgMuted)
+            Text(day.title).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
             Spacer()
         }
         .padding(.horizontal, T.Sp.gutter)
         .padding(.vertical, T.Sp.s2)
-        .background(T.D.bg.opacity(0.92))
+        .background(T.LD.page.opacity(0.95))
     }
 
     // MARK: - 列表
@@ -318,7 +327,7 @@ struct LibraryView: View {
                 Section {
                     ForEach(day.items) { item in
                         row(item, in: day).id(item.id)
-                        Hairline(color: T.D.rule)
+                        Hairline(color: T.LD.rule)
                     }
                 } header: {
                     dayHeader(day)
@@ -334,27 +343,27 @@ struct LibraryView: View {
             if selecting {
                 Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(checked ? T.S.movingOnDark : .white.opacity(0.5))
+                    .foregroundStyle(checked ? T.LD.accent : T.LD.fgMuted)
                     .frame(width: 24, height: 44)
             }
-            EvidenceThumb(item: item, onDark: true)
+            EvidenceThumb(item: item, onDark: onDark)
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s1) {
-                    StatusDot(state: item.state, size: 5, onDark: true)
-                    Text(item.state.caption)
+                    StatusDot(state: item.state, size: 5, onDark: onDark)
+                    Text(item.queueCaption)
                         .font(T.F.lead())
-                        .foregroundStyle(T.D.fg)
+                        .foregroundStyle(T.LD.fg)
                     Text(RelativeTime.clock(item.capturedAt))
                         .font(T.F.body())
                         .monospacedDigit()
-                        .foregroundStyle(T.D.fgMuted)
+                        .foregroundStyle(T.LD.fgMuted)
                 }
                 if let err = item.lastError, item.state == .failed {
                     Text(err)
                         .font(T.F.small())
-                        .foregroundStyle(T.S.failedOnDark)
+                        .foregroundStyle(T.LD.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -377,10 +386,9 @@ struct LibraryView: View {
         }
     }
 
-    /// The empty block (component 7), in the library's dark: title and one sentence, nothing to tap.
+    /// The empty block (component 7), following the system appearance: title and one sentence, nothing to tap.
     private var emptyState: some View {
         GateState(title: tr("library.empty"), message: tr("library.emptyHint")) { EmptyView() }
-            .environment(\.colorScheme, .dark)
     }
 
     private func toggle(_ id: UUID) {
@@ -401,16 +409,11 @@ struct LibraryView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: T.Sp.s2) {
                 if !embedded {
-                    Button(action: onClose) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(T.D.fg)
-                            .frame(width: T.touchMin, height: T.touchMin)
-                    }
-                    .accessibilityLabel(tr("common.back"))
-                    .accessibilityIdentifier("library.close")
+                    SheetCloseButton(action: onClose)
+                        .accessibilityLabel(tr("common.close"))
+                        .accessibilityIdentifier("library.close")
                 }
-                if let fixedProject { Text(fixedProject.name).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg).lineLimit(1) }
+                if let fixedProject { Text(fixedProject.name).font(T.F.lead(.semibold)).foregroundStyle(T.LD.fg).lineLimit(1) }
                 else { projectMenu }
                 Spacer(minLength: 0)
                 selectButton
@@ -433,10 +436,8 @@ struct LibraryView: View {
         .padding(.bottom, T.Sp.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
-                .overlay(alignment: .bottom) { Hairline(color: T.D.rule) }
+            T.LD.page
+                .overlay(alignment: .bottom) { Hairline(color: T.LD.rule) }
                 .ignoresSafeArea(edges: .top)
         }
     }
@@ -461,27 +462,32 @@ struct LibraryView: View {
             HStack(spacing: 4) {
                 Text(viewing.name)
                     .font(T.F.lead(.semibold))
-                    .foregroundStyle(T.D.fg)
+                    .foregroundStyle(T.LD.fg)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(T.F.small().weight(.semibold))
-                    .foregroundStyle(T.D.fgMuted)
+                    .foregroundStyle(T.LD.fgMuted)
             }
         }
         .accessibilityLabel(tr("library.viewing.a11y", ["name": viewing.name]))
     }
 
     private var tallyRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            if tally.uploading > 0 { pill(tally.uploading, TransferPhase.uploading.caption, T.S.waitingOnDark) }
+        let activeUploading = items.filter { $0.state == .uploading || ($0.state == .waiting && $0.project != nil) }.count
+        let unassignedCount = items.filter(\.isUnassignedWaiting).count
+        return HStack(alignment: .firstTextBaseline, spacing: 3) {
+            if unassignedCount > 0 { pill(unassignedCount, tr("library.unknownProject"), T.LD.fgMuted) }
+            if activeUploading > 0 { pill(activeUploading, TransferPhase.uploading.caption, T.LD.warning) }
             if tally.failed > 0 {
                 Text(tr("tally.failedSuffix", ["m": String(tally.failed)]))
                     .font(T.F.small())
-                    .foregroundStyle(T.S.failedOnDark)
+                    .foregroundStyle(T.LD.danger)
                     .padding(.trailing, T.Sp.s2)
             }
-            if tally.staged > 0 { pill(tally.staged, TransferPhase.staged.caption, T.S.movingOnDark) }
-            pill(tally.landed, TransferPhase.landed.caption, T.S.arrivedOnDark)
+            if tally.staged > 0 { pill(tally.staged, TransferPhase.staged.caption, T.LD.moving) }
+            if tally.landed > 0 || (unassignedCount == 0 && activeUploading == 0 && tally.staged == 0) {
+                pill(tally.landed, TransferPhase.landed.caption, T.LD.arrived)
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -494,7 +500,7 @@ struct LibraryView: View {
                 .foregroundStyle(color)
             Text(label)
                 .font(T.F.small())
-                .foregroundStyle(T.D.fgMuted)
+                .foregroundStyle(T.LD.fgMuted)
         }
         .padding(.trailing, T.Sp.s2)
     }
@@ -525,7 +531,7 @@ struct LibraryView: View {
             selected = []
         }
         .font(T.F.lead())
-        .foregroundStyle(T.D.fg)
+        .foregroundStyle(T.LD.fg)
         .frame(minWidth: T.touchMin, minHeight: T.touchMin)
         .disabled(items.isEmpty)
     }
@@ -534,33 +540,27 @@ struct LibraryView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(T.F.body().weight(.medium))
-                .foregroundStyle(T.D.fg)
+                .foregroundStyle(T.LD.fg)
                 .frame(width: T.touchMin, height: T.touchMin)
         }
         .accessibilityLabel(label)
     }
 
-    // MARK: - 底座与快门
+    // MARK: - 底座
 
     private var dock: some View {
         HStack {
             HStack(spacing: T.Sp.s2) {
-                BreathingDot(isOn: model.link.isOnline, color: T.S.arrivedOnDark)
+                BreathingDot(isOn: model.link.isOnline, color: T.LD.arrived)
                 Text(model.link.isOnline ? tr("home.desktop.online") : tr("home.desktop.offline"))
                     .font(T.F.small())
-                    .foregroundStyle(T.D.fgMuted)
+                    .foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            // 首页现在就是取景器：这里的快门收回浏览页即回到镜头
-            ShutterButton(action: onClose)
-
-            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, T.Sp.gutter)
-        .padding(.top, T.Sp.s3)
-        .padding(.bottom, T.Sp.s2)
+        .padding(.vertical, T.Sp.s3)
         .background { dockBackground }
     }
 
@@ -568,7 +568,7 @@ struct LibraryView: View {
         HStack {
             Text(selected.isEmpty ? tr("library.selectHint") : tr("library.selectedCount", ["n": String(selected.count)]))
                 .font(T.F.body())
-                .foregroundStyle(T.D.fgMuted)
+                .foregroundStyle(T.LD.fgMuted)
             Spacer()
             Button {
                 if selectedItems.contains(where: { $0.moveBlocksMutation }) { deleteError = tr("queue.moveInProgress") }
@@ -593,40 +593,9 @@ struct LibraryView: View {
     }
 
     private var dockBackground: some View {
-        LinearGradient(
-            colors: [T.D.bg.opacity(0), T.D.bg.opacity(0.94)],
-            startPoint: .top, endPoint: .bottom
-        )
-        .background(.ultraThinMaterial.opacity(0.6))
-        .environment(\.colorScheme, .dark)
-        .ignoresSafeArea(edges: .bottom)
-    }
-}
-
-/// 物理相机的快门语汇：外环加内芯，按下内芯收缩。不用图标。
-private struct ShutterButton: View {
-    let action: () -> Void
-
-    @State private var pressed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(.white.opacity(0.85), lineWidth: 1.5)
-            Circle()
-                .fill(.white)
-                .frame(width: 52, height: 52)
-                .scaleEffect(pressed && !reduceMotion ? 0.86 : 1)
-                .animation(T.A.fast, value: pressed)
-        }
-        .frame(width: 66, height: 66)
-        .contentShape(Circle())
-        .onLongPressGesture(minimumDuration: 0, pressing: { pressed = $0 }) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            action()
-        }
-        .accessibilityLabel(tr("library.capture.a11y"))
-        .accessibilityAddTraits(.isButton)
+        T.LD.page
+            .overlay(alignment: .top) { Hairline(color: T.LD.rule) }
+            .ignoresSafeArea(edges: .bottom)
     }
 }
 

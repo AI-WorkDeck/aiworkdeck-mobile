@@ -122,7 +122,12 @@ struct CaptureItem: Identifiable, Sendable {
         guard let move = archiveMove, move.status != .done else { return state }
         return move.status == .failed ? .failed : .uploading
     }
-    var queueCaption: String { archiveMove.flatMap { $0.status == .done ? nil : $0.status.caption } ?? state.caption }
+    var isUnassignedWaiting: Bool { project == nil && state == .waiting }
+    var queueCaption: String {
+        if let move = archiveMove, move.status != .done { return move.status.caption }
+        if isUnassignedWaiting { return tr("library.unknownProject") }
+        return state.caption
+    }
     var queueError: String? {
         if let move = archiveMove, move.status != .done { return move.lastError }
         return lastError

@@ -101,6 +101,7 @@ struct QueueView: View {
             }
             .navigationSplitViewStyle(.automatic)
             .environment(\.horizontalSizeClass, wide ? .regular : .compact)
+            .clipped()
             // Compact navigation uses compactColumn. Hiding the sidebar there
             // can be written back by UIKit after the window expands again.
             .onChange(of: wide, initial: true) { _, _ in
@@ -156,7 +157,9 @@ struct QueueView: View {
                 .padding(.horizontal, T.Sp.s1)
 
                 GroupedSection(footnote: expiry(item)) {
-                    ValueRow(title: tr("project.eyebrow"), value: item.project?.name ?? tr("library.unknownProject"))
+                    if let project = item.project {
+                        ValueRow(title: tr("project.eyebrow"), value: project.name)
+                    }
                     ValueRow(title: tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                              value: item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
                     if let organization = CaptureOrganizationStore.result(id: item.effectiveClientMediaId) {
@@ -181,7 +184,8 @@ struct QueueView: View {
             }
             .frame(maxWidth: 640, alignment: .leading)
             .padding(.horizontal, T.Sp.s4)
-            .padding(.vertical, T.Sp.s5)
+            .padding(.top, T.Sp.s5)
+            .padding(.bottom, T.Sp.s10)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .accessibilityIdentifier("queue.detail." + item.id.uuidString)

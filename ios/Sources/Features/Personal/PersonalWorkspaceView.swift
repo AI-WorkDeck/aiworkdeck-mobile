@@ -415,7 +415,7 @@ private struct AssistantView: View {
             HStack(spacing: T.Sp.s2) {
                 Image(systemName: "doc.text").font(T.F.small()).accessibilityHidden(true)
                 Text(item.projectName).font(T.F.small()).foregroundStyle(T.LD.fg)
-                if let date = PersonalDates.display(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
+                if let date = PersonalDates.dateOnly(item.sourceUpdatedAt) { Text(date).font(T.F.micro()).foregroundStyle(T.LD.fgMuted) }
             }
             .padding(.horizontal, T.Sp.s4).frame(minHeight: 40)
             .overlay(Capsule().stroke(T.LD.rule, lineWidth: 1))
@@ -807,7 +807,15 @@ private struct CalendarEventSheet: View {
                     .padding(.horizontal, T.Sp.s4)
                     GroupedSection(label: event.projectName) {
                         ForEach(event.files, id: \.fileId) { file in
-                            CardText(text: file.fileName, font: T.F.lead(), color: T.LD.fg)
+                            HStack(spacing: T.Sp.s3) {
+                                Image(systemName: "doc.text").font(T.F.body()).foregroundStyle(T.LD.fgMuted).accessibilityHidden(true)
+                                Text(file.fileName).font(T.F.lead()).foregroundStyle(T.LD.fg).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, T.Sp.s4)
+                            .padding(.vertical, T.Sp.s3)
+                            .frame(minHeight: 48)
+                            .rowSeparator()
                         }
                         NavigationLink {
                             ProjectContentsView(project: event.project, client: account.workspaceFiles()).navigationTitle(event.projectName)
@@ -821,10 +829,11 @@ private struct CalendarEventSheet: View {
                 .padding(.horizontal, T.Sp.s4)
                 .padding(.top, T.Sp.s2)
                 .padding(.bottom, T.Sp.s6)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(T.LD.groupedPage.ignoresSafeArea())
+            .toolbarBackground(T.LD.groupedPage, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { SheetCloseButton(action: onClose).accessibilityIdentifier("calendar.event.close") }

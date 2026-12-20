@@ -740,7 +740,7 @@ struct HomeView: View {
                     .buttonStyle(TextButtonStyle())
                     .disabled(recorder.isBusy)
             }
-            if recorder.canDiscardUnreadable, !recorder.isRecording {
+            if recorder.canDiscardUnreadable, !recorder.isRecording, !recorder.isBusy {
                 // 删文件不可撤销：这里是常驻按钮，误触成本高，先确认一次。
                 Button(tr("rec.discardUnreadable"), role: .destructive) { confirmDiscardUnreadable = true }
                     .buttonStyle(DangerTextButtonStyle())
@@ -763,6 +763,7 @@ struct HomeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .frame(minHeight: 36)
         .animation(T.A.arrive, value: recorder.lastSavedID != nil)
     }
 
@@ -786,7 +787,7 @@ struct HomeView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(RelativeTime.clock(item.capturedAt)).font(T.F.lead()).monospacedDigit()
-                                    Text(item.state.caption).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                    Text(item.queueCaption).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                                 }
                                 Spacer()
                                 Chevron()

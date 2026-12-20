@@ -143,7 +143,7 @@ private struct RootView: View {
         case 3:
             QueueView(onClose: {}).environment(model).followsSystemAppearance()
         case 4:
-            LibraryView(onClose: {}).environment(model).preferredColorScheme(.dark)
+            LibraryView(onClose: {}).environment(model).followsSystemAppearance()
         case 5:
             screenshotViewer
         case 7:
@@ -238,7 +238,7 @@ struct CaptureFlowView: View {
                 case .library:
                     LibraryView(onClose: { route = nil })
                         .environment(model)
-                        .preferredColorScheme(.dark)
+                        .followsSystemAppearance()
                 }
             }
             .environment(\.layoutDirection, L10n.isRTL ? .rightToLeft : .leftToRight)

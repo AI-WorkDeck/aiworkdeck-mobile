@@ -117,6 +117,9 @@ enum PersonalDates {
     static func display(_ value: String?) -> String? {
         instant(value)?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.formatLocale))
     }
+    static func dateOnly(_ value: String?) -> String? {
+        instant(value)?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.formatLocale))
+    }
 }
 struct PersonalCalendar: Decodable {
     let enabled: Bool
