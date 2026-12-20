@@ -733,9 +733,17 @@ private fun AssistantPane(
 /** The ⋯ menu: the conversation actions that used to sit in a row under the composer. */
 @Composable
 private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDismiss: () -> Unit, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.ruleStrong),
-        tonalElevation = 0.dp, shadowElevation = 10.dp, modifier = Modifier.widthIn(min = 204.dp)) {
+    val night = com.aiworkdeck.mobile.design.LocalNightPaper.current
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(Tk.R.md),
+        containerColor = if (night) Tk.D.surface2 else Tk.L.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (night) Tk.D.fgFaint.copy(alpha = 0.55f) else Tk.L.ruleStrong),
+        tonalElevation = 0.dp,
+        shadowElevation = 14.dp,
+        modifier = Modifier.widthIn(min = 204.dp),
+    ) {
         @Composable fun item(label: String, enabled: Boolean, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
             text = { Text(label, style = Fonts.lead(), color = if (!enabled) Tk.L.fgFaint else if (danger) Tk.L.danger else Tk.L.fg) },
             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),

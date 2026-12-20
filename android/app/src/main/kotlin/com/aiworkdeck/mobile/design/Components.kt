@@ -154,7 +154,17 @@ private fun CapsuleButton(
         Text(text = text, style = Fonts.lead(FontWeight.SemiBold), color = content,
             maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             modifier = Modifier.alpha(if (busy) 0f else 1f))
-        if (busy) CircularProgressIndicator(color = content, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+        if (busy) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
+                CircularProgressIndicator(
+                    color = content,
+                    trackColor = content.copy(alpha = 0.28f),
+                    strokeWidth = 2.2.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+                if (!compact) Text(text = tr("common.loading"), style = Fonts.lead(FontWeight.SemiBold), color = content, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -214,7 +224,13 @@ fun <T> Segmented(
                     .clip(CircleShape)
                     .background(if (on) Tk.L.bg else Color.Transparent)
                     .then(if (on) Modifier.border(0.5.dp, Tk.L.rule, CircleShape) else Modifier)
-                    .selectable(selected = on, enabled = enabled, role = Role.Tab) { if (!on) onSelect(value) }
+                    .selectable(
+                        selected = on,
+                        enabled = enabled,
+                        role = Role.Tab,
+                        interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) { if (!on) onSelect(value) }
                     .padding(horizontal = Tk.Sp.s3),
                 contentAlignment = Alignment.Center,
             ) {

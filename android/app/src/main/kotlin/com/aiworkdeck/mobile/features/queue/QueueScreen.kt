@@ -323,7 +323,7 @@ private fun QueueRow(
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress)
                     else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null)) {
-                        com.aiworkdeck.mobile.design.LoadingLine(Modifier.padding(top = Tk.Sp.s1))
+                        IndeterminateProgressLine()
                     }
                     // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人。
                     item.queueError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.danger) }
@@ -373,6 +373,16 @@ private fun ProgressLine(progress: Double) {
 }
 
 @Composable
+private fun IndeterminateProgressLine() {
+    androidx.compose.material3.LinearProgressIndicator(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(4.dp).clip(RoundedCornerShape(2.dp)),
+        color = if (LocalOnDark.current) Tk.L.accentText else Tk.L.accent,
+        trackColor = Tk.L.track,
+        gapSize = 0.dp,
+    )
+}
+
+@Composable
 private fun Empty() {
     // Spec 2.7: the empty block in the lower part of the page, title and one sentence; no icon.
     GateState(tr("library.empty"), tr("queue.emptyHint"), primary = null, modifier = Modifier.padding(top = 160.dp).arrive())
@@ -400,8 +410,8 @@ private fun Details(
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
             Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))
-            if (item.state == TransferState.uploading) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
-                ProgressLine(progress)
+            if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
+                if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress) else IndeterminateProgressLine()
                 Text(tr("organize.uploading"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
             }
             GroupedSection {

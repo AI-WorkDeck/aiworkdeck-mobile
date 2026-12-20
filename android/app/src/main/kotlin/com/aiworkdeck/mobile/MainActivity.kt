@@ -310,8 +310,8 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     }
 
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    // 系统栏图标颜色跟着当前屏走：深色取景器与全屏查看器要白图标，其余浅色屏（含浅色资料库）要深图标；系统深色模式始终白图标
-    val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
+    // 系统栏图标颜色跟着当前屏走：采集工作台（照片/录像/录音统一深色）与全屏查看器要白图标，其余浅色屏（含浅色资料库）要深图标；系统深色模式始终白图标
+    val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None
     val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library && viewer != null)
     val lightBars = !darkBars && !systemDark
     val view = androidx.compose.ui.platform.LocalView.current
@@ -343,7 +343,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                     val rail = windowLayout.navRail
                     val selectTab: (MainTab) -> Unit = { tab = it }
                     Row(Modifier.fillMaxSize()) {
-                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
+                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         // 底栏模式下底栏自己垫系统导航条；侧栏模式下内容自己垫
                         // The keyboard covers the tab bar: the content above it consumes the bar's height, so imePadding (the
@@ -355,11 +355,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
                                 HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it },
-                                    onAudioMode = { isAudio ->
-                                        captureAudio = isAudio
-                                        val nextDark = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !isAudio
-                                        applySystemBars(!nextDark && !systemDark)
-                                    },
+                                    onAudioMode = { isAudio -> captureAudio = isAudio },
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
@@ -368,7 +364,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
                                 onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account)
                         }
-                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture && !captureAudio, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab,
+                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab,
                             modifier = Modifier.onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } })
                     }
                     }
@@ -459,15 +455,14 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
     }
 }
 
-/** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色；与内容区同步平滑过渡，无撕裂、无超大滞留水波纹。 */
+/** 底部三栏。采集栏选中时用深色（照片/录像/录音全程统一），其余用浅色；单帧同步切换，无灰屏过渡、无 1 帧滞后、无超大滞留水波纹。 */
 @Composable
 private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
-    val spec = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(com.aiworkdeck.mobile.design.Motion.baseMs)
-    val bg by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.bg else Tk.L.bg, spec, label = "tab-bg")
-    val rule by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.rule else Tk.L.rule, spec, label = "tab-rule")
-    val on by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.fg else Tk.L.accentText, spec, label = "tab-on")
-    val off by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.fgMuted else Tk.L.fgMuted, spec, label = "tab-off")
-    val indicator by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.surface else Tk.L.accentWash, spec, label = "tab-ind")
+    val bg = if (dark) Tk.D.bg else Tk.L.bg
+    val rule = if (dark) Tk.D.rule else Tk.L.rule
+    val on = if (dark) Tk.D.fg else Tk.L.accentText
+    val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
+    val indicator = if (dark) Tk.D.surface else Tk.L.accentWash
     Column(modifier.fillMaxWidth().background(bg)) {
         HorizontalDivider(color = rule)
         Row(
@@ -486,11 +481,7 @@ private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showF
                     isSelected -> on
                     else -> off
                 }
-                val pillColor by androidx.compose.animation.animateColorAsState(
-                    if (isSelected) indicator else androidx.compose.ui.graphics.Color.Transparent,
-                    androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.fastMs),
-                    label = "tab-pill-${t.name}",
-                )
+                val pillColor = if (isSelected) indicator else androidx.compose.ui.graphics.Color.Transparent
                 Column(
                     Modifier
                         .weight(1f)

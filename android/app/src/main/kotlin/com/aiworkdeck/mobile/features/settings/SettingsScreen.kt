@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -187,14 +189,15 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.fastMs),
             label = "settings-topbar-bg",
         )
-        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
-            Column(Modifier.fillMaxWidth().background(topBarBg)) {
+        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
+            Column(Modifier.fillMaxWidth().background(topBarBg).statusBarsPadding()) {
                 SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
                 if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.ruleStrong)
             }
 
             Column(
                 Modifier.fillMaxSize().verticalScroll(scroll).readableWidth()
+                    .navigationBarsPadding()
                     .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s10),
             ) {
                 AccountHeader(account)
