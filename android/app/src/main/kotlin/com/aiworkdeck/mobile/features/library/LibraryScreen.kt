@@ -433,10 +433,12 @@ private fun TopBar(
                 )
             }
             if (!selecting) {
-                // 图标画的是**切过去**的那一档：这个是二选一的开关
+                // 图标画的是**切过去**的那一档：用轻底托标识当前所处视图态
                 ToolIcon(
                     if (isGrid) R.drawable.ic_list else R.drawable.ic_grid_view,
-                    if (isGrid) tr("library.toList.a11y") else tr("library.toGrid.a11y"), onToggleView,
+                    if (isGrid) tr("library.toList.a11y") else tr("library.toGrid.a11y"),
+                    onToggleView,
+                    active = !isGrid,
                 )
             }
             Box(
@@ -457,13 +459,18 @@ private fun TopBar(
 }
 
 @Composable
-private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit, round: Boolean = false) {
+private fun ToolIcon(icon: Int, label: String, onClick: () -> Unit, round: Boolean = false, active: Boolean = false) {
+    val bg = when {
+        active -> Tk.L.accentWash
+        round -> Tk.L.raised
+        else -> Color.Transparent
+    }
     Box(
         Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(if (round) Tk.L.raised else Color.Transparent), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = Tk.L.fg, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(36.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = if (active) Tk.L.accentText else Tk.L.fg, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -513,9 +520,12 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
         EvidenceThumb(item, onDark = onDark, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp)
-                .clip(CircleShape).background(if (isAudio && !onDark) Tk.L.page.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.6f)).padding(2.dp),
+                .clip(CircleShape)
+                .background(if (isAudio && !onDark) Tk.L.page.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.78f))
+                .then(if (!isAudio) Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape) else Modifier)
+                .padding(2.5.dp),
         ) {
-            StatusDot(item.state, onDark = if (isAudio) onDark else true, size = 6.dp)
+            StatusDot(item.state, onDark = if (isAudio) onDark else true, size = 7.dp)
         }
         if (!isAudio) {
             Box(

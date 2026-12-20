@@ -788,10 +788,10 @@ private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProje
                 }
             }
             if (state.sources.isNotEmpty() && !state.busy) {
-                item(key = "sources-label") { Text(tr("personal.sources"), style = Fonts.small(), color = Tk.L.fgMuted) }
+                item(key = "sources-label") { Text(tr("personal.sources"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.arrive()) }
                 items(state.sources) { source ->
                     // R2: each source is a hairline pill with a document icon (prototype .a-src), as on the iPhone.
-                    Box(Modifier.heightIn(min = Tk.touchMin), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.heightIn(min = Tk.touchMin).arrive(), contentAlignment = Alignment.CenterStart) {
                         Row(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Tk.L.rule, RoundedCornerShape(20.dp))
                             .clickable(role = Role.Button) { onProject(RelayProject(source.deviceId, null, source.projectKey, source.projectName)) }
                             .padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
