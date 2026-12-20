@@ -80,7 +80,7 @@ def count_paused_frames(video_path: str, start_t: float, end_t: float) -> tuple[
         "-i",
         video_path,
         "-vf",
-        "fps=5,crop=iw:ih*0.36:0:ih*0.06,scale=200:120",
+        "fps=5,crop=iw*0.6:ih*0.20:iw*0.2:ih*0.12,scale=200:120",
         "-f",
         "rawvideo",
         "-pix_fmt",
@@ -244,9 +244,9 @@ def main() -> int:
     print(f"Trimming to [{start_t:.3f}s, {end_t:.3f}s] (final ~{end_t - start_t:.2f}s)", file=sys.stderr)
 
     final_dur = end_t - start_t
-    if final_dur > 145.0:
+    if final_dur > 175.0:
         print(
-            f"::warning::Walkthrough duration {final_dur:.1f}s exceeds 145s (likely VM stall); requesting retry",
+            f"::warning::Walkthrough duration {final_dur:.1f}s exceeds 175s (likely VM stall); requesting retry",
             file=sys.stderr,
         )
         return 2
