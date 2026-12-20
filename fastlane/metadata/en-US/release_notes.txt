@@ -1,5 +1,5 @@
-1. Firm review works with more than one firm: link each in Settings > Firm review; the Reviews tab shows all their matters, each labelled with its firm.
-2. Your account name never shows your phone number or email; a phone-number username is masked.
-3. Personal screens follow your phone's light or dark appearance; Capture stays dark.
-4. Clearer messages in your app language: when a cloud file is gone, why; when the calendar has more than 5,000 tasks, that some are not shown.
-5. A capture project removed on your computer is cleared on the phone, so captures don't go to a project that no longer exists.
+1. Refreshed visual design across Assistant, Calendar, Account, Capture, Upload Queue, and Library in both light and dark appearance.
+2. Clearer audio recording controls with live voice level bars, unmistakable pause/resume states, and real audio durations in Library.
+3. Unified dark capture workbench so switching between photo, video, and audio never flashes bright white.
+4. One-tap copy for SHA-256 file fingerprints in Transfer Detail and media info drawers, plus cleaner localized calendar time zones.
+5. Refined iPhone Duo layout and smoother transitions across sheets and lists.
