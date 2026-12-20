@@ -493,7 +493,7 @@ struct HomeView: View {
         HStack(spacing: T.Sp.s8) {
             modeButton(tr("home.mode.photo"), .photo)
             modeButton(tr("home.mode.video"), .video)
-            modeButton(tr("home.mode.audio"), .audio)
+            if audioMode { modeButton(tr("home.mode.audio"), .audio) }
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 28)

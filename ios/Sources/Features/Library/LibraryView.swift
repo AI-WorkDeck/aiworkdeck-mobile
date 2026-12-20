@@ -70,6 +70,10 @@ struct LibraryView: View {
         GeometryReader { geometry in
             let wide = horizontalSizeClass == .regular && geometry.size.width >= 700 &&
                 geometry.size.width > geometry.size.height && !dynamicTypeSize.isAccessibilitySize
+            let compactViewer = Binding<ViewerTarget?>(
+                get: { wide || embedded ? nil : viewer },
+                set: { if $0 == nil { closePreview() } else { viewer = $0 } }
+            )
             Group {
                 if embedded {
                     // The workspace already owns split navigation. Keep its record
@@ -79,35 +83,34 @@ struct LibraryView: View {
                             .opacity(viewer == nil ? 1 : 0)
                             .allowsHitTesting(viewer == nil)
                             .accessibilityHidden(viewer != nil)
-                        if viewer != nil { detail(wide: false) }
+                        if viewer != nil { detail(wide: false, inlineCompact: true) }
                     }
-                } else if wide {
+                } else {
                     NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                         browser
                             .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 320)
                             .toolbar(.hidden, for: .navigationBar)
                     } detail: {
-                        detail(wide: true)
+                        detail(wide: wide)
                             .toolbar(.hidden, for: .navigationBar)
                     }
                     .navigationSplitViewStyle(.automatic)
-                    .environment(\.horizontalSizeClass, .regular)
-                } else {
-                    browser
-                        .fullScreenCover(item: $viewer) { target in
-                            let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
-                            ViewerView(items: currentItems, index: target.index, onClose: closePreview,
-                                       onSelect: { viewer?.index = $0 })
-                                .id(target.id)
-                                .preferredColorScheme(.dark)
-                        }
+                    .environment(\.horizontalSizeClass, wide ? .regular : .compact)
+                    .fullScreenCover(item: compactViewer) { target in
+                        let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
+                        ViewerView(items: currentItems, index: target.index, onClose: closePreview,
+                                   onSelect: { viewer?.index = $0 })
+                            .id(target.id)
+                            .preferredColorScheme(.dark)
+                    }
                 }
             }
             .onChange(of: wide, initial: true) { _, wide in
-                columnVisibility = focusPreview || (!wide && viewer != nil) ? .detailOnly : .all
+                columnVisibility = focusPreview && wide ? .detailOnly : .all
+                if !wide { compactColumn = .sidebar }
             }
             .onChange(of: viewer?.id) { _, _ in
-                columnVisibility = focusPreview || (!wide && viewer != nil) ? .detailOnly : .all
+                columnVisibility = focusPreview && wide ? .detailOnly : .all
             }
         }
         .onAppear { appeared = true }
@@ -181,8 +184,8 @@ struct LibraryView: View {
     }
 
     @ViewBuilder
-    private func detail(wide: Bool) -> some View {
-        if let target = viewer {
+    private func detail(wide: Bool, inlineCompact: Bool = false) -> some View {
+        if let target = viewer, wide || inlineCompact {
             let currentItems = target.items.map { original in items.first(where: { $0.id == original.id }) ?? original }
             ViewerView(items: currentItems, index: target.index, onClose: closePreview,
                        onSelect: { viewer?.index = $0 },
@@ -236,7 +239,6 @@ struct LibraryView: View {
     private func open(_ item: CaptureItem, in day: LibraryGrouping.DaySection) {
         guard let i = day.items.firstIndex(where: { $0.id == item.id }) else { return }
         viewer = ViewerTarget(dayID: day.id, items: day.items, index: i)
-        compactColumn = .detail
     }
 
     private func cell(_ item: CaptureItem, in day: LibraryGrouping.DaySection) -> some View {

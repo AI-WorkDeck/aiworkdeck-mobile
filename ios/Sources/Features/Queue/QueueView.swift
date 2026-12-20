@@ -321,6 +321,7 @@ struct QueueView: View {
                 Text(item.project?.name ?? (item.isUnassignedWaiting ? tr("queue.unassigned") : tr("library.unknownProject")))
                     .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
+                    .accessibilityLabel(item.project?.name ?? tr("library.unknownProject"))
                     .accessibilityIdentifier("queue.project." + item.id.uuidString)
 
                 if item.state == .uploading {
