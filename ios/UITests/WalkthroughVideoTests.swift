@@ -122,7 +122,7 @@ final class WalkthroughVideoTests: AWDUITestCase {
         }
         XCTAssertTrue(app.buttons["capture.pause"].waitForExistence(timeout: 15), "Warmup recording did not start")
         // Wait long enough for the asynchronous notification permission alert to appear and be accepted.
-        for _ in 0..<12 {
+        for _ in 0..<22 {
             if allowVisibleRecordingPermission() {
                 pause(0.8)
                 break
