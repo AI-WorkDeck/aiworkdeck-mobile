@@ -238,16 +238,15 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var tabBarHeight by remember { mutableStateOf(0.dp) }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    var tab by remember {
-        mutableStateOf(
-            when (ScreenshotMode.screen) {
-                "assistant" -> MainTab.assistant
-                "calendar" -> MainTab.calendar
-                "reviews", "matter", "signoff", "reply", "edit", "conversation" -> MainTab.firm
-                else -> MainTab.capture
-            },
-        )
+    val initialTab = remember(ScreenshotMode.screen) {
+        when (ScreenshotMode.screen) {
+            "assistant" -> MainTab.assistant
+            "calendar" -> MainTab.calendar
+            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> MainTab.firm
+            else -> MainTab.capture
+        }
     }
+    var tab by remember { mutableStateOf(initialTab) }
     var overlay by remember { mutableStateOf(Overlay.None) }
     var returnOverlay by remember { mutableStateOf(Overlay.None) }
     var personalFileProject by remember { mutableStateOf<com.aiworkdeck.mobile.model.RelayProject?>(null) }
@@ -301,7 +300,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             firmOverview.flatMap { it.second.matters }.firstOrNull { it.id == "mtr-review" }?.let { firmMatter = it }
     }
     LaunchedEffect(isSignedIn) {
-        if (!isSignedIn) { tab = MainTab.capture; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
+        if (!isSignedIn) { tab = initialTab; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
         else if (!ScreenshotMode.enabled) {
             val consent = try { ServiceLocator.backend.backupConsent() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             consent?.let {
