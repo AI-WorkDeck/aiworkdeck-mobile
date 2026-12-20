@@ -9,16 +9,21 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -190,15 +195,20 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             label = "settings-topbar-bg",
         )
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
-            Column(Modifier.fillMaxWidth().background(topBarBg).statusBarsPadding()) {
-                SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
-                if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.ruleStrong)
+            Surface(
+                color = topBarBg,
+                shadowElevation = if (scrolled) 3.dp else 0.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
+                    if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.ruleStrong)
+                }
             }
 
             Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).readableWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s10),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).readableWidth()
+                    .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8),
             ) {
                 AccountHeader(account)
 
