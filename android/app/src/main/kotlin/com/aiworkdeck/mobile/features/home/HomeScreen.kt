@@ -778,21 +778,16 @@ private fun Controls(
 
         // Fixed spatial roles throughout recording: center big button ALWAYS controls start/pause/resume (reversible);
         // right button is ALWAYS Stop-and-save (never swaps roles or teleports between recording and paused).
-        val shutterCaption = when {
-            recording -> pauseLabel
-            mode == CapMode.audio -> tr("home.shutter.startAudio")
-            else -> null
-        }
+        // Keeping the 20dp caption slot permanently mounted across Photo/Video/Audio prevents any vertical shift on mode switch.
+        val shutterCaption = if (recording) pauseLabel else null
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(end = Tk.Sp.s2), contentAlignment = Alignment.CenterStart) {
                 if (!recording) LibraryEntry(recent, onOpenLibrary)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Shutter(mode, recording, paused, enabled = !(recording && !canPause), onClick = if (recording) onTogglePause else onShoot)
-                if (mode == CapMode.audio || recording) {
-                    Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                        shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
-                    }
+                Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
+                    shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
                 }
             }
             Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {
@@ -918,23 +913,26 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled:
         }
         return
     }
-    Box(
-        Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (recording && paused) {
-            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-        } else if (recording) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
-                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+    // Keep a fixed 100dp slot matching the audio shutter so switching Photo <-> Video <-> Audio causes exact 0px vertical shift.
+    Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (recording && paused) {
+                Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
+            } else if (recording) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+                    Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+                }
+            } else {
+                Box(
+                    Modifier.size(60.dp).clip(CircleShape)
+                        .background(if (mode == CapMode.photo) Color.White else Tk.S.failed),
+                )
             }
-        } else {
-            Box(
-                Modifier.size(60.dp).clip(CircleShape)
-                    .background(if (mode == CapMode.photo) Color.White else Tk.S.failed),
-            )
         }
     }
 }
