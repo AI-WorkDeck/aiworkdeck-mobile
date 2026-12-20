@@ -251,52 +251,116 @@ def main() -> int:
         )
         return 2
 
+    p_offset = None
     if os.path.isfile(paused_png):
         p_start, p_end = start_t, end_t
         if meta and isinstance(meta.get("start_epoch"), (int, float)) and isinstance(meta.get("paused_epoch"), (int, float)):
             p_offset = float(meta["paused_epoch"]) - float(meta["start_epoch"])
             p_start = max(start_t, start_t + p_offset - 3.0)
             p_end = min(end_t, start_t + p_offset + 14.0)
-        matched_5fps, max_amber = count_paused_frames(args.input, p_start, p_end)
+        raw_matched_5fps, raw_max_amber = count_paused_frames(args.input, p_start, p_end)
         print(
-            f"Paused-state check [{p_start:.1f}s..{p_end:.1f}s]: {matched_5fps} frames at 5fps (~{matched_5fps / 5.0:.1f}s), max_amber={max_amber}",
+            f"Raw paused-state check [{p_start:.1f}s..{p_end:.1f}s]: {raw_matched_5fps} frames at 5fps (~{raw_matched_5fps / 5.0:.1f}s), max_amber={raw_max_amber}",
             file=sys.stderr,
         )
-        if matched_5fps < 6:
+        if raw_matched_5fps < 12:
             print(
-                f"::warning::Paused audio state only visible for {matched_5fps / 5.0:.1f}s (<1.2s); requesting retry",
+                f"::warning::Raw paused audio state only visible for {raw_matched_5fps / 5.0:.1f}s (<2.4s); requesting retry",
                 file=sys.stderr,
             )
             return 2
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-    vf = f"fps=30,trim=start={start_t:.3f}:end={end_t:.3f},setpts=PTS-STARTPTS,scale=trunc(iw/2)*2:trunc(ih/2)*2"
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "warning",
-            "-i",
-            args.input,
-            "-an",
-            "-vf",
-            vf,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "medium",
-            "-crf",
-            "18",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            args.output,
-        ],
-        check=True,
-    )
+
+    def encode_output(strategy: str) -> None:
+        if strategy == "input_seek":
+            cmd = [
+                "ffmpeg",
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "warning",
+                "-ss",
+                f"{start_t:.3f}",
+                "-to",
+                f"{end_t:.3f}",
+                "-i",
+                args.input,
+                "-an",
+                "-vf",
+                "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                args.output,
+            ]
+        else:
+            cmd = [
+                "ffmpeg",
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "warning",
+                "-ss",
+                f"{start_t:.3f}",
+                "-to",
+                f"{end_t:.3f}",
+                "-i",
+                args.input,
+                "-an",
+                "-fps_mode",
+                "cfr",
+                "-r",
+                "30",
+                "-vf",
+                "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                args.output,
+            ]
+        subprocess.run(cmd, check=True)
+
+    encode_output("input_seek")
+
+    if os.path.isfile(paused_png):
+        fp_start = max(0.0, (p_offset - 5.0) if p_offset is not None else 0.0)
+        fp_end = min(final_dur, (p_offset + 20.0) if p_offset is not None else final_dur)
+        final_matched_5fps, final_max_amber = count_paused_frames(args.output, fp_start, fp_end)
+        print(
+            f"Final MP4 paused-state check (input_seek) [{fp_start:.1f}s..{fp_end:.1f}s]: {final_matched_5fps} frames at 5fps (~{final_matched_5fps / 5.0:.1f}s), max_amber={final_max_amber}",
+            file=sys.stderr,
+        )
+        if final_matched_5fps < 12:
+            print("::warning::input_seek output dropped paused frames; retrying encode with -fps_mode cfr -r 30", file=sys.stderr)
+            encode_output("fps_mode_cfr")
+            final_matched_5fps, final_max_amber = count_paused_frames(args.output, fp_start, fp_end)
+            print(
+                f"Final MP4 paused-state check (fps_mode_cfr) [{fp_start:.1f}s..{fp_end:.1f}s]: {final_matched_5fps} frames at 5fps (~{final_matched_5fps / 5.0:.1f}s), max_amber={final_max_amber}",
+                file=sys.stderr,
+            )
+        if final_matched_5fps < 12:
+            print(
+                f"::warning::Final MP4 paused audio state only visible for {final_matched_5fps / 5.0:.1f}s (<2.4s); deleting output and requesting retry",
+                file=sys.stderr,
+            )
+            if os.path.exists(args.output):
+                os.remove(args.output)
+            return 2
 
     info = subprocess.check_output(
         [

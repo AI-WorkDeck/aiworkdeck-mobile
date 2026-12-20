@@ -167,7 +167,7 @@ jobs:
 
           for appearance in dark; do
             ok=0
-            for attempt in 1 2 3; do
+            for attempt in 1 2 3 4; do
               if record_pass "$appearance" "$attempt"; then
                 ok=1
                 break
