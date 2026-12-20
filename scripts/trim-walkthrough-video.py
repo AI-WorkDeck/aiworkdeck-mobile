@@ -12,6 +12,7 @@ presence (dark full-screen audio viewer near the end) on the FINAL encoded MP4.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -152,6 +153,33 @@ def count_viewer_frames(video_path: str, start_t: float, end_t: float) -> int:
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg viewer-frame scan failed with code {proc.returncode}")
     return matched
+
+
+def max_mid_freeze_seconds(video_path: str, duration: float) -> float:
+    """Return longest freeze duration (s) in the middle of the video (excluding first 6s and last 4s)."""
+    proc = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-nostats",
+            "-i",
+            video_path,
+            "-an",
+            "-vf",
+            "scale=320:-2,format=gray,freezedetect=n=0.002:d=7.5",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    worst = 0.0
+    for s_str, d_str in re.findall(r"freeze_start: ([\d.]+).*?freeze_duration: ([\d.]+)", proc.stderr, re.S):
+        s, d = float(s_str), float(d_str)
+        if s >= 6.0 and s < max(6.0, duration - 4.0) and d > worst:
+            worst = d
+    return worst
 
 
 def scan_video_mads(
@@ -403,6 +431,17 @@ def main() -> int:
     if viewer_2fps < 6:
         print(
             f"::warning::Final MP4 ViewerView only visible for {viewer_2fps / 2.0:.1f}s (<3.0s); deleting output and requesting retry",
+            file=sys.stderr,
+        )
+        if os.path.exists(args.output):
+            os.remove(args.output)
+        return 2
+
+    worst_freeze = max_mid_freeze_seconds(args.output, encoded_dur)
+    print(f"Final MP4 max mid-video freeze: {worst_freeze:.2f}s", file=sys.stderr)
+    if worst_freeze >= 7.5:
+        print(
+            f"::warning::Final MP4 has a {worst_freeze:.2f}s mid-video VFR stall (>=7.5s); deleting output and requesting retry",
             file=sys.stderr,
         )
         if os.path.exists(args.output):

@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, duo]
+        device: [duo]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
     steps:
@@ -88,14 +88,10 @@ jobs:
             PASS_INDEX=$((PASS_INDEX + 1))
             echo "=== Recording ${{ matrix.device }} zh-Hans $appearance (attempt $attempt, pass $PASS_INDEX) ==="
 
-            # Reboot simulator between Light and Dark passes (and retries) so WindowServer/simctl recordVideo never stalls paused frames.
-            if [ "$PASS_INDEX" -gt 1 ]; then
-              xcrun simctl shutdown "$DEVICE_ID" 2>/dev/null || true
-              sleep 2
-              boot_and_style
-            else
-              xcrun simctl terminate "$DEVICE_ID" com.aiworkdeck.mobile.cn 2>/dev/null || true
-            fi
+            # Always reboot simulator before recording (including pass 1 after warmup) so WindowServer/simctl recordVideo never stalls VFR frames.
+            xcrun simctl shutdown "$DEVICE_ID" 2>/dev/null || true
+            sleep 2
+            boot_and_style
 
             # Clear recorded media from previous pass while retaining granted permissions.
             local data_dir
@@ -165,7 +161,7 @@ jobs:
               --rec-start-epoch "$rec_start_epoch"
           }
 
-          for appearance in light dark; do
+          for appearance in light; do
             ok=0
             for attempt in 1 2 3; do
               if record_pass "$appearance" "$attempt"; then
