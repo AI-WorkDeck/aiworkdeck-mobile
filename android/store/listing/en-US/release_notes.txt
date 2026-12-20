@@ -1,1 +1,1 @@
-When your computer is offline, the capture screen shows how long it has been away. Traditional Chinese text corrected throughout. Permission prompts name AI WorkDeck. The relay note now says 30 days, matching how the service works.
+Refreshed light and dark visual design across Assistant, Calendar, Account, Capture, Upload Queue, and Library. Unified dark capture workbench prevents bright flashes when switching to audio, with live voice bars and steadier recording controls.
