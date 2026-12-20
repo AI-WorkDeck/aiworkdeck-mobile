@@ -468,11 +468,11 @@ struct SheetCloseButton: View {
 
 extension View {
     /// Inline title and the round X at the leading edge. Use inside the sheet's NavigationStack.
-    /// Solid groupedPage toolbar background prevents scrolling content and switches from bleeding/slicing behind the title.
+    /// Frosted material navigation bar blurs scrolled content softly instead of razor-slicing text or bleeding behind the title.
     func sheetTopBar(_ title: String, closeID: String, closeDisabled: Bool = false, onClose: @escaping () -> Void) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(T.LD.groupedPage, for: .navigationBar)
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

@@ -12,6 +12,7 @@ struct ViewerView: View {
     var onToggleFocus: (() -> Void)?
     var isFocused: Bool
     @State private var showingDetails = false
+    @State private var copiedHashID: UUID?
     @State private var playback = RecordPlayback()
 #if DEBUG
     var playbackForTesting: ((RecordPlayback) -> Void)?
@@ -157,7 +158,7 @@ struct ViewerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
                     let statusLine = item.isUnassignedWaiting
-                        ? tr("library.unknownProject") + " · " + tr("queue.unassigned")
+                        ? tr("queue.unassigned")
                         : item.state.detail + " · " + item.state.whereItIs
                     Text(statusLine).font(T.F.body()).foregroundStyle(T.D.fgMuted)
                 }
@@ -170,8 +171,33 @@ struct ViewerView: View {
                 if !item.manifest.deviceModel.isEmpty, item.manifest.deviceModel != "arm64", item.manifest.deviceModel != "x86_64" {
                     detailRow(tr("details.device"), item.manifest.deviceModel)
                 }
-                // 文件指纹：质证时证明文件未被改动；平时用不到，所以只放在详情里、可选中复制。
-                detailRow(tr("details.fingerprint"), item.manifest.sha256, mono: true)
+                // 文件指纹：质证时证明文件未被改动；平时用不到，所以只放在详情里、支持一键复制。
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text(tr("details.fingerprint")).font(T.F.small()).foregroundStyle(T.D.fgMuted)
+                        Spacer(minLength: T.Sp.s2)
+                        Button {
+                            UIPasteboard.general.string = item.manifest.sha256
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            let id = item.id
+                            copiedHashID = id
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.5))
+                                if copiedHashID == id { copiedHashID = nil }
+                            }
+                        } label: {
+                            Image(systemName: copiedHashID == item.id ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(copiedHashID == item.id ? T.S.arrivedOnDark : T.D.fgMuted)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("personal.copy"))
+                    }
+                    Text(item.manifest.sha256).font(T.F.mono(13)).foregroundStyle(T.D.fg).textSelection(.enabled)
+                        .environment(\.layoutDirection, .leftToRight)
+                }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(T.Sp.s5)
         }
         .frame(maxHeight: 300)

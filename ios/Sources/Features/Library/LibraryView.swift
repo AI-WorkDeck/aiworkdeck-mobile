@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// 影像浏览 —— 方向 B「影像优先」。
@@ -32,6 +33,7 @@ struct LibraryView: View {
     @State private var appeared = false
     @State private var movingItem: CaptureItem?
     @State private var deleteError: String?
+    @State private var audioDurations: [UUID: String] = [:]
 
     /// 预览目标：同一天的件 + 当前下标。
     private struct ViewerTarget: Identifiable {
@@ -270,12 +272,16 @@ struct LibraryView: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    Text(RelativeTime.clock(item.capturedAt))
+                    Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
                         .font(T.F.small())
                         .monospacedDigit()
                         .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
                         .shadow(color: isAudio ? .clear : .black.opacity(0.6), radius: 2, y: 1)
                         .padding(T.Sp.s2)
+                }
+                .task(id: isAudio ? item.id : nil) {
+                    guard isAudio, audioDurations[item.id] == nil else { return }
+                    await loadAudioDuration(for: item)
                 }
                 .overlay(alignment: .bottom) {
                     if item.state == .uploading {
@@ -365,7 +371,10 @@ struct LibraryView: View {
                     Text(item.queueCaption)
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)
-                    Text(RelativeTime.clock(item.capturedAt))
+                    let timeLabel = item.kind == .audio
+                        ? [RelativeTime.clock(item.capturedAt), audioDurations[item.id]].compactMap { $0 }.joined(separator: " · ")
+                        : RelativeTime.clock(item.capturedAt)
+                    Text(timeLabel)
                         .font(T.F.body())
                         .monospacedDigit()
                         .foregroundStyle(T.LD.fgMuted)
@@ -384,6 +393,10 @@ struct LibraryView: View {
         .frame(minHeight: 52)
         .contentShape(Rectangle())
         .onTapGesture { if selecting { toggle(item.id) } else { open(item, in: day) } }
+        .task(id: item.kind == .audio ? item.id : nil) {
+            guard item.kind == .audio, audioDurations[item.id] == nil else { return }
+            await loadAudioDuration(for: item)
+        }
         .contextMenu { moveButton(item) }
         .accessibilityIdentifier("library.item.\(item.id)")
     }
@@ -403,6 +416,14 @@ struct LibraryView: View {
 
     private func toggle(_ id: UUID) {
         if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+    }
+
+    private func loadAudioDuration(for item: CaptureItem) async {
+        guard let duration = try? await AVURLAsset(url: item.localURL).load(.duration) else { return }
+        let seconds = duration.seconds
+        guard seconds.isFinite, seconds >= 0 else { return }
+        let total = max(1, Int(seconds.rounded()))
+        audioDurations[item.id] = String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func kindLabel(_ kind: MediaKind) -> String {

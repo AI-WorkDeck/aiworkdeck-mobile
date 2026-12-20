@@ -243,8 +243,8 @@ struct PersonalWorkspaceView: View {
             }
         }
         .tint(T.LD.accentText)
-        // Status bar and tab bar go dark with the viewfinder only; the other tabs, and Capture's audio mode, follow the system (POLISH M42, R2).
-        .preferredColorScheme(model.selectedTab == "capture" && !account.captureAudioMode ? .dark : nil)
+        // Capture workbench (photo, video, and audio) stays uniformly dark so mode switches never flash white.
+        .preferredColorScheme(model.selectedTab == "capture" ? .dark : nil)
         .task { await model.load() }
         // Keyed on the account generation, not the id: the id of a restored session changes from 0 to the real one when
         // its details arrive (AppModel.refreshAccount), and that must not reset the Reviews tab under the user.
@@ -831,8 +831,9 @@ private struct CalendarEventSheet: View {
                 .padding(.bottom, T.Sp.s6)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .ignoresSafeArea(.container, edges: .horizontal)
             .background(T.LD.groupedPage.ignoresSafeArea())
-            .toolbarBackground(T.LD.groupedPage, for: .navigationBar)
+            .toolbarBackground(.regularMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -863,10 +864,14 @@ enum CalendarText {
         return formatter.string(from: now) == event.dueDate
     }
 
-    /// The event's time zone, only when it differs from the phone's right now.
+    /// The event's localized time zone, only when it differs from the phone's right now (never raw IANA identifiers).
     static func foreignZone(_ event: PersonalCalendarEvent, now: Date = Date()) -> String? {
         guard let zone = TimeZone(identifier: event.timeZone) else { return event.timeZone.isEmpty ? nil : event.timeZone }
-        return zone.secondsFromGMT(for: now) == TimeZone.current.secondsFromGMT(for: now) ? nil : event.timeZone
+        if zone.secondsFromGMT(for: now) == TimeZone.current.secondsFromGMT(for: now) { return nil }
+        return zone.localizedName(for: .shortGeneric, locale: L10n.formatLocale)
+            ?? zone.localizedName(for: .shortStandard, locale: L10n.formatLocale)
+            ?? zone.abbreviation(for: now)
+            ?? event.timeZone
     }
 }
 

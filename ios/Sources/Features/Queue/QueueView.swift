@@ -12,6 +12,7 @@ struct QueueView: View {
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
     @State private var projectAction: ProjectAction?
+    @State private var copiedHashID: UUID?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -167,10 +168,31 @@ struct QueueView: View {
 
                 actions(item)
 
-                // 文件指纹只在详情里出现，并说明用途。
+                // 文件指纹只在详情里出现，并说明用途，支持一键复制。
                 VStack(alignment: .leading, spacing: T.Sp.s2) {
-                    Text(tr("details.fingerprint")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
-                        .padding(.horizontal, T.Sp.s4)
+                    HStack {
+                        Text(tr("details.fingerprint")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                        Spacer(minLength: T.Sp.s2)
+                        Button {
+                            UIPasteboard.general.string = item.manifest.sha256
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            let id = item.id
+                            copiedHashID = id
+                            Task {
+                                try? await Task.sleep(for: .seconds(1.5))
+                                if copiedHashID == id { copiedHashID = nil }
+                            }
+                        } label: {
+                            Image(systemName: copiedHashID == item.id ? "checkmark" : "doc.on.doc")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(copiedHashID == item.id ? T.LD.accentText : T.LD.fgMuted)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(tr("personal.copy"))
+                    }
+                    .padding(.horizontal, T.Sp.s4)
                     GroupCard {
                         Text(item.manifest.sha256).font(T.F.mono(13)).foregroundStyle(T.LD.fg)
                             .textSelection(.enabled)
@@ -318,7 +340,14 @@ struct QueueView: View {
                         .foregroundStyle(T.LD.fgMuted)
                 }
 
-                Text(item.project?.name ?? (item.isUnassignedWaiting ? tr("queue.unassigned") : tr("library.unknownProject")))
+                let projectSubtitle: String = {
+                    if let name = item.project?.name { return name }
+                    guard item.isUnassignedWaiting else { return tr("library.unknownProject") }
+                    let prefix = tr("library.unknownProject") + " · "
+                    let full = tr("queue.unassigned")
+                    return full.hasPrefix(prefix) ? String(full.dropFirst(prefix.count)) : full
+                }()
+                Text(projectSubtitle)
                     .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
                     .accessibilityLabel(item.project?.name ?? tr("library.unknownProject"))
