@@ -913,23 +913,26 @@ private fun Shutter(mode: CapMode, recording: Boolean, paused: Boolean, enabled:
         }
         return
     }
-    Box(
-        Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (recording && paused) {
-            Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
-        } else if (recording) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
-                Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+    // Keep a fixed 100dp slot matching the audio shutter so switching Photo <-> Video <-> Audio causes exact 0px vertical shift.
+    Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(74.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.9f), CircleShape)
+                .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (recording && paused) {
+                Icon(painterResource(R.drawable.ic_play_arrow), contentDescription = null, tint = Color.White, modifier = Modifier.size(40.dp))
+            } else if (recording) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+                    Box(Modifier.size(width = 6.dp, height = 24.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+                }
+            } else {
+                Box(
+                    Modifier.size(60.dp).clip(CircleShape)
+                        .background(if (mode == CapMode.photo) Color.White else Tk.S.failed),
+                )
             }
-        } else {
-            Box(
-                Modifier.size(60.dp).clip(CircleShape)
-                    .background(if (mode == CapMode.photo) Color.White else Tk.S.failed),
-            )
         }
     }
 }
