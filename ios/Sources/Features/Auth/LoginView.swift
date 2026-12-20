@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Regional account methods remain shared with the login-method tests.
 enum LoginMethod: Equatable, Sendable {
@@ -30,8 +31,15 @@ func accountFlowURL(region: AccountRegion, method: LoginMethod, flow: String) ->
 
 /// Password sign-in uses the same account authority as desktop and website.
 struct LoginView: View {
+    private enum Field: Hashable { case identity, password }
+    private static let fieldsAnchor = "login.fields"
+
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @FocusState private var focusedField: Field?
+    @State private var pendingKeyboardScroll = false
     @State private var region: AccountRegion = .current
     @State private var method = LoginMethod.defaultMethod(in: .current, bundleID: Bundle.main.bundleIdentifier)
     @State private var identity = ""
@@ -41,86 +49,136 @@ struct LoginView: View {
     /// User Agreement and Privacy Policy, ticked by the user on every sign-in (same as Android).
     @State private var agreed = false
 
+    private var compactHeight: Bool { verticalSizeClass == .compact }
+    private var canSubmit: Bool {
+        !busy && !identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !password.isEmpty
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Region and language are quiet menus on one line above the title, not controls competing with it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: T.Sp.s3) {
-                        if ContractCapabilities.intlAccount { regionMenu }
-                        Spacer(minLength: T.Sp.s3)
-                        languageMenu
+        let hasMethodPicker = LoginMethod.available(in: region).count > 1
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Region and language are quiet menus on one line above the title, not controls competing with it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: T.Sp.s3) {
+                            if ContractCapabilities.intlAccount { regionMenu }
+                            Spacer(minLength: T.Sp.s3)
+                            languageMenu
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            if ContractCapabilities.intlAccount { regionMenu }
+                            languageMenu
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 0) {
-                        if ContractCapabilities.intlAccount { regionMenu }
-                        languageMenu
+                    .padding(.bottom, compactHeight ? T.Sp.s2 : T.Sp.s5)
+                    PageHeading(text: tr("login.title"))
+                        .padding(.bottom, hasMethodPicker ? (compactHeight ? T.Sp.s3 : T.Sp.s6) : (compactHeight ? T.Sp.s1 : T.Sp.s3))
+                    if hasMethodPicker {
+                        Picker(tr("login.title"), selection: $method) {
+                            Text(tr("login.phone")).tag(LoginMethod.phone)
+                            Text(tr("login.email")).tag(LoginMethod.email)
+                        }
+                        .pickerStyle(.segmented).disabled(busy)
+                        .padding(.bottom, T.Sp.s1)
                     }
-                }
-                .padding(.bottom, T.Sp.s5)
-                PageHeading(text: tr("login.title"))
-                    .padding(.bottom, T.Sp.s6)
-                if LoginMethod.available(in: region).count > 1 {
-                    Picker(tr("login.title"), selection: $method) {
-                        Text(tr("login.phone")).tag(LoginMethod.phone)
-                        Text(tr("login.email")).tag(LoginMethod.email)
+                    VStack(spacing: T.Sp.s3) {
+                        TextField(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder"), text: $identity,
+                                  prompt: Text(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder")).foregroundStyle(T.LD.fgFaint))
+                            .keyboardType(method == .phone ? .phonePad : .emailAddress)
+                            .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .submitLabel(.next)
+                            .focused($focusedField, equals: .identity)
+                            .onSubmit { focusedField = .password }
+                            .fieldBox()
+                            .disabled(busy).accessibilityIdentifier("login.identity")
+                        SecureField(tr("login.passwordPlaceholder"), text: $password,
+                                    prompt: Text(tr("login.passwordPlaceholder")).foregroundStyle(T.LD.fgFaint))
+                            .textContentType(.password)
+                            .submitLabel(.go)
+                            .focused($focusedField, equals: .password)
+                            .onSubmit { if canSubmit { Task { await signIn() } } }
+                            .fieldBox()
+                            .disabled(busy).accessibilityIdentifier("login.password")
                     }
-                    .pickerStyle(.segmented).disabled(busy)
-                    .padding(.bottom, T.Sp.s4)
-                }
-                VStack(spacing: T.Sp.s3) {
-                    TextField(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder"), text: $identity,
-                              prompt: Text(tr(method == .phone ? "login.phonePlaceholder" : "login.emailPlaceholder")).foregroundStyle(T.LD.fgFaint))
-                        .keyboardType(method == .phone ? .phonePad : .emailAddress)
-                        .textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .fieldBox()
-                        .disabled(busy).accessibilityIdentifier("login.identity")
-                    SecureField(tr("login.passwordPlaceholder"), text: $password,
-                                prompt: Text(tr("login.passwordPlaceholder")).foregroundStyle(T.LD.fgFaint))
-                        .textContentType(.password)
-                        .fieldBox()
-                        .disabled(busy).accessibilityIdentifier("login.password")
-                }
-                agreementRow
+                    .padding(.top, compactHeight ? T.Sp.s2 : T.Sp.s3)
+                    .id(Self.fieldsAnchor)
+                    agreementRow
+                        .padding(.top, T.Sp.s3)
+                    if let error {
+                        StatusLine(text: error, isError: true)
+                            .accessibilityIdentifier("login.error")
+                            .padding(.top, T.Sp.s1)
+                            .transition(.opacity)
+                    }
+                    Button { Task { await signIn() } } label: {
+                        BusyLabel(title: tr("login.title"), busy: busy)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!canSubmit)
+                    .accessibilityIdentifier("login.submit")
+                    .padding(.top, T.Sp.s5)
+                    // Account setup happens on the website: two text buttons, then the one line that says how.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: T.Sp.s5) { accountLinks }
+                        VStack(alignment: .leading, spacing: 0) { accountLinks }
+                    }
                     .padding(.top, T.Sp.s3)
-                if let error {
-                    StatusLine(text: error, isError: true)
-                        .accessibilityIdentifier("login.error")
-                        .padding(.top, T.Sp.s1)
-                        .transition(.opacity)
+                    Text(tr(region == .cn && method == .email ? "login.legacyEmailHint" : "login.webHint"))
+                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Button { Task { await signIn() } } label: {
-                    BusyLabel(title: tr("login.title"), busy: busy)
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(busy || identity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || password.isEmpty)
-                .accessibilityIdentifier("login.submit")
-                .padding(.top, T.Sp.s5)
-                // Account setup happens on the website: two text buttons, then the one line that says how.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: T.Sp.s5) { accountLinks }
-                    VStack(alignment: .leading, spacing: 0) { accountLinks }
-                }
-                .padding(.top, T.Sp.s3)
-                Text(tr(region == .cn && method == .email ? "login.legacyEmailHint" : "login.webHint"))
-                    .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, T.Sp.s5)
+                .padding(.top, compactHeight ? T.Sp.s1 : T.Sp.s3)
+                .padding(.bottom, T.Sp.s8)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .animation(T.A.arrive, value: error)
             }
-            .padding(.horizontal, T.Sp.s5)
-            .padding(.top, T.Sp.s3)
-            .padding(.bottom, T.Sp.s8)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
-            .animation(T.A.arrive, value: error)
+            .background(T.LD.page.ignoresSafeArea())
+            .accessibilityIdentifier("login.scroll")
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: focusedField) { previous, current in
+                guard compactHeight else {
+                    pendingKeyboardScroll = false
+                    return
+                }
+                if current != nil {
+                    if previous == nil {
+                        pendingKeyboardScroll = true
+                        scrollFieldsIntoView(using: proxy)
+                    }
+                } else {
+                    pendingKeyboardScroll = false
+                }
+            }
+            .onChange(of: verticalSizeClass) { _, newValue in
+                if newValue == .compact, focusedField != nil {
+                    scrollFieldsIntoView(using: proxy)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard compactHeight, focusedField != nil, pendingKeyboardScroll else { return }
+                pendingKeyboardScroll = false
+                scrollFieldsIntoView(using: proxy)
+            }
         }
-        .background(T.LD.page.ignoresSafeArea())
-        .accessibilityIdentifier("login.scroll")
-        .scrollDismissesKeyboard(.interactively)
         .onChange(of: region) { _, value in
             model.switchRegion(to: value)
             method = LoginMethod.defaultMethod(in: value, bundleID: Bundle.main.bundleIdentifier)
             clearInputs()
         }
         .onChange(of: method) { _, _ in clearInputs() }
+    }
+
+    private func scrollFieldsIntoView(using proxy: ScrollViewProxy) {
+        if reduceMotion {
+            proxy.scrollTo(Self.fieldsAnchor, anchor: .top)
+        } else {
+            withAnimation(T.A.arrive) {
+                proxy.scrollTo(Self.fieldsAnchor, anchor: .top)
+            }
+        }
     }
 
     private var regionMenu: some View {
