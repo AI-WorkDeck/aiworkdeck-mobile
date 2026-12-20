@@ -135,13 +135,16 @@ final class AudioRecorderService: NSObject {
 
     private func save(_ draft: RecordingDraft) async -> SaveResult {
         attemptedDrafts.insert(draft.id)
-        unreadableDrafts[draft.id] = draft
         do {
             let duration = try await AVURLAsset(url: draft.audioURL).load(.duration)
             guard duration.seconds.isFinite, duration.seconds > 0 else {
+                unreadableDrafts[draft.id] = draft
                 return .noAudio
             }
-        } catch { return .noAudio }
+        } catch {
+            unreadableDrafts[draft.id] = draft
+            return .noAudio
+        }
         unreadableDrafts[draft.id] = nil
         do {
             let item = try await store.saveRecording(draft)
@@ -243,7 +246,7 @@ final class AudioRecorderService: NSObject {
             startVoiceMonitoring()
             isInterrupted = false
             recordingSeconds = 0
-            let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
                 Task { @MainActor in await self?.checkRecordingStatus() }
             }
             self.timer = timer
@@ -258,13 +261,21 @@ final class AudioRecorderService: NSObject {
         }
     }
 
-    /// Use recorded duration, not wall time: a suspended timer is not evidence of audio.
+    /// Advance smoothly using monotonic wall time while actively recording (never stalling behind a lagging AVAudioRecorder.currentTime),
+    /// while still taking `r.currentTime` if ahead and freezing cleanly when paused or interrupted.
     private func synchronize() {
         guard let r = recorder, isRecording else { return }
+        let now = Date()
         let interrupted = !r.isRecording && !isPaused
         let changed = isInterrupted != interrupted
-        clock.synchronize(seconds: max(clock.elapsedBase, r.currentTime), running: r.isRecording, at: Date())
-        recordingSeconds = Int(clock.elapsed(at: Date()))
+        if r.isRecording {
+            let current = max(clock.elapsed(at: now), r.currentTime)
+            clock.synchronize(seconds: current, running: true, at: now)
+            recordingSeconds = Int(current)
+        } else {
+            clock.interrupt(at: now)
+            recordingSeconds = Int(clock.elapsed(at: now))
+        }
         isInterrupted = interrupted
         if changed { activity.update(state: activityState) }
     }

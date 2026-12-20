@@ -120,7 +120,7 @@ struct SettingsView: View {
                     }
 
                     // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved.
-                    GroupedSection {
+                    GroupedSection(label: tr("firm.tab")) {
                         NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
                             .accessibilityIdentifier("settings.firm")
                     }

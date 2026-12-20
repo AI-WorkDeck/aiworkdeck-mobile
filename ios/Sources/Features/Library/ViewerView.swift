@@ -97,7 +97,7 @@ struct ViewerView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
                     StatusDot(state: item.state, size: 6, onDark: true)
-                    Text(item.state.caption)
+                    Text(item.queueCaption)
                         .font(T.F.body().weight(.semibold))
                         .foregroundStyle(.white)
                     Text(RelativeTime.clock(item.capturedAt))
