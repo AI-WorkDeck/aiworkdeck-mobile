@@ -367,6 +367,20 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
     val audio = mode == CapMode.audio
     LaunchedEffect(audio) { onAudioMode(audio) }
     com.aiworkdeck.mobile.design.WorkdeckTheme(dark = !audio) {
+    // Non-error save confirmation pills auto-clear after 3.5s or when leaving Capture (so returning from Queue never shows a stale banner).
+    val isSaveError = RecordingState.canRetrySave || RecordingState.canDiscardUnreadable
+    LaunchedEffect(RecordingState.message, isSaveError) {
+        if (RecordingState.message != null && !isSaveError) {
+            kotlinx.coroutines.delay(3_500)
+            RecordingState.message = null
+        }
+    }
+    LaunchedEffect(active) {
+        if (!active && !isSaveError && RecordingState.message != null) {
+            RecordingState.message = null
+        }
+    }
+
     val surfaceBg by androidx.compose.animation.animateColorAsState(
         targetValue = if (audio) Tk.L.bg else Tk.D.bg,
         animationSpec = androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.baseMs),
@@ -400,14 +414,6 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                     AudioStage(hasMic, RecordingState.isRecording || startingAudio, RecordingState.isPaused, elapsed, project?.name ?: tr("project.none"), context)
                     if (RecordingState.isRecording && RecordingState.backgroundAlertsUnavailable) Text(tr("rec.silence.backgroundUnavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
                     if (RecordingState.analysisUnavailable) Text(tr("rec.silence.unavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
-                    RecordingState.message?.let { message ->
-                        val isErrorMsg = RecordingState.canRetrySave || RecordingState.canDiscardUnreadable
-                        Text(message, style = Fonts.small(), color = if (isErrorMsg) Tk.L.danger else Tk.L.accentText, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = Tk.Sp.s3).clip(RoundedCornerShape(Tk.R.pill))
-                                .background(if (isErrorMsg) Color.Transparent else Tk.L.accentWash)
-                                .clickable { onOpen(Overlay.Library) }
-                                .padding(horizontal = Tk.Sp.s3, vertical = Tk.Sp.s2))
-                    }
                     // 只有真失败过才给重试；保存成功的提示旁边不该挂着「重试保存」
                     if (RecordingState.canRetrySave && !RecordingState.isRecording) androidx.compose.material3.TextButton(onClick = { model.retryRecordingDrafts() }, enabled = !RecordingState.isSaving) {
                         Text(tr("rec.retrySave"), color = ink())
@@ -434,6 +440,28 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                 else -> {
                     CameraPreview(previewView, Modifier.fillMaxSize())
                     Watermark(now = now, projectName = project?.name ?: tr("project.none"), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
+                }
+            }
+            // Floating save confirmation pill inside the viewfinder box: zero layout jump on save, auto-clears after 3.5s or on navigation.
+            if (mode == CapMode.audio) {
+                RecordingState.message?.let { message ->
+                    val isErrorMsg = RecordingState.canRetrySave || RecordingState.canDiscardUnreadable
+                    Text(
+                        message,
+                        style = Fonts.small(),
+                        color = if (isErrorMsg) Tk.L.danger else Tk.L.accentText,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = Tk.Sp.s3)
+                            .clip(RoundedCornerShape(Tk.R.pill))
+                            .background(if (isErrorMsg) Tk.L.card else Tk.L.accentWash)
+                            .clickable {
+                                if (!isErrorMsg) RecordingState.message = null
+                                onOpen(Overlay.Library)
+                            }
+                            .padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
+                    )
                 }
             }
             // Paused is said once, in the status line by the controls; no second banner over the viewfinder.
@@ -552,7 +580,7 @@ private fun TopBar(
             onClick = onQueue,
             badgeColor = when {
                 queueFailed -> if (onDarkPage()) Tk.S.failedOnDark else Tk.S.failed
-                queueAttention -> if (onDarkPage()) Tk.S.waitingOnDark else Tk.L.accent
+                queueAttention -> if (onDarkPage()) Tk.S.waitingOnDark else Tk.S.waiting
                 else -> null
             },
         )
@@ -588,15 +616,22 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
         return
     }
     val still = com.aiworkdeck.mobile.design.reduceMotion()
-    val dotAlpha = if (!recording || paused || still) 1f else rememberInfiniteTransition(label = "rec-dot")
-        .animateFloat(
-            initialValue = 1f, targetValue = 0.35f,
-            animationSpec = infiniteRepeatable(
-                tween(900, easing = FastOutSlowInEasing),
-                RepeatMode.Reverse,
-            ),
-            label = "rec-dot-alpha",
-        ).value
+    val live = recording && !paused && !still
+    val transition = if (live) rememberInfiniteTransition(label = "rec-live") else null
+    val dotAlpha = transition?.animateFloat(
+        initialValue = 1f, targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "rec-dot-alpha",
+    )?.value ?: 1f
+    val barHeights = if (transition != null) {
+        listOf(
+            transition.animateFloat(0.28f, 0.85f, infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b0").value,
+            transition.animateFloat(0.65f, 0.30f, infiniteRepeatable(tween(430, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b1").value,
+            transition.animateFloat(0.40f, 1.00f, infiniteRepeatable(tween(610, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b2").value,
+            transition.animateFloat(0.80f, 0.25f, infiniteRepeatable(tween(470, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b3").value,
+            transition.animateFloat(0.32f, 0.72f, infiniteRepeatable(tween(560, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b4").value,
+        )
+    } else listOf(0.25f, 0.25f, 0.25f, 0.25f, 0.25f)
     Column(Modifier.padding(horizontal = Tk.Sp.gutter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
         Text(WatermarkFormat.duration(elapsed), style = Fonts.clock(), color = Tk.L.fg, maxLines = 1)
         Text(tr("home.audio.savingTo", mapOf("project" to projectName)), style = Fonts.body(), color = Tk.L.fgMuted, textAlign = TextAlign.Center)
@@ -605,6 +640,22 @@ private fun AudioStage(hasMic: Boolean, recording: Boolean, paused: Boolean, ela
             // The one place that says the state (R1): sentence case, body size. Paused keeps "not recording" (it is what the user acts on).
             Text(if (paused) tr("rec.pause.status") else if (recording) tr("home.recording.audio") else tr("home.audio.hint"),
                 style = Fonts.body(), color = if (paused) Tk.L.warning else Tk.L.fgMuted)
+        }
+        // Subtle 5-bar live voice indicator while recording; fixed height keeps the clock vertically locked across all states.
+        Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
+            if (recording) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (frac in barHeights) {
+                        Box(
+                            Modifier
+                                .width(3.dp)
+                                .height((18f * frac).dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (paused) Tk.L.track else Tk.L.accentText.copy(alpha = 0.75f)),
+                        )
+                    }
+                }
+            }
         }
         // Keep a stable subtitle slot height between recording and paused so the clock never jumps vertically on pause.
         Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
@@ -709,9 +760,6 @@ private fun Controls(
                     Text(WatermarkFormat.duration(elapsed), style = Fonts.tabular(Fonts.body()), color = ink())
                     Text(statusLabel, style = Fonts.small(), color = ink(0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
-                // Recording: the big button stops, one compact capsule pauses. Paused: the big button resumes and
-                // "Stop and save" is the one secondary control, so an accidental tap on the big button never ends a recording.
-                if (paused) StopButton(onStop) else PauseButton(pauseLabel, canPause, onTogglePause)
             }
         } else {
             // 照片 / 录像 / 录音 固定三档模式条：首次进入即稳定三档，绝不中途突变或出现重复录音按钮。
@@ -725,19 +773,29 @@ private fun Controls(
             }
         }
 
+        // Spatial separation prevents double-tap traps: Pause sits on the LEFT while recording, Stop-and-save sits on the RIGHT while paused.
+        val shutterCaption = when {
+            recording && paused -> pauseLabel
+            recording -> tr("rec.silence.stop")
+            mode == CapMode.audio -> tr("home.shutter.startAudio")
+            else -> null
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                LibraryEntry(recent, onOpenLibrary)
+            Box(Modifier.weight(1f).padding(end = Tk.Sp.s2), contentAlignment = Alignment.CenterStart) {
+                if (!recording) LibraryEntry(recent, onOpenLibrary)
+                else if (!paused) PauseButton(pauseLabel, canPause, onTogglePause)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Shutter(mode, recording, paused, enabled = !(recording && paused && !canPause), onClick = if (recording && paused) onTogglePause else onShoot)
-                if (mode == CapMode.audio || (recording && paused)) {
+                if (mode == CapMode.audio || recording) {
                     Box(Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                        if (recording && paused) Text(pauseLabel, style = Fonts.small(), color = ink(0.75f), maxLines = 1)
+                        shutterCaption?.let { Text(it, style = Fonts.small(), color = ink(0.75f), maxLines = 1) }
                     }
                 }
             }
-            Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {}
+            Box(Modifier.weight(1f).padding(start = Tk.Sp.s2), contentAlignment = Alignment.CenterEnd) {
+                if (recording && paused) StopButton(onStop)
+            }
         }
 
         Hairline(color = pageRule())

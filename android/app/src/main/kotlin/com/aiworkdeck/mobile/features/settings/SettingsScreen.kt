@@ -181,9 +181,17 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     LaunchedEffect(Unit) { model.refreshAccount() }
     WorkdeckTheme(dark = false) {
         val scroll = rememberScrollState()
+        val scrolled = scroll.value > 0
+        val topBarBg by androidx.compose.animation.animateColorAsState(
+            if (scrolled) Tk.L.page else Tk.L.groupedPage,
+            androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.fastMs),
+            label = "settings-topbar-bg",
+        )
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
-            SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
-            if (scroll.value > 0) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.rule)
+            Column(Modifier.fillMaxWidth().background(topBarBg)) {
+                SheetTopBar(tr("home.settings"), onClose, modifier = Modifier.readableWidth(), closeTag = "settings.close")
+                if (scrolled) com.aiworkdeck.mobile.design.Hairline(color = Tk.L.ruleStrong)
+            }
 
             Column(
                 Modifier.fillMaxSize().verticalScroll(scroll).readableWidth()

@@ -321,7 +321,10 @@ private fun QueueRow(
                     }
                     Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (item.state == TransferState.uploading) ProgressLine(progress)
+                    if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress)
+                    else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null)) {
+                        com.aiworkdeck.mobile.design.LoadingLine(Modifier.padding(top = Tk.Sp.s1))
+                    }
                     // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人。
                     item.queueError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.danger) }
                     // 中转区不是网盘：到期未被桌面端取走就会被清理。只在还剩不到 3 天时说话。

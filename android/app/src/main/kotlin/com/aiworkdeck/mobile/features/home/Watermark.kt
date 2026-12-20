@@ -27,11 +27,11 @@ import java.time.Instant
 @Composable
 fun Watermark(now: Instant, projectName: String, loc: Loc?, modifier: Modifier = Modifier, coordOverride: String? = null) {
     // 底部轻暗色渐变衬底 + 投影：浅色纸面、强光天空下仍清晰可读，不抢画面
-    val shadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1.5f), 4f)
+    val shadow = Shadow(Color.Black.copy(alpha = 0.78f), Offset(0f, 1.5f), 4f)
     Box(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.58f))))
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.68f))))
             .padding(top = Tk.Sp.s6, start = Tk.Sp.s3, end = Tk.Sp.s3, bottom = Tk.Sp.s3),
     ) {
         Column {

@@ -238,7 +238,16 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var tabBarHeight by remember { mutableStateOf(0.dp) }
     val density = androidx.compose.ui.platform.LocalDensity.current
 
-    var tab by remember { mutableStateOf(MainTab.capture) }
+    var tab by remember {
+        mutableStateOf(
+            when (ScreenshotMode.screen) {
+                "assistant" -> MainTab.assistant
+                "calendar" -> MainTab.calendar
+                "reviews", "matter", "signoff", "reply", "edit", "conversation" -> MainTab.firm
+                else -> MainTab.capture
+            },
+        )
+    }
     var overlay by remember { mutableStateOf(Overlay.None) }
     var returnOverlay by remember { mutableStateOf(Overlay.None) }
     var personalFileProject by remember { mutableStateOf<com.aiworkdeck.mobile.model.RelayProject?>(null) }
@@ -451,15 +460,17 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
     }
 }
 
-/** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色；指示胶囊随选中帧同步切换，无滞后。 */
+/** 底部三栏。采集栏选中时用深色（与取景器连成一片），其余用浅色；与内容区同步平滑过渡，无撕裂、无超大滞留水波纹。 */
 @Composable
 private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
-    val bg = if (dark) Tk.D.bg else Tk.L.bg
-    val on = if (dark) Tk.D.fg else Tk.L.accentText
-    val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
-    val indicator = if (dark) Tk.D.surface else Tk.L.accentWash
+    val spec = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(com.aiworkdeck.mobile.design.Motion.baseMs)
+    val bg by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.bg else Tk.L.bg, spec, label = "tab-bg")
+    val rule by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.rule else Tk.L.rule, spec, label = "tab-rule")
+    val on by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.fg else Tk.L.accentText, spec, label = "tab-on")
+    val off by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.fgMuted else Tk.L.fgMuted, spec, label = "tab-off")
+    val indicator by androidx.compose.animation.animateColorAsState(if (dark) Tk.D.surface else Tk.L.accentWash, spec, label = "tab-ind")
     Column(modifier.fillMaxWidth().background(bg)) {
-        HorizontalDivider(color = if (dark) Tk.D.rule else Tk.L.rule)
+        HorizontalDivider(color = rule)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -476,15 +487,21 @@ private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showF
                     isSelected -> on
                     else -> off
                 }
+                val pillColor by androidx.compose.animation.animateColorAsState(
+                    if (isSelected) indicator else androidx.compose.ui.graphics.Color.Transparent,
+                    androidx.compose.animation.core.tween(com.aiworkdeck.mobile.design.Motion.fastMs),
+                    label = "tab-pill-${t.name}",
+                )
                 Column(
                     Modifier
                         .weight(1f)
                         .heightIn(min = Tk.touchMin)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(Tk.R.lg))
                         .selectable(
                             selected = isSelected,
                             enabled = isEnabled,
                             role = androidx.compose.ui.semantics.Role.Tab,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
                             onClick = { onSelect(t) },
                         )
                         .padding(vertical = 4.dp),
@@ -496,7 +513,7 @@ private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showF
                             .width(64.dp)
                             .height(32.dp)
                             .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (isSelected) indicator else androidx.compose.ui.graphics.Color.Transparent),
+                            .background(pillColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) {
                         if (t == MainTab.firm && firmBadge > 0) {

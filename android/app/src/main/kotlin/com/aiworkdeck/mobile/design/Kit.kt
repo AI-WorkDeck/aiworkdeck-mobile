@@ -429,14 +429,14 @@ fun reduceMotion(): Boolean {
     return remember(resolver) { android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 }
 
-/** Something arriving (spec 1.3): fade plus an 8dp rise in [Motion.baseMs]; a fade only with [reduceMotion]. */
+/** Something arriving (spec 1.3): gentle rise + fade in [Motion.baseMs] starting at 0.4 alpha so newly added rows never flash blank. */
 @Composable
 fun Modifier.arrive(enabled: Boolean = true): Modifier {
     if (!enabled) return this
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f, androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) }
     val rise = if (reduceMotion()) 0f else with(LocalDensity.current) { 8.dp.toPx() }
-    return this.then(Modifier.graphicsLayer { alpha = progress.value; translationY = (1f - progress.value) * rise })
+    return this.then(Modifier.graphicsLayer { alpha = 0.4f + 0.6f * progress.value; translationY = (1f - progress.value) * rise })
 }
 
 // MARK: - Round 2: forms, choice rows, sheets, dialogs, overlays, loading
@@ -556,21 +556,19 @@ fun ConfirmDialog(
     }
 }
 
-/** Overlays arriving and leaving (spec 1.3): gentle vertical lift + fade in `base`/`fast`, keeping content clear of the 3-button nav bar. */
+/** Overlays arriving and leaving (spec 1.3): opaque horizontal slide in `base`/`fast` (zero translucent double-exposure ghosting, never crosses bottom 3-button nav bar). */
 @Composable
 fun overlayEnter(): androidx.compose.animation.EnterTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs))
-    else androidx.compose.animation.slideInVertically(
-        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it / 16 } +
-        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.baseMs))
+    else androidx.compose.animation.slideInHorizontally(
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
 @Composable
 fun overlayExit(): androidx.compose.animation.ExitTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
-    else androidx.compose.animation.slideOutVertically(
-        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it / 16 } +
-        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
+    else androidx.compose.animation.slideOutHorizontally(
+        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
 }
 
 /** A screen pushed on top of a list (a matter over the inbox): opaque horizontal slide from trailing edge, back out the same way. */
