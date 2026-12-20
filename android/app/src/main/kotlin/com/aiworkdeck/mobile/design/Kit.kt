@@ -360,12 +360,17 @@ fun SheetTopBar(title: String, onClose: (() -> Unit)?, modifier: Modifier = Modi
     }
 }
 
-/** A 36dp round icon on `raised` inside a 48dp touch area (the system close style). */
+/** A 36dp round icon on `raised` (dark: `surface3` so it stays distinct on scrolled `surface2` headers) inside a 48dp touch area. */
 @Composable
 fun RoundIconButton(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true) {
+    val fill = when {
+        !filled -> Color.Transparent
+        LocalNightPaper.current -> Tk.D.surface3
+        else -> Tk.L.raised
+    }
     Box(modifier.size(TouchMin).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(if (filled) Tk.L.raised else Color.Transparent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(fill), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = null, tint = Tk.L.fg, modifier = Modifier.size(20.dp))
         }
     }
@@ -506,32 +511,110 @@ fun LoadingLine(modifier: Modifier = Modifier) {
 /**
  * A bottom sheet in the app's own look (spec 2.6): `page` surface with radius lg at the top, a small grabber, the
  * inline title with the round X at the leading edge, then [content]. [dismissible] false keeps it open (work in flight).
- * Closing through the X or a [SheetCloser] slides it down first, then calls [onDismiss].
+ * Clipped above the system navigation bar while sliding in/out so sheet text never crosses 3-button nav icons, while
+ * an opaque nav-bar strip extends `page` seamlessly beneath the bar when resting open.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun KitSheet(
     title: String, onDismiss: () -> Unit, modifier: Modifier = Modifier, dismissible: Boolean = true,
     trailing: (@Composable () -> Unit)? = null, content: @Composable androidx.compose.foundation.layout.ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     val canClose by androidx.compose.runtime.rememberUpdatedState(dismissible)
-    val state = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = {
-        it != androidx.compose.material3.SheetValue.Hidden || canClose
-    })
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val latestDismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val shown = remember { androidx.compose.animation.core.MutableTransitionState(false).apply { targetState = true } }
+    LaunchedEffect(shown.currentState, shown.isIdle) {
+        if (!shown.targetState && shown.isIdle && !shown.currentState) latestDismiss()
+    }
     val layoutDirection = LocalLayoutDirection.current
-    val close: () -> Unit = { if (canClose) scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) onDismiss() } }
-    androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = { if (canClose) onDismiss() }, sheetState = state, modifier = modifier,
-        shape = RoundedCornerShape(topStart = Tk.R.lg, topEnd = Tk.R.lg), containerColor = Tk.L.page, contentColor = Tk.L.fg,
-        tonalElevation = 0.dp, scrimColor = Color.Black.copy(alpha = 0.32f),
-        dragHandle = { Box(Modifier.padding(top = Tk.Sp.s2).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Tk.L.track)) },
+    val close: () -> Unit = { if (canClose) shown.targetState = false }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = { close() },
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = canClose,
+            dismissOnClickOutside = false,
+        ),
     ) {
-        // ModalBottomSheet opens a separate dialog window; forward the app's RTL/LTR direction into it.
+        val view = androidx.compose.ui.platform.LocalView.current
+        val night = androidx.compose.foundation.isSystemInDarkTheme()
+        (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
+            w.setDimAmount(0f)
+            @Suppress("DEPRECATION")
+            w.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            w.navigationBarColor = android.graphics.Color.TRANSPARENT
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = !night
+                isAppearanceLightNavigationBars = !night
+            }
+        }
         CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-            Column(Modifier.fillMaxWidth().readableWidth().imePadding()) {
-                SheetTopBar(title, onClose = close, trailing = trailing)
-                content(close)
+            WorkdeckTheme(dark = false) {
+                Box(Modifier.fillMaxSize()) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visibleState = shown,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.baseMs)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.baseMs)),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.32f))
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = close,
+                                ),
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                            .clip(androidx.compose.ui.graphics.RectangleShape),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visibleState = shown,
+                            enter = overlayEnter(),
+                            exit = overlayExit(),
+                        ) {
+                            Column(
+                                modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(topStart = Tk.R.lg, topEnd = Tk.R.lg))
+                                    .background(Tk.L.page)
+                                    .clickable(
+                                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = {},
+                                    )
+                                    .readableWidth()
+                                    .imePadding(),
+                            ) {
+                                Box(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(width = 36.dp, height = 4.dp).clip(CircleShape).background(Tk.L.track))
+                                }
+                                SheetTopBar(title, onClose = close, trailing = trailing)
+                                content(close)
+                            }
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visibleState = shown,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.fastMs)),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs)),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .background(Tk.L.page)
+                                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars),
+                        )
+                    }
+                }
             }
         }
     }
@@ -570,7 +653,7 @@ fun overlayEnter(): androidx.compose.animation.EnterTransition {
 fun overlayExit(): androidx.compose.animation.ExitTransition {
     return if (reduceMotion()) androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.fastMs))
     else androidx.compose.animation.slideOutVertically(
-        androidx.compose.animation.core.tween(Motion.fastMs, easing = Motion.easeOut)) { it }
+        androidx.compose.animation.core.tween(Motion.baseMs, easing = Motion.easeOut)) { it }
 }
 
 /** A screen pushed on top of a list (a matter over the inbox, queue detail): symmetric opaque horizontal slide. */

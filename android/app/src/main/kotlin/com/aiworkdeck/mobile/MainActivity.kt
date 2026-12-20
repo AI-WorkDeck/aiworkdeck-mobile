@@ -404,14 +404,33 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                     }
                     // Opaque navigation-bar backing while a modal overlay is open: keeps 3-button icons readable over
                     // matching light/dark surface and prevents sliding modal content from crossing the system nav bar.
+                    // When opening a light overlay from always-dark Capture, animate from Tk.D.bg -> page after a short
+                    // lead so SystemUI's 1-2 frame icon flip (white -> dark) never flashes white icons on pure white.
                     if (overlay != Overlay.None && viewer == null) {
                         WorkdeckTheme(dark = false) {
-                            val navBg = if (overlay == Overlay.Settings) Tk.L.groupedPage else Tk.L.page
+                            val targetNavBg = if (overlay == Overlay.Settings) Tk.L.groupedPage else Tk.L.page
+                            val startFromDarkCapture = tab == MainTab.capture && !systemDark
+                            val navBg = remember(overlay, startFromDarkCapture) {
+                                androidx.compose.animation.Animatable(if (startFromDarkCapture) Tk.D.bg else targetNavBg)
+                            }
+                            LaunchedEffect(targetNavBg, startFromDarkCapture) {
+                                if (startFromDarkCapture) {
+                                    navBg.animateTo(
+                                        targetNavBg,
+                                        androidx.compose.animation.core.tween(
+                                            durationMillis = com.aiworkdeck.mobile.design.Motion.fastMs,
+                                            delayMillis = 48,
+                                        ),
+                                    )
+                                } else {
+                                    navBg.snapTo(targetNavBg)
+                                }
+                            }
                             Box(
                                 Modifier
                                     .align(androidx.compose.ui.Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .background(navBg)
+                                    .background(navBg.value)
                                     .windowInsetsPadding(WindowInsets.navigationBars),
                             )
                         }
@@ -438,7 +457,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
 @Composable
 private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
-    val on = if (dark) Tk.D.fg else Tk.L.accentText
+    val on = if (dark) Tk.S.arrivedOnDark else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
     Row(Modifier.fillMaxHeight().background(bg)) {
         NavigationRail(containerColor = bg, modifier = Modifier.fillMaxHeight()) {
@@ -474,7 +493,7 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
 private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
     val rule = if (dark) Tk.D.rule else Tk.L.rule
-    val on = if (dark) Tk.D.fg else Tk.L.accentText
+    val on = if (dark) Tk.S.arrivedOnDark else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
     val indicator = if (dark) Tk.D.surface else Tk.L.accentWash
     Column(modifier.fillMaxWidth().background(bg)) {
