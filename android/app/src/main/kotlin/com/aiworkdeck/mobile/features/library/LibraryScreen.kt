@@ -513,11 +513,11 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp)
                 .clip(CircleShape)
-                .background(if (isAudio && !onDark) Tk.L.page.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.78f))
-                .then(if (!isAudio) Modifier.border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape) else Modifier)
-                .padding(2.5.dp),
+                .background(if (!onDark) Color.White.copy(alpha = 0.94f) else Color.Black.copy(alpha = 0.78f))
+                .border(1.dp, if (!onDark) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.35f), CircleShape)
+                .padding(3.dp),
         ) {
-            StatusDot(item.state, onDark = if (isAudio) onDark else true, size = 7.dp)
+            StatusDot(item.state, onDark = onDark, size = 7.dp)
         }
         if (!isAudio) {
             Box(
