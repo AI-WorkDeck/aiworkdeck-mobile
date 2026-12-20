@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
             calendar = intent.getStringExtra(ScreenshotMode.EXTRA_CALENDAR),
             firmFixture = intent.getBooleanExtra(ScreenshotMode.EXTRA_FIRM_FIXTURE, false),
             name = intent.getStringExtra(ScreenshotMode.EXTRA_NAME),
+            walkthrough = intent.getBooleanExtra(ScreenshotMode.EXTRA_WALKTHROUGH, false),
         )
         // Debug-only staging host for account traffic; a different host means the stored session belongs elsewhere.
         if (com.aiworkdeck.mobile.services.DebugAccountBase.apply(this, intent.getStringExtra(com.aiworkdeck.mobile.services.DebugAccountBase.EXTRA))) ServiceLocator.backend.logout()
@@ -175,9 +176,11 @@ class MainActivity : ComponentActivity() {
         if (ScreenshotMode.enabled && ScreenshotMode.firmFixture) com.aiworkdeck.mobile.services.firm.FirmFixture.portal()?.let { ServiceLocator.firm = it }
         calendarEventId = intent.getStringExtra("calendarEventId")
         setContent {
-            var accepted by remember { mutableStateOf(ServiceLocator.prefs.hasPrivacyConsent) }
-            if (accepted) {
+            var accepted by remember { mutableStateOf(!ScreenshotMode.walkthrough && ServiceLocator.prefs.hasPrivacyConsent) }
+            if (accepted || ScreenshotMode.walkthrough) {
                 LaunchedEffect(Unit) { model.bootstrap() }
+            }
+            if (accepted) {
                 Root(model, calendarEventId)
             } else {
                 val consentLightBars = !androidx.compose.foundation.isSystemInDarkTheme()
@@ -260,23 +263,25 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
 
     // 上架截图：由启动参数直接落到某一屏，不靠脚本点坐标（debug-only，见 ScreenshotMode）
     val shotItems by model.currentItems.collectAsStateWithLifecycle()
+    var appliedShotScreen by remember(isSignedIn, ScreenshotMode.screen) { mutableStateOf(false) }
     // Keyed on sign-in too: the sign-in effect resets overlays, so a target screen is applied after it.
+    // Guarded with appliedShotScreen so later shotItems mutations (e.g. saving a recording during walkthrough) never reset tab.
     LaunchedEffect(shotItems, ScreenshotMode.screen, isSignedIn) {
-        if (!isSignedIn) return@LaunchedEffect
+        if (!isSignedIn || appliedShotScreen) return@LaunchedEffect
         when (ScreenshotMode.screen) {
-            "queue" -> overlay = Overlay.Queue
-            "library" -> overlay = Overlay.Library
-            "settings" -> overlay = Overlay.Settings
-            "files" -> overlay = Overlay.Files
-            "firm" -> overlay = Overlay.Firm
-            "backup" -> overlay = Overlay.Backup
-            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> tab = MainTab.firm
-            "assistant" -> tab = MainTab.assistant
-            "calendar" -> tab = MainTab.calendar
+            "queue" -> { overlay = Overlay.Queue; appliedShotScreen = true }
+            "library" -> { overlay = Overlay.Library; appliedShotScreen = true }
+            "settings" -> { overlay = Overlay.Settings; appliedShotScreen = true }
+            "files" -> { overlay = Overlay.Files; appliedShotScreen = true }
+            "firm" -> { overlay = Overlay.Firm; appliedShotScreen = true }
+            "backup" -> { overlay = Overlay.Backup; appliedShotScreen = true }
+            "reviews", "matter", "signoff", "reply", "edit", "conversation" -> { tab = MainTab.firm; appliedShotScreen = true }
+            "assistant" -> { tab = MainTab.assistant; appliedShotScreen = true }
+            "calendar" -> { tab = MainTab.calendar; appliedShotScreen = true }
             "viewer" -> {
                 overlay = Overlay.Library
                 val shown = shotItems.filter { it.kind != com.aiworkdeck.mobile.model.MediaKind.audio }
-                if (shown.isNotEmpty() && viewer == null) viewer = shown to 0
+                if (shown.isNotEmpty() && viewer == null) { viewer = shown to 0; appliedShotScreen = true }
             }
         }
     }
@@ -297,9 +302,9 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     }
 
     val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
-    // 系统栏图标颜色跟着当前屏走：取景器与资料库深色要白图标，其余浅色屏要深图标；系统深色模式始终白图标
+    // 系统栏图标颜色跟着当前屏走：深色取景器与全屏查看器要白图标，其余浅色屏（含浅色资料库）要深图标；系统深色模式始终白图标
     val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None && !captureAudio
-    val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library)
+    val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library && viewer != null)
     val lightBars = !darkBars && !systemDark
     val view = androidx.compose.ui.platform.LocalView.current
     fun applySystemBars(light: Boolean) {

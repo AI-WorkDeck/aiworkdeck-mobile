@@ -318,6 +318,23 @@ class PersonalWorkspaceState(
     suspend fun send(text: String = draft) {
         val message = text.trim()
         if (busy || loading || message.isEmpty() || status?.enabled != true || status?.canUseCloud != true) return
+        if (ScreenshotMode.walkthrough) {
+            val question = PersonalQuestion(conversationId, message)
+            pending = question
+            showPending()
+            if (text === draft || draft.trim() == message) draft = ""
+            busy = true; error = null; sendFailed = false; sendFailedReason = null
+            try {
+                kotlinx.coroutines.delay(1_400)
+                messages.add("assistant" to ScreenshotMode.assistantExchange.second)
+                sources = listOf(PersonalSource("mac-1", "hc-a", ScreenshotMode.projects.first().name, "2026-12-18T08:00:00Z"))
+                conversationId = "walkthrough-conversation"
+                pending = null
+            } finally {
+                busy = false
+            }
+            return
+        }
         val store = conversationStore ?: return
         if (!store.isCurrent()) return
         val previous = pending
@@ -541,7 +558,8 @@ private fun CalendarMenu(calendar: PersonalCalendar, expanded: Boolean, onDismis
                 uncheckedTrackColor = Tk.L.track, uncheckedThumbColor = Tk.L.fgFaint, uncheckedBorderColor = Tk.L.ruleStrong)) },
             onClick = { onReminders(!reminders) }, contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2))
         HorizontalDivider(color = Tk.L.rule)
-        DropdownMenuItem(text = { Text(tr("personal.turnOff"), style = Fonts.lead(), color = if (busy) Tk.L.fgFaint else Tk.L.danger) }, enabled = !busy,
+        DropdownMenuItem(text = { Text(tr("personal.turnOffCalendar"), style = Fonts.lead(), color = if (busy) Tk.L.fgFaint else Tk.L.danger) }, enabled = !busy,
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = { onDismiss(); onTurnOff() })
     }
 }
@@ -716,8 +734,8 @@ private fun AssistantPane(
 @Composable
 private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDismiss: () -> Unit, scope: kotlinx.coroutines.CoroutineScope, context: android.content.Context) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.rule),
-        tonalElevation = 0.dp, shadowElevation = 8.dp, modifier = Modifier.widthIn(min = 196.dp)) {
+        border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.ruleStrong),
+        tonalElevation = 0.dp, shadowElevation = 10.dp, modifier = Modifier.widthIn(min = 204.dp)) {
         @Composable fun item(label: String, enabled: Boolean, danger: Boolean = false, action: () -> Unit) = DropdownMenuItem(
             text = { Text(label, style = Fonts.lead(), color = if (!enabled) Tk.L.fgFaint else if (danger) Tk.L.danger else Tk.L.fg) },
             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
@@ -726,7 +744,10 @@ private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDi
         item(tr("personal.newChat"), idle && state.pending == null) { state.newConversation() }
         item(tr("personal.copy.title"), idle && state.pending == null && state.messages.isNotEmpty()) { scope.launch { state.prepareCopy() } }
         if (state.messages.any { it.first == "assistant" }) item(tr("personal.report.conversation"), !state.reporting && state.conversationId != null) { state.openReport() }
-        if (state.status?.enabled == true) item(tr("personal.turnOff"), idle, danger = true) { scope.launch { state.configure("assistant", false, context) } }
+        if (state.status?.enabled == true) {
+            HorizontalDivider(color = Tk.L.rule)
+            item(tr("personal.turnOffAssistant"), idle, danger = true) { scope.launch { state.configure("assistant", false, context) } }
+        }
     }
 }
 
@@ -752,7 +773,7 @@ private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProje
                     Text(tr("personal.ask"), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(bottom = Tk.Sp.s3).semantics { heading() })
                     if (usable) for (key in listOf("personal.suggest.today", "personal.suggest.week", "personal.suggest.projects")) {
                         val text = tr(key)
-                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onSuggest(text) }.testTag(key)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tk.R.sm)).clickable(role = Role.Button) { onSuggest(text) }.testTag(key)) {
                             Text(text, style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.heightIn(min = RowMin).wrapContentHeight().padding(vertical = Tk.Sp.s3))
                             Box(Modifier.fillMaxWidth().height(1.dp).background(Tk.L.rule))
                         }

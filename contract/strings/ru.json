@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Какие у меня проекты?",
   "personal.thinkingLong": "Ещё ищу",
   "personal.notSent": "Не отправлено",
-  "personal.copied": "Скопировано"
+  "personal.copied": "Скопировано",
+  "details.recordedAt": "Записано",
+  "personal.turnOffAssistant": "Отключить ассистента",
+  "personal.turnOffCalendar": "Отключить синхронизацию"
 }

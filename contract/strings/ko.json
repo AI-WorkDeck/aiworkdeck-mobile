@@ -703,5 +703,8 @@
   "personal.suggest.projects": "내 프로젝트는?",
   "personal.thinkingLong": "아직 찾고 있어요",
   "personal.notSent": "전송되지 않음",
-  "personal.copied": "복사됨"
+  "personal.copied": "복사됨",
+  "details.recordedAt": "녹음 시각",
+  "personal.turnOffAssistant": "어시스턴트 끄기",
+  "personal.turnOffCalendar": "일정 동기화 끄기"
 }

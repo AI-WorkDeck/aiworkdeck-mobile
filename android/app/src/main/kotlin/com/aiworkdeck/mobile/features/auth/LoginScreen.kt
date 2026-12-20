@@ -120,6 +120,13 @@ fun LoginScreen(model: AppModel) {
         if (!agreementsAccepted) { error = tr("login.consentRequired"); return }
         busy = true; error = null
         scope.launch {
+            if (com.aiworkdeck.mobile.ScreenshotMode.walkthrough) {
+                kotlinx.coroutines.delay(220)
+                password = ""
+                model.completeWalkthroughLogin()
+                busy = false
+                return@launch
+            }
             try { val result = backend.accountLogin(identity.trim(), password); password = ""; model.didLogin(result) }
             catch (e: Exception) { error = userFacingMessage(e) }
             finally { busy = false }
@@ -181,7 +188,7 @@ fun LoginScreen(model: AppModel) {
             }
             error?.let { StatusLine(it, error = true) }
             PrimaryButton(text = tr("login.title"), onClick = { keyboard?.hide(); signIn() }, busy = busy,
-                enabled = identity.isNotBlank() && password.isNotEmpty(), modifier = Modifier.padding(top = Tk.Sp.s1))
+                enabled = identity.isNotBlank() && password.isNotEmpty() && agreementsAccepted, modifier = Modifier.padding(top = Tk.Sp.s1))
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = Tk.Sp.s2).offset(x = -Tk.Sp.s2), horizontalArrangement = Arrangement.SpaceBetween) {
             TextLinkButton(tr("login.register"), { openFlow("register") }, enabled = !busy)

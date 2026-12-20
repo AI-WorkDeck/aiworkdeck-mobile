@@ -703,5 +703,8 @@
   "personal.suggest.projects": "ฉันมีโครงการอะไรบ้าง",
   "personal.thinkingLong": "ยังค้นหาอยู่ โปรดรอสักครู่",
   "personal.notSent": "ส่งไม่สำเร็จ",
-  "personal.copied": "คัดลอกแล้ว"
+  "personal.copied": "คัดลอกแล้ว",
+  "details.recordedAt": "เวลาที่บันทึกเสียง",
+  "personal.turnOffAssistant": "ปิดผู้ช่วย",
+  "personal.turnOffCalendar": "ปิดการซิงค์ปฏิทิน"
 }

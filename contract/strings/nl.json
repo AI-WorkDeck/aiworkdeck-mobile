@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Welke projecten heb ik?",
   "personal.thinkingLong": "Nog even geduld",
   "personal.notSent": "Niet verzonden",
-  "personal.copied": "Gekopieerd"
+  "personal.copied": "Gekopieerd",
+  "details.recordedAt": "Opgenomen",
+  "personal.turnOffAssistant": "Assistent uitschakelen",
+  "personal.turnOffCalendar": "Agendasync uitschakelen"
 }

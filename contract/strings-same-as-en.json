@@ -1,10 +1,6 @@
 {
   "note": "Strings that stay identical to English on purpose (product names, OK/PDF, words a language borrows) or not yet translated (debug-only screens, file-name prefixes, retired labels). check.mjs fails on any other non-English string equal to English, and on entries here that are no longer equal. Shrink, don't grow.",
   "allow": {
-    "subscription.credits": [
-      "zh-Hans",
-      "zh-Hant"
-    ],
     "login.codeTitle": [
       "de",
       "fr",

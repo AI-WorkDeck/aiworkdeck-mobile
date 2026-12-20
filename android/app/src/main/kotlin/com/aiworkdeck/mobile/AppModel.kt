@@ -139,7 +139,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // 上架截图模式：不碰网络、不起上传，只把界面摆到「已登录 + 桌面端在线」这一格。
             // 影像与当前项目由 capture 脚本灌进应用私有目录，这里照常从磁盘读。
             if (ScreenshotMode.enabled) {
-                _isSignedIn.value = true
+                _isSignedIn.value = !ScreenshotMode.walkthrough
                 _account.value = ScreenshotMode.account
                 _selectedProject.value = prefs.selectedProject
                 _desktopOnline.value = true
@@ -167,6 +167,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (_isSignedIn.value) { replayPendingPlayPurchases(); refreshAccount() }
             startHeartbeat()
         }
+    }
+
+    /** Debug-only in-process login for single-launch walkthrough recordings (`ScreenshotMode.walkthrough`). */
+    fun completeWalkthroughLogin() {
+        if (!BuildConfig.DEBUG || !ScreenshotMode.walkthrough) return
+        _isSignedIn.value = true
+        _account.value = ScreenshotMode.account
+        _selectedProject.value = prefs.selectedProject
+        _desktopOnline.value = true
+        viewModelScope.launch { refresh() }
     }
 
     private fun replayPendingPlayPurchases() {

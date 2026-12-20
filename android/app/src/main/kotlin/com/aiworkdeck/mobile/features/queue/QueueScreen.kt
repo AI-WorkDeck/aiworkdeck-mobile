@@ -203,10 +203,30 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Tk.L.rule))
                     detail(Modifier.weight(1f).fillMaxHeight(), false)
                 }
-            } else if (selected != null) {
-                detail(Modifier.fillMaxSize(), true)
             } else {
+                var shownDetail by remember { mutableStateOf(selected) }
+                if (selected != null) shownDetail = selected
                 list(Modifier.fillMaxSize())
+                com.aiworkdeck.mobile.design.OverlayHost(selected != null, push = true) {
+                    val item = shownDetail
+                    if (item != null) {
+                        val detailScroll = rememberScrollState()
+                        Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
+                            DetailBar(showBack = true, onBack = { selectedId = null })
+                            if (detailScroll.value > 0) Hairline(color = Tk.L.rule)
+                            Details(
+                                item = item,
+                                scroll = detailScroll,
+                                progress = progress[item.id] ?: item.progress,
+                                organization = organizations[item.id],
+                                expiresAt = expiry[item.effectiveClientMediaId.lowercase()],
+                                currentBinding = model.archiveMoveBinding(),
+                                onRetry = { retry(item) },
+                                onAction = { copy -> startAction(item, copy) },
+                            )
+                        }
+                    }
+                }
             }
 
             // 竖屏下详情是一层：返回键先回列表，不直接关掉队列
@@ -383,7 +403,7 @@ private fun Details(
             }
             GroupedSection {
                 row { ValueRow(tr("project.eyebrow"), item.project?.name ?: tr("library.unknownProject")) }
-                row { ValueRow(tr("details.capturedAt"), LibraryTime.full(item.capturedAt)) }
+                row { ValueRow(tr(if (item.kind == com.aiworkdeck.mobile.model.MediaKind.audio) "details.recordedAt" else "details.capturedAt"), LibraryTime.full(item.capturedAt)) }
                 if (item.state == TransferState.uploaded) expiryDate(expiresAt)?.let { d -> row { ValueRow(tr("queue.expiresOn", mapOf("date" to d)), null) } }
                 move?.let { m -> row {
                     Row(Modifier.fillMaxWidth().heightIn(min = RowMin).padding(horizontal = Tk.Sp.s4), verticalAlignment = Alignment.CenterVertically,

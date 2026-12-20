@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Proyek apa saja yang saya punya?",
   "personal.thinkingLong": "Masih mencari, mohon tunggu",
   "personal.notSent": "Tidak terkirim",
-  "personal.copied": "Disalin"
+  "personal.copied": "Disalin",
+  "details.recordedAt": "Waktu direkam",
+  "personal.turnOffAssistant": "Matikan asisten",
+  "personal.turnOffCalendar": "Matikan sinkronisasi kalender"
 }

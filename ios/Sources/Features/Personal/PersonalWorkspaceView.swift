@@ -334,7 +334,7 @@ private struct AssistantView: View {
                         if model.status?.enabled == true {
                             Divider()
                             Button(role: .destructive) { Task { await model.configure("assistant", enabled: false) } } label: {
-                                Label(tr("personal.turnOff"), systemImage: "power")
+                                Label(tr("personal.turnOffAssistant"), systemImage: "power")
                             }.disabled(model.loading || model.busy)
                         }
                     } label: { Image(systemName: "ellipsis").accessibilityLabel(tr("personal.assistant")) }
@@ -778,7 +778,7 @@ private struct PersonalCalendarView: View {
             if model.calendar?.enabled == true {
                 Divider()
                 Button(role: .destructive) { Task { await model.configure("calendar", enabled: false); reminders.clear() } } label: {
-                    Label(tr("personal.turnOff"), systemImage: "power")
+                    Label(tr("personal.turnOffCalendar"), systemImage: "power")
                 }
                 .disabled(model.loading)
             }

@@ -703,5 +703,8 @@
   "personal.suggest.projects": "Ποια έργα έχω;",
   "personal.thinkingLong": "Ακόμη ψάχνω",
   "personal.notSent": "Δεν στάλθηκε",
-  "personal.copied": "Αντιγράφηκε"
+  "personal.copied": "Αντιγράφηκε",
+  "details.recordedAt": "Ηχογράφηση",
+  "personal.turnOffAssistant": "Απενεργοποίηση βοηθού",
+  "personal.turnOffCalendar": "Απενεργοποίηση συγχρονισμού"
 }

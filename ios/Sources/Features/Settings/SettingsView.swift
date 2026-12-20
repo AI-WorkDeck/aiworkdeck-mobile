@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
     @State private var showFirm = false
+    @State private var showDiagnostics = false
     @State private var deleting = false
     @State private var deleteError: String?
     var onClose: () -> Void
@@ -185,13 +186,17 @@ struct SettingsView: View {
                     }
 
                     GroupedSection(label: tr("settings.about")) {
-                        ValueRow(title: tr("settings.version"), value: Device.facts.appVersion).accessibilityIdentifier("settings.about")
+                        Button { showDiagnostics = true } label: {
+                            RowLabel(title: tr("settings.version"), value: Device.facts.appVersion)
+                        }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("settings.about")
+                        .rowSeparator()
                         Link(destination: URL(string: "mailto:hi@aiworkdeck.com")!) {
                             RowLabel(title: tr("settings.help"), value: "hi@aiworkdeck.com", valueColor: T.LD.accentText)
                         }
                         .buttonStyle(RowPressStyle())
                         .rowSeparator()
-                        ValueRow(title: tr("settings.server"), value: Backend.baseURL.host ?? "—")
                         NavRow(title: tr("privacy.policy")) { openURL(AccountRegion.current.privacyURL) }
                             .accessibilityIdentifier("settings.privacy")
                         NavRow(title: tr("login.terms")) { openURL(AccountRegion.current.termsURL) }
@@ -246,6 +251,21 @@ struct SettingsView: View {
             .sheet(isPresented: $showSubscription, onDismiss: { Task { await loadBalance() } }) { SubscriptionView() }
             .sheet(isPresented: $showBackup) { BackupConsentView().environment(model) }
             .sheet(isPresented: $showFirm) { FirmJoinView() }
+            .sheet(isPresented: $showDiagnostics) {
+                NavigationStack {
+                    ScrollView {
+                        GroupedSection {
+                            ValueRow(title: tr("settings.version"), value: Device.facts.appVersion)
+                            ValueRow(title: tr("settings.server"), value: Backend.baseURL.host ?? "—")
+                        }
+                        .padding(.horizontal, T.Sp.s4)
+                        .padding(.top, T.Sp.s2)
+                    }
+                    .background(T.LD.groupedPage.ignoresSafeArea())
+                    .sheetTopBar(tr("settings.about"), closeID: "settings.diagnostics.close", onClose: { showDiagnostics = false })
+                }
+                .presentationDetents([.medium])
+            }
             // 充值回来重拉一次余额：刚充的钱要在这一行上看得见，否则用户不知道到没到账
             .sheet(isPresented: $showRecharge, onDismiss: { Task { await loadBalance() } }) {
                 RechargeView(onClose: { showRecharge = false })

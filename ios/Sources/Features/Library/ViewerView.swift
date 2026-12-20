@@ -150,7 +150,7 @@ struct ViewerView: View {
                     Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
                     Text(item.state.detail + " · " + item.state.whereItIs).font(T.F.body()).foregroundStyle(T.D.fgMuted)
                 }
-                detailRow(tr("details.capturedAt"),
+                detailRow(tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                           item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))
                 if let lat = item.manifest.latitude, let lon = item.manifest.longitude {
                     detailRow(tr("details.location"), String(format: "%.5f, %.5f", lat, lon)

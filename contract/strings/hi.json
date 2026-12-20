@@ -703,5 +703,8 @@
   "personal.suggest.projects": "मेरी कौन-सी परियोजनाएँ हैं?",
   "personal.thinkingLong": "अभी खोज जारी है",
   "personal.notSent": "नहीं भेजा गया",
-  "personal.copied": "कॉपी किया गया"
+  "personal.copied": "कॉपी किया गया",
+  "details.recordedAt": "रिकॉर्ड समय",
+  "personal.turnOffAssistant": "सहायक बंद करें",
+  "personal.turnOffCalendar": "कैलेंडर सिंक बंद करें"
 }
