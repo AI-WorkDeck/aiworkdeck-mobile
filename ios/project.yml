@@ -210,6 +210,8 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: ../contract/fixtures/assistants.json
+        buildPhase: resources
       - path: Workdeck.storekit
         buildPhase: resources
     dependencies:

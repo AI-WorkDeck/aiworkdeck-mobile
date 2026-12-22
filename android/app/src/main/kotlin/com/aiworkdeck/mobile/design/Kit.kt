@@ -630,11 +630,13 @@ fun ConfirmDialog(
     title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
     dismiss: String? = tr("common.cancel"), destructive: Boolean = false, enabled: Boolean = true,
 ) {
+    // The dialog's window takes its direction from the phone's language, not from the app's: carry ours into it.
+    val direction = LocalLayoutDirection.current
     WorkdeckTheme(dark = false) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onDismiss, containerColor = Tk.L.card, shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
-            title = { Text(title, style = Fonts.title(), color = Tk.L.fg) },
-            text = text?.let { { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) } },
+            title = { CompositionLocalProvider(LocalLayoutDirection provides direction) { Text(title, style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.fillMaxWidth()) } },
+            text = text?.let { { CompositionLocalProvider(LocalLayoutDirection provides direction) { Text(it, style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.fillMaxWidth()) } } },
             confirmButton = { TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText) },
             dismissButton = dismiss?.let { { TextLinkButton(it, onDismiss, enabled = enabled, color = Tk.L.fgMuted) } },
         )

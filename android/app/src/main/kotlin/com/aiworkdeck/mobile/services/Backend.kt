@@ -370,6 +370,30 @@ class Backend(
         }
     }
 
+    /**
+     * One relay call to the user's own computer for the Assistants area ([AssistantsService]): GET without a [body],
+     * POST with one. Returns the HTTP status and the text as they are; only the signed-out envelope is handled here,
+     * as everywhere else. Nothing is stored in the cloud on the way, so there is no cloud-epoch check.
+     */
+    suspend fun assistantsCall(path: String, body: JsonObject?): Pair<Int, String> = withContext(Dispatchers.IO) {
+        val account = session.current() ?: throw Unauthorized()
+        val host = baseUrl
+        check(accountActive()) { tr("files.error.closed") }
+        val request = Request.Builder().url(host + "/api/mobile/" + path)
+            .header("X-Session-Id", account).header("X-App-Language", languageProvider())
+        if (body != null) request.post(body.toString().toRequestBody(jsonType))
+        // The server waits for the computer's answer before it replies.
+        val transport = client.newBuilder().readTimeout(45, java.util.concurrent.TimeUnit.SECONDS).followRedirects(false).build()
+        transport.newCall(request.build()).execute().use { response ->
+            check(accountActive() && session.current() == account && baseUrl == host) { tr("files.error.closed") }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val text = response.body?.string() ?: ""
+            val code = runCatching { (json.parseToJsonElement(text) as? JsonObject)?.get("code")?.jsonPrimitive?.intOrNull }.getOrNull()
+            if (code == 4010) { session.clear(); throw Unauthorized() }
+            response.code to text
+        }
+    }
+
     // ---- 内部 ----
     private suspend fun post(path: String, body: JsonObject): String =
         execute(Request.Builder().url(baseUrl + path).post(body.toString().toRequestBody(jsonType)))

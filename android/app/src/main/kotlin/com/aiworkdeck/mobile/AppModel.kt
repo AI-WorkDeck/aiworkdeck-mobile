@@ -370,6 +370,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun switchAccountRegion(): AccountRegion {
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
+        com.aiworkdeck.mobile.services.AssistantsCache.clear(getApplication())
         val next = switchAccountRegion(prefs)
         _selectedProject.value = null
         setRemovedProjectName(null)
@@ -402,6 +403,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             prefs.clearOrganization(organizationScope)
         }
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
+        com.aiworkdeck.mobile.services.AssistantsCache.clear(getApplication())
         com.aiworkdeck.mobile.services.CalendarReminders.clear(getApplication())
         heartbeat?.cancel()
         heartbeat = null

@@ -111,6 +111,11 @@ private struct RootView: View {
         .animation(T.A.base, value: model.isSignedIn)
         .animation(T.A.base, value: model.selectedProject)
         .environment(\.layoutDirection, L10n.isRTL ? .rightToLeft : .leftToRight)
+        // Alerts are UIKit's and take their direction from the phone's language, not from the app's: give them ours.
+        .onChange(of: L10n.isRTL, initial: true) { _, isRTL in
+            UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).semanticContentAttribute =
+                isRTL ? .forceRightToLeft : .forceLeftToRight
+        }
     }
 
     // A dedicated StoreKit test cannot recover recordings left by another UI test.

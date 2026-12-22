@@ -39,6 +39,30 @@ object T {
         const val arrivedOnDark: Long = 0xFF93B9AAL
         const val failedOnDark: Long = 0xFFE8938AL
     }
+    object AvL {
+        const val pineBg: Long = 0xFFE3EDE9L
+        const val pineFg: Long = 0xFF1E4D45L
+        const val slateBg: Long = 0xFFEDF1F4L
+        const val slateFg: Long = 0xFF2F4A60L
+        const val sandBg: Long = 0xFFF5EFE2L
+        const val sandFg: Long = 0xFF7E6439L
+        const val plumBg: Long = 0xFFFAF0EEL
+        const val plumFg: Long = 0xFF9A3A30L
+        const val inkBg: Long = 0xFFDAE4DEL
+        const val inkFg: Long = 0xFF0B1F1CL
+    }
+    object AvD {
+        const val pineBg: Long = 0x295E9482L
+        const val pineFg: Long = 0xFF93B9AAL
+        const val slateBg: Long = 0x2E3C5A73L
+        const val slateFg: Long = 0xFF93B3C6L
+        const val sandBg: Long = 0x21D7C5A1L
+        const val sandFg: Long = 0xFFD7C5A1L
+        const val plumBg: Long = 0x29B5483CL
+        const val plumFg: Long = 0xFFE8938AL
+        const val inkBg: Long = 0xFF303836L
+        const val inkFg: Long = 0xFFE6EBE9L
+    }
     object Sp {
         const val s1: Int = 4
         const val s2: Int = 8

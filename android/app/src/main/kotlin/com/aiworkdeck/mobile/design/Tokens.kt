@@ -65,6 +65,20 @@ object Tk {
         val accent: Color = Color(T.D.accent)
     }
 
+    /** Assistant avatars: background and character colour of a tone (contract AvL / AvD); an unknown tone is pine. */
+    @Composable @ReadOnlyComposable
+    fun avatarTone(tone: String): Pair<Color, Color> = avatarTone(tone, LocalNightPaper.current)
+    fun avatarTone(tone: String, night: Boolean): Pair<Color, Color> {
+        val (bg, fg) = when (tone) {
+            "slate" -> if (night) T.AvD.slateBg to T.AvD.slateFg else T.AvL.slateBg to T.AvL.slateFg
+            "sand" -> if (night) T.AvD.sandBg to T.AvD.sandFg else T.AvL.sandBg to T.AvL.sandFg
+            "plum" -> if (night) T.AvD.plumBg to T.AvD.plumFg else T.AvL.plumBg to T.AvL.plumFg
+            "ink" -> if (night) T.AvD.inkBg to T.AvD.inkFg else T.AvL.inkBg to T.AvL.inkFg
+            else -> if (night) T.AvD.pineBg to T.AvD.pineFg else T.AvL.pineBg to T.AvL.pineFg
+        }
+        return Color(bg) to Color(fg)
+    }
+
     /** 状态点颜色。只用于小圆点与小字号文本，不做色块。 */
     object S {
         val waiting: Color = Color(T.S.waiting)

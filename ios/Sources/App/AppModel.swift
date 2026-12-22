@@ -270,6 +270,7 @@ final class AppModel {
     /// 已拍影像各自记着拍摄时的项目，不动（队列行为见报告，沿用现状）。
     func switchRegion(to region: AccountRegion) {
         PersonalConversationStore.clear()
+        AssistantsCache.clear()
         CalendarReminders.shared.clear()
         closeWorkspaceFiles()
         AccountRegion.current = region
@@ -309,6 +310,7 @@ final class AppModel {
         API.shared.logout()
         CaptureOrganizationStore.clear(scope: organizationScope)
         PersonalConversationStore.clear()
+        AssistantsCache.clear()
         CalendarReminders.shared.clear()
         FirmPortal.shared.reset()
         closeWorkspaceFiles()
@@ -329,6 +331,7 @@ final class AppModel {
         try await API.shared.deleteAccount()
         CaptureOrganizationStore.clear(scope: organizationScope)
         PersonalConversationStore.clear()
+        AssistantsCache.clear()
         CalendarReminders.shared.clear()
         FirmPortal.shared.disconnectAll()  // the deleted account's firm link and trial code leave the device too
         closeWorkspaceFiles()

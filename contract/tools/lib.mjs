@@ -125,7 +125,7 @@ const kotlinColor = (v) => {
 function renderWxss(c) {
   const t = c.tokens, n = t.wxssNames, f = t.unit.wxssSpacingFactor
   const lines = [`/* ${HEADER} */`, 'page {']
-  for (const grp of ['L', 'D', 'S']) for (const [k, v] of Object.entries(t[grp])) lines.push(`  --${n[grp][k]}: ${v};`)
+  for (const grp of ['L', 'D', 'S', 'AvL', 'AvD']) for (const [k, v] of Object.entries(t[grp])) lines.push(`  --${n[grp][k]}: ${v};`)
   for (const [k, v] of Object.entries(t.Sp)) lines.push(`  --${k === 'gutter' ? 'gutter' : k}: ${v * f}rpx;`)
   for (const [k, v] of Object.entries(t.Ty)) lines.push(`  --t-${k}: ${v}${t.unit.typeUnit};`)
   // Corner radii are lengths like spacing: pt × wxssSpacingFactor → rpx.
@@ -226,6 +226,8 @@ enum T {
 ${grp('L', t.L, swiftColor)}
 ${grp('D', t.D, swiftColor)}
 ${grp('S', t.S, swiftColor)}
+${grp('AvL', t.AvL, swiftColor)}
+${grp('AvD', t.AvD, swiftColor)}
 ${num('Sp', t.Sp)}
 ${num('Ty', t.Ty)}
 ${num('R', t.R)}
@@ -364,6 +366,8 @@ object T {
 ${grp('L', t.L, kotlinColor)}
 ${grp('D', t.D, kotlinColor)}
 ${grp('S', t.S, kotlinColor)}
+${grp('AvL', t.AvL, kotlinColor)}
+${grp('AvD', t.AvD, kotlinColor)}
 ${num('Sp', t.Sp)}
 ${num('Ty', t.Ty)}
 ${num('R', t.R)}
@@ -579,7 +583,7 @@ function etsTypedConst(constName, ifaceName, value, overrides = {}) {
 function renderEtsTokens(c) {
   const t = c.tokens
   const groups = {
-    L: t.L, D: t.D, S: t.S, Sp: t.Sp, Ty: t.Ty, R: t.R,
+    L: t.L, D: t.D, S: t.S, AvL: t.AvL, AvD: t.AvD, Sp: t.Sp, Ty: t.Ty, R: t.R,
     Motion: { fastMs: t.motion.fastMs, baseMs: t.motion.baseMs, slowMs: t.motion.slowMs },
   }
   const value = Object.assign({}, groups, { touchMin: t.touchMin, contractVersion: t.version })

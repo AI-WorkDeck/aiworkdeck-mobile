@@ -95,6 +95,7 @@ jobs:
             -only-testing:WorkdeckUITests/DuoWorkspaceContinuityTests
             -only-testing:WorkdeckUITests/PersonalWorkspaceFlowTests
             -only-testing:WorkdeckUITests/FirmFixtureShotsTests
+            -only-testing:WorkdeckUITests/AssistantsAreaTests
           )
           # XCUIDevice.orientation does not change Duo's physical pose in DeviceHub.
           # Exercise those rotations on iPhone; Duo pose/split-view acceptance is

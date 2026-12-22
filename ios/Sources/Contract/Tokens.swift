@@ -42,6 +42,32 @@ enum T {
         static let failedOnDark = Color(hex: 0xE8938A)
     }
 
+    enum AvL {
+        static let pineBg = Color(hex: 0xE3EDE9)
+        static let pineFg = Color(hex: 0x1E4D45)
+        static let slateBg = Color(hex: 0xEDF1F4)
+        static let slateFg = Color(hex: 0x2F4A60)
+        static let sandBg = Color(hex: 0xF5EFE2)
+        static let sandFg = Color(hex: 0x7E6439)
+        static let plumBg = Color(hex: 0xFAF0EE)
+        static let plumFg = Color(hex: 0x9A3A30)
+        static let inkBg = Color(hex: 0xDAE4DE)
+        static let inkFg = Color(hex: 0x0B1F1C)
+    }
+
+    enum AvD {
+        static let pineBg = Color(.sRGB, red: 0.369, green: 0.580, blue: 0.510, opacity: 0.16)
+        static let pineFg = Color(hex: 0x93B9AA)
+        static let slateBg = Color(.sRGB, red: 0.235, green: 0.353, blue: 0.451, opacity: 0.18)
+        static let slateFg = Color(hex: 0x93B3C6)
+        static let sandBg = Color(.sRGB, red: 0.843, green: 0.773, blue: 0.631, opacity: 0.13)
+        static let sandFg = Color(hex: 0xD7C5A1)
+        static let plumBg = Color(.sRGB, red: 0.710, green: 0.282, blue: 0.235, opacity: 0.16)
+        static let plumFg = Color(hex: 0xE8938A)
+        static let inkBg = Color(hex: 0x303836)
+        static let inkFg = Color(hex: 0xE6EBE9)
+    }
+
     enum Sp {
         static let s1: CGFloat = 4
         static let s2: CGFloat = 8
