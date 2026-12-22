@@ -1,6 +1,6 @@
 {
-  "serverCommit": "e8c2340efc19bebe34c07c4c7656ed8a90878f42",
-  "sha256": "70e94379347f1a1cf7c484ef84bc106a1f33ea53f85c8e85c66db463e7a675e2",
-  "pulledAt": "2026-12-22T05:15:38.749Z",
-  "note": "钉自 /Users/zewei/orca/workspaces/aiworkdeck/isonade-s4 的干净工作区，照 serverCommit 可复现。"
+  "serverCommit": "d87920c3e43303382f69dd6e34c747b89b0e758e",
+  "sha256": "6af82b5d1bea9815d2a2bc24a6b767a43fdc6936e0847880b0a8eff9a02476af",
+  "pulledAt": "2026-12-22T09:10:02.451Z",
+  "note": "钉自 /tmp/aiworkdeck-master 的干净工作区，照 serverCommit 可复现。"
 }

@@ -267,20 +267,23 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         private set
     var question by mutableStateOf<ChatQuestion?>(null)
         private set
-    /** The option being sent, and whether the last one did not go through. */
+    /** The option being sent, and what to say when the last one did not go through (a dictionary key). */
     var answering by mutableStateOf<String?>(null)
         private set
-    var answerFailed by mutableStateOf(false)
+    var answerFailed by mutableStateOf<String?>(null)
         private set
     var stopping by mutableStateOf(false)
         private set
-    var stopFailed by mutableStateOf(false)
+    var stopFailed by mutableStateOf<String?>(null)
         private set
     var away by mutableStateOf<String?>(null)
         private set
     var failed by mutableStateOf<String?>(null)
         private set
     private var failure by mutableStateOf<ChatFailure?>(null)
+    /** The computer has more of this conversation than it sent. */
+    var earlier by mutableStateOf(false)
+        private set
     /** The first answer arrived: until then an empty page is not an empty conversation. */
     var loaded by mutableStateOf(false)
         private set
@@ -311,6 +314,9 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
     /** Why the last turn came to nothing. Said until the next message is sent. */
     val lastFailure: ChatFailure? get() = failure.takeIf { composer != Composer.busy && outgoing == null && question == null }
 
+    /** The messages as they are drawn. */
+    val shown: List<ChatMessage> get() = shownMessages(messages, lastFailure)
+
     suspend fun refresh() { flight.run { ask() } }
 
     private suspend fun ask() {
@@ -321,7 +327,7 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         val reply = if (fresh) api.chat(device, assistantId, null, null) else api.chat(device, assistantId, conversationId, after)
         if (at != step || reply.isElsewhere(onGone)) return
         when (reply) {
-            is AssistantsReply.Ok -> { misses = 0; away = null; failed = null; loaded = true; if (!fresh) take(reply.data) }
+            is AssistantsReply.Ok -> { misses = 0; away = null; failed = null; loaded = true; if (!fresh) take(reply.data, whole = after == null) }
             is AssistantsReply.Away -> miss { away = reply.key }
             is AssistantsReply.Failed, AssistantsReply.Disabled -> miss {
                 failed = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.loadFailed")
@@ -336,9 +342,10 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         giveUp()
     }
 
-    private fun take(d: ChatData) {
+    private fun take(d: ChatData, whole: Boolean) {
         if (conversationId != null && d.conversationId != null && d.conversationId != conversationId) return
         d.conversationId?.let { conversationId = it }
+        if (d.truncated) earlier = true else if (whole) earlier = false
         val known = messages.map { it.id }.toSet()
         var moved = false
         for (m in d.messages) {
@@ -349,11 +356,13 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         val q = d.question?.takeIf { it.id != answeredId }
         // With a question open it is the user's turn.
         running = d.running && q == null; activity = d.activity?.takeIf { running && it.isNotBlank() }
-        if (q?.id != question?.id) answerFailed = false
+        if (q?.id != question?.id) answerFailed = null
         question = q; failure = d.failure
-        if (!running) { stopping = false; stopFailed = false }
+        if (!running) { stopping = false; stopFailed = null }
         if (running || moved || q != null) grace = 0 else if (grace > 0) grace--
         polling = running || grace > 0
+        // Taken, and still not in the conversation: it can be sent again, under the same id.
+        if (!polling) outgoing = outgoing?.let { if (it.accepted && it.failed == null) it.copy(failed = NOT_SENT) else it }
     }
 
     /** Follows the turn until it ends. */
@@ -370,9 +379,11 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
 
     suspend fun retry() { outgoing?.takeIf { it.failed != null && composer == Composer.enabled }?.let { deliver(it.copy(failed = null)) } }
 
-    private suspend fun deliver(o: Outgoing) {
+    private suspend fun deliver(o: Outgoing, again: Boolean = false) {
         step++; outgoing = o; failed = null; failure = null
         val reply = api.send(device, assistantId, o.requestId, o.conversationId, o.text)
+        // The computer knows this id from another text: the same message once more, under a new one.
+        if (!again && (reply as? AssistantsReply.Ok)?.data?.kind == "REQUEST_REUSED") return deliver(o.copy(requestId = newId()), again = true)
         // A poll may already have brought the computer's copy of this very message.
         if (outgoing?.requestId != o.requestId) return
         step++
@@ -380,7 +391,7 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         when {
             reply is AssistantsReply.Ok && reply.data.accepted -> {
                 reply.data.conversationId?.let { conversationId = it }
-                fresh = false; loaded = true; outgoing = o.copy(accepted = true); running = true; activity = null; follow()
+                fresh = false; loaded = true; outgoing = o.copy(accepted = true); running = true; activity = null; follow(SENT_GRACE)
             }
             reply is AssistantsReply.Away -> { outgoing = o.copy(failed = reply.key); away = reply.key }
             else -> {
@@ -394,45 +405,49 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         }
     }
 
-    private fun follow() { grace = GRACE; misses = 0; polling = true }
+    private fun follow(polls: Int = GRACE) { grace = polls; misses = 0; polling = true }
 
     suspend fun answer(optionId: String) {
         val q = question ?: return
         val id = conversationId ?: return
         if (answering != null) return
-        answering = optionId; answerFailed = false
+        answering = optionId; answerFailed = null
         try {
             val reply = api.answer(device, assistantId, id, q.id, optionId)
             step++
             if (reply.isElsewhere(onGone)) return
             if (reply is AssistantsReply.Ok && reply.data.accepted) { answeredId = q.id; question = null; failure = null; running = true; activity = null; follow() }
-            else { answerFailed = true; if (reply is AssistantsReply.Ok) refresh() }
+            else { answerFailed = notSent(reply); if (reply is AssistantsReply.Ok) refresh() }
         } finally { answering = null }
     }
 
     suspend fun stop() {
         val id = conversationId ?: return
         if (stopping || !running) return
-        stopping = true; stopFailed = false
+        stopping = true; stopFailed = null
         val reply = api.stop(device, assistantId, id)
         // Stopped: the poll goes on until the computer says the turn is over.
         if (reply.isElsewhere(onGone) || reply is AssistantsReply.Ok && reply.data.stopped) return
         stopping = false
         // Nothing to stop: the answer may just have finished.
         if (reply is AssistantsReply.Ok) refresh()
-        stopFailed = running
+        stopFailed = if (running) notSent(reply) else null
     }
+
+    private fun notSent(reply: AssistantsReply<*>) = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, NOT_SENT)
 
     fun startNew() {
         if (!canStartNew) return
         step++; fresh = true; conversationId = null; messages.clear(); outgoing = null; question = null; answeredId = null
-        activity = null; running = false; polling = false; answerFailed = false; stopFailed = false; failed = null; failure = null
+        activity = null; running = false; polling = false; answerFailed = null; stopFailed = null; failed = null; failure = null; earlier = false
     }
 
     companion object {
         const val POLL_MS = 2_000L
         const val NOT_SENT = "personal.notSent"
         private const val GRACE = 5
+        /** A minute: a message that was taken shows up in the conversation as soon as its turn starts. */
+        private const val SENT_GRACE = 30
         private const val MAX_MISSES = 5
     }
 }

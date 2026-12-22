@@ -53,9 +53,10 @@ private fun EntryRow(e: InboxEntry, dimmed: Boolean, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = RowMin).clip(RoundedCornerShape(Tk.R.sm)).clickable(enabled = !dimmed, role = Role.Button, onClick = onClick)
         .padding(vertical = Tk.Sp.s3).testTag("assistants.entry.${e.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(e.title, style = Fonts.lead(), color = if (dimmed || e.decision != "PENDING") quiet else Tk.L.fg, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
-            Text(e.projectName.orEmpty(), style = Fonts.body(), color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            costLine(e.cost)?.let { Text(it.text(), style = Fonts.tabular(Fonts.body()), color = quiet, maxLines = 1) }
+        val project = e.projectName?.takeIf { it.isNotBlank() }; val cost = costLine(e.cost)?.text()
+        if (project != null || cost != null) Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
+            if (project != null) Text(project, style = Fonts.body(), color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
+            if (cost != null) Text(cost, style = Fonts.tabular(Fonts.body()), color = quiet, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
         statusKey(e)?.let { Text(tr(it), style = Fonts.small(), color = if (dimmed || e.decision != "PENDING") quiet else Tk.L.danger) }
     }
@@ -91,12 +92,8 @@ internal fun EntryDetail(name: String, decisions: AssistantDecisions, entry: Inb
                     Text(tr("assistants.entry.draftOnDesktop"), style = Fonts.body(), color = Tk.L.fgMuted)
                 }
             }
-            val cost = costLine(entry.cost)?.text()
-            val finished = finishedText(entry.finishedAt)
-            if (cost != null || finished != null) Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s5)) {
-                if (cost != null) Box(Modifier.weight(1f)) { Part("assistants.entry.cost", cost) }
-                if (finished != null) Box(Modifier.weight(1f)) { Part("assistants.entry.finished", finished) }
-            }
+            Part("assistants.entry.cost", costLine(entry.cost)?.text())
+            Part("assistants.entry.finished", finishedText(entry.finishedAt))
         }
         Hairline(color = Tk.L.rule)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {

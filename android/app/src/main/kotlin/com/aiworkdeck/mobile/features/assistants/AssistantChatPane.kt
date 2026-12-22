@@ -67,7 +67,7 @@ internal fun AssistantChatPane(area: AssistantArea, scope: CoroutineScope, activ
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s5)) {
             chat.away?.let { QuietLine(it, Modifier.testTag("assistants.chat.away")) }
             chat.failed?.let { StatusLine(tr(it), error = true, actions = listOf(tr("project.retry") to { scope.launch { chat.refresh() } })) }
-            if (chat.stopFailed) StatusLine(tr(AssistantChat.NOT_SENT), error = true)
+            chat.stopFailed?.let { StatusLine(tr(it), error = true) }
         }
         Composer(chat, onSend = { send(chat.draft) }, onStop = { scope.launch { chat.stop() } })
     }
@@ -78,10 +78,11 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
     val chat = area.chat
     val list = rememberLazyListState()
     val openers = chat.showOpeners
+    val shown = chat.shown
     // The first time a conversation is drawn it is already at its end; after that new lines arrive with motion.
     var placed by remember(chat) { mutableStateOf(false) }
-    LaunchedEffect(chat.messages.size, chat.outgoing?.requestId, chat.working, chat.question?.id, chat.lastFailure) {
-        val last = chat.messages.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.question != null) 1 else 0) + (if (chat.working || chat.lastFailure != null) 1 else 0) - 1
+    LaunchedEffect(shown.size, chat.outgoing?.requestId, chat.working, chat.question?.id, chat.lastFailure) {
+        val last = (if (chat.earlier) 1 else 0) + shown.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.question != null) 1 else 0) + (if (chat.working || chat.lastFailure != null) 1 else 0) - 1
         if (last < 0) return@LaunchedEffect
         if (placed) list.animateScrollToItem(last) else { list.scrollToItem(last); placed = true }
     }
@@ -98,7 +99,10 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
                 }
             }
         }
-        items(chat.messages, key = { it.id }) { m ->
+        if (chat.earlier) item(key = "earlier") {
+            Text(tr("assistants.chat.earlier"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.fillMaxWidth().testTag("assistants.chat.earlier"))
+        }
+        items(shown, key = { it.id }) { m ->
             Box(Modifier.arrive(enabled = placed)) { PersonalMessage(m.role, m.text, note = if (m.truncated) tr("assistants.chat.truncated") else null) }
         }
         chat.outgoing?.let { o ->
@@ -119,13 +123,13 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
 
 /** The computer needs an answer before it goes on. Every option looks the same: which one is safe is the user's call. */
 @Composable
-private fun QuestionCard(q: ChatQuestion, answering: String?, failed: Boolean, enabled: Boolean, onAnswer: (String) -> Unit) {
+private fun QuestionCard(q: ChatQuestion, answering: String?, failed: String?, enabled: Boolean, onAnswer: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().arrive().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.raised).padding(Tk.Sp.s4).testTag("assistants.question"),
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
         Text(q.text, style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.padding(bottom = Tk.Sp.s2).semantics { liveRegion = LiveRegionMode.Polite })
         for (o in q.options) SecondaryButton(o.label, { onAnswer(o.id) }, enabled = enabled && (answering == null || answering == o.id), busy = answering == o.id,
             fill = Tk.L.card, modifier = Modifier.testTag("assistants.option.${o.id}"))
-        if (failed) Text(tr(AssistantChat.NOT_SENT), style = Fonts.small(), color = Tk.L.danger)
+        if (failed != null) Text(tr(failed), style = Fonts.small(), color = Tk.L.danger)
     }
 }
 

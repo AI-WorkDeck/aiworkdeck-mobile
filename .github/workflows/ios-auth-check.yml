@@ -141,10 +141,10 @@ jobs:
             xcodebuild test "${COMMON[@]}" "${only[@]}" -resultBundlePath "${bundle%.xcresult}-rerun.xcresult"
           }
           run_with_rerun "$RUNNER_TEMP/auth-tests.xcresult" "${TESTS[@]}"
-          # Dark pass for the design-review shots (Personal tabs and Firm follow the system; POLISH M42).
+          # Dark pass for the design-review shots (Personal tabs, Firm and the assistants area follow the system; POLISH M42).
           xcrun simctl ui "$DEVICE_ID" appearance dark
           export TEST_RUNNER_AWD_APPEARANCE=dark
-          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests
+          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests -only-testing:WorkdeckUITests/AssistantsAreaTests
       - name: Export simulator screenshots and recordings
         if: always()
         run: |

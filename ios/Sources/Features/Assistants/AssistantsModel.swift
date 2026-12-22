@@ -104,7 +104,8 @@ final class AssistantsModel {
         if reply.problem == nil { known = reply.data?.located }
         var next = AssistantsListState(reply, known: known)
         // One failed refresh does not make the counts on screen unknown.
-        if case .failed = reply.problem, let list, !list.dimmed, !list.rows.isEmpty { next.rows = list.rows; next.total = list.total }
+        let failed = if case .failed = reply.problem { true } else { reply.problem == .relayBusy }
+        if failed, let list, !list.dimmed, !list.rows.isEmpty { next.rows = list.rows; next.total = list.total }
         if next != list { list = next }
     }
 
@@ -161,8 +162,8 @@ final class AssistantPageModel {
     private(set) var tasksProblem: AssistantsProblem?
     private(set) var inbox: [AssistantEntry]?
     private(set) var inboxProblem: AssistantsProblem?
-    /// Decisions that did not go through, by entry.
-    private(set) var failedEntries: Set<Int64> = []
+    /// Decisions that did not go through: what to say, by entry (a dictionary key).
+    private(set) var failedEntries: [Int64: String] = [:]
     private(set) var deciding: Set<Int64> = []
     private var details: [Int64: AssistantEntry] = [:]
 
@@ -252,7 +253,7 @@ final class AssistantPageModel {
         let decision = action == .accept ? "ACCEPTED" : action == .ignore ? "IGNORED" : "PENDING"
         let change = action == .undo ? 1 : -1
         deciding.insert(entry.id)
-        failedEntries.remove(entry.id)
+        failedEntries[entry.id] = nil
         var next = entry
         next.decision = decision
         put(next)
@@ -268,13 +269,15 @@ final class AssistantPageModel {
             area?.decisionEnded(key, change: -change)
             if area?.handled(reply?.problem, key) == true { return }
             // With the computer away that is what there is to say; anything else did not go through.
-            if reply?.problem?.desktopAway == true { inboxProblem = reply?.problem } else { failedEntries.insert(entry.id) }
+            if reply?.problem?.desktopAway == true { inboxProblem = reply?.problem } else {
+                failedEntries[entry.id] = reply?.problem?.key("assistants.saveFailed") ?? "assistants.saveFailed"
+            }
             // A request whose answer was lost may still have reached the computer: ask what stands.
             let truth = (try? await service.entry(entry.id, device: key.device))?.data?.entry
             if let truth, truth.decision == decision, !deciding.contains(entry.id), self.entry(entry.id)?.decision == entry.decision {
                 put(truth)
                 area?.adjust(key, by: change)
-                failedEntries.remove(entry.id)
+                failedEntries[entry.id] = nil
             }
         }
         await refreshInbox()
@@ -296,8 +299,10 @@ final class AssistantChatModel {
     /// The option that was tapped, until the computer has it.
     private(set) var answering: String?
     private(set) var stopping = false
-    /// An answer or a stop did not go through.
-    private(set) var actionFailed = false
+    /// An answer or a stop did not go through: what to say (a dictionary key).
+    private(set) var actionFailed: String?
+    /// The computer has more of this conversation than it sent.
+    private(set) var earlier = false
     /// Bumped to ask again at once instead of at the next turn of the loop.
     private(set) var wake = 0
     private(set) var loaded = false
@@ -334,6 +339,16 @@ final class AssistantChatModel {
     var working: String? { busy && question == nil && problem?.desktopAway != true ? activity ?? tr("assistants.chat.working") : nil }
     /// Why the last turn came to nothing. Said until the next message is sent.
     var failed: AssistantChat.Failure? { busy || outgoing != nil || question != nil ? nil : failure }
+    /// The messages as they are drawn. The computer also ends its last message with the reason of a failure: that is said
+    /// once, on the line for it, and not as an answer.
+    var shown: [AssistantChatMessage] {
+        guard let reason = failed?.message?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty,
+              let last = messages.last, last.role == "assistant" else { return messages }
+        let text = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasSuffix(reason) else { return messages }
+        let rest = text.dropLast(reason.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        return messages.dropLast() + (rest.isEmpty ? [] : [AssistantChatMessage(id: last.id, role: last.role, text: rest, createdAt: last.createdAt, truncated: last.truncated)])
+    }
     var showOpeners: Bool { loaded && problem == nil && messages.isEmpty && outgoing == nil && question == nil && failed == nil && !busy }
     var canStop: Bool { running && conversationID != nil && !stopping }
     var pollDelay: Duration {
@@ -368,13 +383,14 @@ final class AssistantChatModel {
         var next = fresh
         if let after, let index = messages.firstIndex(where: { $0.id == after }) { next = messages[...index] + fresh }
         if next != messages { messages = next }
+        if data.truncated == true { earlier = true } else if after == nil { earlier = false }
         question = data.question?.id == answered ? nil : data.question
         // With a question open it is the user's turn.
         running = question == nil && data.running == true
         activity = running ? data.activity : nil
         failure = data.failure
         // Nothing is left to stop or to answer.
-        if !running, question == nil { actionFailed = false }
+        if !running, question == nil { actionFailed = nil }
         // Once a message was taken, the next one of the user's to arrive is it, whatever the computer made of its text.
         if let waiting = outgoing, fresh.contains(where: { $0.role == "user" && !known.contains($0.id) && (acceptedAt != nil || $0.text == waiting.text) }) {
             outgoing = nil
@@ -404,8 +420,14 @@ final class AssistantChatModel {
 
     private func deliver(_ message: AssistantOutgoing) async {
         revision += 1
-        outgoing = message; sending = true; actionFailed = false; acceptedAt = nil
-        let reply = try? await service.send(key, message, conversation: conversationID)
+        outgoing = message; sending = true; actionFailed = nil; acceptedAt = nil
+        var reply = try? await service.send(key, message, conversation: conversationID)
+        if reply?.data?.kind == "REQUEST_REUSED" {
+            // The computer knows this id from another text: the same message once more, under a new one.
+            let renamed = AssistantOutgoing(text: message.text)
+            outgoing = renamed
+            reply = try? await service.send(key, renamed, conversation: conversationID)
+        }
         sending = false
         if handled(reply?.problem) { return }
         if let reply, reply.problem == nil, reply.data?.accepted == true {
@@ -423,7 +445,7 @@ final class AssistantChatModel {
     func answer(_ option: AssistantQuestion.Option) async {
         guard let question, let conversationID, answering == nil else { return }
         revision += 1
-        answering = option.id; actionFailed = false
+        answering = option.id; actionFailed = nil
         let reply = try? await service.answer(key, conversation: conversationID, question: question.id, option: option.id)
         answering = nil
         if handled(reply?.problem) { return }
@@ -434,21 +456,21 @@ final class AssistantChatModel {
             // The computer may need a moment before it says it is working again.
             fastUntil = Date().addingTimeInterval(10)
         } else {
-            actionFailed = true
+            actionFailed = reply?.problem?.key("personal.notSent") ?? "personal.notSent"
         }
         wake += 1
     }
 
     func stop() async {
         guard canStop, let conversationID else { return }
-        stopping = true; actionFailed = false
+        stopping = true; actionFailed = nil
         let reply = try? await service.stop(key, conversation: conversationID)
         stopping = false
         if handled(reply?.problem) { return }
         if reply?.problem != nil || reply?.data?.stopped != true {
             // Nothing to stop: the answer may just have finished.
             if reply?.problem == nil { await refresh() }
-            actionFailed = running
+            actionFailed = running ? reply?.problem?.key("personal.notSent") ?? "personal.notSent" : nil
         }
         wake += 1
     }
@@ -457,7 +479,7 @@ final class AssistantChatModel {
         guard loaded, !busy else { return }
         revision += 1
         name(nil)
-        messages = []; outgoing = nil; question = nil; anchor = nil; actionFailed = false; failure = nil
+        messages = []; outgoing = nil; question = nil; anchor = nil; actionFailed = nil; failure = nil; earlier = false
     }
 
     /// The id is all that outlives the process.

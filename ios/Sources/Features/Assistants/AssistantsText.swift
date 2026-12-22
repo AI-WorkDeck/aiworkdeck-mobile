@@ -73,6 +73,18 @@ enum AssistantsText {
     /// An amount keeps its own order inside a right-to-left sentence (the symbol would move behind the number).
     private static func ltr(_ amount: String) -> String { L10n.isRTL ? "\u{2066}\(amount)\u{2069}" : amount }
 
+    /// Headings and bullets of an answer, which are drawn line by line: a heading is bold and a list marker a bullet.
+    static func lines(_ answer: String) -> String {
+        answer.components(separatedBy: "\n").map { line in
+            if let mark = line.range(of: #"^\s{0,3}#{1,6}\s+"#, options: .regularExpression) {
+                let title = line[mark.upperBound...].replacingOccurrences(of: #"\s*#*\s*$"#, with: "", options: .regularExpression)
+                return title.isEmpty || title.contains("**") ? title : "**\(title)**"
+            }
+            guard let mark = line.range(of: #"^\s*[-*+]\s+"#, options: .regularExpression) else { return line }
+            return line.prefix { $0.isWhitespace } + "• " + line[mark.upperBound...]
+        }.joined(separator: "\n")
+    }
+
     /// Why the last turn came to nothing: a sentence of ours, or the computer's own words.
     static func failure(_ failure: AssistantChat.Failure?) -> (key: String?, text: String?)? {
         guard let failure else { return nil }

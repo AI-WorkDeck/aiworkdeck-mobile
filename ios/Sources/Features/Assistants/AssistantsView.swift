@@ -43,27 +43,28 @@ private struct AssistantsListView: View {
     var body: some View {
         List {
             if area.gone {
-                Text(tr("assistants.gone")).font(T.F.body()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("assistants.gone").assistantsRow(separator: false)
+                Text(tr("assistants.gone")).font(T.F.body()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("assistants.gone").assistantsRow()
             }
             if let problem = list.problem {
                 AssistantsNotice(problem: problem) { Task { await area.refresh() } }
-                    .assistantsRow(separator: false)
+                    .assistantsRow()
             } else if list.rows.isEmpty, area.loading || area.list == nil {
-                LoadingSlot().assistantsRow(separator: false)
+                LoadingSlot().assistantsRow()
             }
             ForEach(list.rows) { row in
-                NavigationLink(value: AssistantsRoute.assistant(row.assistant.key)) { AssistantRow(row: row, dimmed: list.dimmed) }
+                NavigationLink(value: AssistantsRoute.assistant(row.assistant.key)) { AssistantRow(row: row, dimmed: list.dimmed).assistantsLink() }
                     .accessibilityIdentifier("assistants.row.\(row.id)")
-                    .assistantsRow()
+                    .assistantsRow(padded: false)
             }
             NavigationLink(value: AssistantsRoute.personal) {
                 HStack(spacing: T.Sp.s3) {
                     AssistantAvatar(tone: .ink) { Image(systemName: "iphone") }
                     Text(tr("assistants.personal")).font(T.F.lead()).foregroundStyle(T.LD.fg)
                 }
+                .assistantsLink()
             }
             .accessibilityIdentifier("assistants.personal")
-            .assistantsRow()
+            .assistantsRow(padded: false)
         }
         .flatList()
         .environment(\.defaultMinListRowHeight, 64)
@@ -148,14 +149,28 @@ struct AssistantsNotice: View {
 }
 
 extension View {
-    /// A row of a flat list at the page margin.
-    func assistantsRow(separator: Bool = true) -> some View {
-        listRowInsets(EdgeInsets(top: T.Sp.s3, leading: T.Sp.s5, bottom: T.Sp.s3, trailing: T.Sp.s5))
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            // Between rows only: no line above the first one.
-            .listRowSeparator(.hidden, edges: .top)
-            .listRowSeparator(separator ? .automatic : .hidden, edges: .bottom)
-            .listRowSeparatorTint(T.LD.rule)
+    /// A row of a flat list at the page margin. `padded: false`: the content brings its own room (`assistantsLine`).
+    func assistantsRow(padded: Bool = true) -> some View {
+        listRowInsets(EdgeInsets(top: padded ? T.Sp.s3 : 0, leading: T.Sp.s5, bottom: padded ? T.Sp.s3 : 0, trailing: T.Sp.s5))
+            .listRowSeparator(.hidden)
             .listRowBackground(T.LD.page)
+    }
+
+    /// The row's content with the line under it, drawn here because the list's own line does not end at the margin:
+    /// beside the foldable's status column, or right to left, it runs on past the text and under that column.
+    func assistantsLine() -> some View {
+        padding(.vertical, T.Sp.s3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .bottom) { Hairline(color: T.LD.rule) }
+    }
+
+    /// The same for a row that opens something: its arrow is inside, so the line reaches the margin under it.
+    func assistantsLink() -> some View {
+        HStack(spacing: T.Sp.s2) {
+            self.frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.forward").font(T.F.small().weight(.semibold)).foregroundStyle(T.LD.fgFaint).accessibilityHidden(true)
+        }
+        .assistantsLine()
+        .navigationLinkIndicatorVisibility(.hidden)
     }
 }

@@ -157,7 +157,7 @@ class AssistantsStateTest {
         api.chats += chat(user("m1", "q0"), question = q)
         api.answer = AssistantsReply.Ok(ChatDone(accepted = false)); c.answer("yes")
         assertTrue(api.chats.isEmpty())
-        assertTrue(c.answerFailed)
+        assertEquals("personal.notSent", c.answerFailed)
         assertEquals("q1", c.question?.id)
         api.answer = AssistantsReply.Ok(ChatDone(accepted = true)); c.answer("yes")
         assertNull(c.question)
@@ -173,8 +173,8 @@ class AssistantsStateTest {
     @Test fun stopEndsWhenTheComputerSaysSo() = runTest {
         val c = newChat()
         api.chats += chat(user("m1", "q0"), running = true); c.refresh()
-        api.stop = AssistantsReply.Failed(); c.stop()
-        assertTrue(c.stopFailed)
+        api.stop = AssistantsReply.Failed(AssistantsFailure.relayBusy); c.stop()
+        assertEquals("assistants.relayBusy", c.stopFailed)
         assertFalse(c.stopping)
         api.stop = AssistantsReply.Ok(ChatDone(stopped = true)); c.stop()
         assertTrue(c.stopping)
@@ -189,7 +189,7 @@ class AssistantsStateTest {
         api.chats += chat(user("m1", "q0"), running = true); c.refresh()
         api.chats += chat(user("m1", "q0"), reply("m2", "a0"))
         api.stop = AssistantsReply.Ok(ChatDone(stopped = false)); c.stop()
-        assertFalse(c.stopFailed); assertFalse(c.stopping); assertFalse(c.running)
+        assertNull(c.stopFailed); assertFalse(c.stopping); assertFalse(c.running)
         assertEquals(listOf("m1", "m2"), c.messages.map { it.id })
     }
 
@@ -201,6 +201,46 @@ class AssistantsStateTest {
         assertEquals("personal.notSent", c.outgoing?.failed)
         assertEquals("m3", c.messages.last().id)
         assertTrue(c.running)
+    }
+
+    /** The computer knows the id from another text: sent once more under a new one, and not a third time. */
+    @Test fun aReusedRequestIdIsSentAgainUnderANewOne() = runTest {
+        val reused = AssistantsReply.Ok(ChatSent("c0", false, "REQUEST_REUSED"))
+        val c = newChat()
+        api.chats += chat(user("m1", "q0"), reply("m2", "a0")); c.refresh()
+        api.sends += reused; api.sends += accepted; c.send("q1")
+        assertEquals(listOf(Triple("r1", "c1", "q1"), Triple("r2", "c1", "q1")), api.sent)
+        assertEquals("r2", c.outgoing!!.requestId)
+        assertTrue(c.outgoing!!.accepted)
+        val d = newChat()
+        api.chats += chat(user("m1", "q0")); d.refresh()
+        api.sends += reused; api.sends += reused; api.chats += chat(user("m1", "q0")); d.send("q1")
+        assertEquals(4, api.sent.size)
+        assertEquals("personal.notSent", d.outgoing?.failed)
+    }
+
+    /** Taken, but the turn never started: the message says so after a minute and goes out again under the same id. */
+    @Test fun aTakenMessageThatNeverArrivesCanBeSentAgain() = runTest {
+        val c = newChat()
+        api.chats += chat(user("m1", "q0"), reply("m2", "a0")); c.refresh()
+        api.sends += accepted; c.send("q1")
+        repeat(30) { api.chats += chat() }; c.poll()
+        assertEquals(60_000L, currentTime)
+        assertEquals("personal.notSent", c.outgoing?.failed)
+        assertEquals(AssistantChat.Composer.enabled, c.composer)
+        api.sends += accepted; c.retry()
+        assertEquals(listOf("r1", "r1"), api.sent.map { it.first })
+    }
+
+    /** Known from a full reading; a partial one does not take it back. */
+    @Test fun earlierMessagesLeftOut() = runTest {
+        val c = newChat()
+        api.chats += AssistantsReply.Ok(ChatData("c1", listOf(user("m1", "q0"), reply("m2", "a0")), truncated = true)); c.refresh()
+        assertTrue(c.earlier)
+        api.chats += chat(); c.refresh()
+        assertTrue(c.earlier)
+        c.startNew()
+        assertFalse(c.earlier)
     }
 
     @Test fun aNewMessageClearsTheLastFailure() = runTest {

@@ -37,8 +37,13 @@ struct AssistantChatView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: T.Sp.s5) {
                     if !chat.loaded, chat.problem == nil, chat.messages.isEmpty { LoadingSlot() }
-                    ForEach(chat.messages) { message in
-                        PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id),
+                    if chat.earlier {
+                        Text(tr("assistants.chat.earlier")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("assistants.chat.earlier")
+                    }
+                    ForEach(chat.shown) { message in
+                        PersonalMessageView(message: PersonalMessage(role: message.role, content: message.role == "assistant" ? AssistantsText.lines(message.text) : message.text, createdAt: message.id),
                                             note: message.truncated == true ? tr("assistants.chat.truncated") : nil)
                             .arrivalTransition(reduceMotion: reduceMotion)
                     }
@@ -68,8 +73,8 @@ struct AssistantChatView: View {
                             .accessibilityIdentifier("assistants.chat.failure")
                             .transition(.opacity)
                     }
-                    if chat.actionFailed {
-                        StatusLine(text: tr("personal.notSent"), isError: true).transition(.opacity)
+                    if let reason = chat.actionFailed {
+                        StatusLine(text: tr(reason), isError: true).transition(.opacity)
                     }
                     Color.clear.frame(height: 1).id(Self.bottom)
                 }

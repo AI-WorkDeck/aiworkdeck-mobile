@@ -11,6 +11,7 @@ import com.aiworkdeck.mobile.services.AssignmentTrigger
 import com.aiworkdeck.mobile.services.AssistantSummary
 import com.aiworkdeck.mobile.services.AssistantsFailure
 import com.aiworkdeck.mobile.services.ChatFailure
+import com.aiworkdeck.mobile.services.ChatMessage
 import com.aiworkdeck.mobile.services.EntryCost
 import com.aiworkdeck.mobile.services.InboxEntry
 import java.time.LocalDate
@@ -48,6 +49,9 @@ fun failureKey(reason: AssistantsFailure, fallback: String): String = when (reas
     AssistantsFailure.rateLimited -> "error.rateLimited"
     AssistantsFailure.unauthorized -> "error.unauthorized"
     AssistantsFailure.gone -> "assistants.gone"
+    AssistantsFailure.relayBusy -> "assistants.relayBusy"
+    AssistantsFailure.noBalance -> "assistants.chat.noBalance"
+    AssistantsFailure.signedOut -> "assistants.chat.signedOut"
     AssistantsFailure.other -> fallback
 }
 
@@ -161,6 +165,18 @@ fun costLine(c: EntryCost?): CostLine? {
 fun CostLine.text(): String = ltr(amount.orEmpty()).let { if (key == null) it else tr(key, mapOf("amount" to it)) }
 
 // MARK: - Conversation
+
+/**
+ * The messages as they are drawn. The computer also ends its last message with the reason of a failure: that is said
+ * once, on the line for it ([failure]), and not as an answer.
+ */
+fun shownMessages(messages: List<ChatMessage>, failure: ChatFailure?): List<ChatMessage> {
+    val reason = failure?.message?.trim().orEmpty()
+    val last = messages.lastOrNull()?.takeIf { it.role == "assistant" }
+    if (reason.isEmpty() || last == null || !last.text.trim().endsWith(reason)) return messages
+    val rest = last.text.trim().removeSuffix(reason).trim()
+    return messages.dropLast(1) + if (rest.isEmpty()) emptyList() else listOf(last.copy(text = rest))
+}
 
 /** Why the last turn came to nothing: a sentence of ours, or the computer's own words. */
 data class FailureLine(val key: String?, val text: String?)

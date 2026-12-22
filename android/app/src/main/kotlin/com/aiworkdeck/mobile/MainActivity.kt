@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
 enum class MainTab(val labelKey: String, val icon: Int) {
     capture("workspace.capture", R.drawable.ic_tab_capture),
     calendar("personal.calendar", R.drawable.ic_tab_calendar),
-    assistant("assistants.title", R.drawable.ic_tab_assistant),
+    assistant("assistants.tab", R.drawable.ic_tab_assistant),
     /** Shown only while a firm has approved the account (iOS PersonalWorkspaceView). */
     firm("firm.tab", R.drawable.ic_tab_firm),
 }

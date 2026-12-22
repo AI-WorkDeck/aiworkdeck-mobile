@@ -236,7 +236,7 @@ struct PersonalWorkspaceView: View {
         TabView(selection: Binding(get: { model.selectedTab }, set: { model.selectTab($0, cameraBusy: cameraBusy) })) {
             CaptureFlowView(isActive: model.selectedTab == "capture").tabItem { Label(tr("workspace.capture"), systemImage: "camera") }.tag("capture")
             PersonalCalendarView(model: model, cameraBusy: cameraBusy).tabItem { Label(tr("personal.calendar"), systemImage: "calendar") }.tag("calendar")
-            AssistantsTab(area: assistants, personal: model).tabItem { Label(tr("assistants.title"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
+            AssistantsTab(area: assistants, personal: model).tabItem { Label(tr("assistants.tab"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
                 .badge(assistants.badge)
             // Firm review appears only for an account its firm has approved (docs/specs/2026-11-19-firm-review.md).
             if firm.access == .approved {

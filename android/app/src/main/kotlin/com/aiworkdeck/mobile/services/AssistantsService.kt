@@ -3,6 +3,7 @@
 package com.aiworkdeck.mobile.services
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -47,10 +48,14 @@ import kotlinx.serialization.json.put
 @Serializable data class ChatOption(val id: String, val label: String = "")
 @Serializable data class ChatQuestion(val id: String, val text: String = "", val options: List<ChatOption> = emptyList())
 @Serializable data class ChatData(val conversationId: String? = null, val messages: List<ChatMessage> = emptyList(), val running: Boolean = false,
-    val activity: String? = null, val question: ChatQuestion? = null, val failure: ChatFailure? = null)
+    val activity: String? = null, val question: ChatQuestion? = null, val failure: ChatFailure? = null,
+    /** The cloud left out earlier messages. */
+    val truncated: Boolean = false)
 /** Why the last turn came to nothing. */
 @Serializable data class ChatFailure(val kind: String? = null, val message: String? = null)
-@Serializable data class ChatSent(val conversationId: String? = null, val accepted: Boolean = false)
+@Serializable data class ChatSent(val conversationId: String? = null, val accepted: Boolean = false,
+    /** Why it was not accepted, where the phone can do something about it. */
+    val kind: String? = null)
 @Serializable data class ChatDone(val accepted: Boolean = false, val stopped: Boolean = false)
 
 /** What came back, already sorted into the cases the screens tell apart. */
@@ -65,7 +70,11 @@ sealed interface AssistantsReply<out T> {
 
 enum class AssistantsFailure { busy, rateLimited, unauthorized,
     /** The assistant was deleted on the computer. */
-    gone, other }
+    gone,
+    /** Too many requests are waiting for the computer; this one never reached it. */
+    relayBusy,
+    /** The computer's account cannot pay for an answer, or is signed out. */
+    noBalance, signedOut, other }
 
 const val AWAY_OFFLINE = "assistants.offline"
 const val AWAY_NO_DESKTOP = "assistants.noDesktop"
@@ -115,7 +124,15 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
         fields.filter { it.second != null }.joinToString("&") { (name, value) -> name + "=" + encode(value!!) }.let { if (it.isEmpty()) "" else "?$it" }
     private fun encode(value: String) = java.net.URLEncoder.encode(value, "UTF-8")
 
-    private suspend fun <T> request(path: String, type: KSerializer<T>, body: JsonObject? = null): AssistantsReply<T> = try {
+    /** What the relay had no room for is asked once more, by itself. */
+    private suspend fun <T> request(path: String, type: KSerializer<T>, body: JsonObject? = null): AssistantsReply<T> {
+        val reply = once(path, type, body)
+        if ((reply as? AssistantsReply.Failed)?.reason != AssistantsFailure.relayBusy) return reply
+        delay(PAUSE_MS)
+        return once(path, type, body)
+    }
+
+    private suspend fun <T> once(path: String, type: KSerializer<T>, body: JsonObject?): AssistantsReply<T> = try {
         val (status, text) = call(path, body)
         if (status == 401) throw Unauthorized()
         parse(status, text, type)
@@ -124,6 +141,7 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
     catch (_: Exception) { AssistantsReply.Failed() }
 
     companion object {
+        private const val PAUSE_MS = 2_000L
         internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true; isLenient = true }
 
         /** Branches on `kind` and `desktopStatus` only, never on the wording of `message`. */
@@ -137,6 +155,9 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
                 "ASSISTANT_BUSY" -> AssistantsReply.Failed(AssistantsFailure.busy)
                 "RATE_LIMITED" -> AssistantsReply.Failed(AssistantsFailure.rateLimited)
                 "ASSISTANT_GONE" -> AssistantsReply.Failed(AssistantsFailure.gone)
+                "RELAY_BUSY" -> AssistantsReply.Failed(AssistantsFailure.relayBusy)
+                "NO_BALANCE" -> AssistantsReply.Failed(AssistantsFailure.noBalance)
+                "NOT_SIGNED_IN" -> AssistantsReply.Failed(AssistantsFailure.signedOut)
                 else -> AssistantsReply.Failed()
             }
             val data = envelope["data"] as? JsonObject ?: return AssistantsReply.Failed()

@@ -206,6 +206,8 @@ struct AssistantChat: DesktopReply {
     var activity: String? = nil
     var question: AssistantQuestion? = nil
     var failure: Failure? = nil
+    /// Set when the cloud left out earlier messages.
+    var truncated: Bool? = nil
 
     /// Why the last turn came to nothing.
     struct Failure: Codable, Equatable, Sendable {
@@ -219,6 +221,8 @@ struct AssistantChatReceipt: DesktopReply {
     var desktopStatus: String? = nil
     var conversationId: String? = nil
     var accepted: Bool? = nil
+    /// Why it was not accepted, where the phone can do something about it.
+    var kind: String? = nil
     var stopped: Bool? = nil
 }
 
@@ -235,6 +239,10 @@ struct AssistantOutgoing: Codable, Equatable, Sendable {
 enum AssistantsProblem: Equatable, Sendable {
     case offline, noDesktop, updateDesktop
     case disabled, busy, rateLimited, unauthorized
+    /// Too many requests are waiting for the computer; this one never reached it.
+    case relayBusy
+    /// The computer's account cannot pay for an answer, or is signed out.
+    case noBalance, signedOut
     /// The assistant was deleted on the computer.
     case gone
     /// `rejected`: the server answered and said no, as opposed to no usable answer at all.
@@ -253,6 +261,9 @@ enum AssistantsProblem: Equatable, Sendable {
         case .updateDesktop: return "assistants.updateDesktop"
         case .busy: return "assistants.chat.busy"
         case .rateLimited: return "error.rateLimited"
+        case .relayBusy: return "assistants.relayBusy"
+        case .noBalance: return "assistants.chat.noBalance"
+        case .signedOut: return "assistants.chat.signedOut"
         case .unauthorized: return "error.unauthorized"
         case .gone: return "assistants.gone"
         case .disabled, .failed: return other
@@ -279,6 +290,9 @@ struct AssistantsReply<T: DesktopReply>: Sendable {
             case "ASSISTANT_BUSY": return Self(problem: .busy)
             case "RATE_LIMITED": return Self(problem: .rateLimited)
             case "ASSISTANT_GONE": return Self(problem: .gone)
+            case "RELAY_BUSY": return Self(problem: .relayBusy)
+            case "NO_BALANCE": return Self(problem: .noBalance)
+            case "NOT_SIGNED_IN": return Self(problem: .signedOut)
             default: return Self(problem: envelope.code == 4010 ? .unauthorized : .failed(rejected: true))
             }
         }
@@ -344,6 +358,8 @@ struct AssistantsService: Sendable {
     var baseURL: @Sendable () -> URL = { Backend.baseURL }
     var sessionID: @Sendable () -> String? = { SessionStore.current }
     var memo = AssistantsMemo()
+    /// Before a request the relay had no room for is asked again.
+    var pause: Duration = .seconds(2)
 
     /// What the computer answers stays in memory: no response is written to this phone.
     private static let uncached: URLSession = {
@@ -393,6 +409,13 @@ struct AssistantsService: Sendable {
 
     /// Throws only `CancellationError`: a page that went away, or an account that changed meanwhile.
     private func call<T: DesktopReply>(_ path: String, query: [String: String?] = [:], body: [String: String?]? = nil) async throws -> AssistantsReply<T> {
+        let reply: AssistantsReply<T> = try await once(path, query: query, body: body)
+        guard reply.problem == .relayBusy else { return reply }
+        try await Task.sleep(for: pause)
+        return try await once(path, query: query, body: body)
+    }
+
+    private func once<T: DesktopReply>(_ path: String, query: [String: String?], body: [String: String?]?) async throws -> AssistantsReply<T> {
         let host = baseURL()
         guard let account = sessionID() else { return AssistantsReply(problem: .unauthorized) }
         var parts = URLComponents(url: host.appendingPathComponent(path), resolvingAgainstBaseURL: false)!

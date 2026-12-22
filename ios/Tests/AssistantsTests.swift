@@ -139,7 +139,7 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(sent.body["decision"] as? String, wanted, name(item))
             XCTAssertEqual(sent.body["deviceId"] as? String, "desktop-a", "Entry ids are per computer")
             let ok = expect["ok"] as! Bool
-            let said = page.failedEntries.contains(201) ? "assistants.saveFailed" : page.inboxProblem?.desktopAway == true ? page.inboxProblem?.key("") : nil
+            let said = page.failedEntries[201] ?? (page.inboxProblem?.desktopAway == true ? page.inboxProblem?.key("") : nil)
             XCTAssertEqual(said, expect["messageKey"] as? String, name(item))
             XCTAssertEqual(page.entry(201)?.decision, ok ? expect["decision"] as? String : before.decision, name(item))
             XCTAssertEqual(area.list?.badge, ok ? expect["pending"] as? Int : 3, name(item))
@@ -152,7 +152,9 @@ final class AssistantsTests: XCTestCase {
             let expect = item["expect"] as! Object, reply = try reply(item, as: AssistantChat.self), label = name(item)
             let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
             chat.apply(reply, after: item["after"] as? String)
-            XCTAssertEqual(chat.messages.map(\.id), expect["messageIds"] as? [String], label)
+            XCTAssertEqual(chat.shown.map(\.id), expect["messageIds"] as? [String], label)
+            if let text = expect["lastText"] as? String { XCTAssertEqual(chat.shown.last?.text, text, label) }
+            XCTAssertEqual(chat.earlier, expect["earlier"] as? Bool, label)
             XCTAssertEqual(chat.busy, expect["poll"] as? Bool, label)
             let composer: AssistantChatModel.Composer = switch expect["composer"] as! String { case "busy": .busy; case "disabled": .disabled; default: .enabled }
             XCTAssertEqual(chat.composer, composer, label)
@@ -208,7 +210,7 @@ final class AssistantsTests: XCTestCase {
             let ok = (item["expect"] as! Object)["ok"] as! Bool
             XCTAssertEqual(AssistantsStub.requests.last?.body as? [String: String], item["request"] as? [String: String], name(item))
             XCTAssertEqual(chat.question == nil, ok, name(item))
-            XCTAssertEqual(chat.actionFailed, !ok, name(item))
+            XCTAssertEqual(chat.actionFailed, ok ? nil : "personal.notSent", name(item))
             await chat.refresh()
             XCTAssertEqual(chat.question == nil, ok, "An answered question does not come back while the computer catches up")
         }
@@ -222,7 +224,7 @@ final class AssistantsTests: XCTestCase {
             let sent = AssistantsStub.requests.last { $0.path.hasSuffix("/chat/stop") }
             XCTAssertEqual(sent?.body as? [String: String], item["request"] as? [String: String], name(item))
             // The computer still says it is working, so not stopping it is a failure.
-            XCTAssertEqual(chat.actionFailed, !((item["expect"] as! Object)["ok"] as! Bool), name(item))
+            XCTAssertEqual(chat.actionFailed == nil, (item["expect"] as! Object)["ok"] as? Bool, name(item))
         }
     }
 
@@ -448,7 +450,7 @@ final class AssistantsTests: XCTestCase {
         XCTAssertEqual(page.inbox?.map(\.id), [201, 203, 204])
         XCTAssertEqual(page.entry(201)?.decision, "PENDING")
         XCTAssertEqual(page.entry(202)?.decision, "IGNORED")
-        XCTAssertEqual(page.failedEntries, [201])
+        XCTAssertEqual(page.failedEntries, [201: "assistants.saveFailed"])
         XCTAssertEqual(area.badge, before - 1)
     }
 
@@ -466,7 +468,7 @@ final class AssistantsTests: XCTestCase {
             await chat.stop()
             await chat.refresh()
             XCTAssertFalse(chat.busy)
-            XCTAssertFalse(chat.actionFailed)
+            XCTAssertNil(chat.actionFailed)
         }
     }
 
@@ -496,7 +498,81 @@ final class AssistantsTests: XCTestCase {
         XCTAssertNil(chat.failed, "The computer may still report the turn before")
     }
 
+    /// The computer knows the id from another text: sent once more under a new one, and not a third time.
+    func testAReusedRequestIDIsSentAgainUnderANewOne() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", try fixture("chat", "empty"))
+        await chat.refresh()
+        AssistantsStub.answer("POST /chat", try fixture("send", "request-reused"), then: try fixture("send", "accepted"))
+        await chat.send("x")
+        let sent = AssistantsStub.requests.filter { $0.body["text"] != nil }
+        XCTAssertEqual(sent.map { $0.body["text"] as? String }, ["x", "x"])
+        XCTAssertNotEqual(sent.first?.body["requestId"] as? String, sent.last?.body["requestId"] as? String)
+        XCTAssertNil(chat.outgoing?.failure)
+        XCTAssertEqual(chat.outgoing?.requestId, sent.last?.body["requestId"] as? String)
+
+        AssistantsStub.reset()
+        AssistantsStub.answer("GET /chat", try fixture("chat", "empty"))
+        AssistantsStub.answer("POST /chat", try fixture("send", "request-reused"))
+        let other = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        await other.refresh()
+        await other.send("x")
+        XCTAssertEqual(AssistantsStub.requests.filter { $0.body["text"] != nil }.count, 2)
+        XCTAssertEqual(other.outgoing?.failure, "personal.notSent")
+    }
+
+    /// Whether earlier messages were left out is known from a full reading; a partial one does not take it back.
+    func testEarlierMessagesLeftOut() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", try fixture("chat", "earlier-left-out"))
+        await chat.refresh()
+        XCTAssertTrue(chat.earlier)
+        AssistantsStub.answer("GET /chat", chatReply([], running: false))
+        await chat.refresh()
+        XCTAssertNotNil(AssistantsStub.requests.last?.query["after"])
+        XCTAssertTrue(chat.earlier)
+        chat.newConversation()
+        XCTAssertFalse(chat.earlier)
+    }
+
+    func testHeadingsAndBulletsOfAnAnswer() {
+        XCTAssertEqual(AssistantsText.lines("## Dates ##\nTwo:\n- **24 Dec**\n  * b\n1. c\n# **D**\n-5"), "**Dates**\nTwo:\n• **24 Dec**\n  • b\n1. c\n**D**\n-5")
+    }
+
     // MARK: Requests
+
+    /// No room at the relay: the same request once more by itself, then the sentence. What was read stays.
+    func testABusyRelayIsAskedOnceMore() async throws {
+        let busy = try fixture("send", "relay-busy")
+        AssistantsStub.answer("/assistants", busy, then: try fixture("list", "online-three"))
+        let area = AssistantsModel(service: AssistantsStub.service())
+        await area.refresh()
+        XCTAssertNil(area.list?.problem)
+        XCTAssertEqual(area.badge, 3)
+        XCTAssertEqual(AssistantsStub.requests.count, 2)
+        AssistantsStub.answer("/assistants", busy)
+        await area.refresh()
+        XCTAssertEqual(AssistantsStub.requests.count, 4)
+        XCTAssertEqual(area.list?.problem?.key(""), "assistants.relayBusy")
+        XCTAssertEqual(area.badge, 3, "Nothing is known to have changed")
+
+        area.service.memo.remember("c1", for: mine)
+        let page = area.page(mine)
+        AssistantsStub.answer("GET /chat", busy)
+        await page.chat.refresh()
+        XCTAssertEqual(page.chat.conversationID, "c1", "It was not refused, only not asked")
+        AssistantsStub.answer("GET /chat", try fixture("chat", "question-confirm"))
+        await page.chat.refresh()
+        AssistantsStub.answer("/chat/answer", busy)
+        await page.chat.answer(try XCTUnwrap(page.chat.question?.options.first))
+        XCTAssertEqual(page.chat.actionFailed, "assistants.relayBusy")
+        AssistantsStub.answer("POST /chat", busy, then: try fixture("send", "accepted"))
+        await page.chat.send("x")
+        XCTAssertNil(page.chat.outgoing?.failure)
+        let ids = AssistantsStub.requests.filter { $0.body["text"] != nil }.map { $0.body["requestId"] as? String }
+        XCTAssertEqual(ids.count, 2)
+        XCTAssertEqual(Set(ids).count, 1)
+    }
 
     /// Whoever asks while the same thing is on its way waits for it.
     func testOneRequestAtATime() async throws {
@@ -668,20 +744,24 @@ final class AssistantsTests: XCTestCase {
 private final class AssistantsStub: URLProtocol {
     struct Request { let path: String; let query: [String: String]; let body: [String: Any] }
     nonisolated(unsafe) private static var answers: [String: (Int, Data, Double)] = [:]
+    nonisolated(unsafe) private static var next: [String: (Int, Data, Double)] = [:]
     nonisolated(unsafe) private static var log: [Request] = []
     private static let lock = NSLock()
 
     static var requests: [Request] { lock.withLock { log } }
-    static func reset() { lock.withLock { answers = [:]; log = [] }; AssistantsMemo.clear() }
-    static func answer(_ route: String, _ json: [String: Any]?, status: Int = 200, after seconds: Double = 0) {
+    static func reset() { lock.withLock { answers = [:]; next = [:]; log = [] }; AssistantsMemo.clear() }
+    static func answer(_ route: String, _ json: [String: Any]?, status: Int = 200, after seconds: Double = 0, then second: [String: Any]? = nil) {
         let data = json.map { try! JSONSerialization.data(withJSONObject: $0) }
-        lock.withLock { answers[route] = data == nil && status == 200 ? nil : (status, data ?? Data(), seconds) }
+        let later = second.map { try! JSONSerialization.data(withJSONObject: $0) }
+        lock.withLock { answers[route] = data == nil && status == 200 ? nil : (status, data ?? Data(), seconds)
+            next[route] = later.map { (200, $0, seconds) }
+        }
     }
     static func service() -> AssistantsService {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [AssistantsStub.self]
         return AssistantsService(session: URLSession(configuration: config), baseURL: { URL(string: "https://assistants.invalid")! },
-                                 sessionID: { "test" }, memo: AssistantsMemo(scope: { "test" }))
+                                 sessionID: { "test" }, memo: AssistantsMemo(scope: { "test" }), pause: .zero)
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -698,10 +778,13 @@ private final class AssistantsStub: URLProtocol {
         let answer: (Int, Data, Double)? = Self.lock.withLock {
             Self.log.append(Request(path: url.path, query: Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") }),
                                     body: (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] ?? [:]))
-            return Self.answers.filter { route, _ in
+            let match = Self.answers.filter { route, _ in
                 let parts = route.split(separator: " ")
                 return url.path.hasSuffix(parts.last!) && (parts.count == 1 || call.hasPrefix(parts[0] + " "))
-            }.max { $0.key.count < $1.key.count }?.value
+            }.max { $0.key.count < $1.key.count }
+            // From the second time on, the answer given as `then`.
+            if let match, let next = Self.next.removeValue(forKey: match.key) { Self.answers[match.key] = next }
+            return match?.value
         }
         guard let answer else { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
         guard answer.2 > 0 else { return finish(answer.0, answer.1) }

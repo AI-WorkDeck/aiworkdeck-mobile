@@ -69,7 +69,7 @@ struct AssistantPageView: View {
                 let rows = (page.tasks ?? []).filter { $0.group == group }
                 if !rows.isEmpty {
                     Section {
-                        ForEach(rows) { AssistantTaskRow(task: $0, dimmed: away).assistantsRow() }
+                        ForEach(rows) { AssistantTaskRow(task: $0, dimmed: away).assistantsLine().assistantsRow(padded: false) }
                     } header: {
                         Text(tr(Self.title(group))).font(T.F.small()).foregroundStyle(T.LD.fgMuted).textCase(nil)
                             .padding(.top, T.Sp.s2)
@@ -100,9 +100,9 @@ struct AssistantPageView: View {
         return List {
             top(page.inboxProblem, loaded: page.inbox != nil, empty: page.inbox?.isEmpty == true ? "assistants.decisions.empty" : nil) { await page.refreshInbox() }
             ForEach(page.inbox ?? []) { entry in
-                NavigationLink(value: AssistantsRoute.entry(assistant: page.key, entry: entry.id)) { AssistantEntryRow(entry: entry, dimmed: away) }
+                NavigationLink(value: AssistantsRoute.entry(assistant: page.key, entry: entry.id)) { AssistantEntryRow(entry: entry, dimmed: away).assistantsLink() }
                     .accessibilityIdentifier("assistants.entry.\(entry.id)")
-                    .assistantsRow()
+                    .assistantsRow(padded: false)
             }
         }
         .flatList()
@@ -114,13 +114,13 @@ struct AssistantPageView: View {
     /// Above the rows, at most one of: why nothing newer is shown, loading, or that there is nothing.
     @ViewBuilder private func top(_ problem: AssistantsProblem?, loaded: Bool, empty: String?, refresh: @escaping () async -> Void) -> some View {
         if let problem {
-            AssistantsNotice(problem: problem) { Task { await refresh() } }.assistantsRow(separator: false)
+            AssistantsNotice(problem: problem) { Task { await refresh() } }.assistantsRow()
         } else if !loaded {
-            LoadingSlot().assistantsRow(separator: false)
+            LoadingSlot().assistantsRow()
         } else if let empty {
             Text(tr(empty)).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                 .fixedSize(horizontal: false, vertical: true)
-                .assistantsRow(separator: false)
+                .assistantsRow()
         }
     }
 }
@@ -233,8 +233,8 @@ struct AssistantEntryView: View {
         VStack(alignment: .leading, spacing: T.Sp.s2) {
             if away {
                 note(page.inboxProblem?.key("") ?? "")
-            } else if page.failedEntries.contains(entry.id) {
-                StatusLine(text: tr("assistants.saveFailed"), isError: true).accessibilityIdentifier("assistants.saveFailed")
+            } else if let reason = page.failedEntries[entry.id] {
+                StatusLine(text: tr(reason), isError: true).accessibilityIdentifier("assistants.saveFailed")
             }
             if entry.decision == "PENDING" {
                 if entry.openOnDesktop { note("assistants.entry.openOnDesktop", color: T.LD.fg) }

@@ -38,10 +38,14 @@ class AssistantsFixturesTest {
     private fun JsonObject.bool(key: String) = this[key]!!.jsonPrimitive.boolean
     private fun enqueue(c: JsonObject) {
         val status = c.int("httpStatus") ?: 200
+        // Asked once more by itself.
+        if (c.obj("json")?.str("kind") == "RELAY_BUSY" || c.obj("json")?.obj("data")?.str("kind") == "REQUEST_REUSED") server.enqueue(MockResponse().setBody(c["json"].toString()))
         server.enqueue(if (status == 0) MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
             else MockResponse().setResponseCode(status).setBody(c["json"].takeIf { it !is JsonNull }?.toString().orEmpty()))
         cases++
     }
+    /** The next request; fails instead of waiting for one that was never made. */
+    private fun taken() = server.takeRequest(5, java.util.concurrent.TimeUnit.SECONDS) ?: throw AssertionError("no request")
     private fun home() = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext))
     private fun done(name: String) = assertEquals(section(name).size, cases)
 
@@ -150,7 +154,9 @@ class AssistantsFixturesTest {
             enqueue(c); chat.refresh()
             val path = server.takeRequest().path
             assertEquals(name, "/api/mobile/assistants/1/chat?" + (c.str("after")?.let { "conversationId=c1&after=$it&" } ?: "") + "deviceId=desktop-a", path)
-            assertEquals(name, e["messageIds"]!!.jsonArray.map { it.jsonPrimitive.content }, chat.messages.map { it.id }.filter { it != c.str("after") })
+            assertEquals(name, e["messageIds"]!!.jsonArray.map { it.jsonPrimitive.content }, chat.shown.map { it.id }.filter { it != c.str("after") })
+            e.str("lastText")?.let { assertEquals(name, it, chat.shown.last().text) }
+            assertEquals(name, e.bool("earlier"), chat.earlier)
             assertEquals(name, e.bool("poll"), chat.polling)
             assertEquals(name, e.str("composer"), chat.composer.name)
             assertEquals(name, e.obj("working")?.let { it.str("text") ?: it.str("key") }, if (chat.working) chat.activity ?: "assistants.chat.working" else null)
@@ -158,7 +164,7 @@ class AssistantsFixturesTest {
             assertEquals(name, e.obj("question")?.str("id"), chat.question?.id)
             assertEquals(name, e.obj("question")?.get("optionIds")?.jsonArray?.map { it.jsonPrimitive.content }, chat.question?.options?.map { it.id })
             assertEquals(name, e["truncatedIds"]!!.jsonArray.map { it.jsonPrimitive.content }, chat.messages.filter { it.truncated }.map { it.id })
-            assertEquals(name, e.str("notice"), if (gone) "assistants.gone" else chat.away)
+            assertEquals(name, e.str("notice"), if (gone) "assistants.gone" else chat.away ?: chat.failed)
             assertEquals(name, e.obj("failure")?.let { FailureLine(it.str("key"), it.str("text")) }, failureLine(chat.lastFailure))
         }
         done("chat")
@@ -171,8 +177,13 @@ class AssistantsFixturesTest {
             server.enqueue(MockResponse().setBody("""{"code":0,"data":{"desktopStatus":"ONLINE","conversationId":$conversation,"messages":[],"running":false}}"""))
             val chat = AssistantChat(1, DEVICE, api) { request.str("requestId")!! }
             chat.refresh(); server.takeRequest()
-            enqueue(c); chat.send(request.str("text")!!)
+            enqueue(c)
+            val reused = name == "request-reused"
+            // Not taken the second time either: it looks at once.
+            if (reused) server.enqueue(MockResponse().setBody("""{"code":0,"data":{"desktopStatus":"ONLINE","conversationId":"c1","messages":[],"running":false}}"""))
+            chat.send(request.str("text")!!)
             if (c.int("httpStatus") != 0) assertEquals(name, JsonObject(request.filterValues { it !is JsonNull }), Json.parseToJsonElement(server.takeRequest().body.readUtf8()))
+            if (reused || name == "relay-busy") repeat(if (reused) 2 else 1) { taken() }
             val out = chat.outgoing!!
             assertEquals(name, e.bool("ok"), out.accepted)
             assertEquals(name, e.str("messageKey"), out.failed)
@@ -213,6 +224,25 @@ class AssistantsFixturesTest {
             assertEquals(r.path, "desktop-a", named)
         }
         assertEquals(replies.size, server.requestCount)
+    }
+
+    /** No room at the relay: the same request once more by itself, then the sentence. What was read stays. */
+    @Test fun aBusyRelayIsAskedOnceMore() = runTest {
+        val busy = section("send").first { it.str("name") == "relay-busy" }["json"].toString(); val list = section("list").first { it.str("name") == "online-three" }["json"].toString()
+        fun say(vararg bodies: String) = bodies.forEach { server.enqueue(MockResponse().setBody(it)) }
+        val home = home()
+        say(busy, list); home.refresh()
+        assertNull(home.failed)
+        assertEquals(3, home.badge)
+        assertEquals(2, server.requestCount)
+        say(busy, busy); home.refresh()
+        assertEquals("assistants.relayBusy", home.failed)
+        assertEquals(3, home.badge)
+        assertEquals(4, server.requestCount)
+        repeat(4) { taken() }
+        say(busy, section("send").first { it.str("name") == "accepted" }["json"].toString())
+        assertTrue((api.send(DEVICE, 1, "r1", "c1", "x") as AssistantsReply.Ok).data.accepted)
+        assertEquals(taken().body.readUtf8(), taken().body.readUtf8())
     }
 
     /** A refusal has no `data`; a null one reads the same. */

@@ -189,6 +189,111 @@
       }
     },
     {
+      "name": "minimal",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assistants": [
+            {
+              "id": 1,
+              "name": "我的助理",
+              "avatar": "pine:我",
+              "templateKey": "blank",
+              "isDefault": true,
+              "coversAll": true,
+              "matterCount": 5,
+              "pendingCount": 2,
+              "runningCount": 1,
+              "activeAssignmentCount": 3,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 2,
+              "name": "诉讼助理",
+              "avatar": "slate:诉",
+              "templateKey": "litigation",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 2,
+              "pendingCount": 1,
+              "runningCount": 0,
+              "activeAssignmentCount": 1,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 3,
+              "name": "Contract review",
+              "avatar": "plum:",
+              "templateKey": "contract",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 1,
+              "pendingCount": 0,
+              "runningCount": 0,
+              "activeAssignmentCount": 0,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            }
+          ],
+          "pendingTotal": 3
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": null,
+        "dimmed": false,
+        "badge": 3,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": 2,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          },
+          {
+            "id": 2,
+            "tone": "slate",
+            "glyph": "诉",
+            "pending": 1,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          },
+          {
+            "id": 3,
+            "tone": "plum",
+            "glyph": "C",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          }
+        ]
+      }
+    },
+    {
       "name": "offline-known",
       "httpStatus": 200,
       "known": "online-three",
@@ -446,6 +551,23 @@
       "expect": {
         "view": "error",
         "notice": "assistants.loadFailed",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "relay-busy",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "view": "error",
+        "notice": "assistants.relayBusy",
         "dimmed": false,
         "badge": null,
         "rows": []
@@ -905,6 +1027,390 @@
               "params": {
                 "date": "2026-12-18",
                 "label": "答辩期限"
+              }
+            },
+            "month": null,
+            "state": null
+          }
+        ],
+        "notice": null,
+        "empty": null
+      }
+    },
+    {
+      "name": "minimal",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assignments": [
+            {
+              "id": 11,
+              "title": "新文件先出摘要和风险清单",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 101,
+                "status": "RUNNING",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 12,
+              "title": "整理当天的往来函件",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "DAILY",
+                "dayOfWeek": null,
+                "timeOfDay": "18:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 102,
+                "status": "QUEUED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 13,
+              "title": "每周一列出本周期限",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "WEEKLY",
+                "dayOfWeek": 1,
+                "timeOfDay": "09:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 103,
+                "status": "FAILED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-21T09:02:00"
+              },
+              "nextFireAt": "2026-12-28T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 14,
+              "title": "准备举证材料清单",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-01-15",
+                "leadDays": 3,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-12T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 15,
+              "title": "提醒核对开庭材料",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-02-01",
+                "leadDays": 1,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-31T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 16,
+              "title": "来文先列要点",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 2
+              }
+            },
+            {
+              "id": 17,
+              "title": "对方来函先拟回复",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "CAP",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 18,
+              "title": "整理会议纪要",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "SOMETHING_NEW",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 19,
+              "title": "答辩期限当天检查提交情况",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2026-12-18",
+                "leadDays": 0,
+                "targetLabel": null
+              },
+              "state": "COMPLETED",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 104,
+                "status": "SUCCEEDED",
+                "decision": "ACCEPTED",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-18T09:03:00"
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "groups": {
+          "running": [
+            11,
+            12
+          ],
+          "waiting": [
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "done": [
+            19
+          ]
+        },
+        "rows": [
+          {
+            "id": 11,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 12,
+            "trigger": {
+              "key": "assistants.trigger.daily",
+              "params": {
+                "time": "18:00"
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 13,
+            "trigger": {
+              "key": "assistants.trigger.weekly.1",
+              "params": {
+                "time": "09:00"
+              }
+            },
+            "month": null,
+            "state": "assistants.state.lastFailed"
+          },
+          {
+            "id": 14,
+            "trigger": {
+              "key": "assistants.trigger.daysBefore",
+              "params": {
+                "date": "2027-01-15",
+                "days": 3
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 15,
+            "trigger": {
+              "key": "assistants.trigger.dayBefore",
+              "params": {
+                "date": "2027-02-01"
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 16,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 17,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.pausedCap"
+          },
+          {
+            "id": 18,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.paused"
+          },
+          {
+            "id": 19,
+            "trigger": {
+              "key": "assistants.trigger.onDay",
+              "params": {
+                "date": "2026-12-18"
               }
             },
             "month": null,
@@ -2185,6 +2691,25 @@
       }
     },
     {
+      "name": "relay-busy",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "ok": false,
+        "decision": null,
+        "pending": null,
+        "rollback": true,
+        "messageKey": "assistants.relayBusy"
+      }
+    },
+    {
       "name": "desktop-offline",
       "request": {
         "decision": "ACCEPTED",
@@ -2241,6 +2766,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2302,6 +2828,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2347,6 +2874,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2408,6 +2936,7 @@
         },
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2477,6 +3006,7 @@
         },
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2543,6 +3073,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2585,6 +3116,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": null
       }
     },
@@ -2637,6 +3169,75 @@
           "1007"
         ],
         "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "earlier-left-out",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件和两份催告函的签收记录。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null,
+          "truncated": true
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": true,
         "failure": null
       }
     },
@@ -2669,6 +3270,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": "assistants.offline",
+        "earlier": false,
         "failure": null
       }
     },
@@ -2706,6 +3308,13 @@
               "text": "举证还缺什么？",
               "createdAt": "2026-12-22T10:01:00",
               "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "AI 额度已用完，已在此停止。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
             }
           ],
           "running": false,
@@ -2713,7 +3322,7 @@
           "question": null,
           "failure": {
             "kind": "NO_BALANCE",
-            "message": "余额不足"
+            "message": "AI 额度已用完，已在此停止。"
           }
         }
       },
@@ -2730,6 +3339,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": {
           "key": "assistants.chat.noBalance",
           "text": null
@@ -2770,6 +3380,13 @@
               "text": "举证还缺什么？",
               "createdAt": "2026-12-22T10:01:00",
               "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "请先在电脑上登录账户。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
             }
           ],
           "running": false,
@@ -2777,7 +3394,7 @@
           "question": null,
           "failure": {
             "kind": "NOT_SIGNED_IN",
-            "message": "未登录"
+            "message": "请先在电脑上登录账户。"
           }
         }
       },
@@ -2794,6 +3411,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": {
           "key": "assistants.chat.signedOut",
           "text": null
@@ -2834,13 +3452,20 @@
               "text": "举证还缺什么？",
               "createdAt": "2026-12-22T10:01:00",
               "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "模型服务暂时不可用，请稍后再试。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
             }
           ],
           "running": false,
           "activity": null,
           "question": null,
           "failure": {
-            "kind": "ERROR",
+            "kind": null,
             "message": "模型服务暂时不可用，请稍后再试。"
           }
         }
@@ -2858,10 +3483,85 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": {
           "key": null,
           "text": "模型服务暂时不可用，请稍后再试。"
         }
+      }
+    },
+    {
+      "name": "failed-after-partial-answer",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        },
+        "lastText": "还缺付款凭证原件。"
       }
     },
     {
@@ -2904,8 +3604,8 @@
           "activity": null,
           "question": null,
           "failure": {
-            "kind": "ERROR",
-            "message": null
+            "kind": null,
+            "message": ""
           }
         }
       },
@@ -2922,6 +3622,7 @@
         "question": null,
         "truncatedIds": [],
         "notice": null,
+        "earlier": false,
         "failure": {
           "key": "assistants.entry.failed",
           "text": null
@@ -2944,8 +3645,30 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "failure": null,
-        "notice": "assistants.gone"
+        "notice": "assistants.gone",
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "relay-busy",
+      "after": null,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "disabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": "assistants.relayBusy",
+        "earlier": false,
+        "failure": null
       }
     }
   ],
@@ -2969,7 +3692,8 @@
           "deviceName": "办公室的电脑",
           "lastSeenAt": "2026-12-22T09:58:00Z",
           "conversationId": "c1",
-          "accepted": true
+          "accepted": true,
+          "kind": null
         }
       },
       "expect": {
@@ -2998,7 +3722,8 @@
           "deviceName": "办公室的电脑",
           "lastSeenAt": "2026-12-22T09:58:00Z",
           "conversationId": "c2",
-          "accepted": true
+          "accepted": true,
+          "kind": null
         }
       },
       "expect": {
@@ -3051,6 +3776,99 @@
       }
     },
     {
+      "name": "relay-busy",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.relayBusy"
+      }
+    },
+    {
+      "name": "no-balance",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "AI 额度已用完。",
+        "kind": "NO_BALANCE"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.chat.noBalance"
+      }
+    },
+    {
+      "name": "not-signed-in",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "请先在电脑上登录账户。",
+        "kind": "NOT_SIGNED_IN"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.chat.signedOut"
+      }
+    },
+    {
+      "name": "request-reused",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "accepted": false,
+          "kind": "REQUEST_REUSED"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": false,
+        "messageKey": "personal.notSent"
+      }
+    },
+    {
       "name": "desktop-offline",
       "request": {
         "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
@@ -3069,7 +3887,8 @@
           "deviceName": "办公室的电脑",
           "lastSeenAt": "2026-12-21T18:20:00Z",
           "conversationId": null,
-          "accepted": false
+          "accepted": false,
+          "kind": null
         }
       },
       "expect": {

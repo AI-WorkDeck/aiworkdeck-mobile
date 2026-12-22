@@ -8,7 +8,7 @@ import Foundation
 ///
 /// Arguments: `-AWDAssistantsUITest` turns it on (with `-AWDWorkspaceUITest`); `-AWDAssistantsOffline` the computer is
 /// away after its first list; `-AWDAssistantsQuestion` the first message is answered with a question;
-/// `-AWDAssistantsSlow` it keeps working; `-AWDAssistantsRefuse` decisions are not taken; `-AWDAssistantsDisabled` the area is not available.
+/// `-AWDAssistantsSlow` it keeps working; `-AWDAssistantsFailed` the last turn found no credit left; `-AWDAssistantsRefuse` decisions are not taken; `-AWDAssistantsDisabled` the area is not available.
 enum AssistantsUITestSeed {
     static let environmentKey = "AWDAssistantsFixture"
     static var isOn: Bool { has("-AWDAssistantsUITest") }
@@ -102,6 +102,7 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
         default:
             break
         }
+        if AssistantsUITestSeed.has("-AWDAssistantsFailed") { return ok("chat", "failed-no-balance", ["truncated": true]) }
         guard !messages.isEmpty else { return reply("chat", "empty") }
         if asked { return ok("chat", "question-confirm", ["messages": messages]) }
         polls += 1

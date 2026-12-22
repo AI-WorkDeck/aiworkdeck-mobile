@@ -16,6 +16,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,7 +60,9 @@ fun AssistantScreen(area: AssistantArea, scope: CoroutineScope, active: Boolean,
                     if (area.tab == AssistantTab.chat && area.chat.canStartNew)
                         RoundIconButton(R.drawable.ic_add, tr("personal.newChat"), { area.chat.startNew() }, filled = false, modifier = Modifier.testTag("assistants.newChat"))
                 })
-            Tabs(area.tab, decisions.pending) { area.tab = it }
+            // A phone on its side with the keyboard up has room for the field and a line of text, not for the tabs as well.
+            val typingLow = LocalConfiguration.current.screenHeightDp < 480 && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+            if (!typingLow) Tabs(area.tab, decisions.pending) { area.tab = it }
             Crossfade(area.tab, Modifier.weight(1f), animationSpec = tween(Motion.fastMs), label = "tab") { tab ->
                 when (tab) {
                     AssistantTab.chat -> AssistantChatPane(area, scope, active)

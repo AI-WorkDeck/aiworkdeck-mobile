@@ -22,6 +22,8 @@ final class AssistantsAreaTests: AWDUITestCase {
     }
 
     @MainActor private func picture(_ name: String) {
+        // Whatever is still arriving or leaving comes to rest first.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = [name, environment["AWD_LANGUAGE"] ?? "zh-Hans", environment["AWD_APPEARANCE"] ?? "light"].joined(separator: "-")
         shot.lifetime = .keepAlways
@@ -69,6 +71,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         tap(alert.buttons.matching(NSPredicate(format: "NOT (label IN %@)", cancel)).firstMatch)
         XCTAssertTrue(element(app, "assistants.decided").waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["assistants.undo"].exists, "An accepted entry cannot be taken back")
+        picture("decided")
         back(app)
         XCTAssertTrue(element(app, "assistants.entry.203").waitForExistence(timeout: 8))
         XCTAssertFalse(element(app, "assistants.entry.201").exists)
@@ -99,6 +102,11 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertFalse(app.buttons["assistants.accept"].isEnabled)
         picture("revision")
         back(app)
+        tap(element(app, "assistants.entry.202"))
+        XCTAssertTrue(app.buttons["assistants.ignore"].waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["assistants.accept"].exists)
+        picture("failed")
+        back(app)
         tap(element(app, "assistants.entry.201"))
         tap(app.buttons["assistants.ignore"])
         tap(app.buttons["assistants.undo"])
@@ -124,6 +132,16 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["personal.copyMessage"].waitForExistence(timeout: 15))
         XCTAssertFalse(element(app, "assistants.working").exists)
         picture("answer")
+    }
+
+    /// A turn that failed: the reason once, on its own line, and the line above for what only the computer still has.
+    @MainActor func testAFailedTurnSaysWhyOnce() throws {
+        let app = try open(["-AWDAssistantsFailed"])
+        tap(element(app, "assistants.row.1"))
+        XCTAssertTrue(element(app, "assistants.chat.failure").waitForExistence(timeout: 12))
+        XCTAssertTrue(element(app, "assistants.chat.earlier").exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "personal.copyMessage").count, 1, "The reason is not an answer")
+        picture("no-balance")
     }
 
     @MainActor func testWorkingCanBeStopped() throws {
