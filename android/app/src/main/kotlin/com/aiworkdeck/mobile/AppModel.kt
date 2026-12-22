@@ -24,7 +24,12 @@ import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.SessionSaveFailed
 import com.aiworkdeck.mobile.services.Unauthorized
 import com.aiworkdeck.mobile.services.UploadWorker
+import com.aiworkdeck.mobile.features.assistants.AssistantsHome
+import com.aiworkdeck.mobile.services.AssistantsService
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -370,7 +375,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun switchAccountRegion(): AccountRegion {
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
-        com.aiworkdeck.mobile.services.AssistantsCache.clear(getApplication())
+        dropAssistants()
         val next = switchAccountRegion(prefs)
         _selectedProject.value = null
         setRemovedProjectName(null)
@@ -390,6 +395,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * What the Assistants area shows, for this session: lists, open pages and drafts outlive the activity and end with
+     * the account. Memory only; the computer is the one place that keeps them.
+     */
+    fun assistants(): AssistantsHome = assistantsHome ?: AssistantsHome(AssistantsService(backend::assistantsCall, ::signOut),
+        CoroutineScope(viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]))).also { assistantsHome = it }
+    private var assistantsHome: AssistantsHome? = null
+    private fun dropAssistants() { assistantsHome?.scope?.cancel(); assistantsHome = null }
+
+    /**
      * 退出登录。**不清本地影像**——退出不等于放弃已经拍到的东西，现场是不可复现的，
      * 登出就删是灾难性的默认。
      */
@@ -403,7 +417,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             prefs.clearOrganization(organizationScope)
         }
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
-        com.aiworkdeck.mobile.services.AssistantsCache.clear(getApplication())
+        dropAssistants()
         com.aiworkdeck.mobile.services.CalendarReminders.clear(getApplication())
         heartbeat?.cancel()
         heartbeat = null

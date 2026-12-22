@@ -69,7 +69,7 @@ fun AssistantScreen(area: AssistantArea, scope: CoroutineScope, active: Boolean,
         }
         var shown by remember(area) { mutableStateOf(decisions.opened) }
         decisions.opened?.let { shown = it }
-        OverlayHost(decisions.opened != null, push = true) { shown?.let { EntryDetail(decisions, it, scope) } }
+        OverlayHost(decisions.opened != null, push = true) { shown?.let { EntryDetail(area.name, decisions, it, scope) } }
     }
 }
 
@@ -125,11 +125,8 @@ private fun TaskRow(a: AssignmentItem, dimmed: Boolean) {
     Column(Modifier.fillMaxWidth().heightIn(min = RowMin).semantics(mergeDescendants = true) {}.padding(vertical = Tk.Sp.s3).testTag("assistants.task.${a.id}"),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(a.title, style = Fonts.lead(), color = if (dimmed) Tk.L.fgFaint else Tk.L.fg)
-        a.projectName?.takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.body(), color = quiet) }
-        triggerLine(a.trigger)?.let { Text(it.text(), style = Fonts.body(), color = quiet) }
-        monthLine(a)?.let { Text(it.text(), style = Fonts.tabular(Fonts.small()), color = quiet) }
-        stateKey(a)?.let {
-            Text(tr(it), style = Fonts.small(), color = if (dimmed) Tk.L.fgFaint else if (a.state == "PAUSED" || a.lastRun?.status == "FAILED") Tk.L.warning else Tk.L.accentText)
-        }
+        listOfNotNull(a.projectName?.takeIf { it.isNotBlank() }, triggerLine(a.trigger)?.text()).takeIf { it.isNotEmpty() }
+            ?.let { Text(it.joinToString(" · "), style = Fonts.body(), color = quiet) }
+        thirdLine(a)?.let { Text(it.text(), style = Fonts.tabular(Fonts.small()), color = if (problemKey(a) == null || dimmed) quiet else Tk.L.warning) }
     }
 }

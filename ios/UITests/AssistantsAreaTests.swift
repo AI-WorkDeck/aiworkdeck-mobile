@@ -36,6 +36,12 @@ final class AssistantsAreaTests: AWDUITestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
+    /// On the foldable the system puts the back button beside the page instead of in a navigation bar.
+    @MainActor private func back(_ app: XCUIApplication) {
+        let side = app.buttons["BackButton"]
+        tap(side.waitForExistence(timeout: 3) ? side : app.navigationBars.buttons.firstMatch)
+    }
+
     /// 0 chat, 1 instructions, 2 decisions; by position, so it works in every language.
     @MainActor private func select(_ app: XCUIApplication, tab: Int) { tap(app.segmentedControls.firstMatch.buttons.element(boundBy: tab)) }
 
@@ -63,7 +69,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         tap(alert.buttons.matching(NSPredicate(format: "NOT (label IN %@)", cancel)).firstMatch)
         XCTAssertTrue(element(app, "assistants.decided").waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["assistants.undo"].exists, "An accepted entry cannot be taken back")
-        app.navigationBars.buttons.firstMatch.tap()
+        back(app)
         XCTAssertTrue(element(app, "assistants.entry.203").waitForExistence(timeout: 8))
         XCTAssertFalse(element(app, "assistants.entry.201").exists)
     }
@@ -92,7 +98,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["assistants.accept"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["assistants.accept"].isEnabled)
         picture("revision")
-        app.navigationBars.buttons.firstMatch.tap()
+        back(app)
         tap(element(app, "assistants.entry.201"))
         tap(app.buttons["assistants.ignore"])
         tap(app.buttons["assistants.undo"])
@@ -150,7 +156,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(element(app, "assistants.notice").waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["assistants.send"].isEnabled)
         picture("offline-chat")
-        app.navigationBars.buttons.firstMatch.tap()
+        back(app)
         tap(element(app, "assistants.personal"))
         XCTAssertTrue(app.textFields["personal.input"].waitForExistence(timeout: 12))
         picture("personal")

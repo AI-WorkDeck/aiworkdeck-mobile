@@ -7,6 +7,8 @@ import UIKit
 /// its text; the answer is plain text on the page with a copy icon and the AI notice under it.
 struct PersonalMessageView: View {
     let message: PersonalMessage
+    /// Something about the answer's text itself, right under it.
+    var note: String? = nil
     var failed = false
     var failureReason: String? = nil
     var retry: () -> Void = {}
@@ -22,6 +24,7 @@ struct PersonalMessageView: View {
                     .tint(T.LD.accentText)
                     .textSelection(.disabled)
                     .fixedSize(horizontal: false, vertical: true)
+                if let note { Text(note).font(T.F.small()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true) }
                 AnswerFooter(copyText: message.copyText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

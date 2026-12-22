@@ -2,11 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile.services
 
-import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -30,10 +28,9 @@ import kotlinx.serialization.json.put
 @Serializable data class AssignmentRun(val status: String? = null)
 @Serializable data class AssignmentSpend(val cents: Long? = null, val currency: String? = null, val pending: Boolean = false,
     val estimate: Boolean = false, val unknown: Boolean = false)
-@Serializable data class AssignmentWaiting(val count: Int = 0)
 @Serializable data class AssignmentItem(val id: Long, val title: String = "", val projectName: String? = null, val trigger: AssignmentTrigger? = null,
     val state: String = "ACTIVE", val pausedReason: String? = null, val lastRun: AssignmentRun? = null, val spentMonth: AssignmentSpend? = null,
-    val capCents: Long? = null, val capCurrency: String? = null, val waitingFiles: AssignmentWaiting? = null)
+    val capCents: Long? = null, val capCurrency: String? = null)
 @Serializable data class AssignmentsData(val assignments: List<AssignmentItem> = emptyList())
 
 @Serializable data class EntryFile(val name: String = "")
@@ -50,7 +47,9 @@ import kotlinx.serialization.json.put
 @Serializable data class ChatOption(val id: String, val label: String = "")
 @Serializable data class ChatQuestion(val id: String, val text: String = "", val options: List<ChatOption> = emptyList())
 @Serializable data class ChatData(val conversationId: String? = null, val messages: List<ChatMessage> = emptyList(), val running: Boolean = false,
-    val activity: String? = null, val question: ChatQuestion? = null)
+    val activity: String? = null, val question: ChatQuestion? = null, val failure: ChatFailure? = null)
+/** Why the last turn came to nothing. */
+@Serializable data class ChatFailure(val kind: String? = null, val message: String? = null)
 @Serializable data class ChatSent(val conversationId: String? = null, val accepted: Boolean = false)
 @Serializable data class ChatDone(val accepted: Boolean = false, val stopped: Boolean = false)
 
@@ -64,7 +63,9 @@ sealed interface AssistantsReply<out T> {
     data class Failed(val reason: AssistantsFailure = AssistantsFailure.other) : AssistantsReply<Nothing>
 }
 
-enum class AssistantsFailure { busy, rateLimited, unauthorized, other }
+enum class AssistantsFailure { busy, rateLimited, unauthorized,
+    /** The assistant was deleted on the computer. */
+    gone, other }
 
 const val AWAY_OFFLINE = "assistants.offline"
 const val AWAY_NO_DESKTOP = "assistants.noDesktop"
@@ -84,8 +85,11 @@ interface AssistantsApi {
     suspend fun stop(device: String?, assistantId: Long, conversationId: String): AssistantsReply<ChatDone>
 }
 
-/** [call] is [Backend.assistantsCall]: path under /api/mobile/, a body for POST, and back the HTTP status and text. */
-class AssistantsService(private val call: suspend (path: String, body: JsonObject?) -> Pair<Int, String>) : AssistantsApi {
+/**
+ * [call] is [Backend.assistantsCall]: path under /api/mobile/, a body for POST, and back the HTTP status and text.
+ * [onSignedOut]: the session is no longer valid, whichever request found out.
+ */
+class AssistantsService(private val call: suspend (path: String, body: JsonObject?) -> Pair<Int, String>, private val onSignedOut: () -> Unit = {}) : AssistantsApi {
     override suspend fun list() = request("assistants", AssistantsData.serializer())
     override suspend fun tasks(device: String?, assistantId: Long) =
         request("assistants/$assistantId/assignments" + query("deviceId" to device), AssignmentsData.serializer())
@@ -113,9 +117,10 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
 
     private suspend fun <T> request(path: String, type: KSerializer<T>, body: JsonObject? = null): AssistantsReply<T> = try {
         val (status, text) = call(path, body)
+        if (status == 401) throw Unauthorized()
         parse(status, text, type)
     } catch (e: CancellationException) { throw e }
-    catch (_: Unauthorized) { AssistantsReply.Failed(AssistantsFailure.unauthorized) }
+    catch (_: Unauthorized) { onSignedOut(); AssistantsReply.Failed(AssistantsFailure.unauthorized) }
     catch (_: Exception) { AssistantsReply.Failed() }
 
     companion object {
@@ -131,6 +136,7 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
                 "ASSISTANTS_DISABLED" -> AssistantsReply.Disabled
                 "ASSISTANT_BUSY" -> AssistantsReply.Failed(AssistantsFailure.busy)
                 "RATE_LIMITED" -> AssistantsReply.Failed(AssistantsFailure.rateLimited)
+                "ASSISTANT_GONE" -> AssistantsReply.Failed(AssistantsFailure.gone)
                 else -> AssistantsReply.Failed()
             }
             val data = envelope["data"] as? JsonObject ?: return AssistantsReply.Failed()
@@ -143,38 +149,5 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
             }
             return runCatching { json.decodeFromJsonElement(type, data) }.fold({ AssistantsReply.Ok(it) }, { AssistantsReply.Failed() })
         }
-    }
-}
-
-/**
- * The last good lists, kept on this phone only to show them greyed out while the computer is offline. Bound to the
- * signed-in session and cleared on sign-out. Conversations and the text of the reports are never written here.
- */
-class AssistantsCache(private val scope: () -> String?, private val read: (String) -> String?, private val write: (String, String?) -> Unit) {
-    @Serializable private data class Saved(val scope: String, val json: String)
-    private val json get() = AssistantsService.json
-
-    fun <T> load(key: String, type: KSerializer<T>): T? = runCatching {
-        val saved = json.decodeFromString(Saved.serializer(), read(key) ?: return null)
-        if (saved.scope == scope()) json.decodeFromString(type, saved.json) else null
-    }.getOrNull()
-
-    fun <T> save(key: String, type: KSerializer<T>, value: T) {
-        val now = scope() ?: return
-        write(key, json.encodeToString(Saved.serializer(), Saved(now, json.encodeToString(type, value))))
-    }
-
-    /** The server said it does not offer the area; remembered so an offline start looks like the last time. */
-    var hidden: Boolean
-        get() = load("hidden", Boolean.serializer()) == true
-        set(value) = save("hidden", Boolean.serializer(), value)
-
-    companion object {
-        private const val FILE = "assistants"
-        fun open(context: Context, backend: Backend): AssistantsCache {
-            val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-            return AssistantsCache(backend::personalAccountScope, { prefs.getString(it, null) }, { k, v -> prefs.edit().putString(k, v).apply() })
-        }
-        fun clear(context: Context) { context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().clear().commit() }
     }
 }

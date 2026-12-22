@@ -38,10 +38,13 @@ private struct AssistantsListView: View {
     @State private var showSettings = false
     @Environment(AppModel.self) private var account
 
-    private var list: AssistantsListState { area.list ?? AssistantsListState(cached: []) }
+    private var list: AssistantsListState { area.list ?? AssistantsListState(known: []) }
 
     var body: some View {
         List {
+            if area.gone {
+                Text(tr("assistants.gone")).font(T.F.body()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("assistants.gone").assistantsRow(separator: false)
+            }
             if let problem = list.problem {
                 AssistantsNotice(problem: problem) { Task { await area.refresh() } }
                     .assistantsRow(separator: false)
@@ -65,6 +68,7 @@ private struct AssistantsListView: View {
         .flatList()
         .environment(\.defaultMinListRowHeight, 64)
         .animation(T.A.arrive, value: list)
+        .animation(T.A.arrive, value: area.gone)
         .refreshable { await area.refresh() }
         .navigationTitle(tr("assistants.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -148,7 +152,9 @@ extension View {
     func assistantsRow(separator: Bool = true) -> some View {
         listRowInsets(EdgeInsets(top: T.Sp.s3, leading: T.Sp.s5, bottom: T.Sp.s3, trailing: T.Sp.s5))
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-            .listRowSeparator(separator ? .automatic : .hidden)
+            // Between rows only: no line above the first one.
+            .listRowSeparator(.hidden, edges: .top)
+            .listRowSeparator(separator ? .automatic : .hidden, edges: .bottom)
             .listRowSeparatorTint(T.LD.rule)
             .listRowBackground(T.LD.page)
     }

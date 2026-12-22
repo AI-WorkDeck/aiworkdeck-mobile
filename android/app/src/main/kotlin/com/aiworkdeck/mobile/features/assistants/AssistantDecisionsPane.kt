@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,7 +19,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,11 +26,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.R
 import com.aiworkdeck.mobile.design.*
-import com.aiworkdeck.mobile.features.settings.formatDateTime
 import com.aiworkdeck.mobile.services.InboxEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** The reports waiting for a decision. While the computer is away the last ones are greyed out and do not open. */
 @Composable
@@ -65,40 +61,38 @@ private fun EntryRow(e: InboxEntry, dimmed: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** One report: what was done, what is asked, and the two answers at the bottom. */
+/** One report of the assistant called [name]: what was done, what is asked, and the two answers at the bottom. */
 @Composable
-internal fun EntryDetail(decisions: AssistantDecisions, entry: InboxEntry, scope: CoroutineScope) {
+internal fun EntryDetail(name: String, decisions: AssistantDecisions, entry: InboxEntry, scope: CoroutineScope) {
     var confirming by remember(entry.id) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
     fun act(action: EntryAction) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); scope.launch { decisions.decide(entry, action) } }
     LightStatusBar()
     Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding().testTag("assistants.detail")) {
-        SheetTopBar(tr("assistants.tab.decisions"), onClose = null,
+        SheetTopBar(if (entry.decision == "PENDING") tr("assistants.tab.decisions") else name, onClose = null,
             leading = { RoundIconButton(R.drawable.ic_back, tr("common.back"), { decisions.close() }, filled = false) })
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s4),
             verticalArrangement = Arrangement.spacedBy(Tk.Sp.s6)) {
             Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-                Text(entry.title, style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.semantics { heading() })
+                Text(headingOf(entry), style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.semantics { heading() })
                 entry.projectName?.takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) }
             }
             if (entry.status == "FAILED") Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 Text(tr("assistants.entry.failed"), style = Fonts.small(), color = Tk.L.danger)
-                entry.failure?.message?.takeIf { it.isNotBlank() }?.let { Text(it, style = Fonts.lead(), color = Tk.L.fg) }
+                failureText(entry)?.let { Text(it, style = Fonts.lead(), color = Tk.L.fg) }
             }
             Part("assistants.entry.did", entry.did)
             Part("assistants.entry.needs", entry.needs)
             Part("assistants.entry.remarks", entry.remarks)
-            entry.outputFile?.name?.takeIf { it.isNotBlank() }?.let { name ->
+            entry.outputFile?.name?.takeIf { it.isNotBlank() }?.let { file ->
                 Column(verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                     Label("assistants.entry.draft")
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                        Icon(painterResource(R.drawable.ic_file_outline), contentDescription = null, tint = Tk.L.fgMuted, modifier = Modifier.size(20.dp))
-                        Text(name, style = Fonts.lead(), color = Tk.L.fg)
-                    }
+                    Text(file, style = Fonts.answer(), color = Tk.L.fg)
+                    Text(tr("assistants.entry.draftOnDesktop"), style = Fonts.body(), color = Tk.L.fgMuted)
                 }
             }
             val cost = costLine(entry.cost)?.text()
-            val finished = entry.finishedAt?.let { formatDateTime(it, Locale.forLanguageTag(L10n.locale)) }
+            val finished = finishedText(entry.finishedAt)
             if (cost != null || finished != null) Row(horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s5)) {
                 if (cost != null) Box(Modifier.weight(1f)) { Part("assistants.entry.cost", cost) }
                 if (finished != null) Box(Modifier.weight(1f)) { Part("assistants.entry.finished", finished) }
@@ -106,9 +100,9 @@ internal fun EntryDetail(decisions: AssistantDecisions, entry: InboxEntry, scope
         }
         Hairline(color = Tk.L.rule)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
-            decisions.pane.away?.let { StatusLine(tr(it), Modifier.padding(horizontal = Tk.Sp.s1)) }
+            decisions.pane.away?.let { QuietLine(it, Modifier.padding(horizontal = Tk.Sp.s1)) }
             decisions.error?.let { StatusLine(tr(it), Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.detail.error"), error = true) }
-            if (opensOnDesktop(entry)) StatusLine(tr("assistants.entry.openOnDesktop"), Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.openOnDesktop"))
+            if (opensOnDesktop(entry)) QuietLine("assistants.entry.openOnDesktop", Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.openOnDesktop"), color = Tk.L.fg)
             // Offline nothing can be decided; while one is on its way its outcome already shows.
             val ready = decisions.deciding == null && decisions.pane.away == null
             Crossfade(entry.decision, animationSpec = tween(Motion.baseMs), label = "decision") { decision ->
@@ -125,7 +119,9 @@ internal fun EntryDetail(decisions: AssistantDecisions, entry: InboxEntry, scope
             }
         }
     }
-    if (confirming) ConfirmDialog(tr("assistants.entry.accept"), tr("assistants.entry.acceptConfirm"), confirm = tr("assistants.entry.accept"),
+    val draft = entry.outputFile != null
+    if (confirming) ConfirmDialog(tr(if (draft) "assistants.entry.acceptDraft" else "assistants.entry.markDone"),
+        tr(if (draft) "assistants.entry.acceptDraftNote" else "assistants.entry.markDoneNote"), confirm = tr("assistants.entry.accept"),
         onConfirm = { confirming = false; act(EntryAction.accept) }, onDismiss = { confirming = false })
 }
 

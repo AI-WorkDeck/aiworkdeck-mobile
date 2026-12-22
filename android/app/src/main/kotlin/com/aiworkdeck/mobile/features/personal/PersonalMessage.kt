@@ -51,11 +51,12 @@ import kotlinx.coroutines.delay
  * One turn of the conversation (spec 3, C1-C4). The user's turn is a bubble on `raised` that hugs its text at the
  * trailing edge (at most 80% wide, long-press copies). The answer is plain text on the page with inline Markdown,
  * selectable, and one footer row: a copy icon and the AI notice (kept on every answer, test tag personal.aiGenerated).
+ * [note] says something about the answer's text itself, right under it.
  * [failed] puts "Not sent" and Retry under the user's bubble, and [failedReason] (the server's reason) under those.
  */
 @Composable
 internal fun PersonalMessage(role: String, content: String, failed: Boolean = false, failedReason: String? = null, retryEnabled: Boolean = true,
-                             onRetry: () -> Unit = {}) {
+                             note: String? = null, onRetry: () -> Unit = {}) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     fun copy(label: String, text: String) {
@@ -70,6 +71,7 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
             // Not natively selectable (matches iOS): native copy would strip the required AI-generated notice.
             // Users copy via the one-tap copy icon below, which always includes the AI notice.
             Text(text, style = Fonts.answer(), color = Tk.L.fg)
+            if (note != null) Text(note, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
             var copied by remember { mutableStateOf(false) }
             LaunchedEffect(copied) { if (copied) { delay(1_500); copied = false } }
             // The copy glyph's own edge lines up with the text above; its 48dp touch area reaches past it.

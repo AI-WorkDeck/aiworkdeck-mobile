@@ -7,7 +7,7 @@ import Foundation
 /// test passes in the launch environment. No request leaves the phone.
 ///
 /// Arguments: `-AWDAssistantsUITest` turns it on (with `-AWDWorkspaceUITest`); `-AWDAssistantsOffline` the computer is
-/// away and the last list is remembered; `-AWDAssistantsQuestion` the first message is answered with a question;
+/// away after its first list; `-AWDAssistantsQuestion` the first message is answered with a question;
 /// `-AWDAssistantsSlow` it keeps working; `-AWDAssistantsRefuse` decisions are not taken; `-AWDAssistantsDisabled` the area is not available.
 enum AssistantsUITestSeed {
     static let environmentKey = "AWDAssistantsFixture"
@@ -15,19 +15,11 @@ enum AssistantsUITestSeed {
     static func has(_ argument: String) -> Bool { ProcessInfo.processInfo.arguments.contains(argument) }
 
     static func service() -> AssistantsService {
-        AssistantsCache.clear()
-        let cache = AssistantsCache(scope: { "ui-test" })
-        if has("-AWDAssistantsOffline") {
-            cache.write(true, "available", scope: "ui-test")
-            if let list = try? JSONSerialization.data(withJSONObject: AssistantsUITestComputer.shared.data("list", "online-three")),
-               let known = try? JSONDecoder().decode(AssistantList.self, from: list).located {
-                cache.write(known, "list", scope: "ui-test")
-            }
-        }
+        AssistantsMemo.clear()
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [AssistantsUITestProtocol.self]
         return AssistantsService(session: URLSession(configuration: config), baseURL: { URL(string: "https://assistants.invalid")! },
-                                 sessionID: { "synthetic-assistants-account" }, cache: cache)
+                                 sessionID: { "synthetic-assistants-account" }, memo: AssistantsMemo(scope: { "ui-test" }))
     }
 }
 
@@ -41,6 +33,7 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
     private var messages: [Object] = []
     private var polls = 0
     private var asked = false
+    private var listed = false
 
     private init() {
         let raw = ProcessInfo.processInfo.environment[AssistantsUITestSeed.environmentKey] ?? "{}"
@@ -70,7 +63,8 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
         }
         if path.last == "assistants" {
             if AssistantsUITestSeed.has("-AWDAssistantsDisabled") { return reply("list", "disabled") }
-            if away { return reply("list", "offline-with-cache") }
+            if away, listed { return reply("list", "offline-known") }
+            listed = true
             // The fixture's lists and inbox are separate cases; here they describe the same computer.
             var assistants = data("list", "online-three")["assistants"] as? [Object] ?? []
             if !assistants.isEmpty { assistants[0]["pendingCount"] = pending.count }

@@ -5,14 +5,17 @@ package com.aiworkdeck.mobile.features.assistants
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.settings.formatMoney
+import com.aiworkdeck.mobile.model.IsoTime
 import com.aiworkdeck.mobile.services.AssignmentItem
 import com.aiworkdeck.mobile.services.AssignmentTrigger
 import com.aiworkdeck.mobile.services.AssistantSummary
 import com.aiworkdeck.mobile.services.AssistantsFailure
+import com.aiworkdeck.mobile.services.ChatFailure
 import com.aiworkdeck.mobile.services.EntryCost
 import com.aiworkdeck.mobile.services.InboxEntry
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -44,6 +47,7 @@ fun failureKey(reason: AssistantsFailure, fallback: String): String = when (reas
     AssistantsFailure.busy -> "assistants.chat.busy"
     AssistantsFailure.rateLimited -> "error.rateLimited"
     AssistantsFailure.unauthorized -> "error.unauthorized"
+    AssistantsFailure.gone -> "assistants.gone"
     AssistantsFailure.other -> fallback
 }
 
@@ -77,7 +81,10 @@ fun triggerLine(t: AssignmentTrigger?): Line? = when (t?.type) {
     else -> null
 }
 
-fun monthLine(a: AssignmentItem): Line? {
+/** A row's third line: what is wrong, or else the month's spending. A completed one has neither. */
+fun thirdLine(a: AssignmentItem): Line? = problemKey(a)?.let { Line(it) } ?: if (groupOf(a) == TaskGroup.done) null else monthLine(a)
+
+private fun monthLine(a: AssignmentItem): Line? {
     val cap = a.capCents?.let { formatMoney(it, a.capCurrency ?: "CNY") } ?: return null
     val spent = a.spentMonth ?: return Line("assistants.month.cap", mapOf("cap" to cap))
     val cents = spent.cents
@@ -86,8 +93,8 @@ fun monthLine(a: AssignmentItem): Line? {
         mapOf("spent" to formatMoney(cents, spent.currency ?: a.capCurrency ?: "CNY"), "cap" to cap))
 }
 
-/** At most one state per row; done and in progress are already said by the group's title. */
-fun stateKey(a: AssignmentItem): String? = when {
+/** What keeps it from working, shown in place of the month's spending. */
+fun problemKey(a: AssignmentItem): String? = when {
     groupOf(a) != TaskGroup.waiting -> null
     a.state == "PAUSED" -> when (a.pausedReason) {
         "CAP" -> "assistants.state.pausedCap"
@@ -100,7 +107,6 @@ fun stateKey(a: AssignmentItem): String? = when {
         "ERROR" -> "assistants.state.pausedError"
         else -> "assistants.state.paused"
     }
-    (a.waitingFiles?.count ?: 0) > 0 -> "assistants.state.startsSoon"
     a.lastRun?.status == "FAILED" -> "assistants.state.lastFailed"
     else -> null
 }
@@ -132,6 +138,11 @@ fun statusKey(e: InboxEntry): String? = when {
     else -> null
 }
 
+/** The reason often opens with the title's own words: then the reason is the heading and is not said again below it. */
+private fun reasonOf(e: InboxEntry): String = if (e.status == "FAILED") e.failure?.message?.trim().orEmpty() else ""
+fun headingOf(e: InboxEntry): String = reasonOf(e).takeIf { e.title.isNotEmpty() && it.startsWith(e.title) } ?: e.title
+fun failureText(e: InboxEntry): String? = reasonOf(e).takeIf { it.isNotEmpty() && !headingOf(e).startsWith(it) }
+
 /** Key null: the amount alone. Null: there is nothing to say about the cost. */
 data class CostLine(val key: String?, val amount: String?)
 
@@ -147,12 +158,32 @@ fun costLine(c: EntryCost?): CostLine? {
     }
 }
 
-fun CostLine.text(): String = if (key == null) amount.orEmpty() else tr(key, mapOf("amount" to ltr(amount.orEmpty())))
+fun CostLine.text(): String = ltr(amount.orEmpty()).let { if (key == null) it else tr(key, mapOf("amount" to it)) }
+
+// MARK: - Conversation
+
+/** Why the last turn came to nothing: a sentence of ours, or the computer's own words. */
+data class FailureLine(val key: String?, val text: String?)
+
+fun failureLine(f: ChatFailure?): FailureLine? = when (f?.kind) {
+    null -> f?.let { own(it) }
+    "NO_BALANCE" -> FailureLine("assistants.chat.noBalance", null)
+    "NOT_SIGNED_IN" -> FailureLine("assistants.chat.signedOut", null)
+    else -> own(f)
+}
+private fun own(f: ChatFailure): FailureLine =
+    f.message?.trim()?.takeIf { it.isNotEmpty() }?.let { FailureLine(null, it) } ?: FailureLine("assistants.entry.failed", null)
 
 // MARK: - Text
 
 /** An amount keeps its own order inside a right-to-left sentence (the symbol would move behind the number). */
 private fun ltr(amount: String): String = if (L10n.isRtl) "\u2066$amount\u2069" else amount
+
+/** When a report was finished: the date as the triggers write it, and the time to the minute. */
+fun finishedText(raw: String?, locale: Locale = Locale.forLanguageTag(L10n.locale), zone: ZoneId = ZoneId.systemDefault()): String? = raw?.let {
+    val at = IsoTime.parse(it, zone) ?: return it
+    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(at.atZone(zone))
+}
 
 fun Line.text(locale: Locale = Locale.forLanguageTag(L10n.locale)): String {
     val vars = params.toMutableMap()

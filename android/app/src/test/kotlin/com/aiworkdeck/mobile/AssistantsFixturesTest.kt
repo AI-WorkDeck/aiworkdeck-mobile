@@ -42,17 +42,16 @@ class AssistantsFixturesTest {
             else MockResponse().setResponseCode(status).setBody(c["json"].takeIf { it !is JsonNull }?.toString().orEmpty()))
         cases++
     }
-    private fun home(cache: AssistantsCache = memoryCache()) = AssistantsHome(api, cache, CoroutineScope(EmptyCoroutineContext))
+    private fun home() = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext))
     private fun done(name: String) = assertEquals(section(name).size, cases)
 
     @Test fun list() = runTest {
         val all = section("list")
         for (c in all) {
             val name = c.str("name")!!; val e = c.obj("expect")!!
-            val cache = memoryCache()
-            c.str("cached")?.let { from -> enqueue(all.first { it.str("name") == from }); cases--; home(cache).refresh() }
-            enqueue(c)
-            val home = home(cache); home.refresh()
+            val home = home()
+            c.str("known")?.let { from -> enqueue(all.first { it.str("name") == from }); cases--; home.refresh() }
+            enqueue(c); home.refresh()
             assertEquals(name, e.str("view"), if (home.hidden) "hidden" else if (home.failed != null) "error" else "list")
             if (!home.hidden) assertEquals(name, e.str("notice"), home.away ?: home.failed)
             assertEquals(name, e.bool("dimmed"), home.dimmed)
@@ -74,14 +73,14 @@ class AssistantsFixturesTest {
         for (c in section("tasks")) {
             val name = c.str("name")!!; val e = c.obj("expect")!!
             enqueue(c)
-            val pane = Pane({ api.tasks(DEVICE, 1) }, { null }, {}); pane.refresh()
+            val pane = Pane { api.tasks(DEVICE, 1) }; pane.refresh()
             val items = pane.data?.assignments.orEmpty()
             for (g in TaskGroup.entries) assertEquals(name, e.obj("groups")!![g.name]!!.jsonArray.map { it.jsonPrimitive.long }, items.filter { groupOf(it) == g }.map { it.id })
             for (r in e["rows"]!!.jsonArray.map { it.jsonObject }) {
                 val a = items.first { it.id.toInt() == r.int("id") }
                 assertEquals("$name ${a.id}", line(r.obj("trigger")), triggerLine(a.trigger))
-                assertEquals("$name ${a.id}", line(r.obj("month")), monthLine(a))
-                assertEquals("$name ${a.id}", r.str("state"), stateKey(a))
+                assertEquals("$name ${a.id}", r.str("state"), problemKey(a))
+                assertEquals("$name ${a.id}", line(r.obj("month")) ?: r.str("state")?.let { Line(it) }, thirdLine(a))
             }
             assertEquals(name, e.str("notice"), pane.away)
             assertEquals(name, e.str("empty"), "assistants.tasks.empty".takeIf { pane.away == null && items.isEmpty() })
@@ -95,14 +94,15 @@ class AssistantsFixturesTest {
         assertEquals(name, e.str("status"), statusKey(got))
         assertEquals(name, e.obj("cost")?.let { CostLine(it.str("key"), it.str("amount")) }, costLine(got.cost))
         assertEquals(name, e.bool("openOnDesktop"), opensOnDesktop(got))
-        assertEquals(name, e.str("failureMessage"), got.failure?.message)
+        assertEquals(name, e.str("failureMessage"), failureText(got))
+        assertEquals(name, e.str("heading"), headingOf(got))
     }
 
     @Test fun inbox() = runTest {
         for (c in section("inbox")) {
             val name = c.str("name")!!; val e = c.obj("expect")!!
             enqueue(c)
-            val decisions = AssistantDecisions(1, DEVICE, api, memoryCache(), home()); decisions.refresh()
+            val decisions = AssistantDecisions(1, DEVICE, api, home()); decisions.refresh()
             assertEquals(name, e.int("pending"), decisions.pending)
             val want = e["entries"]!!.jsonArray.map { it.jsonObject }
             assertEquals(name, want.size, decisions.entries.size)
@@ -132,7 +132,7 @@ class AssistantsFixturesTest {
             assertEquals(name, e.bool("ok"), data?.entry?.decision == target)
             assertEquals(name, e.str("decision"), data?.entry?.decision)
             assertEquals(name, e.int("pending"), data?.pendingCount)
-            if (reply is AssistantsReply.Failed) assertEquals(name, e.str("messageKey"), failureKey(reply.reason, "assistants.saveFailed"))
+            assertEquals(name, e.str("messageKey"), when (reply) { is AssistantsReply.Failed -> failureKey(reply.reason, "assistants.saveFailed"); is AssistantsReply.Away -> reply.key; else -> null })
         }
         done("decision")
     }
@@ -140,7 +140,8 @@ class AssistantsFixturesTest {
     @Test fun chat() = runTest {
         for (c in section("chat")) {
             val name = c.str("name")!!; val e = c.obj("expect")!!
-            val chat = AssistantChat(1, DEVICE, api)
+            var gone = false
+            val chat = AssistantChat(1, DEVICE, api, onGone = { gone = true })
             c.str("after")?.let { id ->
                 // The conversation as it was, up to the user's last message.
                 server.enqueue(MockResponse().setBody("""{"code":0,"data":{"desktopStatus":"ONLINE","conversationId":"c1","messages":[{"id":"$id","role":"user","text":"q"}],"running":true}}"""))
@@ -157,7 +158,8 @@ class AssistantsFixturesTest {
             assertEquals(name, e.obj("question")?.str("id"), chat.question?.id)
             assertEquals(name, e.obj("question")?.get("optionIds")?.jsonArray?.map { it.jsonPrimitive.content }, chat.question?.options?.map { it.id })
             assertEquals(name, e["truncatedIds"]!!.jsonArray.map { it.jsonPrimitive.content }, chat.messages.filter { it.truncated }.map { it.id })
-            assertEquals(name, e.str("notice"), chat.away)
+            assertEquals(name, e.str("notice"), if (gone) "assistants.gone" else chat.away)
+            assertEquals(name, e.obj("failure")?.let { FailureLine(it.str("key"), it.str("text")) }, failureLine(chat.lastFailure))
         }
         done("chat")
     }
@@ -219,17 +221,17 @@ class AssistantsFixturesTest {
             assertEquals(body, AssistantsReply.Failed(), AssistantsService.parse(200, body, EntryData.serializer()))
     }
 
-    @Test fun signedOutClearsTheSession() = runTest {
-        val store = MemorySessionStore().also { it.save("account-a") }
-        val service = AssistantsService(Backend(server.url("/").toString().trimEnd('/'), store)::assistantsCall)
-        server.enqueue(MockResponse().setBody("""{"code":4010,"message":"x"}"""))
-        assertEquals(AssistantsReply.Failed(AssistantsFailure.unauthorized), service.list())
-        assertNull(store.current())
+    /** The app signs out like everywhere else, and the area shows no Retry that cannot work. */
+    @Test fun anExpiredSessionSignsOut() = runTest {
+        for (answer in listOf(MockResponse().setBody("""{"code":4010,"message":"x"}"""), MockResponse().setResponseCode(401))) {
+            var out = 0
+            val service = AssistantsService(Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("account-a") })::assistantsCall) { out++ }
+            server.enqueue(answer)
+            val home = AssistantsHome(service, CoroutineScope(EmptyCoroutineContext)); home.refresh()
+            assertEquals(1, out)
+            assertNull(home.failed)
+        }
     }
 }
 
 private const val DEVICE = "desktop-a"
-
-/** A cache in memory, bound to one session unless [scope] says otherwise. */
-internal fun memoryCache(written: MutableMap<String, String?> = mutableMapOf(), scope: () -> String? = { "account-a" }) =
-    AssistantsCache(scope, { written[it] }, { k, v -> written[k] = v })

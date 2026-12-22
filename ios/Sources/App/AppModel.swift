@@ -92,7 +92,20 @@ final class AppModel {
         return client
     }
 
+    /// What the assistants area shows, kept for the session: lists, open pages and drafts outlive the views that draw
+    /// them and end with the account. Not observed, because views start over with `accountGeneration` anyway.
+    var assistants: AssistantsModel {
+        if let assistantsModel { return assistantsModel }
+        let model = AssistantsModel()
+        model.signedOut = { [weak self] in self?.signOut() }
+        assistantsModel = model
+        return model
+    }
+    @ObservationIgnored private var assistantsModel: AssistantsModel?
+
     private func closeWorkspaceFiles() {
+        assistantsModel?.signedOut = nil
+        assistantsModel = nil
         accountGeneration = UUID()
         backupConsent = nil; backupError = nil; showBackupPrompt = false
         let client = filesClient
@@ -270,7 +283,7 @@ final class AppModel {
     /// 已拍影像各自记着拍摄时的项目，不动（队列行为见报告，沿用现状）。
     func switchRegion(to region: AccountRegion) {
         PersonalConversationStore.clear()
-        AssistantsCache.clear()
+        AssistantsMemo.clear()
         CalendarReminders.shared.clear()
         closeWorkspaceFiles()
         AccountRegion.current = region
@@ -310,7 +323,7 @@ final class AppModel {
         API.shared.logout()
         CaptureOrganizationStore.clear(scope: organizationScope)
         PersonalConversationStore.clear()
-        AssistantsCache.clear()
+        AssistantsMemo.clear()
         CalendarReminders.shared.clear()
         FirmPortal.shared.reset()
         closeWorkspaceFiles()
@@ -331,7 +344,7 @@ final class AppModel {
         try await API.shared.deleteAccount()
         CaptureOrganizationStore.clear(scope: organizationScope)
         PersonalConversationStore.clear()
-        AssistantsCache.clear()
+        AssistantsMemo.clear()
         CalendarReminders.shared.clear()
         FirmPortal.shared.disconnectAll()  // the deleted account's firm link and trial code leave the device too
         closeWorkspaceFiles()

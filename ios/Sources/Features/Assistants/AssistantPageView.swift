@@ -132,12 +132,11 @@ private struct AssistantTaskRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Sp.s1) {
             Text(task.title).font(T.F.lead()).foregroundStyle(dimmed ? T.LD.fgFaint : T.LD.fg)
-            if let matter = task.projectName, !matter.isEmpty { Text(matter).font(T.F.body()).foregroundStyle(quiet) }
-            if let trigger = AssistantsText.trigger(task.trigger) { Text(AssistantsText.text(trigger)).font(T.F.body()).foregroundStyle(quiet) }
-            if let month = AssistantsText.month(task) { Text(AssistantsText.text(month)).font(T.F.small()).monospacedDigit().foregroundStyle(quiet) }
-            if let key = task.stateKey {
-                Text(tr(key)).font(T.F.small())
-                    .foregroundStyle(dimmed ? T.LD.fgFaint : key == "assistants.state.startsSoon" ? T.LD.accentText : T.LD.warning)
+            let about = [task.projectName, AssistantsText.trigger(task.trigger).map(AssistantsText.text)].compactMap { $0 }.filter { !$0.isEmpty }
+            if !about.isEmpty { Text(about.joined(separator: " · ")).font(T.F.body()).foregroundStyle(quiet) }
+            if let third = AssistantsText.third(task) {
+                Text(AssistantsText.text(third)).font(T.F.small()).monospacedDigit()
+                    .foregroundStyle(task.problemKey == nil || dimmed ? quiet : T.LD.warning)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -181,14 +180,14 @@ struct AssistantEntryView: View {
             if let entry = page.entry(id) {
                 VStack(alignment: .leading, spacing: T.Sp.s6) {
                     VStack(alignment: .leading, spacing: T.Sp.s1) {
-                        Text(entry.title).font(T.F.title()).foregroundStyle(T.LD.fg).accessibilityAddTraits(.isHeader)
+                        Text(entry.heading).font(T.F.title()).foregroundStyle(T.LD.fg).accessibilityAddTraits(.isHeader)
                         if let matter = entry.projectName, !matter.isEmpty { Text(matter).font(T.F.body()).foregroundStyle(T.LD.fgMuted) }
                     }
-                    if entry.failed { section("assistants.entry.failed", entry.failure?.message ?? "", color: T.LD.danger) }
+                    if entry.failed { section("assistants.entry.failed", entry.failureText ?? "", color: T.LD.danger) }
                     section("assistants.entry.did", entry.did)
                     section("assistants.entry.needs", entry.needs)
                     section("assistants.entry.remarks", entry.remarks)
-                    section("assistants.entry.draft", entry.outputFile?.name)
+                    section("assistants.entry.draft", entry.outputFile?.name, note: "assistants.entry.draftOnDesktop")
                     section("assistants.entry.cost", AssistantsText.costText(entry.cost))
                     section("assistants.entry.finished", AssistantsText.moment(entry.finishedAt))
                 }
@@ -200,24 +199,29 @@ struct AssistantEntryView: View {
             }
         }
         .background(T.LD.page.ignoresSafeArea())
-        .navigationTitle(tr("assistants.tab.decisions"))
+        .navigationTitle(page.entry(id).map { $0.decision == "PENDING" } ?? true ? tr("assistants.tab.decisions") : page.name)
         .navigationBarTitleDisplayMode(.inline)
         .pinnedActions(on: T.LD.page) { if let entry = page.entry(id) { actions(entry) } }
         .sensoryFeedback(.success, trigger: page.entry(id)?.decision) { _, now in now == "ACCEPTED" }
-        .alert(tr("assistants.entry.acceptConfirm"), isPresented: $confirming) {
+        .alert(tr(hasDraft ? "assistants.entry.acceptDraft" : "assistants.entry.markDone"), isPresented: $confirming) {
             Button(tr("assistants.entry.accept")) { decide(.accept) }
             Button(tr("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(tr(hasDraft ? "assistants.entry.acceptDraftNote" : "assistants.entry.markDoneNote"))
         }
         .task { await page.refreshEntry(id) }
     }
 
-    @ViewBuilder private func section(_ key: String, _ text: String?, color: Color = T.LD.fgMuted) -> some View {
+    private var hasDraft: Bool { page.entry(id)?.outputFile != nil }
+
+    @ViewBuilder private func section(_ key: String, _ text: String?, note: String? = nil, color: Color = T.LD.fgMuted) -> some View {
         if let text, !text.isEmpty || key == "assistants.entry.failed" {
             VStack(alignment: .leading, spacing: T.Sp.s1) {
                 Text(tr(key)).font(T.F.small()).foregroundStyle(color)
                 if !text.isEmpty {
                     Text(text).font(T.F.lead()).lineSpacing(4).monospacedDigit().foregroundStyle(T.LD.fg).textSelection(.enabled)
                 }
+                if let note { Text(tr(note)).font(T.F.body()).foregroundStyle(T.LD.fgMuted) }
             }
             .accessibilityElement(children: .combine)
         }
@@ -233,7 +237,7 @@ struct AssistantEntryView: View {
                 StatusLine(text: tr("assistants.saveFailed"), isError: true).accessibilityIdentifier("assistants.saveFailed")
             }
             if entry.decision == "PENDING" {
-                if entry.openOnDesktop { note("assistants.entry.openOnDesktop") }
+                if entry.openOnDesktop { note("assistants.entry.openOnDesktop", color: T.LD.fg) }
                 if !entry.failed {
                     Button(tr("assistants.entry.accept")) { confirming = true }
                         .buttonStyle(PrimaryButtonStyle())
@@ -262,8 +266,8 @@ struct AssistantEntryView: View {
         .animation(T.A.arrive, value: entry.decision)
     }
 
-    private func note(_ key: String) -> some View {
-        Text(tr(key)).font(T.F.body()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true)
+    private func note(_ key: String, color: Color = T.LD.fgMuted) -> some View {
+        Text(tr(key)).font(T.F.body()).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
     }
 
     private func decide(_ action: AssistantEntry.Action) {

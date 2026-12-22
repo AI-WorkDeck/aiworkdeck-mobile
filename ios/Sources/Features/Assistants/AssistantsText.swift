@@ -35,7 +35,13 @@ enum AssistantsText {
         }
     }
 
-    static func month(_ task: AssistantTask) -> Line? {
+    /// A row's third line: what is wrong, or else the month's spending. A completed one has neither.
+    static func third(_ task: AssistantTask) -> Line? {
+        if let key = task.problemKey { return Line(key: key) }
+        return task.group == .done ? nil : month(task)
+    }
+
+    private static func month(_ task: AssistantTask) -> Line? {
         guard let capCents = task.capCents else { return nil }
         let cap = money(capCents, task.capCurrency)
         guard let spent = task.spentMonth else { return Line(key: "assistants.month.cap", params: ["cap": cap]) }
@@ -59,8 +65,24 @@ enum AssistantsText {
 
     static func costText(_ value: AssistantEntry.Cost?) -> String? {
         guard let line = cost(value) else { return nil }
-        guard let key = line.key else { return line.amount }
-        return tr(key, ["amount": line.amount ?? ""])
+        let amount = line.amount.map(ltr)
+        guard let key = line.key else { return amount }
+        return tr(key, ["amount": amount ?? ""])
+    }
+
+    /// An amount keeps its own order inside a right-to-left sentence (the symbol would move behind the number).
+    private static func ltr(_ amount: String) -> String { L10n.isRTL ? "\u{2066}\(amount)\u{2069}" : amount }
+
+    /// Why the last turn came to nothing: a sentence of ours, or the computer's own words.
+    static func failure(_ failure: AssistantChat.Failure?) -> (key: String?, text: String?)? {
+        guard let failure else { return nil }
+        switch failure.kind {
+        case "NO_BALANCE": return ("assistants.chat.noBalance", nil)
+        case "NOT_SIGNED_IN": return ("assistants.chat.signedOut", nil)
+        default:
+            let message = (failure.message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return message.isEmpty ? ("assistants.entry.failed", nil) : (nil, message)
+        }
     }
 
     /// The sentence with its dates and times written the way the interface language writes them.
@@ -71,6 +93,7 @@ enum AssistantsText {
             let date = day(raw)
             params["date"] = params["label"].map { tr("assistants.trigger.labeled", ["date": date, "label": $0]) } ?? date
         }
+        for name in ["spent", "cap"] { params[name] = params[name].map(ltr) }
         return tr(line.key, params)
     }
 

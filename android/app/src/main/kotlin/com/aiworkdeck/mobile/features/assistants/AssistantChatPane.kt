@@ -65,7 +65,7 @@ internal fun AssistantChatPane(area: AssistantArea, scope: CoroutineScope, activ
         Messages(area, Modifier.weight(1f), onRetry = { scope.launch { chat.retry() } }, onAnswer = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { chat.answer(it) } },
             onOpener = ::send)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s5)) {
-            chat.away?.let { StatusLine(tr(it), Modifier.testTag("assistants.chat.away")) }
+            chat.away?.let { QuietLine(it, Modifier.testTag("assistants.chat.away")) }
             chat.failed?.let { StatusLine(tr(it), error = true, actions = listOf(tr("project.retry") to { scope.launch { chat.refresh() } })) }
             if (chat.stopFailed) StatusLine(tr(AssistantChat.NOT_SENT), error = true)
         }
@@ -80,8 +80,8 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
     val openers = chat.showOpeners
     // The first time a conversation is drawn it is already at its end; after that new lines arrive with motion.
     var placed by remember(chat) { mutableStateOf(false) }
-    LaunchedEffect(chat.messages.size, chat.outgoing?.requestId, chat.working, chat.question?.id) {
-        val last = chat.messages.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.question != null) 1 else 0) + (if (chat.working) 1 else 0) - 1
+    LaunchedEffect(chat.messages.size, chat.outgoing?.requestId, chat.working, chat.question?.id, chat.lastFailure) {
+        val last = chat.messages.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.question != null) 1 else 0) + (if (chat.working || chat.lastFailure != null) 1 else 0) - 1
         if (last < 0) return@LaunchedEffect
         if (placed) list.animateScrollToItem(last) else { list.scrollToItem(last); placed = true }
     }
@@ -99,10 +99,7 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
             }
         }
         items(chat.messages, key = { it.id }) { m ->
-            Column(Modifier.arrive(enabled = placed)) {
-                PersonalMessage(m.role, m.text)
-                if (m.truncated) Text(tr("assistants.chat.truncated"), style = Fonts.small(), color = Tk.L.fgMuted)
-            }
+            Box(Modifier.arrive(enabled = placed)) { PersonalMessage(m.role, m.text, note = if (m.truncated) tr("assistants.chat.truncated") else null) }
         }
         chat.outgoing?.let { o ->
             item(key = o.requestId) {
@@ -113,6 +110,9 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
             }
         }
         chat.question?.let { q -> item(key = "q-" + q.id) { QuestionCard(q, chat.answering, chat.answerFailed, enabled = chat.away == null, onAnswer) } }
+        failureLine(chat.lastFailure)?.let { f ->
+            item(key = "failure") { Text(f.text ?: tr(f.key.orEmpty()), style = Fonts.body(), color = Tk.L.danger, modifier = Modifier.fillMaxWidth().arrive().testTag("assistants.chat.failure")) }
+        }
         if (chat.working) item(key = "working") { WorkingLine(chat.activity ?: tr("assistants.chat.working")) }
     }
 }
@@ -142,14 +142,14 @@ private fun WorkingLine(text: String) {
 }
 
 /**
- * One field on `raised`, as the cloud assistant's. While it is answering the field is off and says so, and Stop takes
- * the send button's place; with the computer away it is off altogether.
+ * One field on `raised`, as the cloud assistant's. While it is answering the field is off and Stop takes the send
+ * button's place; with the computer away it is off altogether.
  */
 @Composable
 private fun Composer(chat: AssistantChat, onSend: () -> Unit, onStop: () -> Unit) {
     val state = chat.composer
     val canSend = state == AssistantChat.Composer.enabled && chat.draft.isNotBlank()
-    val hint = tr(if (state == AssistantChat.Composer.busy && chat.question == null) "assistants.chat.busy" else "assistants.chat.placeholder")
+    val hint = tr("assistants.chat.placeholder")
     Row(Modifier.fillMaxWidth().readableWidth().padding(Tk.Sp.s3).heightIn(min = 48.dp).clip(RoundedCornerShape(Tk.R.field)).background(Tk.L.raised),
         verticalAlignment = Alignment.Bottom) {
         BasicTextField(value = chat.draft, onValueChange = { chat.draft = it }, enabled = state == AssistantChat.Composer.enabled,

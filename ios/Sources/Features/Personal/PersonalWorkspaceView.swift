@@ -226,8 +226,8 @@ struct PersonalWorkspaceView: View {
     @State private var model = PersonalWorkspaceModel()
     @State private var reminders = CalendarReminders.shared
     @State private var firm = FirmPortal.shared
-    @State private var assistants = AssistantsModel()
     @Environment(\.scenePhase) private var scenePhase
+    private var assistants: AssistantsModel { account.assistants }
     private var cameraBusy: Bool {
         let camera = CameraService.shared
         return camera.isRecording || camera.isStartingRecording || camera.isCapturingPhoto

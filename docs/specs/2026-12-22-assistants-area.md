@@ -4,6 +4,10 @@
 
 iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调在 `contract/tokens.json` 的 `AvL` / `AvD`，夹具是 `contract/fixtures/assistants.json`。小程序与鸿蒙只有生成物变化，没有这个功能。
 
+## 0. 手机上存什么
+
+隐私政策写的是「对话由电脑处理并保存在电脑本机」。所以列表、交办、待你决定、对话、草稿一律只在内存里：进程活着就留着（返回、切标签、重建界面都不丢），退出登录、注销、切区即清。磁盘上最多只有「上次打开的对话编号」，不存任何文字；iOS 存这一项，Android 什么都不存，重开后取最近一段对话。未发出的消息随进程消失，所以它的 `requestId` 也不落盘。网络层同样不留：iOS 用 `urlCache = nil` 的专用会话，Android 的 OkHttp 没有配置缓存。
+
 ## 1. 可复用的既有键
 
 | 键 | 用途 |
@@ -31,11 +35,12 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | 键 | zh-Hans | en |
 |---|---|---|
 | `assistants.title` | 助理 | Assistants |
-| `assistants.personal` | 手机个人助理 | Personal assistant |
+| `assistants.personal` | 手机个人助理 | Phone assistant |
 | `assistants.pendingCount` | 待你决定：{count} | Needs you: {count} |
 | `assistants.offline` | 电脑不在线。打开电脑上的 AI WorkDeck 后可用。 | Your computer is offline. Open AI WorkDeck on it to continue. |
-| `assistants.noDesktop` | 还没有连接电脑。在电脑上的 AI WorkDeck 登录同一账号后可用。 | No computer connected yet. Sign in to AI WorkDeck on your computer with this account. |
+| `assistants.noDesktop` | 在电脑上用同一账号登录 AI WorkDeck 后可用。 | Sign in to AI WorkDeck on your computer with this account to continue. |
 | `assistants.updateDesktop` | 请把电脑上的 AI WorkDeck 更新到最新版。 | Update AI WorkDeck on your computer to the latest version. |
+| `assistants.gone` | 这个助理在电脑上已被删除。 | This assistant was deleted on your computer. |
 | `assistants.loadFailed` | 没有加载出来 | Couldn't load |
 | `assistants.saveFailed` | 没有存上，请再试一次。 | That wasn't saved. Please try again. |
 | `assistants.tab.chat` | 对话 | Chat |
@@ -49,10 +54,12 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `assistants.chat.stop` | 停止 | Stop |
 | `assistants.chat.busy` | 它还在回答，请稍等。 | Still answering. One moment. |
 | `assistants.chat.truncated` | 完整内容请在电脑上看。 | See the full answer on your computer. |
+| `assistants.chat.noBalance` | AI 额度已用完，请在电脑上充值后再试。 | AI credit has run out. Top up on your computer and try again. |
+| `assistants.chat.signedOut` | 电脑上的账户已退出登录。 | The account on your computer is signed out. |
 | `assistants.tasks.empty` | 在电脑上或在对话里告诉它“以后每次……”，就会出现在这里。 | Tell it “from now on, whenever…” on your computer or in the chat, and it will show up here. |
 | `assistants.tasks.waiting` | 等待中 | Waiting |
 | `assistants.tasks.done` | 已完成 | Completed |
-| `assistants.trigger.newFile` | 来了新文件时 | When a new file arrives |
+| `assistants.trigger.newFile` | 有新文件时 | When a new file arrives |
 | `assistants.trigger.daily` | 每天 {time} | Every day at {time} |
 | `assistants.trigger.weekly.1` | 每周一 {time} | Every Monday at {time} |
 | `assistants.trigger.weekly.2` | 每周二 {time} | Every Tuesday at {time} |
@@ -65,11 +72,10 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `assistants.trigger.onDay` | {date}当天 | On {date} |
 | `assistants.trigger.dayBefore` | {date}前 1 天 | 1 day before {date} |
 | `assistants.trigger.daysBefore` | {date}前 {days} 天 | {days} days before {date} |
-| `assistants.month.spent` | 本月已花 {spent} / 上限 {cap} | Spent {spent} / {cap} cap this month |
-| `assistants.month.about` | 本月约已花 {spent} / 上限 {cap} | Spent about {spent} / {cap} cap this month |
-| `assistants.month.settling` | 本月花费结算中 / 上限 {cap} | Settling spend / {cap} cap this month |
+| `assistants.month.spent` | 本月 {spent} / {cap} | This month {spent} / {cap} |
+| `assistants.month.about` | 本月约 {spent} / {cap} | This month about {spent} / {cap} |
+| `assistants.month.settling` | 本月结算中 / {cap} | This month settling / {cap} |
 | `assistants.month.cap` | 每月上限 {cap} | Monthly cap {cap} |
-| `assistants.state.startsSoon` | 有新文件，稍后开始 | New files in, starting shortly |
 | `assistants.state.lastFailed` | 上次没有完成 | Last run didn't finish |
 | `assistants.state.paused` | 已暂停 | Paused |
 | `assistants.state.pausedCap` | 已暂停：本月上限已到 | Paused: monthly limit reached |
@@ -85,15 +91,19 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `assistants.entry.needs` | 需要你决定什么 | What you need to decide |
 | `assistants.entry.remarks` | 助理说明 | Assistant's notes |
 | `assistants.entry.draft` | 草稿 | Draft |
+| `assistants.entry.draftOnDesktop` | 在电脑上打开 | Open it on your computer |
 | `assistants.entry.cost` | 花费 | Cost |
 | `assistants.entry.finished` | 完成时间 | Finished |
 | `assistants.entry.failed` | 没有完成 | Didn't finish |
 | `assistants.entry.accept` | 接受 | Accept |
 | `assistants.entry.ignore` | 忽略 | Ignore |
-| `assistants.entry.undo` | 撤回 | Undo |
+| `assistants.entry.undo` | 撤销 | Undo |
 | `assistants.entry.accepted` | 已接受 | Accepted |
 | `assistants.entry.ignored` | 已忽略 | Ignored |
-| `assistants.entry.acceptConfirm` | 接受后不能撤回。 | You can't undo this once you accept. |
+| `assistants.entry.acceptDraft` | 接受这份草稿？ | Accept this draft? |
+| `assistants.entry.acceptDraftNote` | 草稿会保存在电脑的“AI 助手文件/交办”，接受后不能撤销。 | The draft is kept on your computer in AI Assistant Files / Standing instructions. You can't undo this. |
+| `assistants.entry.markDone` | 标为已处理？ | Mark as handled? |
+| `assistants.entry.markDoneNote` | 之后不能撤销。 | You can't undo this. |
 | `assistants.entry.openOnDesktop` | 请在电脑上查看修改 | Review the changes on your computer |
 | `assistants.cost.about` | 约 {amount} | About {amount} |
 | `assistants.cost.settling` | 结算中 | Settling |
@@ -104,9 +114,11 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 
 ### 列表（「助理」页）
 - 标题与 iOS、Android 的底部标签名都是 `assistants.title`；标签名不随列表开关变化。小程序与鸿蒙的标签不变。
-- 行：头像、名字、待决定数。待决定数只显示数字，无障碍名用 `assistants.pendingCount`。0 与 null 都不显示数字；null 表示不知道，不能当 0 写进缓存。
-- 标签角标 = `pendingTotal`；null 或 0 不显示。离线时用上次缓存的行，置灰，不显示任何待决定数。
+- 行：头像、名字、待决定数。待决定数只显示数字，无障碍名用 `assistants.pendingCount`。0 与 null 都不显示数字；null 表示不知道，加减时仍是不知道。
+- 标签角标 = `pendingTotal`；null 或 0 不显示。离线时，本进程已经取到过列表就置灰显示，不显示任何待决定数；没有取到过就只显示那一句话。
 - 状态句：`assistants.offline`、`assistants.noDesktop`、`assistants.updateDesktop`、`assistants.loadFailed` + `project.retry`。
+- 电脑版本太旧或没有电脑时只显示那一句话，不显示之前的列表；助理页的交办与待你决定同样。
+- 助理在电脑上被删除：回到列表并刷新，列表上方显示一次 `assistants.gone`，打开别的内容或离开标签后消失。
 - 末尾一行原云端个人助理始终可用，不随上面的状态置灰。这一行与点进去的页标题都是 `assistants.personal`。
 
 ### 助理页
@@ -116,39 +128,43 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 - 输入框 `assistants.chat.placeholder`；停止 `assistants.chat.stop`；新对话 `personal.newChat`。
 - 空对话两句开场：`assistants.chat.opener.dates`，加 `assistants.chat.opener.newFiles`（`{name}` 取列表里这个助理的 `recentMatterName`）。它为空时第二句改用 `assistants.chat.opener.standing`。
 - 进行中一行：有 `activity` 就原样显示，没有就用 `assistants.chat.working`。
-- `running=true` 时不能再发，提示 `assistants.chat.busy`。
+- `running=true` 时不能再发。「正在回答」只在进行中那一行说，输入框占位始终是 `assistants.chat.placeholder`；`assistants.chat.busy` 只用于发送被电脑拒绝。
+- 最近一轮没成（`failure != null`）：在对话末尾显示原因，见 4.6；发出下一条消息后消失。
 - 等用户作答以 `question != null` 判断，这时 `running` 一定是 `false`，输入框照常可用。点选项之后恢复轮询，到 `running=false` 为止。
 - 问题卡的问题与选项文字都来自服务端。等待时问题只在卡上；答完以后，原来那条消息的正文会带上问题，所以 `after` 要停在问题之前的最后一条用户消息。
 - 「新对话」：下一条消息不带 `conversationId`，电脑就新开一段，回执里给新编号。取历史时不带 `conversationId` 则是最近一段，所以选了「新对话」、还没发出第一条之前不取历史。
-- 被截断的消息下面一行 `assistants.chat.truncated`。
+- 被截断的消息，正文紧下方一行 `assistants.chat.truncated`，在复制与 AI 标识之前。
+- 停止时电脑说没有可停的：先取一次历史，仍在回答才提示没成。
 
 ### 交办（只读）
 - 分组依次为 `firm.inbox.inProgress`、`assistants.tasks.waiting`、`assistants.tasks.done`，空组不显示。规则与桌面一致：`state=COMPLETED` → 已完成；否则最近一次运行是 `QUEUED` / `RUNNING` → 进行中；其余（含暂停）→ 等待中。
-- 触发一句话见 4.2，花费见 4.3，状态见 4.4。整页为空用 `assistants.tasks.empty`。
+- 每行最多三行：标题；「案件 · 触发」（4.2）；有问题写问题（4.4），否则写本月花费（4.3）。已完成的没有第三行。整页为空用 `assistants.tasks.empty`。
 
 ### 待你决定
 - 列表空态 `assistants.decisions.empty`。失败的行标 `assistants.entry.failed`。
-- 详情小标题：`assistants.entry.did`、`assistants.entry.needs`、`assistants.entry.remarks`、`assistants.entry.draft`、`assistants.entry.cost`、`assistants.entry.finished`；没有内容的段整段不出现。失败时显示 `assistants.entry.failed` 与服务端的 `failure.message`。
-- 按钮规则见 4.5。接受前确认一次：正文 `assistants.entry.acceptConfirm`，按钮 `assistants.entry.accept` / `common.cancel`。忽略不确认，忽略后原位显示 `assistants.entry.ignored` 与 `assistants.entry.undo`。
-- 操作失败：回滚，提示 `assistants.saveFailed`，再取一次详情（超时的请求电脑可能已经收下）。
+- 详情小标题：`assistants.entry.did`、`assistants.entry.needs`、`assistants.entry.remarks`、`assistants.entry.draft`、`assistants.entry.cost`、`assistants.entry.finished`；没有内容的段整段不出现。草稿只写文件名，后面跟 `assistants.entry.draftOnDesktop`，不能点。失败时显示 `assistants.entry.failed` 与服务端的 `failure.message`；`failure.message` 以标题开头时，用它作大标题，下面不再重复。
+- 页标题：待决定时是 `assistants.tab.decisions`，决定之后是助理名字。
+- 按钮规则见 4.5。接受前确认一次：有 `outputFile` 时 `assistants.entry.acceptDraft` / `.acceptDraftNote`，没有时 `assistants.entry.markDone` / `.markDoneNote`，按钮 `assistants.entry.accept` / `common.cancel`。忽略不确认，忽略后原位显示 `assistants.entry.ignored` 与 `assistants.entry.undo`。
+- 操作失败：只回滚这一条，提示 `assistants.saveFailed`，再取一次详情；电脑其实已经收下（读回的决定等于所请求的）就照收下处理，不再提示。回包是电脑不在线时，显示 `assistants.offline` 那一句，不显示 `assistants.saveFailed`。
 
 ## 4. 状态与 code 对应
 
 ### 4.0 哪一台电脑
-助理编号与回报编号只在一台电脑上唯一。列表回包里的 `deviceId` 记在每个助理上，之后关于它的每个请求都带上：`GET` 放查询参数，`POST` 放请求体。列表请求本身不带，由服务端选电脑。手机上的缓存与已打开的页面按「编号 + 电脑」区分；列表换成另一台电脑后，前一台的决定不改动它的数字。
+助理编号与回报编号只在一台电脑上唯一。列表回包里的 `deviceId` 记在每个助理上，之后关于它的每个请求都带上：`GET` 放查询参数，`POST` 放请求体。列表请求本身不带，由服务端选电脑。内存里的页面与记住的对话编号按「编号 + 电脑」区分；列表换成另一台电脑后，前一台的决定不改动它的数字。
 
 ### 4.1 服务端状态
 
 | 服务端 | 界面 |
 |---|---|
 | `desktopStatus=ONLINE` | 正常 |
-| `desktopStatus=OFFLINE`、`TIMEOUT` | `assistants.offline`；列表用缓存置灰，对话输入框停用 |
+| `desktopStatus=OFFLINE`、`TIMEOUT` | `assistants.offline`；已有的内容置灰，对话输入框停用 |
 | `desktopStatus=NO_DESKTOP` | `assistants.noDesktop` |
 | `desktopStatus=UPDATE_REQUIRED` | `assistants.updateDesktop` |
 | `code=1, kind=ASSISTANTS_DISABLED`，或 HTTP 404 | 整个列表不出现，「助理」页退回现在的样子 |
 | `code=1, kind=ASSISTANT_BUSY` | `assistants.chat.busy` |
 | `code=1, kind=RATE_LIMITED` | `error.rateLimited` |
-| `code=4010` | 现有的登录失效处理 |
+| `code=1, kind=ASSISTANT_GONE` | 回到列表并刷新，`assistants.gone` |
+| `code=4010`，或 HTTP 401 | 退出登录，回到登录页，不显示「重试」 |
 | 其它失败 | 读取：`assistants.loadFailed`；决定：`assistants.saveFailed`；发送与作答：`personal.notSent` |
 
 分支只看 `kind` 与 `desktopStatus`，不匹配 `message` 的措辞。失败的回包没有 `data` 键；三条收件箱路由成功时没有 `message` 键。两端对缺键与 null 一视同仁。
@@ -183,7 +199,7 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `UNKNOWN` | `assistants.cost.unknown` |
 | `NOT_BILLED` | `assistants.cost.notBilled` |
 
-### 4.4 交办状态（一行最多一个，从上往下取第一个命中的）
+### 4.4 交办的问题（代替本月花费，从上往下取第一个命中的）
 
 | 条件 | 键 |
 |---|---|
@@ -197,7 +213,6 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `PAUSED` + `NO_ACCESS` | `assistants.state.pausedAccess` |
 | `PAUSED` + `ERROR` | `assistants.state.pausedError` |
 | `PAUSED` + `USER` 或不认识的原因 | `assistants.state.paused` |
-| `waitingFiles.count > 0` | `assistants.state.startsSoon` |
 | 最近一次运行 `FAILED` | `assistants.state.lastFailed` |
 
 ### 4.5 待你决定的按钮
@@ -210,10 +225,20 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | 待决定、要在电脑上看 | 接受停用，旁边写 `assistants.entry.openOnDesktop`；忽略可用 |
 | 待决定、失败 | 只有忽略（与桌面一致；重试本期不做） |
 | 已接受 | `assistants.entry.accepted`，没有按钮 |
-| 已忽略、成功 | `assistants.entry.ignored` + 撤回 |
-| 已忽略、失败或要在电脑上看 | 只有 `assistants.entry.ignored`：修订建议忽略后即被删除，服务端不允许撤回 |
+| 已忽略、成功 | `assistants.entry.ignored` + 撤销 |
+| 已忽略、失败或要在电脑上看 | 只有 `assistants.entry.ignored`：修订建议忽略后即被删除，服务端不允许撤销 |
 
-`revisionProposal` 只有 `editCount` 与 `fileName`（可空）。忽略之后它仍然非空，所以不会出现「撤回」。
+`revisionProposal` 只有 `editCount` 与 `fileName`（可空）。忽略之后它仍然非空，所以不会出现「撤销」。
+
+### 4.6 最近一轮没成的原因
+
+`CHAT_HISTORY` 的 `failure: { kind, message }`，可空。正在回答、有未发出的消息或有问题等用户时不显示。
+
+| `failure.kind` | 显示 |
+|---|---|
+| `NO_BALANCE` | `assistants.chat.noBalance` |
+| `NOT_SIGNED_IN` | `assistants.chat.signedOut` |
+| 其它 | 服务端的 `message`；为空用 `assistants.entry.failed` |
 
 ## 5. 头像色调
 
@@ -231,16 +256,16 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 
 ## 6. 夹具
 
-一个文件，每段是一组用例：`json` 是服务端回包原样，`expect` 是界面该算出的结果。`list` 的 `cached` 指向先前成功的那条用例。形状由 `contract/schema/assistants.schema.json` 校验。
+一个文件，每段是一组用例：`json` 是服务端回包原样，`expect` 是界面该算出的结果。`list` 的 `known` 指向本进程先前成功的那条用例（在内存里，不是磁盘缓存）。`tasks` 的 `state` 与 `month` 最多一个非空，就是第三行。形状由 `contract/schema/assistants.schema.json` 校验。
 
 | 段 | 用例 |
 |---|---|
-| `list` | `online-three`、`online-pending-unknown`、`offline-with-cache`、`timeout-with-cache`、`offline-no-cache`、`no-desktop`、`desktop-outdated`、`disabled`、`route-missing`、`server-error` |
+| `list` | `online-three`、`online-pending-unknown`、`offline-known`、`timeout-known`、`offline-unknown`、`no-desktop`、`desktop-outdated`、`desktop-outdated-known`、`disabled`、`route-missing`、`server-error` |
 | `tasks` | `three-groups`、`empty`、`offline` |
 | `inbox` | `pending`、`empty`、`offline` |
-| `entry` | `success-draft`、`failed`、`revision-proposal`、`accepted`、`ignored`、`ignored-revision`、`ignored-failed` |
-| `decision` | `accept`、`ignore`、`undo-ignore`、`rejected` |
-| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`offline` |
+| `entry` | `success-draft`、`failed`、`failed-other-reason`、`revision-proposal`、`accepted`、`ignored`、`ignored-revision`、`ignored-failed` |
+| `decision` | `accept`、`ignore`、`undo-ignore`、`rejected`、`desktop-offline` |
+| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-no-message`、`assistant-gone` |
 | `send` | `accepted`、`accepted-new-conversation`、`busy`、`rate-limited`、`desktop-offline`、`refused`、`network-error` |
 | `answer` | `accepted`、`not-accepted` |
 | `stop` | `stopped`、`nothing-to-stop` |
@@ -249,4 +274,4 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 - `send.expect.keepRequestId=true`：重发时沿用同一个 `requestId`。`httpStatus: 0` 表示没连上。
 - 消息编号是数字字符串，`after` 只收数字。确认卡的选项是 `approve` / `cancel`，普通提问是 `o1`、`o2`……
 - `request` 是手机该发出的请求体；`conversationId: null` 表示不带这个键。
-- 回包形状与 `contract/api/mobile-v1.yaml` 一致。
+- 回包形状与 `contract/api/mobile-v1.yaml` 一致；`failure`、`ASSISTANT_GONE` 与决定路由的离线外壳是服务端随后上线的，等 `pull-api` 刷新后对齐。

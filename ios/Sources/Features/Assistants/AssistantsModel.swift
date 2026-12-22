@@ -8,25 +8,53 @@ enum AssistantsRoute: Hashable {
     case entry(assistant: AssistantKey, entry: Int64)
     /// The cloud assistant that was the whole tab before.
     case personal
+
+    var assistant: AssistantKey? {
+        switch self {
+        case .assistant(let key), .entry(let key, _): key
+        case .personal: nil
+        }
+    }
 }
 
-/// The Assistant tab: the list, its badge, and one model per opened assistant so a page keeps its place.
+/// One request at a time: whoever asks while one is on its way waits for that one instead of sending another.
+@MainActor
+final class SingleFlight {
+    private var flight: Task<Void, Never>?
+
+    func run(_ work: @escaping @MainActor () async -> Void) async {
+        if let flight { return await flight.value }
+        let task = Task { await work(); flight = nil }
+        flight = task
+        await task.value
+    }
+}
+
+/// The Assistant tab: the list, its badge, and one model per opened assistant so a page keeps its place and its draft.
+/// Everything lives in memory for as long as the session does (AppModel holds it).
 @MainActor @Observable
 final class AssistantsModel {
     /// Whether the tab shows the list. nil until the server has said so once; false = the tab is the cloud assistant, as before.
     private(set) var shown: Bool?
     private(set) var list: AssistantsListState?
     private(set) var loading = false
+    /// The assistant that was open is no longer on the computer. Said once, until something else is opened.
+    private(set) var gone = false
     /// The tab is on screen and the app is in front.
     private(set) var visible = false
-    var path: [AssistantsRoute] = []
+    var path: [AssistantsRoute] = [] { didSet { if !path.isEmpty { gone = false } } }
 
     @ObservationIgnored let service: AssistantsService
+    /// The session is no longer valid.
+    @ObservationIgnored var signedOut: (() -> Void)?
     @ObservationIgnored private var available: Bool?
-    @ObservationIgnored private var cached: [Assistant]?
+    @ObservationIgnored private var known: [Assistant]?
     @ObservationIgnored private var pages: [AssistantKey: AssistantPageModel] = [:]
+    @ObservationIgnored private let flight = SingleFlight()
     /// Bumped by every decision, so a list requested before it cannot bring the old counts back.
     @ObservationIgnored private var revision = 0
+    /// Decisions the computer has not answered yet; until then its counts are not the ones to show.
+    @ObservationIgnored private var undecided = 0
     @ObservationIgnored private let off: Bool
 
     init(service: AssistantsService? = nil) {
@@ -40,11 +68,7 @@ final class AssistantsModel {
 #endif
         self.service = chosen ?? AssistantsService()
         self.off = off
-        if off { shown = false; return }
-        available = self.service.cache.read("available")
-        shown = available
-        cached = self.service.cache.read("list")
-        if let cached { list = AssistantsListState(cached: cached) }
+        if off { shown = false }
     }
 
     var badge: Int { shown == true ? list?.badge ?? 0 : 0 }
@@ -52,36 +76,50 @@ final class AssistantsModel {
     func setVisible(_ value: Bool) {
         // The tab changes shape only while nobody is looking at it.
         if !visible || !value { settle() }
+        if !value { gone = false }
         visible = value
     }
 
     private func settle() { if let available { shown = available } }
 
     func refresh() async {
-        guard !off, !loading else { return }
-        guard service.sessionID() != nil else { shown = false; return }
-        loading = true
-        defer { loading = false }
-        let scope = service.cache.scope(), started = revision
-        guard let reply = try? await service.list() else { return }
+        guard !off, service.sessionID() != nil else { return }
+        await flight.run { [self] in
+            loading = true
+            defer { loading = false }
+            var started: Int, reply: AssistantsReply<AssistantList>?
+            repeat { started = revision; reply = try? await service.list() } while started != revision
+            if let reply { take(reply) }
+        }
+    }
+
+    private func take(_ reply: AssistantsReply<AssistantList>) {
+        if handled(reply.problem) { return }
         if reply.problem == .disabled { available = false }
         // A server that has answered "not available" stays that way until it says otherwise, not until a request fails.
         else if reply.problem == nil || reply.problem?.desktopAway == true || available == nil { available = true }
-        if reply.problem == nil || reply.problem?.desktopAway == true || reply.problem == .disabled {
-            service.cache.write(available, "available", scope: scope)
-        }
         // On screen, only an empty list may give way.
         if shown == nil || !visible || (shown == true && path.isEmpty && list?.rows.isEmpty != false) { settle() }
-        if started == revision, reply.problem != .disabled {
-            if reply.problem == nil {
-                cached = reply.data?.located
-                service.cache.write(cached ?? [], "list", scope: scope)
-            }
-            var next = AssistantsListState(reply, cached: cached)
-            // One failed refresh does not make the counts on screen unknown.
-            if case .failed = reply.problem, let list, !list.dimmed { next.rows = list.rows; next.badge = list.badge }
-            if next != list { list = next }
-        }
+        guard undecided == 0, reply.problem != .disabled else { return }
+        if reply.problem == nil { known = reply.data?.located }
+        var next = AssistantsListState(reply, known: known)
+        // One failed refresh does not make the counts on screen unknown.
+        if case .failed = reply.problem, let list, !list.dimmed, !list.rows.isEmpty { next.rows = list.rows; next.total = list.total }
+        if next != list { list = next }
+    }
+
+    /// What concerns more than the request it came back to: the session is over, or the assistant `key` is.
+    func handled(_ problem: AssistantsProblem?, _ key: AssistantKey? = nil) -> Bool {
+        if problem == .unauthorized, let signedOut { signedOut(); return true }
+        guard problem == .gone, let key else { return false }
+        guard pages.removeValue(forKey: key) != nil else { return true }
+        service.memo.remember(nil, for: key)
+        revision += 1
+        known?.removeAll { $0.key == key }
+        list?.rows.removeAll { $0.assistant.key == key }
+        if path.contains(where: { $0.assistant == key }) { path = []; gone = true }
+        Task { await refresh() }
+        return true
     }
 
     func row(_ key: AssistantKey) -> AssistantsListState.Row? { list?.rows.first { $0.assistant.key == key } }
@@ -93,26 +131,24 @@ final class AssistantsModel {
         return page
     }
 
-    /// Counts change with the tap; the next refresh brings the computer's own.
-    func adjustPending(_ key: AssistantKey, by change: Int) -> AssistantsListState? {
+    // MARK: Counts change with the tap; the next refresh brings the computer's own.
+
+    func decisionBegan(_ key: AssistantKey, change: Int) { undecided += 1; adjust(key, by: change) }
+
+    /// `change` takes back what did not go through; `total` is the computer's own count after a decision.
+    func decisionEnded(_ key: AssistantKey, change: Int = 0, total: Int? = nil) {
+        undecided -= 1
+        adjust(key, by: change)
+        if let total, undecided == 0, row(key) != nil { list?.total = total }
+    }
+
+    func adjust(_ key: AssistantKey, by change: Int) {
         revision += 1
-        let before = list
         // The list may show another computer by now: its counts are not this one's.
-        guard var next = list, let index = next.rows.firstIndex(where: { $0.assistant.key == key }) else { return before }
-        next.rows[index].pending = AssistantsListState.shown((next.rows[index].pending ?? 0) + change)
-        next.badge = AssistantsListState.shown((next.badge ?? 0) + change)
+        guard change != 0, var next = list, let index = next.rows.firstIndex(where: { $0.assistant.key == key }) else { return }
+        next.rows[index].count = next.rows[index].count.map { max(0, $0 + change) }
+        next.total = next.total.map { max(0, $0 + change) }
         list = next
-        return before
-    }
-
-    func restore(_ before: AssistantsListState?) {
-        revision += 1
-        list = before
-    }
-
-    func setTotal(_ total: Int?, for key: AssistantKey) {
-        guard let total, row(key) != nil else { return }
-        list?.badge = AssistantsListState.shown(total)
     }
 }
 
@@ -133,6 +169,10 @@ final class AssistantPageModel {
     @ObservationIgnored private weak var area: AssistantsModel?
     @ObservationIgnored private let service: AssistantsService
     @ObservationIgnored private let opened: Assistant?
+    @ObservationIgnored private let tasksFlight = SingleFlight()
+    @ObservationIgnored private let inboxFlight = SingleFlight()
+    /// The inbox as the computer orders it: where an entry goes back to.
+    @ObservationIgnored private var order: [Int64] = []
     @ObservationIgnored private var revision = 0
 
     init(key: AssistantKey, area: AssistantsModel) {
@@ -141,8 +181,7 @@ final class AssistantPageModel {
         service = area.service
         opened = area.row(key)?.assistant
         chat = AssistantChatModel(key: key, service: area.service)
-        tasks = area.service.cache.read("tasks-" + key.suffix)
-        inbox = area.service.cache.read("inbox-" + key.suffix)
+        chat.handled = { [weak area] in area?.handled($0, key) == true }
     }
 
     /// As listed now, or as it was when the page was opened.
@@ -159,67 +198,86 @@ final class AssistantPageModel {
     var recentMatter: String? { assistant?.recentMatterName.flatMap { $0.isEmpty ? nil : $0 } }
 
     func refreshTasks() async {
-        let scope = service.cache.scope()
-        guard let reply = try? await service.tasks(key) else { return }
-        tasksProblem = reply.problem
-        guard reply.problem == nil, let fresh = reply.data?.assignments else { return }
-        if fresh != tasks { tasks = fresh }
-        service.cache.write(fresh, "tasks-" + key.suffix, scope: scope)
+        await tasksFlight.run { [self] in
+            guard let reply = try? await service.tasks(key), area?.handled(reply.problem, key) != true else { return }
+            tasksProblem = reply.problem
+            if reply.problem?.nothingToShow == true { tasks = nil }
+            guard reply.problem == nil, let fresh = reply.data?.assignments else { return }
+            if fresh != tasks { tasks = fresh }
+        }
     }
 
+    /// Not while a decision is on its way: the computer would still list the entry undecided.
     func refreshInbox() async {
-        let scope = service.cache.scope(), started = revision
-        guard let reply = try? await service.inbox(key), started == revision else { return }
-        inboxProblem = reply.problem
-        guard reply.problem == nil, let data = reply.data else { return }
-        let fresh = (data.entries ?? []).filter { $0.decision == "PENDING" && ($0.assistantId ?? key.id) == key.id }
-        if fresh != inbox { inbox = fresh }
-        for entry in fresh { details[entry.id] = entry }
-        service.cache.write(fresh, "inbox-" + key.suffix, scope: scope)
+        guard deciding.isEmpty else { return }
+        await inboxFlight.run { [self] in
+            var started: Int, reply: AssistantsReply<AssistantInbox>?
+            repeat { started = revision; reply = try? await service.inbox(key) } while started != revision && deciding.isEmpty
+            guard let reply, deciding.isEmpty, area?.handled(reply.problem, key) != true else { return }
+            inboxProblem = reply.problem
+            if reply.problem?.nothingToShow == true { inbox = nil }
+            guard reply.problem == nil, let data = reply.data else { return }
+            let fresh = (data.entries ?? []).filter { $0.decision == "PENDING" && ($0.assistantId ?? key.id) == key.id }
+            order = fresh.map(\.id)
+            if fresh != inbox { inbox = fresh }
+            for entry in fresh { details[entry.id] = entry }
+        }
     }
 
     func entry(_ id: Int64) -> AssistantEntry? { details[id] ?? inbox?.first { $0.id == id } }
 
     func refreshEntry(_ entry: Int64) async {
         let started = revision
-        guard let reply = try? await service.entry(entry, device: key.device), started == revision else { return }
+        guard let reply = try? await service.entry(entry, device: key.device), started == revision,
+              area?.handled(reply.problem, key) != true else { return }
         if reply.problem?.desktopAway == true || reply.problem == nil { inboxProblem = reply.problem }
         guard reply.problem == nil, let fresh = reply.data?.entry else { return }
         details[entry] = fresh
         if fresh.decision != "PENDING" { inbox?.removeAll { $0.id == entry } }
     }
 
-    /// The screen changes with the tap; when the computer does not take it, everything goes back and says so.
+    /// `entry` as it is now, in the list exactly when it is still pending. Other entries are left alone.
+    private func put(_ entry: AssistantEntry) {
+        revision += 1
+        details[entry.id] = entry
+        inbox?.removeAll { $0.id == entry.id }
+        guard entry.decision == "PENDING", let rows = inbox else { return }
+        let place = order.firstIndex(of: entry.id) ?? -1
+        inbox?.insert(entry, at: rows.firstIndex { (order.firstIndex(of: $0.id) ?? -1) > place } ?? (place < 0 ? 0 : rows.count))
+    }
+
+    /// The screen changes with the tap; when the computer does not take it, this entry goes back and says so.
     func decide(_ entry: AssistantEntry, _ action: AssistantEntry.Action) async {
         guard entry.actions.contains(action), !deciding.contains(entry.id) else { return }
         let decision = action == .accept ? "ACCEPTED" : action == .ignore ? "IGNORED" : "PENDING"
-        let before = inbox, change = action == .undo ? 1 : -1
-        revision += 1
+        let change = action == .undo ? 1 : -1
         deciding.insert(entry.id)
         failedEntries.remove(entry.id)
         var next = entry
         next.decision = decision
-        details[entry.id] = next
-        if action == .undo { if inbox?.contains(where: { $0.id == entry.id }) == false { inbox?.insert(next, at: 0) } }
-        else { inbox?.removeAll { $0.id == entry.id } }
-        let counts = area?.adjustPending(key, by: change)
+        put(next)
+        area?.decisionBegan(key, change: change)
 
         let reply = try? await service.decide(entry.id, decision, device: key.device)
-        revision += 1
         deciding.remove(entry.id)
-        if let reply, reply.problem == nil, let saved = reply.data?.entry {
-            details[entry.id] = saved
-            area?.setTotal(reply.data?.pendingCount, for: key)
-            await refreshInbox()
+        if let saved = reply?.data?.entry, reply?.problem == nil, saved.decision == decision {
+            put(saved)
+            area?.decisionEnded(key, total: reply?.data?.pendingCount)
         } else {
-            details[entry.id] = entry
-            inbox = before
-            area?.restore(counts)
-            failedEntries.insert(entry.id)
-            if reply?.problem?.desktopAway == true { inboxProblem = reply?.problem }
-            // A request that timed out may still have reached the computer.
-            await refreshEntry(entry.id)
+            put(entry)
+            area?.decisionEnded(key, change: -change)
+            if area?.handled(reply?.problem, key) == true { return }
+            // With the computer away that is what there is to say; anything else did not go through.
+            if reply?.problem?.desktopAway == true { inboxProblem = reply?.problem } else { failedEntries.insert(entry.id) }
+            // A request whose answer was lost may still have reached the computer: ask what stands.
+            let truth = (try? await service.entry(entry.id, device: key.device))?.data?.entry
+            if let truth, truth.decision == decision, !deciding.contains(entry.id), self.entry(entry.id)?.decision == entry.decision {
+                put(truth)
+                area?.adjust(key, by: change)
+                failedEntries.remove(entry.id)
+            }
         }
+        await refreshInbox()
         await area?.refresh()
     }
 }
@@ -228,11 +286,6 @@ final class AssistantPageModel {
 @MainActor @Observable
 final class AssistantChatModel {
     enum Composer { case enabled, busy, disabled }
-    private struct Saved: Codable, Equatable {
-        var conversationID: String?
-        var messages: [AssistantChatMessage]
-        var outgoing: AssistantOutgoing?
-    }
 
     private(set) var conversationID: String?
     private(set) var messages: [AssistantChatMessage] = []
@@ -252,26 +305,23 @@ final class AssistantChatModel {
 
     private var running = false
     private var sending = false
+    private var failure: AssistantChat.Failure?
+    /// Set by the page: true when a reply was not about this conversation alone (signed out, assistant deleted).
+    @ObservationIgnored var handled: (AssistantsProblem?) -> Bool = { _ in false }
     @ObservationIgnored private let key: AssistantKey
     @ObservationIgnored private let service: AssistantsService
+    @ObservationIgnored private let flight = SingleFlight()
     /// Everything after this message is replaced by each reply, because an answer still being written keeps its id.
     @ObservationIgnored private var anchor: String?
     @ObservationIgnored private var answered: String?
     @ObservationIgnored private var acceptedAt: Date?
     @ObservationIgnored private var fastUntil = Date.distantPast
     @ObservationIgnored private var revision = 0
-    @ObservationIgnored private var saved: Saved?
 
     init(key: AssistantKey, service: AssistantsService) {
         self.key = key
         self.service = service
-        guard let saved: Saved = service.cache.read("chat-" + key.suffix) else { return }
-        self.saved = saved
-        conversationID = saved.conversationID
-        messages = saved.messages
-        outgoing = saved.outgoing
-        // Whether it arrived is not known; sending it again with the same id is safe either way.
-        if outgoing != nil, outgoing?.failure == nil { outgoing?.failure = "personal.notSent" }
+        conversationID = service.memo.conversation(key)
     }
 
     /// Being answered, or on its way to be.
@@ -282,36 +332,39 @@ final class AssistantChatModel {
     }
     /// The line at the place of the coming answer; nil while a question waits for the user.
     var working: String? { busy && question == nil && problem?.desktopAway != true ? activity ?? tr("assistants.chat.working") : nil }
-    var showOpeners: Bool { loaded && problem == nil && messages.isEmpty && outgoing == nil && question == nil && !busy }
+    /// Why the last turn came to nothing. Said until the next message is sent.
+    var failed: AssistantChat.Failure? { busy || outgoing != nil || question != nil ? nil : failure }
+    var showOpeners: Bool { loaded && problem == nil && messages.isEmpty && outgoing == nil && question == nil && failed == nil && !busy }
     var canStop: Bool { running && conversationID != nil && !stopping }
     var pollDelay: Duration {
         guard busy || Date() < fastUntil else { return .seconds(30) }
         return .seconds(problem == nil ? 2 : 10)
     }
 
-    func refresh() async {
+    func refresh() async { await flight.run { [self] in await ask() } }
+
+    private func ask() async {
         // A new conversation has nothing to ask about until its first message is sent, except whether the computer is back.
         let blank = loaded && conversationID == nil
         guard !sending, answering == nil, !blank || problem != nil else { return }
-        let started = revision, scope = service.cache.scope()
+        let started = revision
         let after = conversationID == nil ? nil : anchor
-        guard let reply = try? await service.chat(key, conversation: conversationID, after: after), started == revision else { return }
+        guard let reply = try? await service.chat(key, conversation: conversationID, after: after), started == revision, !handled(reply.problem) else { return }
         // The conversation this phone remembers is gone from the computer: show the latest one instead.
         if reply.problem == .failed(rejected: true), !loaded, conversationID != nil {
-            conversationID = nil; messages = []
-            return await refresh()
+            name(nil)
+            return await ask()
         }
         if blank { problem = reply.problem; return }
         apply(reply, after: after)
-        save(scope)
     }
 
     func apply(_ reply: AssistantsReply<AssistantChat>, after: String?) {
         problem = reply.problem
         guard reply.problem == nil, let data = reply.data else { return }
         loaded = true
-        conversationID = data.conversationId ?? conversationID
-        let fresh = data.messages ?? []
+        name(data.conversationId ?? conversationID)
+        let fresh = data.messages ?? [], known = Set(messages.map(\.id))
         var next = fresh
         if let after, let index = messages.firstIndex(where: { $0.id == after }) { next = messages[...index] + fresh }
         if next != messages { messages = next }
@@ -319,7 +372,11 @@ final class AssistantChatModel {
         // With a question open it is the user's turn.
         running = question == nil && data.running == true
         activity = running ? data.activity : nil
-        if let waiting = outgoing, fresh.last(where: { $0.role == "user" })?.text == waiting.text {
+        failure = data.failure
+        // Nothing is left to stop or to answer.
+        if !running, question == nil { actionFailed = false }
+        // Once a message was taken, the next one of the user's to arrive is it, whatever the computer made of its text.
+        if let waiting = outgoing, fresh.contains(where: { $0.role == "user" && !known.contains($0.id) && (acceptedAt != nil || $0.text == waiting.text) }) {
             outgoing = nil
         } else if let acceptedAt, outgoing?.failure == nil, Date().timeIntervalSince(acceptedAt) > 60 {
             // Taken a minute ago and still not in the conversation.
@@ -347,13 +404,12 @@ final class AssistantChatModel {
 
     private func deliver(_ message: AssistantOutgoing) async {
         revision += 1
-        let scope = service.cache.scope()
         outgoing = message; sending = true; actionFailed = false; acceptedAt = nil
-        save(scope)
         let reply = try? await service.send(key, message, conversation: conversationID)
         sending = false
+        if handled(reply?.problem) { return }
         if let reply, reply.problem == nil, reply.data?.accepted == true {
-            conversationID = reply.data?.conversationId ?? conversationID
+            name(reply.data?.conversationId ?? conversationID)
             acceptedAt = Date()
         } else {
             let reason = reply?.problem
@@ -361,7 +417,6 @@ final class AssistantChatModel {
             if reason == .busy { running = true }
             if reason?.desktopAway == true { problem = reason }
         }
-        save(scope)
         wake += 1
     }
 
@@ -371,9 +426,11 @@ final class AssistantChatModel {
         answering = option.id; actionFailed = false
         let reply = try? await service.answer(key, conversation: conversationID, question: question.id, option: option.id)
         answering = nil
+        if handled(reply?.problem) { return }
         if reply?.problem == nil, reply?.data?.accepted == true {
             answered = question.id
             self.question = nil
+            failure = nil
             // The computer may need a moment before it says it is working again.
             fastUntil = Date().addingTimeInterval(10)
         } else {
@@ -387,21 +444,26 @@ final class AssistantChatModel {
         stopping = true; actionFailed = false
         let reply = try? await service.stop(key, conversation: conversationID)
         stopping = false
-        if reply?.problem != nil || reply?.data?.stopped != true { actionFailed = true }
+        if handled(reply?.problem) { return }
+        if reply?.problem != nil || reply?.data?.stopped != true {
+            // Nothing to stop: the answer may just have finished.
+            if reply?.problem == nil { await refresh() }
+            actionFailed = running
+        }
         wake += 1
     }
 
     func newConversation() {
         guard loaded, !busy else { return }
         revision += 1
-        conversationID = nil; messages = []; outgoing = nil; question = nil; anchor = nil; actionFailed = false
-        save(service.cache.scope())
+        name(nil)
+        messages = []; outgoing = nil; question = nil; anchor = nil; actionFailed = false; failure = nil
     }
 
-    private func save(_ scope: String?) {
-        let now = Saved(conversationID: conversationID, messages: messages, outgoing: outgoing)
-        guard now != saved else { return }
-        saved = now
-        service.cache.write(now, "chat-" + key.suffix, scope: scope)
+    /// The id is all that outlives the process.
+    private func name(_ conversation: String?) {
+        guard conversation != conversationID else { return }
+        conversationID = conversation
+        service.memo.remember(conversation, for: key)
     }
 }

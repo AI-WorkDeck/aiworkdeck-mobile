@@ -35,11 +35,11 @@ final class AssistantsTests: XCTestCase {
         let all = try cases("list")
         for item in all {
             let expect = item["expect"] as! Object
-            var cached: [Assistant]?
-            if let known = item["cached"] as? String {
-                cached = try reply(XCTUnwrap(all.first { name($0) == known }), as: AssistantList.self).data?.assistants
+            var known: [Assistant]?
+            if let earlier = item["known"] as? String {
+                known = try reply(XCTUnwrap(all.first { name($0) == earlier }), as: AssistantList.self).data?.assistants
             }
-            let state = AssistantsListState(try reply(item), cached: cached)
+            let state = AssistantsListState(try reply(item), known: known)
             let view: AssistantsListState.View = switch expect["view"] as! String { case "hidden": .hidden; case "error": .error; default: .list }
             XCTAssertEqual(state.view, view, name(item))
             XCTAssertEqual(state.view == .hidden ? nil : state.problem?.key("assistants.loadFailed"), expect["notice"] as? String, name(item))
@@ -73,8 +73,8 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(tasks.count, rows.count)
             for (task, want) in zip(tasks, rows) {
                 XCTAssertEqual(AssistantsText.trigger(task.trigger), line(want["trigger"]), task.title)
-                XCTAssertEqual(AssistantsText.month(task), line(want["month"]), task.title)
-                XCTAssertEqual(task.stateKey, want["state"] as? String, task.title)
+                XCTAssertEqual(task.problemKey, want["state"] as? String, task.title)
+                XCTAssertEqual(AssistantsText.third(task), line(want["month"]) ?? (want["state"] as? String).map { .init(key: $0) }, task.title)
             }
         }
     }
@@ -89,7 +89,8 @@ final class AssistantsTests: XCTestCase {
         XCTAssertEqual(entry.actions.map { names[$0]! }, expect["actions"] as? [String], name)
         XCTAssertEqual(entry.statusKey, expect["status"] as? String, name)
         XCTAssertEqual(entry.openOnDesktop, expect["openOnDesktop"] as? Bool, name)
-        XCTAssertEqual(entry.failure?.message, expect["failureMessage"] as? String, name)
+        XCTAssertEqual(entry.failureText, expect["failureMessage"] as? String, name)
+        XCTAssertEqual(entry.heading, expect["heading"] as? String, name)
         let cost = AssistantsText.cost(entry.cost), want = expect["cost"] as? Object
         XCTAssertEqual(cost == nil, want == nil, name)
         XCTAssertEqual(cost?.key, want?["key"] as? String, name)
@@ -128,7 +129,8 @@ final class AssistantsTests: XCTestCase {
             let before = try XCTUnwrap(page.entry(201))
             AssistantsStub.answer("/decision", item["json"] as? Object)
             // After the decision the computer cannot be asked again, so what is left is what the reply said.
-            AssistantsStub.answer("/inbox", nil)
+            let away = expect["messageKey"] as? String == "assistants.offline"
+            AssistantsStub.answer("/inbox", away ? try fixture("inbox", "offline") : nil)
             AssistantsStub.answer("/inbox/201", nil)
             AssistantsStub.answer("/assistants", nil)
             await page.decide(before, undo ? .undo : wanted == "ACCEPTED" ? .accept : .ignore)
@@ -137,7 +139,8 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(sent.body["decision"] as? String, wanted, name(item))
             XCTAssertEqual(sent.body["deviceId"] as? String, "desktop-a", "Entry ids are per computer")
             let ok = expect["ok"] as! Bool
-            XCTAssertEqual(page.failedEntries.contains(201), !ok, name(item))
+            let said = page.failedEntries.contains(201) ? "assistants.saveFailed" : page.inboxProblem?.desktopAway == true ? page.inboxProblem?.key("") : nil
+            XCTAssertEqual(said, expect["messageKey"] as? String, name(item))
             XCTAssertEqual(page.entry(201)?.decision, ok ? expect["decision"] as? String : before.decision, name(item))
             XCTAssertEqual(area.list?.badge, ok ? expect["pending"] as? Int : 3, name(item))
             if expect["rollback"] as! Bool { XCTAssertEqual(page.inbox?.map(\.id), [201, 202, 203, 204]) }
@@ -161,6 +164,10 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(chat.question?.options.map(\.id), question?["optionIds"] as? [String], label)
             XCTAssertEqual(chat.messages.filter { $0.truncated == true }.map(\.id), expect["truncatedIds"] as? [String], label)
             XCTAssertEqual(chat.problem?.key("assistants.loadFailed"), expect["notice"] as? String, label)
+            let failure = AssistantsText.failure(chat.failed), wanted = expect["failure"] as? Object
+            XCTAssertEqual(failure == nil, wanted == nil, label)
+            XCTAssertEqual(failure?.key, wanted?["key"] as? String, label)
+            XCTAssertEqual(failure?.text, wanted?["text"] as? String, label)
         }
     }
 
@@ -212,7 +219,9 @@ final class AssistantsTests: XCTestCase {
         for item in try cases("stop") {
             AssistantsStub.answer("/chat/stop", item["json"] as? Object)
             await chat.stop()
-            XCTAssertEqual(AssistantsStub.requests.last?.body as? [String: String], item["request"] as? [String: String], name(item))
+            let sent = AssistantsStub.requests.last { $0.path.hasSuffix("/chat/stop") }
+            XCTAssertEqual(sent?.body as? [String: String], item["request"] as? [String: String], name(item))
+            // The computer still says it is working, so not stopping it is a failure.
             XCTAssertEqual(chat.actionFailed, !((item["expect"] as! Object)["ok"] as! Bool), name(item))
         }
     }
@@ -358,19 +367,225 @@ final class AssistantsTests: XCTestCase {
         }
     }
 
-    /// Leaving and coming back asks for the same conversation.
-    func testTheConversationIsRemembered() async throws {
+    /// Names, reports and messages stay in memory. After a relaunch the phone knows which conversation to ask for, and nothing it said.
+    func testOnlyTheConversationIDIsRemembered() async throws {
+        func written() -> [String: String] {
+            UserDefaults.standard.dictionaryRepresentation().filter { $0.key.hasPrefix("assistants.") }.mapValues { "\($0)" }
+        }
         let service = AssistantsStub.service()
+        AssistantsStub.answer("/assistants", try fixture("list", "online-three"))
+        AssistantsStub.answer("/assignments", try fixture("tasks", "three-groups"))
+        AssistantsStub.answer("/inbox", try fixture("inbox", "pending"))
+        AssistantsStub.answer("/inbox/201", try fixture("entry", "success-draft"))
         AssistantsStub.answer("GET /chat", try fixture("chat", "finished-multi-turn"))
-        let first = AssistantChatModel(key: mine, service: service)
-        await first.refresh()
-        let second = AssistantChatModel(key: mine, service: service)
-        XCTAssertEqual(second.messages, first.messages)
-        XCTAssertEqual(second.composer, .disabled, "Not before the computer has answered")
-        await second.refresh()
+        let area = AssistantsModel(service: service)
+        await area.refresh()
+        let page = area.page(mine)
+        await page.refreshTasks(); await page.refreshInbox(); await page.refreshEntry(201); await page.chat.refresh()
+        page.chat.draft = "draft"
+        AssistantsStub.answer("POST /chat", nil)
+        await page.chat.send()
+        XCTAssertEqual(page.chat.outgoing?.failure, "personal.notSent")
+        XCTAssertTrue(area.page(mine) === page, "Going back and in again finds the same page")
+        XCTAssertEqual(written(), ["assistants.conversation.test.1-desktop%2Da": "c1"])
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        XCTAssertFalse(FileManager.default.fileExists(atPath: caches.appendingPathComponent("assistants").path))
+        XCTAssertNil(AssistantsService().session.configuration.urlCache, "Replies are not kept by the network layer either")
+
+        let later = AssistantsModel(service: service)
+        XCTAssertNil(later.list)
+        let chat = later.page(mine).chat
+        XCTAssertTrue(chat.messages.isEmpty)
+        XCTAssertNil(chat.outgoing)
+        XCTAssertEqual(chat.composer, .disabled, "Not before the computer has answered")
+        await chat.refresh()
         XCTAssertEqual(AssistantsStub.requests.last?.query["conversationId"], "c1")
-        AssistantsCache.clear()
-        XCTAssertTrue(AssistantChatModel(key: mine, service: service).messages.isEmpty, "Signing out removes it")
+        AssistantsMemo.clear()
+        XCTAssertTrue(written().isEmpty, "Signing out removes it")
+    }
+
+    // MARK: Decisions that meet something else
+
+    private func decisionPage() async throws -> (AssistantsModel, AssistantPageModel) {
+        AssistantsStub.answer("/assistants", try fixture("list", "online-three"))
+        AssistantsStub.answer("/inbox", try fixture("inbox", "pending"))
+        let area = AssistantsModel(service: AssistantsStub.service())
+        await area.refresh()
+        let page = area.page(mine)
+        await page.refreshInbox()
+        // From here on only what a test answers.
+        AssistantsStub.answer("/assistants", nil)
+        AssistantsStub.answer("/inbox", nil)
+        return (area, page)
+    }
+
+    /// The answer was lost, but the computer took the decision: nothing failed.
+    func testALostAnswerIsNotAFailureWhenTheComputerTookIt() async throws {
+        let (area, page) = try await decisionPage()
+        let before = try XCTUnwrap(area.badge)
+        AssistantsStub.answer("/inbox/201", try fixture("entry", "accepted"))
+        await page.decide(try XCTUnwrap(page.entry(201)), .accept)
+        XCTAssertTrue(page.failedEntries.isEmpty)
+        XCTAssertEqual(page.entry(201)?.decision, "ACCEPTED")
+        XCTAssertEqual(page.inbox?.contains { $0.id == 201 }, false)
+        XCTAssertEqual(area.badge, before - 1)
+    }
+
+    /// Two at once: the one that fails comes back, the one that went through stays decided.
+    func testAFailedDecisionLeavesTheOtherAlone() async throws {
+        let (area, page) = try await decisionPage()
+        let before = area.badge
+        var done = try fixture("entry", "failed"), data = done["data"] as! Object
+        data["entry"] = (data["entry"] as! Object).merging(["decision": "IGNORED"]) { _, new in new }
+        data["pendingCount"] = before - 1
+        done["data"] = data
+        AssistantsStub.answer("/inbox/202/decision", done, after: 0.1)
+        AssistantsStub.answer("/inbox/201/decision", ["code": 1, "message": "x"], after: 0.4)
+        let first = try XCTUnwrap(page.entry(201)), second = try XCTUnwrap(page.entry(202))
+        async let one: Void = page.decide(first, .accept)
+        async let two: Void = page.decide(second, .ignore)
+        _ = await (one, two)
+        XCTAssertEqual(page.inbox?.map(\.id), [201, 203, 204])
+        XCTAssertEqual(page.entry(201)?.decision, "PENDING")
+        XCTAssertEqual(page.entry(202)?.decision, "IGNORED")
+        XCTAssertEqual(page.failedEntries, [201])
+        XCTAssertEqual(area.badge, before - 1)
+    }
+
+    // MARK: Conversation
+
+    /// The answer finished while Stop was on its way: there was nothing to stop, and nothing failed.
+    func testStoppingWhatJustFinishedIsNotAFailure() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        for lost in [false, true] {
+            AssistantsStub.answer("GET /chat", try fixture("chat", "running-with-activity"))
+            await chat.refresh()
+            XCTAssertTrue(chat.canStop)
+            AssistantsStub.answer("GET /chat", try fixture("chat", "finished-multi-turn"))
+            AssistantsStub.answer("/chat/stop", lost ? nil : try fixture("stop", "nothing-to-stop"))
+            await chat.stop()
+            await chat.refresh()
+            XCTAssertFalse(chat.busy)
+            XCTAssertFalse(chat.actionFailed)
+        }
+    }
+
+    /// Once taken, the next message of the user's is this one even when the computer tidied its text.
+    func testATakenMessageIsNotShownTwice() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", chatReply([("1", "user", "ok"), ("2", "assistant", "b")], running: false))
+        await chat.refresh()
+        AssistantsStub.answer("POST /chat", try fixture("send", "accepted"))
+        await chat.send("a  b")
+        AssistantsStub.answer("GET /chat", chatReply([("3", "user", "a b")], running: true))
+        await chat.refresh()
+        XCTAssertNil(chat.outgoing)
+        XCTAssertEqual(chat.messages.map(\.id), ["1", "2", "3"])
+    }
+
+    /// The reason the last turn failed goes away with the next message.
+    func testANewMessageClearsTheLastFailure() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", try fixture("chat", "failed-no-balance"))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsText.failure(chat.failed)?.key, "assistants.chat.noBalance")
+        AssistantsStub.answer("POST /chat", try fixture("send", "accepted"))
+        await chat.send("x")
+        XCTAssertNil(chat.failed)
+        await chat.refresh()
+        XCTAssertNil(chat.failed, "The computer may still report the turn before")
+    }
+
+    // MARK: Requests
+
+    /// Whoever asks while the same thing is on its way waits for it.
+    func testOneRequestAtATime() async throws {
+        AssistantsStub.answer("/assistants", try fixture("list", "online-three"), after: 0.2)
+        AssistantsStub.answer("/assignments", try fixture("tasks", "three-groups"), after: 0.2)
+        AssistantsStub.answer("/inbox", try fixture("inbox", "pending"), after: 0.2)
+        AssistantsStub.answer("GET /chat", try fixture("chat", "running-with-activity"), after: 0.2)
+        let area = AssistantsModel(service: AssistantsStub.service())
+        let page = area.page(mine)
+        for ask in [{ await area.refresh() }, { await page.refreshTasks() }, { await page.refreshInbox() }, { await page.chat.refresh() }] as [@MainActor () async -> Void] {
+            async let one: Void = ask()
+            async let two: Void = ask()
+            _ = await (one, two)
+        }
+        XCTAssertEqual(AssistantsStub.requests.map { $0.path.split(separator: "/").last ?? "" }, ["assistants", "assignments", "inbox", "chat"])
+        XCTAssertEqual(AssistantsStub.requests[2].query["limit"], "100")
+        await page.chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.count, 5, "The next one asks again")
+    }
+
+    /// A session that is over ends like everywhere else in the app, whichever request finds out.
+    func testAnExpiredSessionSignsOut() async throws {
+        for status in [200, 401] {
+            AssistantsStub.reset()
+            let expired: Object = ["code": 4010, "message": "x"]
+            AssistantsStub.answer("/assistants", expired, status: status)
+            AssistantsStub.answer("/assignments", expired, status: status)
+            AssistantsStub.answer("/inbox", expired, status: status)
+            AssistantsStub.answer("/chat", expired, status: status)
+            let area = AssistantsModel(service: AssistantsStub.service())
+            var out = 0
+            area.signedOut = { out += 1 }
+            let page = area.page(mine)
+            await area.refresh()
+            await page.refreshTasks()
+            await page.refreshInbox()
+            await page.chat.refresh()
+            XCTAssertEqual(out, 4, "\(status)")
+            XCTAssertNil(area.list?.problem)
+            XCTAssertNil(page.chat.problem)
+        }
+    }
+
+    /// Deleted on the computer: back to the list, without it, and one line that says so.
+    func testADeletedAssistantReturnsToTheList() async throws {
+        AssistantsStub.answer("/assistants", try fixture("list", "online-three"))
+        let area = AssistantsModel(service: AssistantsStub.service())
+        await area.refresh()
+        area.path = [.assistant(mine)]
+        let page = area.page(mine)
+        AssistantsStub.answer("/assistants", nil)
+        AssistantsStub.answer("GET /chat", try fixture("chat", "assistant-gone"))
+        await page.chat.refresh()
+        XCTAssertTrue(area.path.isEmpty)
+        XCTAssertTrue(area.gone)
+        XCTAssertEqual(area.list?.rows.map(\.id), [2, 3])
+        await area.refresh()
+        XCTAssertTrue(AssistantsStub.requests.filter { $0.path.hasSuffix("/mobile/assistants") }.count >= 2)
+        area.path = [.personal]
+        XCTAssertFalse(area.gone)
+    }
+
+    /// A computer that is too old, or none at all, leaves only its sentence; one that is merely away leaves what was read.
+    func testWhatStaysWhenTheComputerCannotBeAsked() async throws {
+        let page = AssistantsModel(service: AssistantsStub.service()).page(mine)
+        for (status, stays) in [("OFFLINE", true), ("UPDATE_REQUIRED", false), ("NO_DESKTOP", false)] {
+            AssistantsStub.answer("/assignments", try fixture("tasks", "three-groups"))
+            AssistantsStub.answer("/inbox", try fixture("inbox", "pending"))
+            await page.refreshTasks(); await page.refreshInbox()
+            for (route, section) in [("/assignments", "tasks"), ("/inbox", "inbox")] {
+                var away = try fixture(section, "offline"), data = away["data"] as! Object
+                data["desktopStatus"] = status; away["data"] = data
+                AssistantsStub.answer(route, away)
+            }
+            await page.refreshTasks(); await page.refreshInbox()
+            XCTAssertEqual(page.tasks != nil, stays, status)
+            XCTAssertEqual(page.inbox != nil, stays, status)
+        }
+    }
+
+    func testAmountsKeepTheirOrderInArabic() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        L10n.locale = "ar"
+        XCTAssertEqual(AssistantsText.costText(.init(state: "SETTLED", cents: 21, currency: "CNY")), "\u{2066}¥0.21\u{2069}")
+        XCTAssertTrue(AssistantsText.costText(.init(state: "ESTIMATE", cents: 48, currency: "CNY"))?.contains("\u{2066}¥0.48\u{2069}") == true)
+        let task = try XCTUnwrap(reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments?.first)
+        let month = AssistantsText.text(try XCTUnwrap(AssistantsText.third(task)))
+        XCTAssertTrue(month.contains("\u{2066}¥0.86\u{2069}") && month.contains("\u{2066}¥20.00\u{2069}"), month)
     }
 
     /// A new conversation while the computer is away must notice when it comes back.
@@ -401,10 +616,8 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(area.shown, false, name)
             XCTAssertEqual(area.badge, 0)
             AssistantsStub.answer("/assistants", nil)
-            let later = AssistantsModel(service: service)
-            XCTAssertEqual(later.shown, false, "Known from last time, before any request")
-            await later.refresh()
-            XCTAssertEqual(later.shown, false)
+            await area.refresh()
+            XCTAssertEqual(area.shown, false, "A failure says nothing about the area")
         }
     }
 
@@ -454,21 +667,21 @@ final class AssistantsTests: XCTestCase {
 /// Answers by the end of the path, optionally with the method before it; the longest match wins. No answer = no connection.
 private final class AssistantsStub: URLProtocol {
     struct Request { let path: String; let query: [String: String]; let body: [String: Any] }
-    nonisolated(unsafe) private static var answers: [String: (Int, Data)] = [:]
+    nonisolated(unsafe) private static var answers: [String: (Int, Data, Double)] = [:]
     nonisolated(unsafe) private static var log: [Request] = []
     private static let lock = NSLock()
 
     static var requests: [Request] { lock.withLock { log } }
-    static func reset() { lock.withLock { answers = [:]; log = [] }; AssistantsCache.clear() }
-    static func answer(_ route: String, _ json: [String: Any]?, status: Int = 200) {
+    static func reset() { lock.withLock { answers = [:]; log = [] }; AssistantsMemo.clear() }
+    static func answer(_ route: String, _ json: [String: Any]?, status: Int = 200, after seconds: Double = 0) {
         let data = json.map { try! JSONSerialization.data(withJSONObject: $0) }
-        lock.withLock { answers[route] = data == nil && status == 200 ? nil : (status, data ?? Data()) }
+        lock.withLock { answers[route] = data == nil && status == 200 ? nil : (status, data ?? Data(), seconds) }
     }
     static func service() -> AssistantsService {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [AssistantsStub.self]
         return AssistantsService(session: URLSession(configuration: config), baseURL: { URL(string: "https://assistants.invalid")! },
-                                 sessionID: { "test" }, cache: AssistantsCache(scope: { "test" }))
+                                 sessionID: { "test" }, memo: AssistantsMemo(scope: { "test" }))
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -482,7 +695,7 @@ private final class AssistantsStub: URLProtocol {
         }
         let url = request.url!, items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let call = (request.httpMethod ?? "GET") + " " + url.path
-        let answer: (Int, Data)? = Self.lock.withLock {
+        let answer: (Int, Data, Double)? = Self.lock.withLock {
             Self.log.append(Request(path: url.path, query: Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") }),
                                     body: (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] ?? [:]))
             return Self.answers.filter { route, _ in
@@ -491,8 +704,16 @@ private final class AssistantsStub: URLProtocol {
             }.max { $0.key.count < $1.key.count }?.value
         }
         guard let answer else { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)); return }
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: answer.0, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: answer.1)
+        guard answer.2 > 0 else { return finish(answer.0, answer.1) }
+        // On the loader's own thread, without holding up other requests.
+        perform(#selector(finishLater), with: nil, afterDelay: answer.2)
+        late = (answer.0, answer.1)
+    }
+    private var late: (Int, Data) = (200, Data())
+    @objc private func finishLater() { finish(late.0, late.1) }
+    private func finish(_ status: Int, _ body: Data) {
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
     override func stopLoading() {}

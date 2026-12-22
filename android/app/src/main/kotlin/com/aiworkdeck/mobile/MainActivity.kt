@@ -5,15 +5,11 @@ import android.content.Intent
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceScreen
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
 import com.aiworkdeck.mobile.features.assistants.AssistantScreen
-import com.aiworkdeck.mobile.features.assistants.AssistantsHome
 import com.aiworkdeck.mobile.features.assistants.AssistantsScreen
-import com.aiworkdeck.mobile.services.AssistantsCache
-import com.aiworkdeck.mobile.services.AssistantsService
 import com.aiworkdeck.mobile.services.CalendarReminders
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.cancel
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -265,11 +261,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var firmMatter by remember { mutableStateOf<com.aiworkdeck.mobile.services.firm.FirmMatterSummary?>(null) }
     val personal = remember(isSignedIn) { if (isSignedIn) PersonalWorkspaceState() else null }
     // The assistants on the user's computer. Null in screenshot runs, which have no session: the tab is the cloud assistant.
-    val assistants = remember(isSignedIn) {
-        if (isSignedIn && !ScreenshotMode.enabled) AssistantsHome(AssistantsService(ServiceLocator.backend::assistantsCall),
-            AssistantsCache.open(context, ServiceLocator.backend), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) else null
-    }
-    androidx.compose.runtime.DisposableEffect(assistants) { onDispose { assistants?.scope?.cancel() } }
+    val assistants = remember(isSignedIn) { if (isSignedIn && !ScreenshotMode.enabled) model.assistants() else null }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     // Each time the app comes to the foreground; the list itself refreshes while it is on screen.
     LaunchedEffect(assistants) { if (assistants != null) lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { assistants.refresh() } }
@@ -386,7 +378,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                                 onOpenSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onOpenMatter = { firmMatter = it }, account = account)
                             val listed = assistants?.takeIf { !it.hidden }
                             if (tab == MainTab.assistant && listed != null) AssistantsScreen(listed, covered = overlay != Overlay.None || cloudAssistant || listed.open != null,
-                                account = account, onSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onCloud = { cloudAssistant = true })
+                                account = account, onSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onCloud = { listed.close(); cloudAssistant = true })
                             else if ((tab == MainTab.calendar || tab == MainTab.assistant) && personal != null) PersonalWorkspaceScreen(personal, tab.name, notificationEventId,
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
                                 onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account)

@@ -12,7 +12,7 @@ struct AssistantKey: Hashable, Sendable {
     let id: Int64
     var device: String? = nil
 
-    /// The end of a cache file's name.
+    /// The end of the name its last conversation is remembered under.
     var suffix: String {
         guard let device else { return String(id) }
         return "\(id)-" + (device.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
@@ -69,7 +69,6 @@ struct AssistantTask: Codable, Equatable, Identifiable, Sendable {
         var estimate: Bool? = nil
         var unknown: Bool? = nil
     }
-    struct Waiting: Codable, Equatable, Sendable { var count: Int? = nil }
     enum Group: CaseIterable { case running, waiting, done }
 
     let id: Int64
@@ -82,15 +81,14 @@ struct AssistantTask: Codable, Equatable, Identifiable, Sendable {
     var spentMonth: Spent? = nil
     var capCents: Int64? = nil
     var capCurrency: String? = nil
-    var waitingFiles: Waiting? = nil
 
     var group: Group {
         if state == "COMPLETED" { return .done }
         return ["QUEUED", "RUNNING"].contains(lastRun?.status ?? "") ? .running : .waiting
     }
 
-    /// At most one line per row; the first rule that matches wins.
-    var stateKey: String? {
+    /// What keeps it from working, shown in place of the month's spending; the first rule that matches wins.
+    var problemKey: String? {
         guard group == .waiting else { return nil }
         if state == "PAUSED" {
             switch pausedReason {
@@ -105,7 +103,6 @@ struct AssistantTask: Codable, Equatable, Identifiable, Sendable {
             default: return "assistants.state.paused"
             }
         }
-        if (waitingFiles?.count ?? 0) > 0 { return "assistants.state.startsSoon" }
         return lastRun?.status == "FAILED" ? "assistants.state.lastFailed" : nil
     }
 }
@@ -163,6 +160,11 @@ struct AssistantEntry: Codable, Equatable, Identifiable, Sendable {
         default: return failed ? "assistants.entry.failed" : nil
         }
     }
+
+    /// The reason often opens with the title's own words: then the reason is the heading and is not said again below it.
+    private var reason: String { failed ? failure?.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : "" }
+    var heading: String { !title.isEmpty && reason.hasPrefix(title) ? reason : title }
+    var failureText: String? { reason.isEmpty || heading.hasPrefix(reason) ? nil : reason }
 }
 
 struct AssistantInbox: DesktopReply {
@@ -203,6 +205,13 @@ struct AssistantChat: DesktopReply {
     var running: Bool? = nil
     var activity: String? = nil
     var question: AssistantQuestion? = nil
+    var failure: Failure? = nil
+
+    /// Why the last turn came to nothing.
+    struct Failure: Codable, Equatable, Sendable {
+        var kind: String? = nil
+        var message: String? = nil
+    }
 }
 
 struct AssistantChatReceipt: DesktopReply {
@@ -226,11 +235,15 @@ struct AssistantOutgoing: Codable, Equatable, Sendable {
 enum AssistantsProblem: Equatable, Sendable {
     case offline, noDesktop, updateDesktop
     case disabled, busy, rateLimited, unauthorized
+    /// The assistant was deleted on the computer.
+    case gone
     /// `rejected`: the server answered and said no, as opposed to no usable answer at all.
     case failed(rejected: Bool)
 
     /// The computer cannot be reached, so nothing can be sent.
     var desktopAway: Bool { [.offline, .noDesktop, .updateDesktop].contains(self) }
+    /// Not a computer that is away for now: the sentence stands alone, without what was read before.
+    var nothingToShow: Bool { self == .noDesktop || self == .updateDesktop }
 
     /// The one sentence for this state; `other` is what a failure means for the action at hand.
     func key(_ other: String) -> String {
@@ -241,6 +254,7 @@ enum AssistantsProblem: Equatable, Sendable {
         case .busy: return "assistants.chat.busy"
         case .rateLimited: return "error.rateLimited"
         case .unauthorized: return "error.unauthorized"
+        case .gone: return "assistants.gone"
         case .disabled, .failed: return other
         }
     }
@@ -255,6 +269,7 @@ struct AssistantsReply<T: DesktopReply>: Sendable {
     /// Branches on `kind` and `desktopStatus` only, never on the wording of `message`.
     static func decode(status: Int, body: Data) -> Self {
         if status == 404 { return Self(problem: .disabled) }
+        if status == 401 { return Self(problem: .unauthorized) }
         guard (200...299).contains(status), let envelope = try? JSONDecoder().decode(Envelope.self, from: body) else {
             return Self(problem: .failed(rejected: false))
         }
@@ -263,6 +278,7 @@ struct AssistantsReply<T: DesktopReply>: Sendable {
             case "ASSISTANTS_DISABLED": return Self(problem: .disabled)
             case "ASSISTANT_BUSY": return Self(problem: .busy)
             case "RATE_LIMITED": return Self(problem: .rateLimited)
+            case "ASSISTANT_GONE": return Self(problem: .gone)
             default: return Self(problem: envelope.code == 4010 ? .unauthorized : .failed(rejected: true))
             }
         }
@@ -281,33 +297,37 @@ struct AssistantsListState: Equatable, Sendable {
     enum View { case hidden, list, error }
     struct Row: Equatable, Identifiable, Sendable {
         let assistant: Assistant
-        var pending: Int?
+        /// nil = not known, 0 = none; neither is shown.
+        var count: Int?
         var id: Int64 { assistant.id }
+        var pending: Int? { AssistantsListState.shown(count) }
     }
     var view: View = .list
     var problem: AssistantsProblem? = nil
     var dimmed = false
-    var badge: Int? = nil
+    var total: Int? = nil
     var rows: [Row] = []
+    var badge: Int? { Self.shown(total) }
 
     /// Rows from the last successful reply, without counts: what was pending then says nothing about now.
-    init(cached: [Assistant]) { rows = cached.map { Row(assistant: $0, pending: nil) } }
+    init(known: [Assistant]) { rows = known.map { Row(assistant: $0, count: nil) } }
 
-    init(_ reply: AssistantsReply<AssistantList>, cached: [Assistant]?) {
+    /// `known`: what this process listed before.
+    init(_ reply: AssistantsReply<AssistantList>, known: [Assistant]?) {
         problem = reply.problem
         switch reply.problem {
         case nil:
-            rows = (reply.data?.located ?? []).map { Row(assistant: $0, pending: Self.shown($0.pendingCount)) }
-            badge = Self.shown(reply.data?.pendingTotal)
+            rows = (reply.data?.located ?? []).map { Row(assistant: $0, count: $0.pendingCount) }
+            total = reply.data?.pendingTotal
         case .disabled:
             view = .hidden
-        case .offline, .updateDesktop:
-            rows = Self(cached: cached ?? []).rows
+        case .offline:
+            rows = Self(known: known ?? []).rows
             dimmed = !rows.isEmpty
-        case .noDesktop:
+        case .noDesktop, .updateDesktop:
             break
         default:
-            rows = Self(cached: cached ?? []).rows
+            rows = Self(known: known ?? []).rows
             if rows.isEmpty { view = .error }
         }
     }
@@ -320,10 +340,17 @@ struct AssistantsListState: Equatable, Sendable {
 /// Replies are tied to the session and host in use when the request started. Everything after the list names the
 /// computer the assistant was listed from; without that the cloud would pick one.
 struct AssistantsService: Sendable {
-    var session: URLSession = .shared
+    var session: URLSession = Self.uncached
     var baseURL: @Sendable () -> URL = { Backend.baseURL }
     var sessionID: @Sendable () -> String? = { SessionStore.current }
-    var cache = AssistantsCache()
+    var memo = AssistantsMemo()
+
+    /// What the computer answers stays in memory: no response is written to this phone.
+    private static let uncached: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
 
     func list() async throws -> AssistantsReply<AssistantList> { try await call("/api/mobile/assistants") }
 
@@ -333,7 +360,7 @@ struct AssistantsService: Sendable {
 
     func inbox(_ assistant: AssistantKey) async throws -> AssistantsReply<AssistantInbox> {
         try await call("/api/mobile/assignments/inbox",
-                       query: ["assistantId": String(assistant.id), "status": "pending", "deviceId": assistant.device])
+                       query: ["assistantId": String(assistant.id), "status": "pending", "limit": "100", "deviceId": assistant.device])
     }
 
     func entry(_ id: Int64, device: String?) async throws -> AssistantsReply<AssistantEntryReply> {
@@ -391,33 +418,24 @@ struct AssistantsService: Sendable {
     }
 }
 
-// MARK: - Last successful results
+// MARK: - What this phone remembers
 
-/// The last successful list and tabs, kept on this phone so they can be shown while the computer is away.
-/// Scoped to the signed-in session, never backed up, removed on sign-out.
-struct AssistantsCache: Sendable {
+/// Which conversation was open last, per assistant: its id and nothing else. Names, reports and messages stay in memory,
+/// because the computer is the only place that keeps them. Scoped to the signed-in session, removed on sign-out.
+struct AssistantsMemo: Sendable {
+    private static let prefix = "assistants.conversation."
     var scope: @Sendable () -> String? = { PersonalConversationStore.scope }
 
-    static var root: URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("assistants", isDirectory: true)
+    func conversation(_ key: AssistantKey) -> String? { name(key).flatMap { UserDefaults.standard.string(forKey: $0) } }
+
+    func remember(_ id: String?, for key: AssistantKey) {
+        guard let name = name(key) else { return }
+        UserDefaults.standard.set(id, forKey: name)
     }
 
-    func read<T: Decodable>(_ name: String, as type: T.Type = T.self) -> T? {
-        guard let scope = scope(), let data = try? Data(contentsOf: file(name, scope)) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
-    }
+    private func name(_ key: AssistantKey) -> String? { scope().map { Self.prefix + $0 + "." + key.suffix } }
 
-    /// `expected`: the scope when the request started; a reply for an account that has since left is dropped.
-    func write<T: Encodable>(_ value: T, _ name: String, scope expected: String?) {
-        guard let expected, expected == scope(), let data = try? JSONEncoder().encode(value) else { return }
-        let target = file(name, expected)
-        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: target, options: [.atomic, .completeFileProtection])
+    static func clear() {
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(prefix) { UserDefaults.standard.removeObject(forKey: key) }
     }
-
-    private func file(_ name: String, _ scope: String) -> URL {
-        Self.root.appendingPathComponent(scope, isDirectory: true).appendingPathComponent(name + ".json")
-    }
-
-    static func clear() { try? FileManager.default.removeItem(at: root) }
 }

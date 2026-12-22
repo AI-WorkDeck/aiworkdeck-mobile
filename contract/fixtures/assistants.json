@@ -3,7 +3,7 @@
     {
       "name": "online-three",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
       "json": {
         "code": 0,
         "message": null,
@@ -130,7 +130,7 @@
     {
       "name": "online-pending-unknown",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
       "json": {
         "code": 0,
         "message": null,
@@ -189,9 +189,9 @@
       }
     },
     {
-      "name": "offline-with-cache",
+      "name": "offline-known",
       "httpStatus": 200,
-      "cached": "online-three",
+      "known": "online-three",
       "json": {
         "code": 0,
         "message": null,
@@ -249,9 +249,9 @@
       }
     },
     {
-      "name": "timeout-with-cache",
+      "name": "timeout-known",
       "httpStatus": 200,
-      "cached": "online-three",
+      "known": "online-three",
       "json": {
         "code": 0,
         "message": null,
@@ -309,9 +309,9 @@
       }
     },
     {
-      "name": "offline-no-cache",
+      "name": "offline-unknown",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
       "json": {
         "code": 0,
         "message": null,
@@ -336,7 +336,7 @@
     {
       "name": "no-desktop",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
       "json": {
         "code": 0,
         "message": null,
@@ -361,7 +361,32 @@
     {
       "name": "desktop-outdated",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "UPDATE_REQUIRED",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.updateDesktop",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "desktop-outdated-known",
+      "httpStatus": 200,
+      "known": "online-three",
       "json": {
         "code": 0,
         "message": null,
@@ -386,7 +411,7 @@
     {
       "name": "disabled",
       "httpStatus": 200,
-      "cached": null,
+      "known": null,
       "json": {
         "code": 1,
         "message": "手机助理暂未开放。",
@@ -403,7 +428,7 @@
     {
       "name": "route-missing",
       "httpStatus": 404,
-      "cached": null,
+      "known": null,
       "json": null,
       "expect": {
         "view": "hidden",
@@ -416,7 +441,7 @@
     {
       "name": "server-error",
       "httpStatus": 500,
-      "cached": null,
+      "known": null,
       "json": null,
       "expect": {
         "view": "error",
@@ -803,13 +828,7 @@
                 "time": "09:00"
               }
             },
-            "month": {
-              "key": "assistants.month.spent",
-              "params": {
-                "spent": "¥0.00",
-                "cap": "¥20.00"
-              }
-            },
+            "month": null,
             "state": "assistants.state.lastFailed"
           },
           {
@@ -859,7 +878,7 @@
                 "cap": "¥20.00"
               }
             },
-            "state": "assistants.state.startsSoon"
+            "state": null
           },
           {
             "id": 17,
@@ -867,13 +886,7 @@
               "key": "assistants.trigger.newFile",
               "params": {}
             },
-            "month": {
-              "key": "assistants.month.spent",
-              "params": {
-                "spent": "¥20.00",
-                "cap": "¥20.00"
-              }
-            },
+            "month": null,
             "state": "assistants.state.pausedCap"
           },
           {
@@ -882,13 +895,7 @@
               "key": "assistants.trigger.newFile",
               "params": {}
             },
-            "month": {
-              "key": "assistants.month.spent",
-              "params": {
-                "spent": "¥0.00",
-                "cap": "¥20.00"
-              }
-            },
+            "month": null,
             "state": "assistants.state.paused"
           },
           {
@@ -900,13 +907,7 @@
                 "label": "答辩期限"
               }
             },
-            "month": {
-              "key": "assistants.month.spent",
-              "params": {
-                "spent": "¥0.35",
-                "cap": "¥20.00"
-              }
-            },
+            "month": null,
             "state": null
           }
         ],
@@ -1210,7 +1211,8 @@
               "amount": "¥0.21"
             },
             "openOnDesktop": false,
-            "failureMessage": null
+            "failureMessage": null,
+            "heading": "补充协议：摘要与风险清单"
           },
           {
             "id": 202,
@@ -1220,7 +1222,8 @@
             "status": "assistants.entry.failed",
             "cost": null,
             "openOnDesktop": false,
-            "failureMessage": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+            "failureMessage": null,
+            "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
           },
           {
             "id": 203,
@@ -1233,7 +1236,8 @@
               "amount": "¥0.48"
             },
             "openOnDesktop": true,
-            "failureMessage": null
+            "failureMessage": null,
+            "heading": "股权转让协议：修订建议"
           },
           {
             "id": 204,
@@ -1247,7 +1251,8 @@
               "amount": null
             },
             "openOnDesktop": false,
-            "failureMessage": null
+            "failureMessage": null,
+            "heading": "本周期限"
           }
         ],
         "notice": null,
@@ -1386,7 +1391,8 @@
           "amount": "¥0.21"
         },
         "openOnDesktop": false,
-        "failureMessage": null
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
       }
     },
     {
@@ -1461,7 +1467,84 @@
         "status": "assistants.entry.failed",
         "cost": null,
         "openOnDesktop": false,
-        "failureMessage": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+        "failureMessage": null,
+        "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+      }
+    },
+    {
+      "name": "failed-other-reason",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 205,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "本周期限清单",
+            "status": "FAILED",
+            "decision": "PENDING",
+            "read": false,
+            "did": null,
+            "needs": null,
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "NONE",
+              "cents": null,
+              "currency": null
+            },
+            "failure": {
+              "code": "ERROR",
+              "message": "电脑中途断网，这次没有做完。"
+            },
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": true,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 205,
+        "actions": [
+          "ignore"
+        ],
+        "status": "assistants.entry.failed",
+        "cost": null,
+        "openOnDesktop": false,
+        "failureMessage": "电脑中途断网，这次没有做完。",
+        "heading": "本周期限清单"
       }
     },
     {
@@ -1539,7 +1622,8 @@
           "amount": "¥0.48"
         },
         "openOnDesktop": true,
-        "failureMessage": null
+        "failureMessage": null,
+        "heading": "股权转让协议：修订建议"
       }
     },
     {
@@ -1615,7 +1699,8 @@
           "amount": "¥0.21"
         },
         "openOnDesktop": false,
-        "failureMessage": null
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
       }
     },
     {
@@ -1693,7 +1778,8 @@
           "amount": "¥0.21"
         },
         "openOnDesktop": false,
-        "failureMessage": null
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
       }
     },
     {
@@ -1769,7 +1855,8 @@
           "amount": "¥0.48"
         },
         "openOnDesktop": false,
-        "failureMessage": null
+        "failureMessage": null,
+        "heading": "股权转让协议：修订建议"
       }
     },
     {
@@ -1842,7 +1929,8 @@
         "status": "assistants.entry.ignored",
         "cost": null,
         "openOnDesktop": false,
-        "failureMessage": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+        "failureMessage": null,
+        "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
       }
     }
   ],
@@ -2095,6 +2183,32 @@
         "rollback": true,
         "messageKey": "assistants.saveFailed"
       }
+    },
+    {
+      "name": "desktop-offline",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "entry": null,
+          "pendingCount": null
+        }
+      },
+      "expect": {
+        "ok": false,
+        "decision": null,
+        "pending": null,
+        "rollback": true,
+        "messageKey": "assistants.offline"
+      }
     }
   ],
   "chat": [
@@ -2114,7 +2228,8 @@
           "messages": [],
           "running": false,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2125,7 +2240,8 @@
         "showOpeners": true,
         "question": null,
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2166,7 +2282,8 @@
           ],
           "running": true,
           "activity": "正在读〈付款凭证.pdf〉",
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2184,7 +2301,8 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2211,7 +2329,8 @@
           ],
           "running": true,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2227,7 +2346,8 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2267,7 +2387,8 @@
                 "label": "取消"
               }
             ]
-          }
+          },
+          "failure": null
         }
       },
       "expect": {
@@ -2286,7 +2407,8 @@
           ]
         },
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2333,7 +2455,8 @@
                 "label": "两份补充协议"
               }
             ]
-          }
+          },
+          "failure": null
         }
       },
       "expect": {
@@ -2353,7 +2476,8 @@
           ]
         },
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2401,7 +2525,8 @@
           ],
           "running": false,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2417,7 +2542,8 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2444,7 +2570,8 @@
           ],
           "running": false,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2457,7 +2584,8 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2491,7 +2619,8 @@
           ],
           "running": false,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2507,7 +2636,8 @@
         "truncatedIds": [
           "1007"
         ],
-        "notice": null
+        "notice": null,
+        "failure": null
       }
     },
     {
@@ -2526,7 +2656,8 @@
           "messages": [],
           "running": false,
           "activity": null,
-          "question": null
+          "question": null,
+          "failure": null
         }
       },
       "expect": {
@@ -2537,7 +2668,284 @@
         "showOpeners": false,
         "question": null,
         "truncatedIds": [],
-        "notice": "assistants.offline"
+        "notice": "assistants.offline",
+        "failure": null
+      }
+    },
+    {
+      "name": "failed-no-balance",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "NO_BALANCE",
+            "message": "余额不足"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "failure": {
+          "key": "assistants.chat.noBalance",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "failed-not-signed-in",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "NOT_SIGNED_IN",
+            "message": "未登录"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "failure": {
+          "key": "assistants.chat.signedOut",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "failed-other",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "ERROR",
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        }
+      }
+    },
+    {
+      "name": "failed-no-message",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "ERROR",
+            "message": null
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "failure": {
+          "key": "assistants.entry.failed",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "assistant-gone",
+      "after": null,
+      "json": {
+        "code": 1,
+        "message": "这个助理已被删除。",
+        "kind": "ASSISTANT_GONE"
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "disabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "failure": null,
+        "notice": "assistants.gone"
       }
     }
   ],

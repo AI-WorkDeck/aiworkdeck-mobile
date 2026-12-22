@@ -38,13 +38,9 @@ struct AssistantChatView: View {
                 LazyVStack(alignment: .leading, spacing: T.Sp.s5) {
                     if !chat.loaded, chat.problem == nil, chat.messages.isEmpty { LoadingSlot() }
                     ForEach(chat.messages) { message in
-                        VStack(alignment: .leading, spacing: T.Sp.s1) {
-                            PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id))
-                            if message.truncated == true {
-                                Text(tr("assistants.chat.truncated")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
-                            }
-                        }
-                        .arrivalTransition(reduceMotion: reduceMotion)
+                        PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id),
+                                            note: message.truncated == true ? tr("assistants.chat.truncated") : nil)
+                            .arrivalTransition(reduceMotion: reduceMotion)
                     }
                     if let outgoing = chat.outgoing {
                         PersonalMessageView(
@@ -66,6 +62,12 @@ struct AssistantChatView: View {
                     if let working = chat.working {
                         AssistantWorkingLine(text: working, canStop: chat.canStop) { Task { await chat.stop() } }.transition(.opacity)
                     }
+                    if let reason = AssistantsText.failure(chat.failed) {
+                        Text(reason.text ?? tr(reason.key ?? "")).font(T.F.body()).foregroundStyle(T.LD.danger)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("assistants.chat.failure")
+                            .transition(.opacity)
+                    }
                     if chat.actionFailed {
                         StatusLine(text: tr("personal.notSent"), isError: true).transition(.opacity)
                     }
@@ -77,10 +79,11 @@ struct AssistantChatView: View {
                 .animation(T.A.arrive, value: chat.outgoing)
                 .animation(T.A.arrive, value: chat.question)
                 .animation(T.A.arrive, value: chat.working)
+                .animation(T.A.arrive, value: chat.failed)
             }
             .scrollDismissesKeyboard(.interactively)
             .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
-            .onChange(of: [chat.messages.count, chat.outgoing == nil ? 0 : 1, chat.question == nil ? 0 : 1, chat.working == nil ? 0 : 1]) { _, _ in
+            .onChange(of: [chat.messages.count, chat.outgoing == nil ? 0 : 1, chat.question == nil ? 0 : 1, chat.working == nil ? 0 : 1, chat.failed == nil ? 0 : 1]) { _, _ in
                 withAnimation(T.A.arrive) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
             }
         }
@@ -130,7 +133,7 @@ struct AssistantChatView: View {
                 AssistantsNotice(problem: problem) { Task { await chat.refresh() } }.padding(.horizontal, T.Sp.s2)
             }
             HStack(alignment: .bottom, spacing: T.Sp.s2) {
-                let hint = tr(chat.composer == .busy ? "assistants.chat.busy" : "assistants.chat.placeholder")
+                let hint = tr("assistants.chat.placeholder")
                 TextField(hint, text: $chat.draft, prompt: Text(hint).foregroundStyle(T.LD.fgFaint), axis: .vertical)
                     .font(T.F.lead())
                     .foregroundStyle(T.LD.fg)

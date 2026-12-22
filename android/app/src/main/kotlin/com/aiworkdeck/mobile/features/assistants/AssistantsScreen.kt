@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -68,6 +69,7 @@ fun AssistantsScreen(home: AssistantsHome, covered: Boolean, account: AccountUse
     Column(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier).background(Tk.L.page).safeDrawingPadding()) {
         SheetTopBar(tr("assistants.title"), onClose = null, trailing = { AccountAvatarButton(account, onSettings) })
         RefreshableList(loading = !home.loaded, onRefresh = { home.refresh() }, modifier = Modifier.weight(1f).testTag("assistants.list")) {
+            if (home.gone) item(key = "gone") { QuietLine("assistants.gone", Modifier.testTag("assistants.gone")) }
             notices(home.away, home.failed, home.loading) { home.scope.launch { home.refresh() } }
             itemsIndexed(home.assistants, key = { _, a -> a.id }) { i, a ->
                 if (i > 0) Hairline(color = Tk.L.rule)
@@ -145,11 +147,16 @@ internal fun RefreshableList(loading: Boolean, onRefresh: suspend () -> Unit, mo
 
 /** One quiet line above the list: the computer is away, or the list did not load (with Retry). */
 internal fun LazyListScope.notices(away: String?, failed: String?, loading: Boolean, onRetry: () -> Unit) {
-    if (away != null) item(key = "away") { StatusLine(tr(away), Modifier.testTag("assistants.away")) }
+    if (away != null) item(key = "away") { QuietLine(away, Modifier.testTag("assistants.away")) }
     if (failed != null) item(key = "failed") {
         StatusLine(tr(failed), Modifier.testTag("assistants.failed"), error = true, actionsEnabled = !loading, actions = listOf(tr("project.retry") to onRetry))
     }
 }
+
+/** Why there is nothing newer, at reading size: it is all there is to say on the page. */
+@Composable
+internal fun QuietLine(key: String, modifier: Modifier = Modifier, color: Color = Tk.L.fgMuted) =
+    Text(tr(key), style = Fonts.body(), color = color, modifier = modifier.fillMaxWidth().padding(vertical = Tk.Sp.s3))
 
 @Composable
 internal fun EmptyLine(key: String) = Text(tr(key), style = Fonts.lead(), color = Tk.L.fgMuted,

@@ -10,80 +10,97 @@ import com.aiworkdeck.mobile.services.AWAY_OFFLINE
 import com.aiworkdeck.mobile.services.AssignmentsData
 import com.aiworkdeck.mobile.services.AssistantSummary
 import com.aiworkdeck.mobile.services.AssistantsApi
-import com.aiworkdeck.mobile.services.AssistantsCache
 import com.aiworkdeck.mobile.services.AssistantsData
 import com.aiworkdeck.mobile.services.AssistantsFailure
 import com.aiworkdeck.mobile.services.AssistantsReply
 import com.aiworkdeck.mobile.services.ChatData
+import com.aiworkdeck.mobile.services.ChatFailure
 import com.aiworkdeck.mobile.services.ChatMessage
 import com.aiworkdeck.mobile.services.ChatQuestion
 import com.aiworkdeck.mobile.services.InboxData
 import com.aiworkdeck.mobile.services.InboxEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+/** One request at a time: whoever asks while one is on its way waits for that one instead of sending another. */
+internal class SingleFlight {
+    private val turn = Mutex()
+    private var finished = 0
+    /** Null: someone else's request has just answered. */
+    suspend fun <R> run(work: suspend () -> R): R? {
+        val before = finished
+        return turn.withLock { if (finished != before) null else work().also { finished++ } }
+    }
+}
+
+/** Neither belongs to the list it was asked for: the session is over, or the assistant is. */
+private fun AssistantsReply<*>.isElsewhere(onGone: () -> Unit): Boolean = when ((this as? AssistantsReply.Failed)?.reason) {
+    AssistantsFailure.unauthorized -> true
+    AssistantsFailure.gone -> { onGone(); true }
+    else -> false
+}
+
 /**
- * One list read from the computer: the data, or why there is none. While the computer is offline the last good list
- * stays, [dimmed]; a failed refresh keeps what is on screen and says so ([failed]).
+ * One list read from the computer: the data, or why there is none. While the computer is offline what this process
+ * already has stays, [dimmed]; a failed refresh keeps what is on screen and says so ([failed]). Memory only.
  */
-class Pane<T : Any>(private val fetch: suspend () -> AssistantsReply<T>, private val cached: () -> T?, private val store: (T) -> Unit,
-                    private val merge: (T) -> T = { it }) {
+class Pane<T : Any>(private val merge: (T) -> T = { it }, private val onGone: () -> Unit = {}, private val fetch: suspend () -> AssistantsReply<T>) {
     var data by mutableStateOf<T?>(null)
         private set
     /** The computer is away: what to do about it. */
     var away by mutableStateOf<String?>(null)
         private set
-    var dimmed by mutableStateOf(false)
-        private set
     var failed by mutableStateOf<String?>(null)
         private set
     var loading by mutableStateOf(false)
         private set
-    private val turn = Mutex()
+    val dimmed: Boolean get() = data != null && away != null
+    private val flight = SingleFlight()
     private var edits = 0
 
     /** Changes the list at once, ahead of the server; an answer that left the server before this is dropped. */
     fun edit(change: (T) -> T) { edits++; data = data?.let(change) }
 
-    suspend fun refresh(): AssistantsReply<T> = turn.withLock {
+    /** Null when another refresh, already on its way, has just answered. */
+    suspend fun refresh(): AssistantsReply<T>? = flight.run {
         loading = true
         try {
             var seen: Int
             var reply: AssistantsReply<T>
             do { seen = edits; reply = fetch() } while (seen != edits)
-            when (reply) {
-                is AssistantsReply.Ok -> { store(reply.data); data = merge(reply.data); away = null; dimmed = false; failed = null }
-                is AssistantsReply.Away -> {
-                    away = reply.key; failed = null
-                    data = if (reply.key == AWAY_OFFLINE) data ?: cached() else null
-                    dimmed = data != null
-                }
-                is AssistantsReply.Failed, AssistantsReply.Disabled -> {
+            if (!reply.isElsewhere(onGone)) when (reply) {
+                is AssistantsReply.Ok -> { data = merge(reply.data); away = null; failed = null }
+                is AssistantsReply.Away -> leave(reply.key)
+                is AssistantsReply.Failed, AssistantsReply.Disabled ->
                     failed = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.loadFailed")
-                    if (data == null) { data = cached(); dimmed = data != null }
-                }
             }
             reply
         } finally { loading = false }
     }
 
-    /** Something to show before the first answer: the last list, without its counts. */
-    fun preload() { if (data == null) { data = cached(); dimmed = data != null } }
+    /** With no computer, or one that is too old, the sentence stands alone. */
+    fun leave(key: String) { away = key; failed = null; if (key != AWAY_OFFLINE) data = null }
 }
 
-/** The Assistants tab: the list, the tab's badge, and the open assistant. Lives as long as the session does. */
-class AssistantsHome(private val api: AssistantsApi, private val cache: AssistantsCache, val scope: CoroutineScope) {
-    private val pane = Pane(api::list, { cache.load("list", AssistantsData.serializer()) }, { cache.save("list", AssistantsData.serializer(), it) })
+/**
+ * The Assistants tab: the list, the tab's badge, and the open assistant. Lives as long as the session does, and keeps
+ * each assistant's page, so a draft or a message on its way survives going back or to another tab.
+ */
+class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) {
+    private val pane = Pane(fetch = api::list)
+    private val pages = mutableMapOf<Pair<String?, Long>, AssistantArea>()
     /** This server does not offer the area: the tab is the cloud assistant alone, as before. */
-    var hidden by mutableStateOf(cache.hidden)
+    var hidden by mutableStateOf(false)
         private set
     var open by mutableStateOf<AssistantArea?>(null)
         private set
-
-    init { if (!hidden) pane.preload() }
+    /** The assistant that was open is no longer on the computer. Said once, until something else is opened. */
+    var gone by mutableStateOf(false)
+        private set
 
     val assistants: List<AssistantSummary> get() = pane.data?.assistants.orEmpty()
     val away: String? get() = pane.away
@@ -96,18 +113,30 @@ class AssistantsHome(private val api: AssistantsApi, private val cache: Assistan
     fun pendingOf(a: AssistantSummary): Int? = if (dimmed) null else shownCount(a.pendingCount)
 
     suspend fun refresh() {
-        val reply = pane.refresh()
-        when (reply) {
-            AssistantsReply.Disabled -> { hidden = true; open = null }
+        when (pane.refresh()) {
+            AssistantsReply.Disabled -> { hidden = true; open = null; pages.clear() }
             is AssistantsReply.Ok, is AssistantsReply.Away -> hidden = false
             // A failure says nothing about the area: stay as the last answer left it.
-            is AssistantsReply.Failed -> return
+            is AssistantsReply.Failed, null -> {}
         }
-        cache.hidden = hidden
     }
 
-    fun show(a: AssistantSummary) { open = AssistantArea(a.id, pane.data?.deviceId, a.name, a.recentMatterName?.takeIf { it.isNotBlank() }, api, cache, this) }
-    fun close() { open = null }
+    /** Ids are only unique on one computer. */
+    fun show(a: AssistantSummary) {
+        val device = pane.data?.deviceId
+        gone = false
+        open = pages.getOrPut(device to a.id) { AssistantArea(a, device, api, this) }
+    }
+    fun close() { open?.decisions?.close(); open = null; gone = false }
+
+    internal fun listed(device: String?, id: Long): AssistantSummary? = pane.data?.takeIf { it.deviceId == device }?.assistants?.firstOrNull { it.id == id }
+
+    internal fun forget(area: AssistantArea) {
+        if (pages.remove(area.device to area.id) == null) return
+        pane.edit { d -> if (d.deviceId != area.device) d else d.copy(assistants = d.assistants.filter { it.id != area.id }) }
+        if (open === area) { open = null; gone = true }
+        scope.launch { refresh() }
+    }
 
     // The list may show another computer by now: its counts are not [device]'s.
     internal fun adjust(device: String?, assistantId: Long, by: Int) = pane.edit { d ->
@@ -119,30 +148,29 @@ class AssistantsHome(private val api: AssistantsApi, private val cache: Assistan
 
 enum class AssistantTab(val key: String) { chat("assistants.tab.chat"), tasks("assistants.tab.tasks"), decisions("assistants.tab.decisions") }
 
-/** Where an assistant's last lists are kept: ids are only unique on one computer. */
-private fun slot(kind: String, device: String?, id: Long) = if (device == null) "$kind-$id" else "$kind-$id-$device"
-
-/** One assistant's page. [device]: the computer it was listed from. [matterName]: named in the second opening line. */
-class AssistantArea(val id: Long, val device: String?, val name: String, val matterName: String?, api: AssistantsApi, cache: AssistantsCache, home: AssistantsHome) {
+/** One assistant's page, kept while the session lasts. [device]: the computer it was listed from. */
+class AssistantArea(private val opened: AssistantSummary, val device: String?, api: AssistantsApi, private val home: AssistantsHome) {
+    val id: Long = opened.id
+    /** As listed now, or as it was when the page was opened. */
+    private val assistant: AssistantSummary get() = home.listed(device, id) ?: opened
+    val name: String get() = assistant.name
+    /** Named in the second opening line. */
+    val matterName: String? get() = assistant.recentMatterName?.takeIf { it.isNotBlank() }
     var tab by mutableStateOf(AssistantTab.chat)
-    val chat = AssistantChat(id, device, api)
-    val tasks = slot("tasks", device, id).let { slot ->
-        Pane({ api.tasks(device, id) }, { cache.load(slot, AssignmentsData.serializer()) }, { cache.save(slot, AssignmentsData.serializer(), it) })
-    }
-    val decisions = AssistantDecisions(id, device, api, cache, home)
+    val chat = AssistantChat(id, device, api, onGone = ::gone)
+    val tasks = Pane(onGone = ::gone) { api.tasks(device, id) }
+    val decisions = AssistantDecisions(id, device, api, home, ::gone)
+    private fun gone() = home.forget(this)
 }
 
 /**
  * What needs the user's decision. A decision shows at once and is put back if it did not go through. An entry left
  * aside stays in its place for this visit so it can be brought back.
  */
-class AssistantDecisions(private val assistantId: Long, private val device: String?, private val api: AssistantsApi, cache: AssistantsCache, private val home: AssistantsHome) {
+class AssistantDecisions(private val assistantId: Long, private val device: String?, private val api: AssistantsApi, private val home: AssistantsHome,
+                         private val onGone: () -> Unit = {}) {
     private val handled = mutableMapOf<Long, Pair<Int, InboxEntry>>()
-    private val slot: String = slot("inbox", device, assistantId)
-    val pane = Pane({ api.inbox(device, assistantId) }, { cache.load(slot, InboxData.serializer()) }, { d ->
-        // Only what a greyed-out row shows; the reports' text stays off the phone's storage.
-        cache.save(slot, InboxData.serializer(), d.copy(entries = d.entries.map { it.copy(did = null, needs = null, remarks = null, outputFile = null, failure = null) }))
-    }, ::merge)
+    val pane = Pane(::merge, onGone) { api.inbox(device, assistantId) }
     /** The entry on screen; kept even when the list no longer has it. */
     var opened by mutableStateOf<InboxEntry?>(null)
         private set
@@ -170,9 +198,12 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
     suspend fun open(entry: InboxEntry) { opened = entry; error = null; reload(entry.id) }
     fun close() { opened = null; error = null }
 
-    private suspend fun reload(id: Long): InboxEntry? {
-        val fresh = (api.entry(device, id) as? AssistantsReply.Ok)?.data?.entry?.takeIf { it.id == id } ?: return null
-        if (deciding == null || error != null) replace(fresh)
+    /** [settling]: a decision was put back, so what the computer says replaces it. */
+    private suspend fun reload(id: Long, settling: Boolean = false): InboxEntry? {
+        val reply = api.entry(device, id)
+        if (reply.isElsewhere(onGone)) return null
+        val fresh = (reply as? AssistantsReply.Ok)?.data?.entry?.takeIf { it.id == id } ?: return null
+        if (deciding == null || settling) replace(fresh)
         return fresh
     }
 
@@ -205,9 +236,12 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
                 data.pendingCount?.let { home.setTotal(device, it) }
             } else {
                 replace(entry); count(-by)
-                error = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.saveFailed")
+                if (reply.isElsewhere(onGone)) return
+                // With the computer away that is what there is to say; anything else did not go through.
+                if (reply is AssistantsReply.Away) pane.leave(reply.key)
+                else error = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.saveFailed")
                 // The computer may have taken a request whose answer never arrived: ask it what stands.
-                val truth = reload(entry.id)
+                val truth = reload(entry.id, settling = true)
                 if (truth != null && truth.decision == target) { count(by); error = null }
             }
         } finally { deciding = null }
@@ -219,7 +253,8 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
 data class Outgoing(val requestId: String, val text: String, val conversationId: String?, val accepted: Boolean = false, val failed: String? = null)
 
 /** One conversation with an assistant: short requests, then a poll every two seconds while it is answering. */
-class AssistantChat(private val assistantId: Long, private val device: String?, private val api: AssistantsApi, private val newId: () -> String = { UUID.randomUUID().toString() }) {
+class AssistantChat(private val assistantId: Long, private val device: String?, private val api: AssistantsApi, private val onGone: () -> Unit = {},
+                    private val newId: () -> String = { UUID.randomUUID().toString() }) {
     enum class Composer { enabled, busy, disabled }
 
     val messages = mutableStateListOf<ChatMessage>()
@@ -245,12 +280,14 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         private set
     var failed by mutableStateOf<String?>(null)
         private set
+    private var failure by mutableStateOf<ChatFailure?>(null)
     /** The first answer arrived: until then an empty page is not an empty conversation. */
     var loaded by mutableStateOf(false)
         private set
     /** Ask again shortly. The screen runs [poll] while this holds. */
     var polling by mutableStateOf(false)
         private set
+    private val flight = SingleFlight()
     private var conversationId: String? = null
     /** "New chat" was chosen and nothing sent yet: without an id the server would bring back the last conversation. */
     private var fresh = false
@@ -267,18 +304,22 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         running || polling || outgoing?.let { it.failed == null && !it.accepted } == true -> Composer.busy
         else -> Composer.enabled
     }
-    val showOpeners: Boolean get() = loaded && messages.isEmpty() && outgoing == null && question == null && composer == Composer.enabled
+    val showOpeners: Boolean get() = loaded && messages.isEmpty() && outgoing == null && question == null && lastFailure == null && composer == Composer.enabled
     val canStartNew: Boolean get() = composer == Composer.enabled && (messages.isNotEmpty() || outgoing != null)
     /** The answering line is on: [activity], or the plain sentence when it is null. A question replaces it. */
     val working: Boolean get() = composer == Composer.busy && question == null
+    /** Why the last turn came to nothing. Said until the next message is sent. */
+    val lastFailure: ChatFailure? get() = failure.takeIf { composer != Composer.busy && outgoing == null && question == null }
 
-    suspend fun refresh() {
+    suspend fun refresh() { flight.run { ask() } }
+
+    private suspend fun ask() {
         if (fresh && away == null && failed == null) return
         val at = step
         // From the last question on, not from the last message: an answer grows until its turn ends.
         val after = messages.lastOrNull { it.role == "user" }?.id
         val reply = if (fresh) api.chat(device, assistantId, null, null) else api.chat(device, assistantId, conversationId, after)
-        if (at != step) return
+        if (at != step || reply.isElsewhere(onGone)) return
         when (reply) {
             is AssistantsReply.Ok -> { misses = 0; away = null; failed = null; loaded = true; if (!fresh) take(reply.data) }
             is AssistantsReply.Away -> miss { away = reply.key }
@@ -309,7 +350,7 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         // With a question open it is the user's turn.
         running = d.running && q == null; activity = d.activity?.takeIf { running && it.isNotBlank() }
         if (q?.id != question?.id) answerFailed = false
-        question = q
+        question = q; failure = d.failure
         if (!running) { stopping = false; stopFailed = false }
         if (running || moved || q != null) grace = 0 else if (grace > 0) grace--
         polling = running || grace > 0
@@ -330,11 +371,12 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
     suspend fun retry() { outgoing?.takeIf { it.failed != null && composer == Composer.enabled }?.let { deliver(it.copy(failed = null)) } }
 
     private suspend fun deliver(o: Outgoing) {
-        step++; outgoing = o; failed = null
+        step++; outgoing = o; failed = null; failure = null
         val reply = api.send(device, assistantId, o.requestId, o.conversationId, o.text)
         // A poll may already have brought the computer's copy of this very message.
         if (outgoing?.requestId != o.requestId) return
         step++
+        if (reply.isElsewhere(onGone)) return
         when {
             reply is AssistantsReply.Ok && reply.data.accepted -> {
                 reply.data.conversationId?.let { conversationId = it }
@@ -346,6 +388,8 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
                 outgoing = o.copy(failed = failureKey(reason, NOT_SENT))
                 // It is still on the last question: follow that one, then the message can be sent again.
                 if (reason == AssistantsFailure.busy && !fresh) { running = true; follow(); grace = 0 }
+                // The computer said no: something changed there, so look at once.
+                if (reply is AssistantsReply.Ok) refresh()
             }
         }
     }
@@ -360,8 +404,9 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         try {
             val reply = api.answer(device, assistantId, id, q.id, optionId)
             step++
-            if (reply is AssistantsReply.Ok && reply.data.accepted) { answeredId = q.id; question = null; running = true; activity = null; follow() }
-            else answerFailed = true
+            if (reply.isElsewhere(onGone)) return
+            if (reply is AssistantsReply.Ok && reply.data.accepted) { answeredId = q.id; question = null; failure = null; running = true; activity = null; follow() }
+            else { answerFailed = true; if (reply is AssistantsReply.Ok) refresh() }
         } finally { answering = null }
     }
 
@@ -371,13 +416,17 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         stopping = true; stopFailed = false
         val reply = api.stop(device, assistantId, id)
         // Stopped: the poll goes on until the computer says the turn is over.
-        if (reply !is AssistantsReply.Ok || !reply.data.stopped) { stopping = false; stopFailed = running }
+        if (reply.isElsewhere(onGone) || reply is AssistantsReply.Ok && reply.data.stopped) return
+        stopping = false
+        // Nothing to stop: the answer may just have finished.
+        if (reply is AssistantsReply.Ok) refresh()
+        stopFailed = running
     }
 
     fun startNew() {
         if (!canStartNew) return
         step++; fresh = true; conversationId = null; messages.clear(); outgoing = null; question = null; answeredId = null
-        activity = null; running = false; polling = false; answerFailed = false; stopFailed = false; failed = null
+        activity = null; running = false; polling = false; answerFailed = false; stopFailed = false; failed = null; failure = null
     }
 
     companion object {

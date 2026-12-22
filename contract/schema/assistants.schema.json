@@ -22,7 +22,7 @@
         "required": [
           "name",
           "httpStatus",
-          "cached",
+          "known",
           "json",
           "expect"
         ],
@@ -34,7 +34,7 @@
           "httpStatus": {
             "type": "integer"
           },
-          "cached": {
+          "known": {
             "type": [
               "string",
               "null"
@@ -65,7 +65,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -291,7 +292,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -463,21 +465,28 @@
                       }
                     },
                     "month": {
-                      "type": "object",
-                      "required": [
-                        "key",
-                        "params"
-                      ],
-                      "additionalProperties": false,
-                      "properties": {
-                        "key": {
-                          "type": "string",
-                          "pattern": "^(assistants|error|personal)\\."
+                      "anyOf": [
+                        {
+                          "type": "null"
                         },
-                        "params": {
-                          "type": "object"
+                        {
+                          "type": "object",
+                          "required": [
+                            "key",
+                            "params"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^(assistants|error|personal)\\."
+                            },
+                            "params": {
+                              "type": "object"
+                            }
+                          }
                         }
-                      }
+                      ]
                     },
                     "state": {
                       "anyOf": [
@@ -560,7 +569,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -718,7 +728,8 @@
                     "status",
                     "cost",
                     "openOnDesktop",
-                    "failureMessage"
+                    "failureMessage",
+                    "heading"
                   ],
                   "additionalProperties": false,
                   "properties": {
@@ -788,6 +799,9 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "heading": {
+                      "type": "string"
                     }
                   }
                 }
@@ -859,7 +873,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -989,7 +1004,8 @@
               "status",
               "cost",
               "openOnDesktop",
-              "failureMessage"
+              "failureMessage",
+              "heading"
             ],
             "additionalProperties": false,
             "properties": {
@@ -1059,6 +1075,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "heading": {
+                "type": "string"
               }
             }
           }
@@ -1126,7 +1145,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -1142,83 +1162,93 @@
                         ],
                         "properties": {
                           "entry": {
-                            "type": "object",
-                            "required": [
-                              "id",
-                              "assignmentId",
-                              "projectId",
-                              "title",
-                              "status",
-                              "decision",
-                              "nonDestructive",
-                              "outputMode",
-                              "revisionProposal"
-                            ],
-                            "properties": {
-                              "id": {
-                                "type": "integer"
+                            "anyOf": [
+                              {
+                                "type": "null"
                               },
-                              "assignmentId": {
-                                "type": "integer"
-                              },
-                              "projectId": {
-                                "type": "integer"
-                              },
-                              "title": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "enum": [
-                                  "SUCCEEDED",
-                                  "FAILED"
-                                ]
-                              },
-                              "decision": {
-                                "enum": [
-                                  "PENDING",
-                                  "ACCEPTED",
-                                  "IGNORED"
-                                ]
-                              },
-                              "nonDestructive": {
-                                "type": "boolean"
-                              },
-                              "outputMode": {
-                                "enum": [
-                                  "NEW_DRAFT",
-                                  "PROPOSE_REVISION"
-                                ]
-                              },
-                              "revisionProposal": {
-                                "anyOf": [
-                                  {
-                                    "type": "null"
+                              {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "assignmentId",
+                                  "projectId",
+                                  "title",
+                                  "status",
+                                  "decision",
+                                  "nonDestructive",
+                                  "outputMode",
+                                  "revisionProposal"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
                                   },
-                                  {
-                                    "type": "object",
-                                    "required": [
-                                      "editCount",
-                                      "fileName"
-                                    ],
-                                    "additionalProperties": false,
-                                    "properties": {
-                                      "editCount": {
-                                        "type": "integer"
+                                  "assignmentId": {
+                                    "type": "integer"
+                                  },
+                                  "projectId": {
+                                    "type": "integer"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "SUCCEEDED",
+                                      "FAILED"
+                                    ]
+                                  },
+                                  "decision": {
+                                    "enum": [
+                                      "PENDING",
+                                      "ACCEPTED",
+                                      "IGNORED"
+                                    ]
+                                  },
+                                  "nonDestructive": {
+                                    "type": "boolean"
+                                  },
+                                  "outputMode": {
+                                    "enum": [
+                                      "NEW_DRAFT",
+                                      "PROPOSE_REVISION"
+                                    ]
+                                  },
+                                  "revisionProposal": {
+                                    "anyOf": [
+                                      {
+                                        "type": "null"
                                       },
-                                      "fileName": {
-                                        "type": [
-                                          "string",
-                                          "null"
-                                        ]
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "editCount",
+                                          "fileName"
+                                        ],
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "editCount": {
+                                            "type": "integer"
+                                          },
+                                          "fileName": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        }
                                       }
-                                    }
+                                    ]
                                   }
-                                ]
+                                }
                               }
-                            }
+                            ]
                           },
                           "pendingCount": {
-                            "type": "integer"
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
                           }
                         }
                       }
@@ -1349,7 +1379,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -1364,7 +1395,8 @@
                           "messages",
                           "running",
                           "activity",
-                          "question"
+                          "question",
+                          "failure"
                         ],
                         "properties": {
                           "conversationId": {
@@ -1463,6 +1495,32 @@
                                 }
                               }
                             ]
+                          },
+                          "failure": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind",
+                                  "message"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
                           }
                         },
                         "if": {
@@ -1520,7 +1578,8 @@
               "showOpeners",
               "question",
               "truncatedIds",
-              "notice"
+              "notice",
+              "failure"
             ],
             "additionalProperties": false,
             "properties": {
@@ -1619,6 +1678,40 @@
                     "pattern": "^(assistants|error|personal)\\."
                   }
                 ]
+              },
+              "failure": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "text"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^(assistants|error|personal)\\."
+                          }
+                        ]
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                ]
               }
             }
           }
@@ -1697,7 +1790,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -1856,7 +1950,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {
@@ -1977,7 +2072,8 @@
                     "enum": [
                       "ASSISTANTS_DISABLED",
                       "ASSISTANT_BUSY",
-                      "RATE_LIMITED"
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE"
                     ]
                   },
                   "data": {

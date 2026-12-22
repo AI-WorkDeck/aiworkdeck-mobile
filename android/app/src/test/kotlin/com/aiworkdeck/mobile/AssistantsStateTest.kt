@@ -31,6 +31,7 @@ class AssistantsStateTest {
         var entry: suspend (Long) -> AssistantsReply<EntryData> = { AssistantsReply.Failed() }
         var decide: suspend (Long, String) -> AssistantsReply<EntryData> = { _, _ -> AssistantsReply.Failed() }
         val chats = ArrayDeque<AssistantsReply<ChatData>>()
+        var beforeChat: suspend () -> Unit = {}
         val asked = mutableListOf<Pair<String?, String?>>()
         val sends = ArrayDeque<AssistantsReply<ChatSent>>()
         val sent = mutableListOf<Triple<String, String?, String>>()
@@ -41,7 +42,7 @@ class AssistantsStateTest {
         override suspend fun inbox(device: String?, assistantId: Long) = inbox.invoke()
         override suspend fun entry(device: String?, id: Long) = entry.invoke(id)
         override suspend fun decide(device: String?, id: Long, decision: String) = decide.invoke(id, decision)
-        override suspend fun chat(device: String?, assistantId: Long, conversationId: String?, after: String?): AssistantsReply<ChatData> { asked += conversationId to after; return chats.removeFirst() }
+        override suspend fun chat(device: String?, assistantId: Long, conversationId: String?, after: String?): AssistantsReply<ChatData> { asked += conversationId to after; beforeChat(); return chats.removeFirst() }
         override suspend fun send(device: String?, assistantId: Long, requestId: String, conversationId: String?, text: String): AssistantsReply<ChatSent> { sent += Triple(requestId, conversationId, text); return sends.removeFirst() }
         override suspend fun answer(device: String?, assistantId: Long, conversationId: String, questionId: String, optionId: String) = answer
         override suspend fun stop(device: String?, assistantId: Long, conversationId: String) = stop
@@ -152,7 +153,10 @@ class AssistantsStateTest {
         api.chats += chat(user("m1", "q0"), question = q); c.refresh()
         assertFalse(c.polling)
         assertEquals(AssistantChat.Composer.enabled, c.composer)
+        // Not taken: it looks at once whether the question still stands.
+        api.chats += chat(user("m1", "q0"), question = q)
         api.answer = AssistantsReply.Ok(ChatDone(accepted = false)); c.answer("yes")
+        assertTrue(api.chats.isEmpty())
         assertTrue(c.answerFailed)
         assertEquals("q1", c.question?.id)
         api.answer = AssistantsReply.Ok(ChatDone(accepted = true)); c.answer("yes")
@@ -178,6 +182,37 @@ class AssistantsStateTest {
         assertFalse(c.stopping)
         assertFalse(c.polling)
         assertEquals(2_000L, currentTime)
+    }
+
+    @Test fun stoppingWhatJustFinishedIsNotAFailure() = runTest {
+        val c = newChat()
+        api.chats += chat(user("m1", "q0"), running = true); c.refresh()
+        api.chats += chat(user("m1", "q0"), reply("m2", "a0"))
+        api.stop = AssistantsReply.Ok(ChatDone(stopped = false)); c.stop()
+        assertFalse(c.stopFailed); assertFalse(c.stopping); assertFalse(c.running)
+        assertEquals(listOf("m1", "m2"), c.messages.map { it.id })
+    }
+
+    @Test fun aMessageThatWasNotTakenLooksAtOnce() = runTest {
+        val c = newChat()
+        api.chats += chat(user("m1", "q0"), reply("m2", "a0")); c.refresh()
+        api.sends += AssistantsReply.Ok(ChatSent("c1", false)); api.chats += chat(user("m3", "q2"), running = true)
+        c.send("q1")
+        assertEquals("personal.notSent", c.outgoing?.failed)
+        assertEquals("m3", c.messages.last().id)
+        assertTrue(c.running)
+    }
+
+    @Test fun aNewMessageClearsTheLastFailure() = runTest {
+        val c = newChat()
+        val failed = AssistantsReply.Ok(ChatData("c1", listOf(user("m1", "q0")), failure = ChatFailure("NO_BALANCE", "x")))
+        api.chats += failed; c.refresh()
+        assertEquals(FailureLine("assistants.chat.noBalance", null), failureLine(c.lastFailure))
+        api.sends += accepted; c.send("q1")
+        assertNull(c.lastFailure)
+        // The computer may still report the turn before.
+        api.chats += failed; c.refresh()
+        assertNull(c.lastFailure)
     }
 
     @Test fun oneMissedAnswerDoesNotEndTheTurnButFiveDo() = runTest {
@@ -222,14 +257,14 @@ class AssistantsStateTest {
     // MARK: decisions
 
     private fun entry(id: Long, decision: String = "PENDING", revision: JsonObject? = null) = InboxEntry(id, 1, "P", "T$id", decision = decision, revisionProposal = revision, did = "secret")
-    private suspend fun decisions(cache: AssistantsCache = memoryCache(), vararg entries: InboxEntry): Pair<AssistantDecisions, AssistantsHome> {
+    private suspend fun decisions(vararg entries: InboxEntry): Pair<AssistantDecisions, AssistantsHome> {
         api.inbox = { AssistantsReply.Ok(InboxData(entries.size, entries.toList())) }
-        val home = AssistantsHome(api, cache, CoroutineScope(EmptyCoroutineContext)); home.refresh()
-        return AssistantDecisions(1, "pc", api, cache, home).also { it.refresh() } to home
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); home.refresh()
+        return AssistantDecisions(1, "pc", api, home).also { it.refresh() } to home
     }
 
     @Test fun acceptShowsAtOnceAndLeavesTheList() = runTest {
-        val (d, home) = decisions(entries = arrayOf(entry(1), entry(2)))
+        val (d, home) = decisions(*arrayOf(entry(1), entry(2)))
         val answer = CompletableDeferred<AssistantsReply<EntryData>>()
         api.decide = { _, _ -> answer.await() }
         api.entry = { AssistantsReply.Ok(EntryData(entry(1))) }
@@ -254,7 +289,7 @@ class AssistantsStateTest {
     }
 
     @Test fun aRejectedAcceptIsPutBack() = runTest {
-        val (d, home) = decisions(entries = arrayOf(entry(1), entry(2)))
+        val (d, home) = decisions(*arrayOf(entry(1), entry(2)))
         api.entry = { AssistantsReply.Ok(EntryData(entry(1))) }
         d.open(d.entries.first()); d.decide(d.opened!!, EntryAction.accept)
         assertEquals("PENDING", d.opened?.decision)
@@ -266,7 +301,7 @@ class AssistantsStateTest {
     }
 
     @Test fun anAcceptWhoseAnswerWasLostStandsIfTheComputerTookIt() = runTest {
-        val (d, _) = decisions(entries = arrayOf(entry(1)))
+        val (d, _) = decisions(*arrayOf(entry(1)))
         api.entry = { AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"))) }
         api.decide = { _, _ -> api.inbox = { AssistantsReply.Ok(InboxData(0)) }; AssistantsReply.Failed() }
         d.decide(d.entries.first(), EntryAction.accept)
@@ -276,7 +311,7 @@ class AssistantsStateTest {
     }
 
     @Test fun ignoredStaysInPlaceAndComesBack() = runTest {
-        val (d, home) = decisions(entries = arrayOf(entry(1), entry(2), entry(3)))
+        val (d, home) = decisions(*arrayOf(entry(1), entry(2), entry(3)))
         api.decide = { id, to ->
             api.inbox = { AssistantsReply.Ok(if (to == "IGNORED") InboxData(2, listOf(entry(1), entry(3))) else InboxData(3, listOf(entry(1), entry(2), entry(3)))) }
             AssistantsReply.Ok(EntryData(entry(id, to), if (to == "IGNORED") 2 else 3))
@@ -292,7 +327,7 @@ class AssistantsStateTest {
     }
 
     @Test fun aProposedRevisionCannotBeAcceptedHere() = runTest {
-        val (d, _) = decisions(entries = arrayOf(entry(1, revision = buildJsonObject { put("editCount", 1) })))
+        val (d, _) = decisions(*arrayOf(entry(1, revision = buildJsonObject { put("editCount", 1) })))
         var called = false
         api.decide = { _, _ -> called = true; AssistantsReply.Failed() }
         assertTrue(opensOnDesktop(d.entries.first()))
@@ -309,35 +344,58 @@ class AssistantsStateTest {
     }
 
     /** Ids are only unique on one computer. */
-    @Test fun anotherComputersCountsAndCacheAreLeftAlone() = runTest {
-        val written = mutableMapOf<String, String?>()
-        val (d, home) = decisions(memoryCache(written), entry(1))
+    @Test fun anotherComputersCountsAndPagesAreLeftAlone() = runTest {
+        val (d, home) = decisions(entry(1))
+        home.show(home.assistants.first()); val first = home.open; home.close()
         api.list = { AssistantsReply.Ok(AssistantsData("laptop", listOf(AssistantSummary(1, "L", null, 5)), 5)) }
         home.refresh()
-        api.decide = { _, _ -> AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"), 0)) }
-        api.inbox = { AssistantsReply.Ok(InboxData(0)) }
         val seen = mutableListOf<Int?>()
-        val answer = api.decide
-        api.decide = { id, to -> seen += home.badge; answer(id, to) }
+        api.decide = { _, _ -> seen += home.badge; AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"), 0)) }
+        api.inbox = { AssistantsReply.Ok(InboxData(0)) }
         d.decide(d.entries.first(), EntryAction.accept)
         assertEquals(listOf<Int?>(5), seen)
         assertEquals(5, home.badge)
         home.show(home.assistants.first())
         assertEquals("laptop", home.open!!.device)
-        home.open!!.decisions.pane.preload()
-        assertNull(home.open!!.decisions.pane.data)
-        assertTrue(written.containsKey("inbox-1-pc"))
+        assertNotSame(first, home.open)
+        assertEquals("The open page keeps its own name", "A", first!!.name)
+    }
+
+    /** With the computer away that is what there is to say, not that the decision "wasn't saved". */
+    @Test fun aDecisionWhileTheComputerIsAwaySaysSo() = runTest {
+        val (d, home) = decisions(entry(1), entry(2))
+        api.decide = { _, _ -> AssistantsReply.Away(AWAY_OFFLINE) }
+        api.entry = { AssistantsReply.Away(AWAY_OFFLINE) }; api.inbox = { AssistantsReply.Away(AWAY_OFFLINE) }; api.list = { AssistantsReply.Away(AWAY_OFFLINE) }
+        d.decide(d.entries.first(), EntryAction.accept)
+        assertNull(d.error)
+        assertEquals(AWAY_OFFLINE, d.pane.away)
+        assertEquals(listOf("PENDING", "PENDING"), d.entries.map { it.decision })
+        assertTrue(home.dimmed)
+    }
+
+    @Test fun aDecisionThatTimedOutStandsIfTheComputerTookIt() = runTest {
+        val (d, home) = decisions(entry(1), entry(2))
+        api.decide = { _, _ ->
+            api.inbox = { AssistantsReply.Ok(InboxData(1, listOf(entry(2)))) }
+            api.list = { AssistantsReply.Ok(AssistantsData("pc", listOf(AssistantSummary(1, "A", null, 1)), 2)) }
+            AssistantsReply.Away(AWAY_OFFLINE)
+        }
+        api.entry = { AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"))) }
+        d.decide(d.entries.first(), EntryAction.accept)
+        assertNull(d.error); assertNull(d.pane.away)
+        assertEquals(listOf(2L), d.entries.map { it.id })
+        assertEquals(2, home.badge)
     }
 
     @Test fun otherAssistantsEntriesAreLeftOut() = runTest {
-        val (d, _) = decisions(entries = arrayOf(entry(1), entry(2).copy(assistantId = 9)))
+        val (d, _) = decisions(*arrayOf(entry(1), entry(2).copy(assistantId = 9)))
         assertEquals(listOf(1L), d.entries.map { it.id })
     }
 
-    // MARK: list, badge, cache
+    // MARK: list, badge, pages
 
-    @Test fun offlineGreysTheLastListWithoutCounts() = runTest {
-        val (d, home) = decisions(entries = arrayOf(entry(1)))
+    @Test fun offlineGreysWhatIsKnownWithoutCounts() = runTest {
+        val (d, home) = decisions(entry(1))
         api.list = { AssistantsReply.Away(AWAY_OFFLINE) }; api.inbox = { AssistantsReply.Away(AWAY_OFFLINE) }
         home.refresh(); d.refresh()
         assertTrue(home.dimmed)
@@ -348,36 +406,97 @@ class AssistantsStateTest {
         api.decide = { _, _ -> called = true; AssistantsReply.Failed() }
         d.decide(d.entries.first(), EntryAction.accept)
         assertFalse(called)
+        // A new process knows nothing: only the sentence.
+        val next = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); next.refresh()
+        assertTrue(next.assistants.isEmpty())
+        assertFalse(next.dimmed)
+        assertEquals(AWAY_OFFLINE, next.away)
+    }
+
+    @Test fun aComputerThatIsTooOldLeavesOnlyTheSentence() = runTest {
+        val (d, home) = decisions(entry(1))
+        api.list = { AssistantsReply.Away(AWAY_OUTDATED) }; api.inbox = { AssistantsReply.Away(AWAY_OUTDATED) }
+        home.refresh(); d.refresh()
+        assertTrue(home.assistants.isEmpty()); assertTrue(d.entries.isEmpty())
+        assertEquals(AWAY_OUTDATED, home.away)
     }
 
     @Test fun switchedOffHidesTheAreaAndAFailureDoesNotBringItBack() = runTest {
-        val cache = memoryCache()
-        val home = AssistantsHome(api, cache, CoroutineScope(EmptyCoroutineContext)); home.refresh()
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); home.refresh()
         home.show(home.assistants.first())
         api.list = { AssistantsReply.Disabled }; home.refresh()
         assertTrue(home.hidden)
         assertNull(home.open)
         assertNull(home.badge)
-        api.list = { AssistantsReply.Failed() }
-        val next = AssistantsHome(api, cache, CoroutineScope(EmptyCoroutineContext)); next.refresh()
-        assertTrue(next.hidden)
-        api.list = { AssistantsReply.Ok(AssistantsData()) }; next.refresh()
-        assertFalse(next.hidden)
+        api.list = { AssistantsReply.Failed() }; home.refresh()
+        assertTrue(home.hidden)
+        api.list = { AssistantsReply.Ok(AssistantsData()) }; home.refresh()
+        assertFalse(home.hidden)
     }
 
-    @Test fun theCacheKeepsNoReportTextAndBelongsToOneSession() = runTest {
-        val written = mutableMapOf<String, String?>()
-        var session: String? = "a"
-        val cache = memoryCache(written) { session }
-        decisions(cache, entry(1))
-        assertTrue(written.containsKey("inbox-1-pc"))
-        assertFalse(written.values.any { it!!.contains("secret") })
-        assertNotNull(cache.load("list", AssistantsData.serializer()))
-        session = "b"
-        assertNull(cache.load("list", AssistantsData.serializer()))
-        written.clear(); session = null
-        cache.save("list", AssistantsData.serializer(), AssistantsData())
-        assertTrue(written.isEmpty())
+    /** Going back, or to another tab, keeps the draft, the message that was not sent, and the tab of the page. */
+    @Test fun aPageIsKeptWhileTheSessionLasts() = runTest {
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); home.refresh()
+        home.show(home.assistants.first())
+        val area = home.open!!
+        api.chats += chat(user("m1", "q0"), reply("m2", "a0")); area.chat.refresh()
+        api.sends += AssistantsReply.Failed(); area.chat.send("q1")
+        area.chat.draft = "half a sent"
+        area.tab = AssistantTab.decisions
+        area.decisions.open(entry(1))
+        home.close()
+        assertNull(home.open)
+        home.show(home.assistants.first())
+        assertSame(area, home.open)
+        assertEquals("half a sent", home.open!!.chat.draft)
+        assertEquals("personal.notSent", home.open!!.chat.outgoing?.failed)
+        assertEquals(AssistantTab.decisions, home.open!!.tab)
+        assertNull("The page opens, not the report that was over it", home.open!!.decisions.opened)
+        home.show(home.assistants.last())
+        assertEquals("", home.open!!.chat.draft)
+        // Renamed on the computer: the kept page follows.
+        api.list = { AssistantsReply.Ok(AssistantsData("pc", listOf(AssistantSummary(1, "New")), 0)) }; home.refresh()
+        assertEquals("New", area.name)
+    }
+
+    @Test fun aDeletedAssistantReturnsToTheList() = runTest {
+        val gone = AssistantsReply.Failed(AssistantsFailure.gone)
+        val asks = listOf<suspend (AssistantArea) -> Unit>({ api.chats += gone; it.chat.refresh() }, { api.tasks = gone; it.tasks.refresh() }, { api.inbox = { gone }; it.decisions.refresh() })
+        val list = api.list
+        for (ask in asks) {
+            api.list = list
+            val home = AssistantsHome(api, this); home.refresh()
+            var asked = false
+            api.list = { asked = true; AssistantsReply.Ok(AssistantsData("pc", listOf(AssistantSummary(2, "B", "ink:B", 1)), 1)) }
+            home.show(home.assistants.first())
+            ask(home.open!!)
+            assertNull(home.open)
+            assertTrue(home.gone)
+            assertEquals("Without waiting for the list", listOf("B"), home.assistants.map { it.name })
+            runCurrent()
+            assertTrue(asked)
+            assertEquals(1, home.badge)
+            home.show(home.assistants.first())
+            assertFalse(home.gone)
+        }
+    }
+
+    @Test fun onlyOneRequestAtATime() = runTest {
+        var lists = 0; val answer = CompletableDeferred<Unit>(); val list = api.list
+        api.list = { lists++; answer.await(); list() }
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext))
+        val both = listOf(launch { home.refresh() }, launch { home.refresh() })
+        runCurrent(); answer.complete(Unit); both.forEach { it.join() }
+        assertEquals(1, lists)
+        assertEquals(2, home.assistants.size)
+        home.refresh()
+        assertEquals("The next one asks again", 2, lists)
+        val c = newChat()
+        api.chats += chat(user("m1", "q0")); val hold = CompletableDeferred<Unit>(); api.beforeChat = { hold.await() }
+        val two = listOf(launch { c.refresh() }, launch { c.refresh() })
+        runCurrent(); hold.complete(Unit); two.forEach { it.join() }
+        assertEquals(1, api.asked.size)
+        assertTrue(c.loaded)
     }
 
     // MARK: text
@@ -391,5 +510,9 @@ class AssistantsStateTest {
         assertNull(triggerLine(AssignmentTrigger("SOMETHING_NEW")))
         L10n.locale = "ar"
         assertTrue(CostLine("assistants.cost.about", "¥0.48").text().contains("\u2066¥0.48\u2069"))
+        assertEquals("\u2066¥0.21\u2069", CostLine(null, "¥0.21").text())
+        // A report's date is written like a trigger's.
+        assertEquals("Jan 15, 2027, 9:32 AM", finishedText("2027-01-15T09:32:10.482913", Locale.US)!!.replace('\u202f', ' '))
+        assertEquals("2027年1月15日 09:32", finishedText("2027-01-15T09:32", Locale.SIMPLIFIED_CHINESE))
     }
 }
