@@ -54,8 +54,8 @@ class ThemeSwitchDeviceTest {
         val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
             .putExtra("awdScreenshot", true).putExtra("awdLocale", "en-US")
         ActivityScenario.launch<MainActivity>(intent).use { scenario -> try {
-            compose.waitUntil(60_000) { compose.onAllNodesWithTextCount("Assistant") > 0 }
-            compose.onNodeWithText("Assistant", useUnmergedTree = true).performClick()
+            compose.waitUntil(60_000) { compose.onAllNodesWithTextCount("Assistants") > 0 }
+            compose.onNodeWithText("Assistants", useUnmergedTree = true).performClick()
             compose.waitUntil(60_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodes(hasSetTextAction())[0].performTextInput("draft line")
             compose.onNodeWithText("draft line").assertExists()

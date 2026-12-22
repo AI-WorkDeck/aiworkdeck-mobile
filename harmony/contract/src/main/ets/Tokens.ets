@@ -39,6 +39,32 @@ export interface TokensS {
   failedOnDark: string
 }
 
+export interface TokensAvL {
+  pineBg: string
+  pineFg: string
+  slateBg: string
+  slateFg: string
+  sandBg: string
+  sandFg: string
+  plumBg: string
+  plumFg: string
+  inkBg: string
+  inkFg: string
+}
+
+export interface TokensAvD {
+  pineBg: string
+  pineFg: string
+  slateBg: string
+  slateFg: string
+  sandBg: string
+  sandFg: string
+  plumBg: string
+  plumFg: string
+  inkBg: string
+  inkFg: string
+}
+
 export interface TokensSp {
   s1: number
   s2: number
@@ -85,6 +111,8 @@ export interface Tokens {
   L: TokensL
   D: TokensD
   S: TokensS
+  AvL: TokensAvL
+  AvD: TokensAvD
   Sp: TokensSp
   Ty: TokensTy
   R: TokensR
@@ -129,6 +157,30 @@ export const T: Tokens = {
     movingOnDark: "#93B3C6",
     arrivedOnDark: "#93B9AA",
     failedOnDark: "#E8938A"
+  },
+  AvL: {
+    pineBg: "#E3EDE9",
+    pineFg: "#1E4D45",
+    slateBg: "#EDF1F4",
+    slateFg: "#2F4A60",
+    sandBg: "#F5EFE2",
+    sandFg: "#7E6439",
+    plumBg: "#FAF0EE",
+    plumFg: "#9A3A30",
+    inkBg: "#DAE4DE",
+    inkFg: "#0B1F1C"
+  },
+  AvD: {
+    pineBg: "rgba(94, 148, 130, 0.16)",
+    pineFg: "#93B9AA",
+    slateBg: "rgba(60, 90, 115, 0.18)",
+    slateFg: "#93B3C6",
+    sandBg: "rgba(215, 197, 161, 0.13)",
+    sandFg: "#D7C5A1",
+    plumBg: "rgba(181, 72, 60, 0.16)",
+    plumFg: "#E8938A",
+    inkBg: "#303836",
+    inkFg: "#E6EBE9"
   },
   Sp: {
     s1: 4,

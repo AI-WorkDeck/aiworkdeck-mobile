@@ -1,6 +1,6 @@
 {
-  "serverCommit": "3b2dd6c86c2526f8bec9779841c3774acbbb3b35",
-  "sha256": "384bae3b0393bf79072357c28d47aa802c237af271e08e6c1a767224f9c29c7c",
-  "pulledAt": "2026-12-15T03:42:03.927Z",
-  "note": "钉自 AI-WorkDeck/aiworkdeck master 3b2dd6c86（#2336 合并，dev-board#2377）的 backend/src/main/resources/openapi/mobile-v1.yaml（干净工作区原样取回），照 serverCommit 可复现。"
+  "serverCommit": "d87920c3e43303382f69dd6e34c747b89b0e758e",
+  "sha256": "6af82b5d1bea9815d2a2bc24a6b767a43fdc6936e0847880b0a8eff9a02476af",
+  "pulledAt": "2026-12-22T09:10:02.451Z",
+  "note": "钉自 /tmp/aiworkdeck-master 的干净工作区，照 serverCommit 可复现。"
 }

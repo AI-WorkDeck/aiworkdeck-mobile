@@ -382,6 +382,12 @@
       "id",
       "it",
       "nl"
+    ],
+    "assistants.title": [
+      "fr"
+    ],
+    "assistants.tab": [
+      "fr"
     ]
   }
 }

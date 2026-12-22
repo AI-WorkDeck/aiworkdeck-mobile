@@ -1,0 +1,4818 @@
+{
+  "list": [
+    {
+      "name": "online-three",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assistants": [
+            {
+              "id": 1,
+              "name": "我的助理",
+              "avatar": "pine:我",
+              "templateKey": "blank",
+              "isDefault": true,
+              "coversAll": true,
+              "matterCount": 5,
+              "pendingCount": 2,
+              "runningCount": 1,
+              "activeAssignmentCount": 3,
+              "monthSpent": {
+                "cents": 126,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "recentMatterName": "宏达公司股权转让纠纷",
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 2,
+              "name": "诉讼助理",
+              "avatar": "slate:诉",
+              "templateKey": "litigation",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 2,
+              "pendingCount": 1,
+              "runningCount": 0,
+              "activeAssignmentCount": 1,
+              "monthSpent": {
+                "cents": 40,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "recentMatterName": "星河置业租赁合同审查",
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 3,
+              "name": "Contract review",
+              "avatar": "plum:",
+              "templateKey": "contract",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 1,
+              "pendingCount": 0,
+              "runningCount": 0,
+              "activeAssignmentCount": 0,
+              "monthSpent": {
+                "cents": 0,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            }
+          ],
+          "pendingTotal": 3
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": null,
+        "dimmed": false,
+        "badge": 3,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": 2,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "宏达公司股权转让纠纷"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "tone": "slate",
+            "glyph": "诉",
+            "pending": 1,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "星河置业租赁合同审查"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "tone": "plum",
+            "glyph": "C",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "online-pending-unknown",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assistants": [
+            {
+              "id": 1,
+              "name": "我的助理",
+              "avatar": "pine:我",
+              "templateKey": "blank",
+              "isDefault": true,
+              "coversAll": true,
+              "matterCount": 5,
+              "pendingCount": null,
+              "runningCount": 1,
+              "activeAssignmentCount": 3,
+              "monthSpent": {
+                "cents": 126,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "recentMatterName": "宏达公司股权转让纠纷",
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            }
+          ],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": null,
+        "dimmed": false,
+        "badge": null,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "宏达公司股权转让纠纷"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "minimal",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assistants": [
+            {
+              "id": 1,
+              "name": "我的助理",
+              "avatar": "pine:我",
+              "templateKey": "blank",
+              "isDefault": true,
+              "coversAll": true,
+              "matterCount": 5,
+              "pendingCount": 2,
+              "runningCount": 1,
+              "activeAssignmentCount": 3,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 2,
+              "name": "诉讼助理",
+              "avatar": "slate:诉",
+              "templateKey": "litigation",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 2,
+              "pendingCount": 1,
+              "runningCount": 0,
+              "activeAssignmentCount": 1,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            },
+            {
+              "id": 3,
+              "name": "Contract review",
+              "avatar": "plum:",
+              "templateKey": "contract",
+              "isDefault": false,
+              "coversAll": false,
+              "matterCount": 1,
+              "pendingCount": 0,
+              "runningCount": 0,
+              "activeAssignmentCount": 0,
+              "monthSpent": null,
+              "recentMatterName": null,
+              "createdAt": "2026-12-22T09:00:00",
+              "updatedAt": "2026-12-22T09:00:00"
+            }
+          ],
+          "pendingTotal": 3
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": null,
+        "dimmed": false,
+        "badge": 3,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": 2,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          },
+          {
+            "id": 2,
+            "tone": "slate",
+            "glyph": "诉",
+            "pending": 1,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          },
+          {
+            "id": 3,
+            "tone": "plum",
+            "glyph": "C",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "offline-known",
+      "httpStatus": 200,
+      "known": "online-three",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.offline",
+        "dimmed": true,
+        "badge": null,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "宏达公司股权转让纠纷"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "tone": "slate",
+            "glyph": "诉",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "星河置业租赁合同审查"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "tone": "plum",
+            "glyph": "C",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "timeout-known",
+      "httpStatus": 200,
+      "known": "online-three",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "TIMEOUT",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.offline",
+        "dimmed": true,
+        "badge": null,
+        "rows": [
+          {
+            "id": 1,
+            "tone": "pine",
+            "glyph": "我",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "宏达公司股权转让纠纷"
+              }
+            }
+          },
+          {
+            "id": 2,
+            "tone": "slate",
+            "glyph": "诉",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.newFiles",
+              "params": {
+                "name": "星河置业租赁合同审查"
+              }
+            }
+          },
+          {
+            "id": 3,
+            "tone": "plum",
+            "glyph": "C",
+            "pending": null,
+            "opener": {
+              "key": "assistants.chat.opener.standing",
+              "params": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "offline-unknown",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.offline",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "no-desktop",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "NO_DESKTOP",
+          "deviceId": null,
+          "deviceName": null,
+          "lastSeenAt": null,
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.noDesktop",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "desktop-outdated",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "UPDATE_REQUIRED",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.updateDesktop",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "desktop-outdated-known",
+      "httpStatus": 200,
+      "known": "online-three",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "UPDATE_REQUIRED",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assistants": [],
+          "pendingTotal": null
+        }
+      },
+      "expect": {
+        "view": "list",
+        "notice": "assistants.updateDesktop",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "disabled",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 1,
+        "message": "手机助理暂未开放。",
+        "kind": "ASSISTANTS_DISABLED"
+      },
+      "expect": {
+        "view": "hidden",
+        "notice": null,
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "route-missing",
+      "httpStatus": 404,
+      "known": null,
+      "json": null,
+      "expect": {
+        "view": "hidden",
+        "notice": null,
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "server-error",
+      "httpStatus": 500,
+      "known": null,
+      "json": null,
+      "expect": {
+        "view": "error",
+        "notice": "assistants.loadFailed",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    },
+    {
+      "name": "relay-busy",
+      "httpStatus": 200,
+      "known": null,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "view": "error",
+        "notice": "assistants.relayBusy",
+        "dimmed": false,
+        "badge": null,
+        "rows": []
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "name": "three-groups",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assignments": [
+            {
+              "id": 11,
+              "title": "新文件先出摘要和风险清单",
+              "instruction": "新文件先出摘要和风险清单",
+              "projectName": "宏达公司股权转让纠纷",
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 101,
+                "status": "RUNNING",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 86,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 12,
+              "title": "整理当天的往来函件",
+              "instruction": "整理当天的往来函件",
+              "projectName": "宏达公司股权转让纠纷",
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "DAILY",
+                "dayOfWeek": null,
+                "timeOfDay": "18:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 102,
+                "status": "QUEUED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 12,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": true,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 13,
+              "title": "每周一列出本周期限",
+              "instruction": "每周一列出本周期限",
+              "projectName": "星河置业租赁合同审查",
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "WEEKLY",
+                "dayOfWeek": 1,
+                "timeOfDay": "09:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 103,
+                "status": "FAILED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-21T09:02:00"
+              },
+              "nextFireAt": "2026-12-28T09:00:00",
+              "spentMonth": {
+                "cents": 0,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 14,
+              "title": "准备举证材料清单",
+              "instruction": "准备举证材料清单",
+              "projectName": "宏达公司股权转让纠纷",
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-01-15",
+                "leadDays": 3,
+                "targetLabel": "举证期限"
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-12T09:00:00",
+              "spentMonth": {
+                "cents": null,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": true
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 15,
+              "title": "提醒核对开庭材料",
+              "instruction": "提醒核对开庭材料",
+              "projectName": "宏达公司股权转让纠纷",
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-02-01",
+                "leadDays": 1,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-31T09:00:00",
+              "spentMonth": null,
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 16,
+              "title": "来文先列要点",
+              "instruction": "来文先列要点",
+              "projectName": "星河置业租赁合同审查",
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 0,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 2
+              }
+            },
+            {
+              "id": 17,
+              "title": "对方来函先拟回复",
+              "instruction": "对方来函先拟回复",
+              "projectName": "星河置业租赁合同审查",
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "CAP",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 2000,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 18,
+              "title": "整理会议纪要",
+              "instruction": "整理会议纪要",
+              "projectName": "星河置业租赁合同审查",
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "SOMETHING_NEW",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 0,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 19,
+              "title": "答辩期限当天检查提交情况",
+              "instruction": "答辩期限当天检查提交情况",
+              "projectName": "宏达公司股权转让纠纷",
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2026-12-18",
+                "leadDays": 0,
+                "targetLabel": "答辩期限"
+              },
+              "state": "COMPLETED",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 104,
+                "status": "SUCCEEDED",
+                "decision": "ACCEPTED",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-18T09:03:00"
+              },
+              "nextFireAt": null,
+              "spentMonth": {
+                "cents": 35,
+                "currency": "CNY",
+                "pending": false,
+                "estimate": false,
+                "unknown": false
+              },
+              "capCents": 2000,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "groups": {
+          "running": [
+            11,
+            12
+          ],
+          "waiting": [
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "done": [
+            19
+          ]
+        },
+        "rows": [
+          {
+            "id": 11,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": {
+              "key": "assistants.month.spent",
+              "params": {
+                "spent": "¥0.86",
+                "cap": "¥20.00"
+              }
+            },
+            "state": null
+          },
+          {
+            "id": 12,
+            "trigger": {
+              "key": "assistants.trigger.daily",
+              "params": {
+                "time": "18:00"
+              }
+            },
+            "month": {
+              "key": "assistants.month.about",
+              "params": {
+                "spent": "¥0.12",
+                "cap": "¥20.00"
+              }
+            },
+            "state": null
+          },
+          {
+            "id": 13,
+            "trigger": {
+              "key": "assistants.trigger.weekly.1",
+              "params": {
+                "time": "09:00"
+              }
+            },
+            "month": null,
+            "state": "assistants.state.lastFailed"
+          },
+          {
+            "id": 14,
+            "trigger": {
+              "key": "assistants.trigger.daysBefore",
+              "params": {
+                "date": "2027-01-15",
+                "label": "举证期限",
+                "days": 3
+              }
+            },
+            "month": {
+              "key": "assistants.month.settling",
+              "params": {
+                "cap": "¥20.00"
+              }
+            },
+            "state": null
+          },
+          {
+            "id": 15,
+            "trigger": {
+              "key": "assistants.trigger.dayBefore",
+              "params": {
+                "date": "2027-02-01"
+              }
+            },
+            "month": {
+              "key": "assistants.month.cap",
+              "params": {
+                "cap": "¥20.00"
+              }
+            },
+            "state": null
+          },
+          {
+            "id": 16,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": {
+              "key": "assistants.month.spent",
+              "params": {
+                "spent": "¥0.00",
+                "cap": "¥20.00"
+              }
+            },
+            "state": null
+          },
+          {
+            "id": 17,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.pausedCap"
+          },
+          {
+            "id": 18,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.paused"
+          },
+          {
+            "id": 19,
+            "trigger": {
+              "key": "assistants.trigger.onDay",
+              "params": {
+                "date": "2026-12-18",
+                "label": "答辩期限"
+              }
+            },
+            "month": null,
+            "state": null
+          }
+        ],
+        "notice": null,
+        "empty": null
+      }
+    },
+    {
+      "name": "minimal",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assignments": [
+            {
+              "id": 11,
+              "title": "新文件先出摘要和风险清单",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 101,
+                "status": "RUNNING",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 12,
+              "title": "整理当天的往来函件",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "DAILY",
+                "dayOfWeek": null,
+                "timeOfDay": "18:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 102,
+                "status": "QUEUED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": null
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 13,
+              "title": "每周一列出本周期限",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "SCHEDULE",
+                "frequency": "WEEKLY",
+                "dayOfWeek": 1,
+                "timeOfDay": "09:00",
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 103,
+                "status": "FAILED",
+                "decision": "PENDING",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-21T09:02:00"
+              },
+              "nextFireAt": "2026-12-28T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 14,
+              "title": "准备举证材料清单",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-01-15",
+                "leadDays": 3,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-12T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 15,
+              "title": "提醒核对开庭材料",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2027-02-01",
+                "leadDays": 1,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": "2027-01-31T09:00:00",
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 16,
+              "title": "来文先列要点",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "ACTIVE",
+              "pausedReason": null,
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 2
+              }
+            },
+            {
+              "id": 17,
+              "title": "对方来函先拟回复",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "CAP",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 18,
+              "title": "整理会议纪要",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "NEW_FILE",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null
+              },
+              "state": "PAUSED",
+              "pausedReason": "SOMETHING_NEW",
+              "lastRun": null,
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            },
+            {
+              "id": 19,
+              "title": "答辩期限当天检查提交情况",
+              "instruction": null,
+              "projectName": null,
+              "trigger": {
+                "type": "DATE_APPROACHING",
+                "frequency": null,
+                "dayOfWeek": null,
+                "timeOfDay": null,
+                "targetDate": "2026-12-18",
+                "leadDays": 0,
+                "targetLabel": null
+              },
+              "state": "COMPLETED",
+              "pausedReason": null,
+              "lastRun": {
+                "id": 104,
+                "status": "SUCCEEDED",
+                "decision": "ACCEPTED",
+                "queuedAt": "2026-12-22T09:30:00",
+                "startedAt": "2026-12-22T09:30:03",
+                "finishedAt": "2026-12-18T09:03:00"
+              },
+              "nextFireAt": null,
+              "spentMonth": null,
+              "capCents": null,
+              "capCurrency": "CNY",
+              "waitingFiles": {
+                "count": 0
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "groups": {
+          "running": [
+            11,
+            12
+          ],
+          "waiting": [
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "done": [
+            19
+          ]
+        },
+        "rows": [
+          {
+            "id": 11,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 12,
+            "trigger": {
+              "key": "assistants.trigger.daily",
+              "params": {
+                "time": "18:00"
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 13,
+            "trigger": {
+              "key": "assistants.trigger.weekly.1",
+              "params": {
+                "time": "09:00"
+              }
+            },
+            "month": null,
+            "state": "assistants.state.lastFailed"
+          },
+          {
+            "id": 14,
+            "trigger": {
+              "key": "assistants.trigger.daysBefore",
+              "params": {
+                "date": "2027-01-15",
+                "days": 3
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 15,
+            "trigger": {
+              "key": "assistants.trigger.dayBefore",
+              "params": {
+                "date": "2027-02-01"
+              }
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 16,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": null
+          },
+          {
+            "id": 17,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.pausedCap"
+          },
+          {
+            "id": 18,
+            "trigger": {
+              "key": "assistants.trigger.newFile",
+              "params": {}
+            },
+            "month": null,
+            "state": "assistants.state.paused"
+          },
+          {
+            "id": 19,
+            "trigger": {
+              "key": "assistants.trigger.onDay",
+              "params": {
+                "date": "2026-12-18"
+              }
+            },
+            "month": null,
+            "state": null
+          }
+        ],
+        "notice": null,
+        "empty": null
+      }
+    },
+    {
+      "name": "empty",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "assignments": []
+        }
+      },
+      "expect": {
+        "groups": {
+          "running": [],
+          "waiting": [],
+          "done": []
+        },
+        "rows": [],
+        "notice": null,
+        "empty": "assistants.tasks.empty"
+      }
+    },
+    {
+      "name": "offline",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "assignments": []
+        }
+      },
+      "expect": {
+        "groups": {
+          "running": [],
+          "waiting": [],
+          "done": []
+        },
+        "rows": [],
+        "notice": "assistants.offline",
+        "empty": null
+      }
+    }
+  ],
+  "inbox": [
+    {
+      "name": "pending",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "pendingCount": 4,
+          "unreadCount": 4,
+          "totalCount": 4,
+          "projects": [
+            {
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "pendingCount": 4
+            }
+          ],
+          "entries": [
+            {
+              "id": 201,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "补充协议：摘要与风险清单",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "读完补充协议，写了一份摘要和 4 条风险。",
+              "needs": "第 6 条的违约金比例是否接受，需要你定。",
+              "remarks": "附件二没有签字页，未纳入核查。",
+              "outputFile": {
+                "id": 401,
+                "name": "补充协议-摘要与风险清单（草稿）.docx"
+              },
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "SETTLED",
+                "cents": 21,
+                "currency": "CNY"
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "NEW_DRAFT",
+              "revisionProposal": null,
+              "nonDestructive": true,
+              "canRetry": false,
+              "createdAt": "2026-12-22T09:30:00.118402",
+              "finishedAt": "2026-12-22T09:32:10.482913"
+            },
+            {
+              "id": 202,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "没能读取“付款凭证.pdf”",
+              "status": "FAILED",
+              "decision": "PENDING",
+              "read": false,
+              "did": null,
+              "needs": null,
+              "remarks": null,
+              "outputFile": null,
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "NONE",
+                "cents": null,
+                "currency": null
+              },
+              "failure": {
+                "code": "UNREADABLE",
+                "message": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+              },
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "NEW_DRAFT",
+              "revisionProposal": null,
+              "nonDestructive": true,
+              "canRetry": true,
+              "createdAt": "2026-12-22T09:30:00",
+              "finishedAt": "2026-12-22T09:32:10"
+            },
+            {
+              "id": 203,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "股权转让协议：修订建议",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "对照补充协议，提出 3 处修订建议。",
+              "needs": "逐条确认是否采纳。",
+              "remarks": null,
+              "outputFile": null,
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "ESTIMATE",
+                "cents": 48,
+                "currency": "CNY"
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "PROPOSE_REVISION",
+              "revisionProposal": {
+                "editCount": 3,
+                "fileName": "股权转让协议.docx"
+              },
+              "nonDestructive": false,
+              "canRetry": false,
+              "createdAt": "2026-12-22T09:30:00",
+              "finishedAt": "2026-12-22T09:32:10"
+            },
+            {
+              "id": 204,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "本周期限",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "列出本周 2 个期限。",
+              "needs": null,
+              "remarks": null,
+              "outputFile": null,
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "PENDING",
+                "cents": null,
+                "currency": null
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "NEW_DRAFT",
+              "revisionProposal": null,
+              "nonDestructive": true,
+              "canRetry": false,
+              "createdAt": "2026-12-22T09:30:00",
+              "finishedAt": "2026-12-22T09:32:10"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "pending": 4,
+        "entries": [
+          {
+            "id": 201,
+            "actions": [
+              "accept",
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": null,
+              "amount": "¥0.21"
+            },
+            "openOnDesktop": false,
+            "failureMessage": null,
+            "heading": "补充协议：摘要与风险清单"
+          },
+          {
+            "id": 202,
+            "actions": [
+              "ignore"
+            ],
+            "status": "assistants.entry.failed",
+            "cost": null,
+            "openOnDesktop": false,
+            "failureMessage": null,
+            "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+          },
+          {
+            "id": 203,
+            "actions": [
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": "assistants.cost.about",
+              "amount": "¥0.48"
+            },
+            "openOnDesktop": true,
+            "failureMessage": null,
+            "heading": "股权转让协议：修订建议"
+          },
+          {
+            "id": 204,
+            "actions": [
+              "accept",
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": "assistants.cost.settling",
+              "amount": null
+            },
+            "openOnDesktop": false,
+            "failureMessage": null,
+            "heading": "本周期限"
+          }
+        ],
+        "notice": null,
+        "empty": null
+      }
+    },
+    {
+      "name": "empty",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "pendingCount": 0,
+          "unreadCount": 0,
+          "totalCount": 0,
+          "projects": [
+            {
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "pendingCount": 0
+            }
+          ],
+          "entries": []
+        }
+      },
+      "expect": {
+        "pending": null,
+        "entries": [],
+        "notice": null,
+        "empty": "assistants.decisions.empty"
+      }
+    },
+    {
+      "name": "offline",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "pendingCount": null,
+          "unreadCount": null,
+          "totalCount": 0,
+          "projects": [],
+          "entries": []
+        }
+      },
+      "expect": {
+        "pending": null,
+        "entries": [],
+        "notice": "assistants.offline",
+        "empty": null
+      }
+    }
+  ],
+  "entry": [
+    {
+      "name": "success-draft",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "PENDING",
+            "read": false,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          }
+        }
+      },
+      "expect": {
+        "id": 201,
+        "actions": [
+          "accept",
+          "ignore"
+        ],
+        "status": null,
+        "cost": {
+          "key": null,
+          "amount": "¥0.21"
+        },
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
+      }
+    },
+    {
+      "name": "failed",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 202,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "没能读取“付款凭证.pdf”",
+            "status": "FAILED",
+            "decision": "PENDING",
+            "read": false,
+            "did": null,
+            "needs": null,
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "NONE",
+              "cents": null,
+              "currency": null
+            },
+            "failure": {
+              "code": "UNREADABLE",
+              "message": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+            },
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": true,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 202,
+        "actions": [
+          "ignore"
+        ],
+        "status": "assistants.entry.failed",
+        "cost": null,
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+      }
+    },
+    {
+      "name": "failed-other-reason",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 205,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "本周期限清单",
+            "status": "FAILED",
+            "decision": "PENDING",
+            "read": false,
+            "did": null,
+            "needs": null,
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "NONE",
+              "cents": null,
+              "currency": null
+            },
+            "failure": {
+              "code": "ERROR",
+              "message": "电脑中途断网，这次没有做完。"
+            },
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": true,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 205,
+        "actions": [
+          "ignore"
+        ],
+        "status": "assistants.entry.failed",
+        "cost": null,
+        "openOnDesktop": false,
+        "failureMessage": "电脑中途断网，这次没有做完。",
+        "heading": "本周期限清单"
+      }
+    },
+    {
+      "name": "revision-proposal",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 203,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "股权转让协议：修订建议",
+            "status": "SUCCEEDED",
+            "decision": "PENDING",
+            "read": false,
+            "did": "对照补充协议，提出 3 处修订建议。",
+            "needs": "逐条确认是否采纳。",
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "ESTIMATE",
+              "cents": 48,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "PROPOSE_REVISION",
+            "revisionProposal": {
+              "editCount": 3,
+              "fileName": "股权转让协议.docx"
+            },
+            "nonDestructive": false,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 203,
+        "actions": [
+          "ignore"
+        ],
+        "status": null,
+        "cost": {
+          "key": "assistants.cost.about",
+          "amount": "¥0.48"
+        },
+        "openOnDesktop": true,
+        "failureMessage": null,
+        "heading": "股权转让协议：修订建议"
+      }
+    },
+    {
+      "name": "accepted",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "ACCEPTED",
+            "read": true,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          }
+        }
+      },
+      "expect": {
+        "id": 201,
+        "actions": [],
+        "status": "assistants.entry.accepted",
+        "cost": {
+          "key": null,
+          "amount": "¥0.21"
+        },
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
+      }
+    },
+    {
+      "name": "ignored",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "IGNORED",
+            "read": true,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          }
+        }
+      },
+      "expect": {
+        "id": 201,
+        "actions": [
+          "undo"
+        ],
+        "status": "assistants.entry.ignored",
+        "cost": {
+          "key": null,
+          "amount": "¥0.21"
+        },
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "补充协议：摘要与风险清单"
+      }
+    },
+    {
+      "name": "ignored-revision",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 203,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "股权转让协议：修订建议",
+            "status": "SUCCEEDED",
+            "decision": "IGNORED",
+            "read": true,
+            "did": "对照补充协议，提出 3 处修订建议。",
+            "needs": "逐条确认是否采纳。",
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "ESTIMATE",
+              "cents": 48,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "PROPOSE_REVISION",
+            "revisionProposal": {
+              "editCount": 3,
+              "fileName": "股权转让协议.docx"
+            },
+            "nonDestructive": false,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 203,
+        "actions": [],
+        "status": "assistants.entry.ignored",
+        "cost": {
+          "key": "assistants.cost.about",
+          "amount": "¥0.48"
+        },
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "股权转让协议：修订建议"
+      }
+    },
+    {
+      "name": "ignored-failed",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 202,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "没能读取“付款凭证.pdf”",
+            "status": "FAILED",
+            "decision": "IGNORED",
+            "read": true,
+            "did": null,
+            "needs": null,
+            "remarks": null,
+            "outputFile": null,
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "NONE",
+              "cents": null,
+              "currency": null
+            },
+            "failure": {
+              "code": "UNREADABLE",
+              "message": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+            },
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": true,
+            "createdAt": "2026-12-22T09:30:00",
+            "finishedAt": "2026-12-22T09:32:10"
+          }
+        }
+      },
+      "expect": {
+        "id": 202,
+        "actions": [],
+        "status": "assistants.entry.ignored",
+        "cost": null,
+        "openOnDesktop": false,
+        "failureMessage": null,
+        "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+      }
+    }
+  ],
+  "decision": [
+    {
+      "name": "accept",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "ACCEPTED",
+            "read": true,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          },
+          "pendingCount": 3
+        }
+      },
+      "expect": {
+        "ok": true,
+        "decision": "ACCEPTED",
+        "pending": 3,
+        "rollback": false,
+        "messageKey": null
+      }
+    },
+    {
+      "name": "ignore",
+      "request": {
+        "decision": "IGNORED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "IGNORED",
+            "read": true,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          },
+          "pendingCount": 3
+        }
+      },
+      "expect": {
+        "ok": true,
+        "decision": "IGNORED",
+        "pending": 3,
+        "rollback": false,
+        "messageKey": null
+      }
+    },
+    {
+      "name": "undo-ignore",
+      "request": {
+        "decision": "PENDING",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "entry": {
+            "id": 201,
+            "assignmentId": 11,
+            "assignmentTitle": "新文件先出摘要和风险清单",
+            "assistantId": 1,
+            "assistantName": "我的助理",
+            "projectId": 7,
+            "projectName": "宏达公司股权转让纠纷",
+            "title": "补充协议：摘要与风险清单",
+            "status": "SUCCEEDED",
+            "decision": "PENDING",
+            "read": false,
+            "did": "读完补充协议，写了一份摘要和 4 条风险。",
+            "needs": "第 6 条的违约金比例是否接受，需要你定。",
+            "remarks": "附件二没有签字页，未纳入核查。",
+            "outputFile": {
+              "id": 401,
+              "name": "补充协议-摘要与风险清单（草稿）.docx"
+            },
+            "triggerLabel": "补充协议.docx",
+            "trigger": {
+              "type": "NEW_FILE",
+              "files": [
+                {
+                  "id": 301,
+                  "name": "补充协议.docx"
+                }
+              ],
+              "scheduledFor": null,
+              "targetDate": null,
+              "leadDays": null,
+              "targetLabel": null,
+              "waiting": 0
+            },
+            "cost": {
+              "state": "SETTLED",
+              "cents": 21,
+              "currency": "CNY"
+            },
+            "failure": null,
+            "pausedAssignment": false,
+            "stoppedReadingAtLimit": false,
+            "stoppedReadingReason": null,
+            "waitingFiles": 0,
+            "unreadableFiles": 0,
+            "outputMode": "NEW_DRAFT",
+            "revisionProposal": null,
+            "nonDestructive": true,
+            "canRetry": false,
+            "createdAt": "2026-12-22T09:30:00.118402",
+            "finishedAt": "2026-12-22T09:32:10.482913"
+          },
+          "pendingCount": 4
+        }
+      },
+      "expect": {
+        "ok": true,
+        "decision": "PENDING",
+        "pending": 4,
+        "rollback": false,
+        "messageKey": null
+      }
+    },
+    {
+      "name": "rejected",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 1,
+        "message": "桌面端当前未在线，请打开电脑上的 AI WorkDeck 后再试。"
+      },
+      "expect": {
+        "ok": false,
+        "decision": null,
+        "pending": null,
+        "rollback": true,
+        "messageKey": "assistants.saveFailed"
+      }
+    },
+    {
+      "name": "relay-busy",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "ok": false,
+        "decision": null,
+        "pending": null,
+        "rollback": true,
+        "messageKey": "assistants.relayBusy"
+      }
+    },
+    {
+      "name": "desktop-offline",
+      "request": {
+        "decision": "ACCEPTED",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "entry": null,
+          "pendingCount": null
+        }
+      },
+      "expect": {
+        "ok": false,
+        "decision": null,
+        "pending": null,
+        "rollback": true,
+        "messageKey": "assistants.offline"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "name": "empty",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": null,
+          "messages": [],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": true,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "running-with-activity",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": true,
+          "activity": "正在读〈付款凭证.pdf〉",
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": true,
+        "composer": "busy",
+        "working": {
+          "key": null,
+          "text": "正在读〈付款凭证.pdf〉"
+        },
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "running-no-activity",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            }
+          ],
+          "running": true,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001"
+        ],
+        "poll": true,
+        "composer": "busy",
+        "working": {
+          "key": "assistants.chat.working",
+          "text": null
+        },
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "question-confirm",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1005",
+              "role": "user",
+              "text": "以后对方每发来材料，先帮我列要点",
+              "createdAt": "2026-12-22T10:02:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": {
+            "id": "a7f3c9d1",
+            "text": "要设一条交办吗？对方每发来新文件，先列要点，每月最多花 ¥20.00。",
+            "options": [
+              {
+                "id": "approve",
+                "label": "确认"
+              },
+              {
+                "id": "cancel",
+                "label": "取消"
+              }
+            ]
+          },
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1005"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": {
+          "id": "a7f3c9d1",
+          "optionIds": [
+            "approve",
+            "cancel"
+          ]
+        },
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "question-options",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1008",
+              "role": "user",
+              "text": "把两份协议的差异列出来",
+              "createdAt": "2026-12-22T10:07:00",
+              "truncated": false
+            },
+            {
+              "id": "1009",
+              "role": "assistant",
+              "text": "案件里有三份协议。",
+              "createdAt": "2026-12-22T10:07:06",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": {
+            "id": "q1009",
+            "text": "要对比哪两份？",
+            "options": [
+              {
+                "id": "o1",
+                "label": "补充协议与原协议"
+              },
+              {
+                "id": "o2",
+                "label": "两份补充协议"
+              }
+            ]
+          },
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1008",
+          "1009"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": {
+          "id": "q1009",
+          "optionIds": [
+            "o1",
+            "o2"
+          ]
+        },
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "finished-multi-turn",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件和两份催告函的签收记录。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "incremental-after",
+      "after": "1003",
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件和两份催告函的签收记录。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "truncated",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c2",
+          "messages": [
+            {
+              "id": "1006",
+              "role": "user",
+              "text": "把协议全文整理给我",
+              "createdAt": "2026-12-22T10:05:00",
+              "truncated": false
+            },
+            {
+              "id": "1007",
+              "role": "assistant",
+              "text": "第一条 定义与解释……（夹具只留开头，真实正文最长 2 万字）",
+              "createdAt": "2026-12-22T10:05:40",
+              "truncated": true
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1006",
+          "1007"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [
+          "1007"
+        ],
+        "notice": null,
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "earlier-left-out",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件和两份催告函的签收记录。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null,
+          "truncated": true
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": true,
+        "failure": null
+      }
+    },
+    {
+      "name": "offline",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "conversationId": null,
+          "messages": [],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "disabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": "assistants.offline",
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "failed-no-balance",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "AI 额度已用完，已在此停止。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "NO_BALANCE",
+            "message": "AI 额度已用完，已在此停止。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": "assistants.chat.noBalance",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "failed-not-signed-in",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "请先在电脑上登录账户。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": "NOT_SIGNED_IN",
+            "message": "请先在电脑上登录账户。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": "assistants.chat.signedOut",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "failed-other",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "模型服务暂时不可用，请稍后再试。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        }
+      }
+    },
+    {
+      "name": "failed-after-partial-answer",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。",
+              "createdAt": "2026-12-22T10:01:05",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        },
+        "lastText": "还缺付款凭证原件。"
+      }
+    },
+    {
+      "name": "failed-no-message",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": ""
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": "assistants.entry.failed",
+          "text": null
+        }
+      }
+    },
+    {
+      "name": "assistant-gone",
+      "after": null,
+      "json": {
+        "code": 1,
+        "message": "这个助理已被删除。",
+        "kind": "ASSISTANT_GONE"
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "disabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": "assistants.gone",
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "relay-busy",
+      "after": null,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "messageIds": [],
+        "poll": false,
+        "composer": "disabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": "assistants.relayBusy",
+        "earlier": false,
+        "failure": null
+      }
+    },
+    {
+      "name": "stopped-before-any-text",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": ""
+      }
+    },
+    {
+      "name": "stopped-after-partial-answer",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "mark-quoted-in-the-last-sentence",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "被停止的回答，末尾会写着 [已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "lastText": "被停止的回答，末尾会写着 [已中断]"
+      }
+    },
+    {
+      "name": "broken-mark-quoted-in-the-last-sentence",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "- 没写完的回答，末尾会写着 [生成出错，已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "lastText": "- 没写完的回答，末尾会写着 [生成出错，已中断]"
+      }
+    },
+    {
+      "name": "stopped-said-by-the-server",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": true
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "stopped-said-by-the-server-with-marker",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[Interrupted]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": true
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "not-stopped-only-quoted",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "中断的回答末尾会写：\n\n[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [],
+        "lastText": "中断的回答末尾会写：\n\n[已中断]"
+      }
+    },
+    {
+      "name": "stopped-earlier-in-the-conversation",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "這週有兩個。\n\n[已中斷]",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1002",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "还缺付款凭证原件。"
+      }
+    },
+    {
+      "name": "broken-off",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n[生成出错，已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.entry.failed"
+          }
+        ],
+        "lastText": "还缺付款凭证原件。"
+      }
+    },
+    {
+      "name": "broken-off-with-a-reason",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。\n\n[生成出错，已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        },
+        "ended": [],
+        "lastText": "还缺付款凭证原件。"
+      }
+    }
+  ],
+  "send": [
+    {
+      "name": "accepted",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "accepted": true,
+          "kind": null
+        }
+      },
+      "expect": {
+        "ok": true,
+        "conversationId": "c1",
+        "keepRequestId": false,
+        "messageKey": null
+      }
+    },
+    {
+      "name": "accepted-new-conversation",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": null,
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c2",
+          "accepted": true,
+          "kind": null
+        }
+      },
+      "expect": {
+        "ok": true,
+        "conversationId": "c2",
+        "keepRequestId": false,
+        "messageKey": null
+      }
+    },
+    {
+      "name": "busy",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "它还在回答，请稍等。",
+        "kind": "ASSISTANT_BUSY"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.chat.busy"
+      }
+    },
+    {
+      "name": "rate-limited",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "操作太频繁，请稍后再试。",
+        "kind": "RATE_LIMITED"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "error.rateLimited"
+      }
+    },
+    {
+      "name": "relay-busy",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "电脑正忙，请稍后再试。",
+        "kind": "RELAY_BUSY"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.relayBusy"
+      }
+    },
+    {
+      "name": "no-balance",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "AI 额度已用完。",
+        "kind": "NO_BALANCE"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.chat.noBalance"
+      }
+    },
+    {
+      "name": "not-signed-in",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "请先在电脑上登录账户。",
+        "kind": "NOT_SIGNED_IN"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.chat.signedOut"
+      }
+    },
+    {
+      "name": "request-reused",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "accepted": false,
+          "kind": "REQUEST_REUSED"
+        }
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": false,
+        "messageKey": "personal.notSent"
+      }
+    },
+    {
+      "name": "desktop-offline",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": false,
+          "desktopStatus": "OFFLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-21T18:20:00Z",
+          "conversationId": null,
+          "accepted": false,
+          "kind": null
+        }
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "assistants.offline"
+      }
+    },
+    {
+      "name": "refused",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 200,
+      "json": {
+        "code": 1,
+        "message": "电脑上的 AI WorkDeck 正在重启，请稍后再试。"
+      },
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "personal.notSent"
+      }
+    },
+    {
+      "name": "network-error",
+      "request": {
+        "requestId": "3f0f8a52-6d2b-4d0e-9b57-0c8f2f7a1d11",
+        "conversationId": "c1",
+        "text": "举证还缺什么？",
+        "deviceId": "desktop-a"
+      },
+      "httpStatus": 0,
+      "json": null,
+      "expect": {
+        "ok": false,
+        "conversationId": null,
+        "keepRequestId": true,
+        "messageKey": "personal.notSent"
+      }
+    }
+  ],
+  "answer": [
+    {
+      "name": "accepted",
+      "request": {
+        "conversationId": "c1",
+        "questionId": "a7f3c9d1",
+        "optionId": "approve",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "accepted": true
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "not-accepted",
+      "request": {
+        "conversationId": "c1",
+        "questionId": "a7f3c9d1",
+        "optionId": "approve",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "accepted": false
+        }
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "stop": [
+    {
+      "name": "stopped",
+      "request": {
+        "conversationId": "c1",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "stopped": true
+        }
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "name": "nothing-to-stop",
+      "request": {
+        "conversationId": "c1",
+        "deviceId": "desktop-a"
+      },
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "stopped": false
+        }
+      },
+      "expect": {
+        "ok": false
+      }
+    }
+  ],
+  "times": [
+    {
+      "name": "no-offset-is-shown-as-it-is",
+      "raw": "2026-12-22T09:32:10",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "no-offset-no-seconds",
+      "raw": "2026-12-22T09:32",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "no-offset-with-fraction",
+      "raw": "2026-12-22T09:32:10.482913",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "offset-in-another-zone",
+      "raw": "2026-12-22T09:32:10+08:00",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-21T17:32"
+    },
+    {
+      "name": "offset-with-fraction",
+      "raw": "2026-12-22T09:32:10.482913+08:00",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-21T17:32"
+    },
+    {
+      "name": "offset-no-seconds",
+      "raw": "2026-12-22T09:32+08:00",
+      "phoneZone": "Asia/Tokyo",
+      "expect": "2026-12-22T10:32"
+    },
+    {
+      "name": "negative-half-hour-offset",
+      "raw": "2026-12-22T09:32:10-03:30",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T21:02"
+    },
+    {
+      "name": "utc",
+      "raw": "2026-12-22T01:32:10Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "not-a-time",
+      "raw": "soon",
+      "phoneZone": "Asia/Shanghai",
+      "expect": null
+    }
+  ]
+}

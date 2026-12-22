@@ -362,7 +362,7 @@ class PersonalWorkspaceState(
 @Composable
 /** 日程 / 助理两栏的内容；切哪一栏由外壳的底部栏决定（[tab] = "calendar" | "assistant"）。 */
 fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notificationEventId: String?, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit,
-                            account: AccountUser? = null) {
+                            account: AccountUser? = null, onBack: (() -> Unit)? = null) {
     state.tab = tab
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -390,7 +390,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     }
     LightStatusBar()
     if (state.tab == "assistant") {
-        AssistantPane(state, account, wxpayPro, onOpen, onProject, onConsent = { consent = it }, onPro = { proOpen = true })
+        AssistantPane(state, account, wxpayPro, onOpen, onProject, onConsent = { consent = it }, onPro = { proOpen = true }, onBack = onBack)
     } else CalendarPane(state, account, wxpayPro, days, onDays = { days = it }, project = project, onProjectFilter = { project = it },
         reminders = reminders, notificationError = notificationError, onOpen = onOpen, onConsent = { consent = it }, onPro = { proOpen = true },
         onReminders = { on ->
@@ -680,7 +680,7 @@ private fun AccountButton(account: AccountUser?, onClick: () -> Unit) =
 @Composable
 private fun AssistantPane(
     state: PersonalWorkspaceState, account: AccountUser?, wxpayPro: Boolean, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit,
-    onConsent: (String) -> Unit, onPro: () -> Unit,
+    onConsent: (String) -> Unit, onPro: () -> Unit, onBack: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -690,11 +690,15 @@ private fun AssistantPane(
     val usable = status?.enabled == true && status.canUseCloud
     Column(Modifier.fillMaxSize().background(Tk.L.page).safeDrawingPadding().imePadding()) {
         var menu by remember { mutableStateOf(false) }
-        SheetTopBar(tr("personal.assistant"), onClose = null,
+        SheetTopBar(tr(if (onBack == null) "personal.assistant" else "assistants.personal"), onClose = null,
             leading = {
-                Box {
-                    RoundIconButton(R.drawable.ic_more_horiz, tr("firm.action.more"), { menu = true }, filled = false)
-                    AssistantMenu(state, expanded = menu, onDismiss = { menu = false }, scope = scope, context = context)
+                Row {
+                    // Opened from the list of assistants: the way back comes first. On its own in the tab there is none.
+                    if (onBack != null) RoundIconButton(R.drawable.ic_back, tr("common.back"), onBack, filled = false)
+                    Box {
+                        RoundIconButton(R.drawable.ic_more_horiz, tr("firm.action.more"), { menu = true }, filled = false)
+                        AssistantMenu(state, expanded = menu, onDismiss = { menu = false }, scope = scope, context = context)
+                    }
                 }
             },
             trailing = { AccountButton(account) { onOpen(Overlay.Settings) } })

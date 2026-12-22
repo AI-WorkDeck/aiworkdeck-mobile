@@ -22,7 +22,8 @@ class MarkdownTest {
 
     @Test fun unclosedAndUnsafeStayLiteral() {
         assertEquals(listOf(MdRun("2 * 3 = 6, snake_case_name, **open")), inlineMarkdown("2 * 3 = 6, snake_case_name, **open"))
-        assertEquals(listOf(MdRun("[x](javascript:alert(1))")), inlineMarkdown("[x](javascript:alert(1))"))
+        // Only web addresses open; of anything else the label is left.
+        assertEquals(listOf(MdRun("x")), inlineMarkdown("[x](javascript:alert(1))"))
         assertEquals(listOf(MdRun("中文 "), MdRun("加粗", bold = true), MdRun("。")), inlineMarkdown("中文 **加粗**。"))
     }
 }

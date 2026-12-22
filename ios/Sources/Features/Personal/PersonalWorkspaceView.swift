@@ -227,6 +227,7 @@ struct PersonalWorkspaceView: View {
     @State private var reminders = CalendarReminders.shared
     @State private var firm = FirmPortal.shared
     @Environment(\.scenePhase) private var scenePhase
+    private var assistants: AssistantsModel { account.assistants }
     private var cameraBusy: Bool {
         let camera = CameraService.shared
         return camera.isRecording || camera.isStartingRecording || camera.isCapturingPhoto
@@ -235,7 +236,8 @@ struct PersonalWorkspaceView: View {
         TabView(selection: Binding(get: { model.selectedTab }, set: { model.selectTab($0, cameraBusy: cameraBusy) })) {
             CaptureFlowView(isActive: model.selectedTab == "capture").tabItem { Label(tr("workspace.capture"), systemImage: "camera") }.tag("capture")
             PersonalCalendarView(model: model, cameraBusy: cameraBusy).tabItem { Label(tr("personal.calendar"), systemImage: "calendar") }.tag("calendar")
-            AssistantView(model: model).tabItem { Label(tr("personal.assistant"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
+            AssistantsTab(area: assistants, personal: model).tabItem { Label(tr("assistants.tab"), systemImage: "bubble.left.and.bubble.right") }.tag("assistant")
+                .badge(assistants.badge)
             // Firm review appears only for an account its firm has approved (docs/specs/2026-11-19-firm-review.md).
             if firm.access == .approved {
                 FirmInboxView().tabItem { Label(tr("firm.tab"), systemImage: "doc.text") }.tag("firm")
@@ -246,6 +248,8 @@ struct PersonalWorkspaceView: View {
         // Capture workbench (photo, video, and audio) stays uniformly dark so mode switches never flash white.
         .preferredColorScheme(model.selectedTab == "capture" ? .dark : nil)
         .task { await model.load() }
+        .task { await assistants.refresh() }
+        .onChange(of: model.selectedTab == "assistant" && scenePhase == .active, initial: true) { _, visible in assistants.setVisible(visible) }
         // Keyed on the account generation, not the id: the id of a restored session changes from 0 to the real one when
         // its details arrive (AppModel.refreshAccount), and that must not reset the Reviews tab under the user.
         .task(id: account.accountGeneration) { await firm.restore(userID: account.account?.id) }
@@ -259,6 +263,7 @@ struct PersonalWorkspaceView: View {
         .onChange(of: firm.access == .approved) { _, value in model.firmTabAvailable(value) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                Task { await assistants.refresh() }
                 Task {
                     await model.load()
                     // Retry firm access that could not be established (offline launch, portal error).
@@ -270,8 +275,11 @@ struct PersonalWorkspaceView: View {
     }
 }
 
-private struct AssistantView: View {
+/// The cloud assistant. The whole tab when the assistants area is not available; otherwise the last row of its list opens it.
+struct AssistantView: View {
     @Bindable var model: PersonalWorkspaceModel
+    /// Opened from the list: the list's navigation stack is already around it.
+    var embedded = false
     @State private var showConsent = false
     @State private var presentedReport: PersonalAssistantReportModel?
     @State private var report: PersonalAssistantReportModel?
@@ -295,7 +303,11 @@ private struct AssistantView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if embedded { content } else { NavigationStack { content } }
+    }
+
+    private var content: some View {
+        Group {
             VStack(spacing: 0) {
                 if let status = model.status, gated {
                     gate(status)
@@ -309,11 +321,12 @@ private struct AssistantView: View {
                 }
             }
             .background(T.LD.page)
-            .navigationTitle(tr("personal.assistant"))
+            .navigationTitle(tr(embedded ? "assistants.personal" : "personal.assistant"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 AccountToolbarItem { showSettings = true }
-                ToolbarItem(placement: .topBarLeading) {
+                // The back button has the leading edge when opened from the list.
+                ToolbarItem(placement: embedded ? .topBarTrailing : .topBarLeading) {
                     Menu {
                         Button { copied = false; showCopy = true } label: {
                             Label(tr("personal.copy.title"), systemImage: "folder")

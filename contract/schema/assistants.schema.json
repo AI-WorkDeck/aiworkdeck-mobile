@@ -1,0 +1,2307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "手机「助理」区夹具（dev-board#2588）：json 是服务端回包，expect 是两端算出来的界面状态。规则见 docs/specs/2026-12-22-assistants-area.md。",
+  "type": "object",
+  "required": [
+    "list",
+    "tasks",
+    "inbox",
+    "entry",
+    "decision",
+    "chat",
+    "send",
+    "answer",
+    "stop",
+    "times"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "httpStatus",
+          "known",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "httpStatus": {
+            "type": "integer"
+          },
+          "known": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "assistants",
+                          "pendingTotal"
+                        ],
+                        "properties": {
+                          "assistants": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name",
+                                "avatar",
+                                "pendingCount",
+                                "recentMatterName"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "avatar": {
+                                  "type": "string"
+                                },
+                                "pendingCount": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "recentMatterName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          },
+                          "pendingTotal": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "view",
+              "notice",
+              "dimmed",
+              "badge",
+              "rows"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "view": {
+                "enum": [
+                  "list",
+                  "hidden",
+                  "error"
+                ]
+              },
+              "notice": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              },
+              "dimmed": {
+                "type": "boolean"
+              },
+              "badge": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "tone",
+                    "glyph",
+                    "pending",
+                    "opener"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "tone": {
+                      "enum": [
+                        "pine",
+                        "slate",
+                        "sand",
+                        "plum",
+                        "ink"
+                      ]
+                    },
+                    "glyph": {
+                      "type": "string"
+                    },
+                    "pending": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "opener": {
+                      "type": "object",
+                      "required": [
+                        "key",
+                        "params"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^assistants\\."
+                        },
+                        "params": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "assignments"
+                        ],
+                        "properties": {
+                          "assignments": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "title",
+                                "projectName",
+                                "trigger",
+                                "state",
+                                "capCents",
+                                "capCurrency",
+                                "instruction",
+                                "spentMonth"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "projectName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "trigger": {
+                                  "type": "object",
+                                  "required": [
+                                    "type"
+                                  ],
+                                  "properties": {
+                                    "type": {
+                                      "enum": [
+                                        "NEW_FILE",
+                                        "SCHEDULE",
+                                        "DATE_APPROACHING"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "state": {
+                                  "enum": [
+                                    "ACTIVE",
+                                    "PAUSED",
+                                    "COMPLETED"
+                                  ]
+                                },
+                                "capCents": {
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ]
+                                },
+                                "capCurrency": {
+                                  "type": "string"
+                                },
+                                "instruction": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "spentMonth": {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "groups",
+              "rows",
+              "notice",
+              "empty"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "groups": {
+                "type": "object",
+                "required": [
+                  "running",
+                  "waiting",
+                  "done"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "running": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "waiting": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "done": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "trigger",
+                    "month",
+                    "state"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "trigger": {
+                      "type": "object",
+                      "required": [
+                        "key",
+                        "params"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "key": {
+                          "type": "string",
+                          "pattern": "^(assistants|error|personal)\\."
+                        },
+                        "params": {
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "month": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "key",
+                            "params"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "key": {
+                              "type": "string",
+                              "pattern": "^(assistants|error|personal)\\."
+                            },
+                            "params": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "state": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^(assistants|error|personal)\\."
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "notice": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              },
+              "empty": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "inbox": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "pendingCount",
+                          "entries"
+                        ],
+                        "properties": {
+                          "pendingCount": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "entries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "assignmentId",
+                                "projectId",
+                                "title",
+                                "status",
+                                "decision",
+                                "nonDestructive",
+                                "outputMode",
+                                "revisionProposal"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer"
+                                },
+                                "assignmentId": {
+                                  "type": "integer"
+                                },
+                                "projectId": {
+                                  "type": "integer"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "status": {
+                                  "enum": [
+                                    "SUCCEEDED",
+                                    "FAILED"
+                                  ]
+                                },
+                                "decision": {
+                                  "enum": [
+                                    "PENDING",
+                                    "ACCEPTED",
+                                    "IGNORED"
+                                  ]
+                                },
+                                "nonDestructive": {
+                                  "type": "boolean"
+                                },
+                                "outputMode": {
+                                  "enum": [
+                                    "NEW_DRAFT",
+                                    "PROPOSE_REVISION"
+                                  ]
+                                },
+                                "revisionProposal": {
+                                  "anyOf": [
+                                    {
+                                      "type": "null"
+                                    },
+                                    {
+                                      "type": "object",
+                                      "required": [
+                                        "editCount",
+                                        "fileName"
+                                      ],
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "editCount": {
+                                          "type": "integer"
+                                        },
+                                        "fileName": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "kind": false,
+                    "message": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "pending",
+              "entries",
+              "notice",
+              "empty"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "pending": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "entries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "actions",
+                    "status",
+                    "cost",
+                    "openOnDesktop",
+                    "failureMessage",
+                    "heading"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "actions": {
+                      "type": "array",
+                      "items": {
+                        "enum": [
+                          "accept",
+                          "ignore",
+                          "undo"
+                        ]
+                      }
+                    },
+                    "status": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^(assistants|error|personal)\\."
+                        }
+                      ]
+                    },
+                    "cost": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "key",
+                            "amount"
+                          ],
+                          "additionalProperties": false,
+                          "properties": {
+                            "key": {
+                              "anyOf": [
+                                {
+                                  "type": "null"
+                                },
+                                {
+                                  "type": "string",
+                                  "pattern": "^(assistants|error|personal)\\."
+                                }
+                              ]
+                            },
+                            "amount": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "openOnDesktop": {
+                      "type": "boolean"
+                    },
+                    "failureMessage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "heading": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "notice": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              },
+              "empty": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "entry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "entry"
+                        ],
+                        "properties": {
+                          "entry": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "assignmentId",
+                              "projectId",
+                              "title",
+                              "status",
+                              "decision",
+                              "nonDestructive",
+                              "outputMode",
+                              "revisionProposal"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "integer"
+                              },
+                              "assignmentId": {
+                                "type": "integer"
+                              },
+                              "projectId": {
+                                "type": "integer"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "enum": [
+                                  "SUCCEEDED",
+                                  "FAILED"
+                                ]
+                              },
+                              "decision": {
+                                "enum": [
+                                  "PENDING",
+                                  "ACCEPTED",
+                                  "IGNORED"
+                                ]
+                              },
+                              "nonDestructive": {
+                                "type": "boolean"
+                              },
+                              "outputMode": {
+                                "enum": [
+                                  "NEW_DRAFT",
+                                  "PROPOSE_REVISION"
+                                ]
+                              },
+                              "revisionProposal": {
+                                "anyOf": [
+                                  {
+                                    "type": "null"
+                                  },
+                                  {
+                                    "type": "object",
+                                    "required": [
+                                      "editCount",
+                                      "fileName"
+                                    ],
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "editCount": {
+                                        "type": "integer"
+                                      },
+                                      "fileName": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "kind": false,
+                    "message": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "id",
+              "actions",
+              "status",
+              "cost",
+              "openOnDesktop",
+              "failureMessage",
+              "heading"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "actions": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "accept",
+                    "ignore",
+                    "undo"
+                  ]
+                }
+              },
+              "status": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              },
+              "cost": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "amount"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^(assistants|error|personal)\\."
+                          }
+                        ]
+                      },
+                      "amount": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "openOnDesktop": {
+                "type": "boolean"
+              },
+              "failureMessage": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "heading": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "decision": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "decision",
+              "deviceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "decision": {
+                "enum": [
+                  "ACCEPTED",
+                  "IGNORED",
+                  "PENDING"
+                ]
+              },
+              "deviceId": {
+                "type": "string"
+              }
+            }
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "entry",
+                          "pendingCount"
+                        ],
+                        "properties": {
+                          "entry": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "assignmentId",
+                                  "projectId",
+                                  "title",
+                                  "status",
+                                  "decision",
+                                  "nonDestructive",
+                                  "outputMode",
+                                  "revisionProposal"
+                                ],
+                                "properties": {
+                                  "id": {
+                                    "type": "integer"
+                                  },
+                                  "assignmentId": {
+                                    "type": "integer"
+                                  },
+                                  "projectId": {
+                                    "type": "integer"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "enum": [
+                                      "SUCCEEDED",
+                                      "FAILED"
+                                    ]
+                                  },
+                                  "decision": {
+                                    "enum": [
+                                      "PENDING",
+                                      "ACCEPTED",
+                                      "IGNORED"
+                                    ]
+                                  },
+                                  "nonDestructive": {
+                                    "type": "boolean"
+                                  },
+                                  "outputMode": {
+                                    "enum": [
+                                      "NEW_DRAFT",
+                                      "PROPOSE_REVISION"
+                                    ]
+                                  },
+                                  "revisionProposal": {
+                                    "anyOf": [
+                                      {
+                                        "type": "null"
+                                      },
+                                      {
+                                        "type": "object",
+                                        "required": [
+                                          "editCount",
+                                          "fileName"
+                                        ],
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "editCount": {
+                                            "type": "integer"
+                                          },
+                                          "fileName": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "pendingCount": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "kind": false,
+                    "message": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "ok",
+              "decision",
+              "pending",
+              "rollback",
+              "messageKey"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "decision": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "pending": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rollback": {
+                "type": "boolean"
+              },
+              "messageKey": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "chat": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "after",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ]
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "conversationId",
+                          "messages",
+                          "running",
+                          "activity",
+                          "question",
+                          "failure"
+                        ],
+                        "properties": {
+                          "conversationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "messages": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "role",
+                                "text",
+                                "createdAt",
+                                "truncated"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[0-9]+$"
+                                },
+                                "role": {
+                                  "enum": [
+                                    "user",
+                                    "assistant"
+                                  ]
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "createdAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "truncated": {
+                                  "type": "boolean"
+                                },
+                                "stopped": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          },
+                          "running": {
+                            "type": "boolean"
+                          },
+                          "activity": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "question": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "id",
+                                  "text",
+                                  "options"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "options": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "items": {
+                                      "type": "object",
+                                      "required": [
+                                        "id",
+                                        "label"
+                                      ],
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "id": {
+                                          "type": "string",
+                                          "pattern": "^(approve|cancel|o[1-9][0-9]*)$"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "failure": {
+                            "anyOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "required": [
+                                  "kind",
+                                  "message"
+                                ],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "enum": [
+                                      "NO_BALANCE",
+                                      "NOT_SIGNED_IN",
+                                      null
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "truncated": {
+                            "const": true
+                          }
+                        },
+                        "if": {
+                          "properties": {
+                            "question": {
+                              "type": "object"
+                            }
+                          }
+                        },
+                        "then": {
+                          "properties": {
+                            "running": {
+                              "const": false
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "messageIds",
+              "poll",
+              "composer",
+              "working",
+              "showOpeners",
+              "question",
+              "truncatedIds",
+              "notice",
+              "earlier",
+              "failure"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "messageIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "poll": {
+                "type": "boolean"
+              },
+              "composer": {
+                "enum": [
+                  "enabled",
+                  "busy",
+                  "disabled"
+                ]
+              },
+              "working": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "text"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^(assistants|error|personal)\\."
+                          }
+                        ]
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "showOpeners": {
+                "type": "boolean"
+              },
+              "question": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "optionIds"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "optionIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "truncatedIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notice": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              },
+              "failure": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "text"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "key": {
+                        "anyOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^(assistants|error|personal)\\."
+                          }
+                        ]
+                      },
+                      "text": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "earlier": {
+                "type": "boolean"
+              },
+              "lastText": {
+                "type": "string"
+              },
+              "ended": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "key"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^assistants\\."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "send": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "httpStatus",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "requestId",
+              "conversationId",
+              "text",
+              "deviceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "requestId": {
+                "type": "string"
+              },
+              "conversationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "deviceId": {
+                "type": "string"
+              }
+            }
+          },
+          "httpStatus": {
+            "type": "integer"
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "conversationId",
+                          "accepted",
+                          "kind"
+                        ],
+                        "properties": {
+                          "conversationId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "accepted": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "enum": [
+                              "REQUEST_REUSED",
+                              null
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "ok",
+              "conversationId",
+              "keepRequestId",
+              "messageKey"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "conversationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keepRequestId": {
+                "type": "boolean"
+              },
+              "messageKey": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(assistants|error|personal)\\."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "answer": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "conversationId",
+              "questionId",
+              "optionId",
+              "deviceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "conversationId": {
+                "type": "string"
+              },
+              "questionId": {
+                "type": "string"
+              },
+              "optionId": {
+                "type": "string"
+              },
+              "deviceId": {
+                "type": "string"
+              }
+            }
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "accepted"
+                        ],
+                        "properties": {
+                          "accepted": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "ok"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "stop": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "request",
+          "json",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "request": {
+            "type": "object",
+            "required": [
+              "conversationId",
+              "deviceId"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "conversationId": {
+                "type": "string"
+              },
+              "deviceId": {
+                "type": "string"
+              }
+            }
+          },
+          "json": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "integer"
+                  },
+                  "message": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "kind": {
+                    "enum": [
+                      "ASSISTANTS_DISABLED",
+                      "ASSISTANT_BUSY",
+                      "RATE_LIMITED",
+                      "ASSISTANT_GONE",
+                      "NO_BALANCE",
+                      "NOT_SIGNED_IN",
+                      "RELAY_BUSY"
+                    ]
+                  },
+                  "data": {
+                    "allOf": [
+                      {
+                        "$ref": "#/$defs/shell"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "stopped"
+                        ],
+                        "properties": {
+                          "stopped": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "code": {
+                      "const": 0
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "data",
+                    "message"
+                  ],
+                  "properties": {
+                    "kind": false
+                  }
+                },
+                "else": {
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "data": false
+                  }
+                }
+              }
+            ]
+          },
+          "expect": {
+            "type": "object",
+            "required": [
+              "ok"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "times": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "raw",
+          "phoneZone",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "raw": {
+            "type": "string"
+          },
+          "phoneZone": {
+            "type": "string"
+          },
+          "expect": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "手机所在时区里显示的日期时间，精确到分"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "shell": {
+      "type": "object",
+      "required": [
+        "desktopOnline",
+        "desktopStatus",
+        "deviceId",
+        "deviceName",
+        "lastSeenAt"
+      ],
+      "properties": {
+        "desktopOnline": {
+          "type": "boolean"
+        },
+        "desktopStatus": {
+          "enum": [
+            "ONLINE",
+            "OFFLINE",
+            "NO_DESKTOP",
+            "TIMEOUT",
+            "UPDATE_REQUIRED"
+          ]
+        },
+        "deviceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deviceName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lastSeenAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

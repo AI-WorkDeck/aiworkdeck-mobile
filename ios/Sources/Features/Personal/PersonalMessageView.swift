@@ -70,7 +70,7 @@ struct PersonalMessageView: View {
 }
 
 /// Copy icon and the AI notice in one quiet row under each answer (C4). The icon turns into a check for 1.5 s.
-private struct AnswerFooter: View {
+struct AnswerFooter: View {
     let copyText: String
     @State private var copied = false
 

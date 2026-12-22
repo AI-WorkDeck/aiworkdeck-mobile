@@ -625,19 +625,30 @@ fun KitSheet(
  * Only for true confirmations; anything that shows content is a [KitSheet] or a full-screen layer.
  * Wrapped in [WorkdeckTheme] (`dark = false`) so dialogs opened over always-dark Capture/Library still follow the phone's light/dark theme.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun ConfirmDialog(
     title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
     dismiss: String? = tr("common.cancel"), destructive: Boolean = false, enabled: Boolean = true,
 ) {
+    // The dialog's window takes its direction from the phone's language, not from the app's, and AlertDialog lays its parts
+    // out in the window's: the same parts at the same sizes, in the app's direction.
+    val direction = LocalLayoutDirection.current
     WorkdeckTheme(dark = false) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = onDismiss, containerColor = Tk.L.card, shape = RoundedCornerShape(Tk.R.lg), tonalElevation = 0.dp,
-            title = { Text(title, style = Fonts.title(), color = Tk.L.fg) },
-            text = text?.let { { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) } },
-            confirmButton = { TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText) },
-            dismissButton = dismiss?.let { { TextLinkButton(it, onDismiss, enabled = enabled, color = Tk.L.fgMuted) } },
-        )
+        androidx.compose.material3.BasicAlertDialog(onDismissRequest = onDismiss) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                androidx.compose.material3.Surface(shape = RoundedCornerShape(Tk.R.lg), color = Tk.L.card, tonalElevation = 0.dp) {
+                    Column(Modifier.padding(24.dp)) {
+                        Text(title, style = Fonts.title(), color = Tk.L.fg, modifier = Modifier.padding(bottom = 16.dp))
+                        if (text != null) Text(text, style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false).padding(bottom = 24.dp))
+                        androidx.compose.foundation.layout.FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (dismiss != null) TextLinkButton(dismiss, onDismiss, enabled = enabled, color = Tk.L.fgMuted)
+                            TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -72,6 +72,21 @@ const ROLE_MAP = {
     arrivedOnDark: 'dark/accent-text', // Sage，深色模式的强调文字色
     failedOnDark: 'dark/danger-text',  // 深底的错误文字；dark/danger 只够图标、圆点、描边
   },
+  // Assistant avatars (dev-board#2588): five tones, each a soft background and its text colour.
+  AvL: {
+    pineBg: 'light/accent-soft', pineFg: 'light/accent-text',
+    slateBg: 'light/info-soft', slateFg: 'light/info-text',
+    sandBg: 'light/gold-soft', sandFg: 'light/gold-text',
+    plumBg: 'light/danger-soft', plumFg: 'light/danger-text',
+    inkBg: 'light/surface-3', inkFg: 'light/text',
+  },
+  AvD: {
+    pineBg: 'dark/accent-soft', pineFg: 'dark/accent-text',
+    slateBg: 'dark/info-soft', slateFg: 'dark/info-text',
+    sandBg: 'dark/gold-soft', sandFg: 'dark/gold-text',
+    plumBg: 'dark/danger-soft', plumFg: 'dark/danger-text',
+    inkBg: 'dark/surface-3', inkFg: 'dark/text',
+  },
 }
 
 /** 色源 contrast 块的键 → [前景角色, 背景角色]。'#RRGGBB' 直写表示固定色。 */
@@ -101,7 +116,7 @@ const CONTRAST_PAIRS = {
   'dark/textOnMint-on-mint': ['dark/text-on-mint', 'dark/mint'],
 }
 
-/** 本仓令牌自己的对比度闸门：[前景, 背景, 下限, 说明] */
+/** 本仓令牌自己的对比度闸门：[前景, 背景, 下限, 说明, 半透明背景压在哪个底色上（可省）] */
 const TOKEN_GATES = [
   ['L.fg', 'L.bg', 4.5, '浅底正文'],
   ['L.fg', 'L.sunken', 4.5, '凹陷区正文'],
@@ -164,6 +179,11 @@ const TOKEN_GATES = [
   ['S.arrivedOnDark', 'D.surface3', 3.0, 'dark bar fill (accentText) on track'],
   ['S.waitingOnDark', 'D.surface3', 3.0, 'dark warning bar fill on track'],
   ['D.ruleStrong', 'D.bg', 1.2, 'dark ruleStrong on page'],
+  // Avatar letters (dev-board#2588). The dark backgrounds are tints, so they are measured over the page they sit on.
+  ...['pine', 'slate', 'sand', 'plum', 'ink'].flatMap((tone) => [
+    [`AvL.${tone}Fg`, `AvL.${tone}Bg`, 4.5, `light avatar ${tone}`],
+    [`AvD.${tone}Fg`, `AvD.${tone}Bg`, 4.5, `dark avatar ${tone}`, 'D.bg'],
+  ]),
 ]
 
 // ---------- 颜色与对比度 ----------
@@ -195,6 +215,13 @@ function contrast(fg, bg) {
   const l1 = luminance(f), l2 = luminance(b)
   const [hi, lo] = l1 >= l2 ? [l1, l2] : [l2, l1]
   return (hi + 0.05) / (lo + 0.05)
+}
+/** A translucent colour laid over an opaque one. */
+function over(top, base) {
+  const t = parseColor(top), b = parseColor(base)
+  if (!t || !b) return null
+  const mix = (x, y) => Math.round(x * t.a + y * (1 - t.a))
+  return `rgb(${mix(t.r, b.r)}, ${mix(t.g, b.g)}, ${mix(t.b, b.b)})`
 }
 const round2 = (n) => Math.round(n * 100) / 100
 
@@ -297,7 +324,7 @@ const swiftVals = new Map() // "L.accent" -> 色值字符串
 
 let pairs = 0
 const parity = []
-for (const grp of ['L', 'D', 'S']) {
+for (const grp of ['L', 'D', 'S', 'AvL', 'AvD']) {
   for (const k of Object.keys(tokens[grp] ?? {})) {
     const wxssName = tokens.wxssNames?.[grp]?.[k]
     if (!wxssName) { problems.push(`tokens.json 的 ${grp}.${k} 没有 wxssNames 映射：小程序侧会少一个变量，两端就不再逐值对应`); continue }
@@ -341,8 +368,8 @@ const tokenColor = (ref) => {
   const [g, k] = ref.split('.')
   return tokens[g]?.[k]
 }
-for (const [fg, bg, floor, why] of TOKEN_GATES) {
-  const got = contrast(tokenColor(fg), tokenColor(bg))
+for (const [fg, bg, floor, why, base] of TOKEN_GATES) {
+  const got = contrast(tokenColor(fg), base ? over(tokenColor(bg), tokenColor(base)) : tokenColor(bg))
   if (got === null) { problems.push(`本仓闸门 ${fg} / ${bg}：算不出对比度`); continue }
   if (got < floor) problems.push(`本仓闸门不过：${why}  ${fg} on ${bg} = ${round2(got)} < ${floor}`)
   else ok(`${why.padEnd(16)} ${fg} on ${bg} = ${round2(got)} ≥ ${floor} ✓`)

@@ -4,7 +4,12 @@ import android.os.Bundle
 import android.content.Intent
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceScreen
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
+import com.aiworkdeck.mobile.features.assistants.AssistantScreen
+import com.aiworkdeck.mobile.features.assistants.AssistantsScreen
 import com.aiworkdeck.mobile.services.CalendarReminders
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -216,7 +221,7 @@ class MainActivity : ComponentActivity() {
 enum class MainTab(val labelKey: String, val icon: Int) {
     capture("workspace.capture", R.drawable.ic_tab_capture),
     calendar("personal.calendar", R.drawable.ic_tab_calendar),
-    assistant("personal.assistant", R.drawable.ic_tab_assistant),
+    assistant("assistants.tab", R.drawable.ic_tab_assistant),
     /** Shown only while a firm has approved the account (iOS PersonalWorkspaceView). */
     firm("firm.tab", R.drawable.ic_tab_firm),
 }
@@ -255,6 +260,14 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var captureAudio by remember { mutableStateOf(false) }
     var firmMatter by remember { mutableStateOf<com.aiworkdeck.mobile.services.firm.FirmMatterSummary?>(null) }
     val personal = remember(isSignedIn) { if (isSignedIn) PersonalWorkspaceState() else null }
+    // The assistants on the user's computer. Null in screenshot runs, which have no session: the tab is the cloud assistant.
+    val assistants = remember(isSignedIn) { if (isSignedIn && !ScreenshotMode.enabled) model.assistants() else null }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // Each time the app comes to the foreground; the list itself refreshes while it is on screen.
+    LaunchedEffect(assistants) { if (assistants != null) lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { assistants.refresh() } }
+    val assistantBadge = assistants?.badge ?: 0
+    /** The cloud assistant opened from the list. */
+    var cloudAssistant by remember(isSignedIn) { mutableStateOf(false) }
     // Firm review: restore linked portals per account; the Reviews tab appears once any firm approves.
     val firmOverview by (if (BuildConfig.FIRM_REVIEW) ServiceLocator.firm.overview else kotlinx.coroutines.flow.flowOf(emptyList()))
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -264,7 +277,10 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
         .sumOf { (_, s) -> s.matters.count { com.aiworkdeck.mobile.services.firm.FirmInbox.group(it) == com.aiworkdeck.mobile.services.firm.FirmInbox.Group.needsYou } }
     LaunchedEffect(firmApproved) { tab = com.aiworkdeck.mobile.services.firm.FirmTabs.keep(tab, MainTab.firm, MainTab.capture, firmApproved) }
     // An open matter belongs to this session and this tab: never kept across sign-out or into another tab.
-    LaunchedEffect(isSignedIn, tab) { if (!isSignedIn || tab != MainTab.firm) firmMatter = null }
+    LaunchedEffect(isSignedIn, tab) {
+        if (!isSignedIn || tab != MainTab.firm) firmMatter = null
+        if (tab != MainTab.assistant) { cloudAssistant = false; assistants?.close() }
+    }
     LaunchedEffect(notificationEventId) { if (notificationEventId != null && !captureBusy) { overlay = Overlay.None; tab = MainTab.calendar } }
     // 全屏看大图的目标：同一天的件 + 起始下标。它盖在图集之上，图集盖在取景器之上。
     var viewer by remember { mutableStateOf<Pair<List<CaptureItem>, Int>?>(null) }
@@ -343,7 +359,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                     val rail = windowLayout.navRail
                     val selectTab: (MainTab) -> Unit = { tab = it }
                     Row(Modifier.fillMaxSize()) {
-                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab)
+                    if (rail) MainTabRail(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, assistantBadge = assistantBadge, onSelect = selectTab)
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         // 底栏模式下底栏自己垫系统导航条；侧栏模式下内容自己垫
                         // The keyboard covers the tab bar: the content above it consumes the bar's height, so imePadding (the
@@ -360,13 +376,31 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             }
                             if (tab == MainTab.firm) com.aiworkdeck.mobile.features.firm.FirmInboxScreen(ServiceLocator.firm,
                                 onOpenSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onOpenMatter = { firmMatter = it }, account = account)
-                            if ((tab == MainTab.calendar || tab == MainTab.assistant) && personal != null) PersonalWorkspaceScreen(personal, tab.name, notificationEventId,
+                            val listed = assistants?.takeIf { !it.hidden }
+                            if (tab == MainTab.assistant && listed != null) AssistantsScreen(listed, covered = overlay != Overlay.None || cloudAssistant || listed.open != null,
+                                account = account, onSettings = { returnOverlay = Overlay.None; overlay = Overlay.Settings }, onCloud = { listed.close(); cloudAssistant = true })
+                            else if ((tab == MainTab.calendar || tab == MainTab.assistant) && personal != null) PersonalWorkspaceScreen(personal, tab.name, notificationEventId,
                                 onOpen = { returnOverlay = Overlay.None; overlay = it },
                                 onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account)
                         }
-                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, onSelect = selectTab,
+                        if (!rail) MainTabBar(tab, dark = tab == MainTab.capture, enabled = !captureBusy, showFirm = firmApproved, firmBadge = firmBadge, assistantBadge = assistantBadge, onSelect = selectTab,
                             modifier = Modifier.onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } })
                     }
+                    }
+                    // An assistant, or the cloud assistant, is pushed over the list and covers the tab bar. Leaving the tab leaves them.
+                    if (tab == MainTab.assistant && assistants != null) {
+                        var shownArea by remember(assistants) { mutableStateOf(assistants.open) }
+                        assistants.open?.let { shownArea = it }
+                        OverlayHost(assistants.open != null, push = true) {
+                            shownArea?.let { AssistantScreen(it, assistants.scope, active = overlay == Overlay.None, onClose = { assistants.close() }) }
+                        }
+                        OverlayHost(cloudAssistant && !assistants.hidden, push = true) {
+                            BackHandler(enabled = overlay == Overlay.None) { cloudAssistant = false }
+                            if (personal != null) PersonalWorkspaceScreen(personal, tab.name, null,
+                                onOpen = { returnOverlay = Overlay.None; overlay = it },
+                                onProject = { returnOverlay = Overlay.None; personalFileProject = it; overlay = Overlay.Files }, account = account,
+                                onBack = { cloudAssistant = false })
+                        }
                     }
                     // Overlays arrive and leave with the motion tokens instead of popping (spec 1.3, X9).
                     OverlayHost(overlay == Overlay.Queue) { QueueScreen(model, onClose = { overlay = returnOverlay }) }
@@ -453,9 +487,16 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     }
 }
 
+/** A tab's count. The Assistant tab's says what it counts to a screen reader. */
+@Composable
+private fun TabBadge(tab: MainTab, count: Int) = Badge {
+    val label = if (tab == MainTab.assistant) tr("assistants.pendingCount", mapOf("count" to count)) else null
+    Text(count.toString(), modifier = if (label == null) Modifier else Modifier.semantics { contentDescription = label })
+}
+
 /** 侧边三栏（平板、展开的折叠屏）：与底栏同样的三项、配色与「录制中锁住」规则。 */
 @Composable
-private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit) {
+private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, assistantBadge: Int, onSelect: (MainTab) -> Unit) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
     val on = if (dark) Tk.S.arrivedOnDark else Tk.L.accentText
     val off = if (dark) Tk.D.fgMuted else Tk.L.fgMuted
@@ -468,7 +509,8 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
                     enabled = enabled || t == selected,
                     onClick = { onSelect(t) },
                     icon = {
-                        if (t == MainTab.firm && firmBadge > 0) BadgedBox(badge = { Badge { Text(firmBadge.toString()) } }) { Icon(painterResource(t.icon), contentDescription = null) }
+                        val count = if (t == MainTab.firm) firmBadge else if (t == MainTab.assistant) assistantBadge else 0
+                        if (count > 0) BadgedBox(badge = { TabBadge(t, count) }) { Icon(painterResource(t.icon), contentDescription = null) }
                         else Icon(painterResource(t.icon), contentDescription = null)
                     },
                     // Rail items are 80dp wide: long labels (other languages) wrap to two centred lines instead of widening the rail.
@@ -490,7 +532,7 @@ private fun MainTabRail(selected: MainTab, dark: Boolean, enabled: Boolean, show
 
 /** 底部三栏。采集栏选中时用深色（照片/录像/录音全程统一），其余用浅色；单帧同步切换，无灰屏过渡、无 1 帧滞后、无超大滞留水波纹。 */
 @Composable
-private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
+private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showFirm: Boolean, firmBadge: Int, assistantBadge: Int, onSelect: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     val bg = if (dark) Tk.D.bg else Tk.L.bg
     val rule = if (dark) Tk.D.rule else Tk.L.rule
     val on = if (dark) Tk.S.arrivedOnDark else Tk.L.accentText
@@ -539,8 +581,9 @@ private fun MainTabBar(selected: MainTab, dark: Boolean, enabled: Boolean, showF
                             .background(pillColor),
                         contentAlignment = androidx.compose.ui.Alignment.Center,
                     ) {
-                        if (t == MainTab.firm && firmBadge > 0) {
-                            BadgedBox(badge = { Badge { Text(firmBadge.toString()) } }) {
+                        val count = if (t == MainTab.firm) firmBadge else if (t == MainTab.assistant) assistantBadge else 0
+                        if (count > 0) {
+                            BadgedBox(badge = { TabBadge(t, count) }) {
                                 Icon(painterResource(t.icon), contentDescription = null, tint = tint)
                             }
                         } else {
