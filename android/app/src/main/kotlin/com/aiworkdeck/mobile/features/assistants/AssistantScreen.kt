@@ -43,7 +43,6 @@ fun AssistantScreen(area: AssistantArea, scope: CoroutineScope, active: Boolean,
     var first by remember(area) { mutableStateOf(true) }
     WhileVisible(area, active) {
         coroutineScope {
-            launch { area.chat.refresh() }
             launch { area.decisions.refresh() }
             if (first || area.tab == AssistantTab.tasks) launch { area.tasks.refresh() }
             first = false

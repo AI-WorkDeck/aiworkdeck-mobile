@@ -7,10 +7,12 @@ import XCTest
 final class AssistantsAreaTests: AWDUITestCase {
     private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
-    @MainActor private func open(_ extra: [String] = [], language: String? = nil) throws -> XCUIApplication {
+    @MainActor private func open(_ extra: [String] = [], language: String? = nil, answer: String? = nil) throws -> XCUIApplication {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "assistants", withExtension: "json"))
-        let json = try JSONSerialization.data(withJSONObject: JSONSerialization.jsonObject(with: Data(contentsOf: url)))
+        var fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        if let answer { fixture["answer"] = answer }
+        let json = try JSONSerialization.data(withJSONObject: fixture)
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDAssistantsUITest",
                                "-AWDUITestLocale", language ?? environment["AWD_LANGUAGE"] ?? "zh-Hans"] + extra
@@ -134,6 +136,24 @@ final class AssistantsAreaTests: AWDUITestCase {
         picture("answer")
     }
 
+    /// Tables, lists, a quote and code, from contract/fixtures/markdown.json: no marks left on screen.
+    @MainActor func testAnAnswerWithATable() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "markdown", withExtension: "json"))
+        let cases = try XCTUnwrap((JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])?["cases"] as? [[String: Any]])
+        let text = ["table-from-the-walk", "numbers-nested", "quote", "code-block"].compactMap { name in cases.first { $0["name"] as? String == name }?["text"] as? String }
+        let app = try open(answer: text.joined(separator: "\n\n"))
+        tap(element(app, "assistants.row.1"))
+        tap(app.buttons["assistants.opener.1"])
+        XCTAssertTrue(app.buttons["personal.copyMessage"].waitForExistence(timeout: 15))
+        func shown(_ part: String) -> Bool { app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", part)).firstMatch.exists }
+        XCTAssertTrue(shown("买方完成补充尽职调查"))
+        XCTAssertFalse(shown("|"))
+        XCTAssertFalse(shown("**"))
+        picture("markdown-end")
+        app.swipeDown()
+        picture("markdown")
+    }
+
     /// A turn that failed: the reason once, on its own line, and the line above for what only the computer still has.
     @MainActor func testAFailedTurnSaysWhyOnce() throws {
         let app = try open(["-AWDAssistantsFailed"])
@@ -148,10 +168,17 @@ final class AssistantsAreaTests: AWDUITestCase {
         let app = try open(["-AWDAssistantsSlow"])
         tap(element(app, "assistants.row.1"))
         tap(app.buttons["assistants.opener.1"])
-        XCTAssertTrue(element(app, "assistants.working").waitForExistence(timeout: 12))
+        let working = element(app, "assistants.working")
+        XCTAssertTrue(working.waitForExistence(timeout: 12))
+        // The file it is reading, as the computer says it.
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "付款凭证.pdf"), evaluatedWith: working)
+        waitForExpectations(timeout: 12)
         picture("working")
         tap(app.buttons["assistants.stop"])
-        XCTAssertTrue(element(app, "assistants.working").waitForNonExistence(timeout: 12))
+        XCTAssertTrue(working.waitForNonExistence(timeout: 12))
+        XCTAssertTrue(element(app, "assistants.chat.ended").waitForExistence(timeout: 12))
+        XCTAssertFalse(element(app, "personal.aiGenerated").exists, "Nothing was generated")
+        picture("stopped")
     }
 
     @MainActor func testAQuestionIsAnsweredWithATap() throws {
@@ -161,8 +188,17 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["assistants.option.approve"].waitForExistence(timeout: 12))
         picture("question")
         app.buttons["assistants.option.approve"].tap()
-        XCTAssertTrue(app.buttons["personal.copyMessage"].waitForExistence(timeout: 15))
+        let answered = element(app, "assistants.answered")
+        XCTAssertTrue(answered.waitForExistence(timeout: 12))
         XCTAssertFalse(app.buttons["assistants.option.approve"].exists)
+        XCTAssertTrue(app.buttons["personal.copyMessage"].waitForExistence(timeout: 15))
+        XCTAssertTrue(answered.exists, "The card stays when the conversation has caught up")
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "要设一条交办吗")).count, 1, "The question is not said twice")
+        picture("confirmed")
+        // What was confirmed is now an instruction.
+        select(app, tab: 1)
+        XCTAssertTrue(element(app, "assistants.task.99").waitForExistence(timeout: 12))
+        picture("confirmed-task")
     }
 
     @MainActor func testTheComputerIsAway() throws {

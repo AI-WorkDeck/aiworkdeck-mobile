@@ -73,16 +73,13 @@ enum AssistantsText {
     /// An amount keeps its own order inside a right-to-left sentence (the symbol would move behind the number).
     private static func ltr(_ amount: String) -> String { L10n.isRTL ? "\u{2066}\(amount)\u{2069}" : amount }
 
-    /// Headings and bullets of an answer, which are drawn line by line: a heading is bold and a list marker a bullet.
-    static func lines(_ answer: String) -> String {
-        answer.components(separatedBy: "\n").map { line in
-            if let mark = line.range(of: #"^\s{0,3}#{1,6}\s+"#, options: .regularExpression) {
-                let title = line[mark.upperBound...].replacingOccurrences(of: #"\s*#*\s*$"#, with: "", options: .regularExpression)
-                return title.isEmpty || title.contains("**") ? title : "**\(title)**"
-            }
-            guard let mark = line.range(of: #"^\s*[-*+]\s+"#, options: .regularExpression) else { return line }
-            return line.prefix { $0.isWhitespace } + "• " + line[mark.upperBound...]
-        }.joined(separator: "\n")
+    /// The one line an answered question ends with.
+    static func chosen(_ option: AssistantQuestion.Option) -> String {
+        switch option.id {
+        case "approve": tr("assistants.chat.confirmed")
+        case "cancel": tr("assistants.chat.cancelled")
+        default: option.label
+        }
     }
 
     /// Why the last turn came to nothing: a sentence of ours, or the computer's own words.
@@ -113,12 +110,17 @@ enum AssistantsText {
         SettingsView.formatAmount(cents: cents, currency: currency ?? "CNY")
     }
 
-    /// "2026-12-22T09:32:10" is the computer's own clock time, shown as it is; a value with a zone becomes local time.
+    /// "2026-12-22T09:32:10" is the computer's own clock time, shown as it is; a value with a zone becomes the phone's.
     static func moment(_ raw: String?) -> String? {
+        instant(raw)?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.formatLocale))
+    }
+
+    /// To the minute: the seconds are left out when they are zero, and may have a fraction.
+    static func instant(_ raw: String?, zone: TimeZone = .current) -> Date? {
         guard let raw else { return nil }
-        // The seconds are left out when they are zero.
-        guard let date = parse(String(raw.prefix(16)), "yyyy-MM-dd'T'HH:mm"), raw.last != "Z" else { return PersonalDates.display(raw) }
-        return date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.formatLocale))
+        let minute = String(raw.prefix(16)), rest = raw.dropFirst(16)
+        guard let at = rest.firstIndex(where: { "Z+-".contains($0) }) else { return parse(minute, "yyyy-MM-dd'T'HH:mm", zone) }
+        return parse(minute + rest[at...], "yyyy-MM-dd'T'HH:mmXXXXX", zone)
     }
 
     private static func time(_ raw: String) -> String {
@@ -132,9 +134,10 @@ enum AssistantsText {
         return date.formatted((sameYear ? style : style.year()).locale(L10n.formatLocale))
     }
 
-    private static func parse(_ raw: String, _ format: String) -> Date? {
+    private static func parse(_ raw: String, _ format: String, _ zone: TimeZone = .current) -> Date? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
         formatter.dateFormat = format
         return formatter.date(from: raw)
     }

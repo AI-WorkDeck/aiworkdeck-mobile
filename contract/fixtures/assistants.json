@@ -3670,6 +3670,597 @@
         "earlier": false,
         "failure": null
       }
+    },
+    {
+      "name": "stopped-before-any-text",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": ""
+      }
+    },
+    {
+      "name": "stopped-after-partial-answer",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "stopped-said-by-the-server",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": true
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "stopped-said-by-the-server-with-marker",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[Interrupted]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": true
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "我来查看\"星河科技股权收购\"案件的最新材料。"
+      }
+    },
+    {
+      "name": "not-stopped-only-quoted",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "中断的回答末尾会写：\n\n[已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false,
+              "stopped": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [],
+        "lastText": "中断的回答末尾会写：\n\n[已中断]"
+      }
+    },
+    {
+      "name": "stopped-earlier-in-the-conversation",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "這週有兩個。\n\n[已中斷]",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1002",
+            "key": "assistants.chat.stopped"
+          }
+        ],
+        "lastText": "还缺付款凭证原件。"
+      }
+    },
+    {
+      "name": "broken-off",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n[生成出错，已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": null
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": null,
+        "ended": [
+          {
+            "id": "1004",
+            "key": "assistants.entry.failed"
+          }
+        ],
+        "lastText": "还缺付款凭证原件。"
+      }
+    },
+    {
+      "name": "broken-off-with-a-reason",
+      "after": null,
+      "json": {
+        "code": 0,
+        "message": null,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "conversationId": "c1",
+          "messages": [
+            {
+              "id": "1001",
+              "role": "user",
+              "text": "这周我有哪些要盯的日期？",
+              "createdAt": "2026-12-22T10:00:00",
+              "truncated": false
+            },
+            {
+              "id": "1002",
+              "role": "assistant",
+              "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
+              "createdAt": "2026-12-22T10:00:09",
+              "truncated": false
+            },
+            {
+              "id": "1003",
+              "role": "user",
+              "text": "举证还缺什么？",
+              "createdAt": "2026-12-22T10:01:00",
+              "truncated": false
+            },
+            {
+              "id": "1004",
+              "role": "assistant",
+              "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。\n\n[生成出错，已中断]",
+              "createdAt": "2026-12-22T10:01:12",
+              "truncated": false
+            }
+          ],
+          "running": false,
+          "activity": null,
+          "question": null,
+          "failure": {
+            "kind": null,
+            "message": "模型服务暂时不可用，请稍后再试。"
+          }
+        }
+      },
+      "expect": {
+        "messageIds": [
+          "1001",
+          "1002",
+          "1003",
+          "1004"
+        ],
+        "poll": false,
+        "composer": "enabled",
+        "working": null,
+        "showOpeners": false,
+        "question": null,
+        "truncatedIds": [],
+        "notice": null,
+        "earlier": false,
+        "failure": {
+          "key": null,
+          "text": "模型服务暂时不可用，请稍后再试。"
+        },
+        "ended": [],
+        "lastText": "还缺付款凭证原件。"
+      }
     }
   ],
   "send": [
@@ -4030,6 +4621,62 @@
       "expect": {
         "ok": false
       }
+    }
+  ],
+  "times": [
+    {
+      "name": "no-offset-is-shown-as-it-is",
+      "raw": "2026-12-22T09:32:10",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "no-offset-no-seconds",
+      "raw": "2026-12-22T09:32",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "no-offset-with-fraction",
+      "raw": "2026-12-22T09:32:10.482913",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "offset-in-another-zone",
+      "raw": "2026-12-22T09:32:10+08:00",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-21T17:32"
+    },
+    {
+      "name": "offset-with-fraction",
+      "raw": "2026-12-22T09:32:10.482913+08:00",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-21T17:32"
+    },
+    {
+      "name": "offset-no-seconds",
+      "raw": "2026-12-22T09:32+08:00",
+      "phoneZone": "Asia/Tokyo",
+      "expect": "2026-12-22T10:32"
+    },
+    {
+      "name": "negative-half-hour-offset",
+      "raw": "2026-12-22T09:32:10-03:30",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T21:02"
+    },
+    {
+      "name": "utc",
+      "raw": "2026-12-22T01:32:10Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "not-a-time",
+      "raw": "soon",
+      "phoneZone": "Asia/Shanghai",
+      "expect": null
     }
   ]
 }

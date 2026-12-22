@@ -3,6 +3,7 @@
 package com.aiworkdeck.mobile
 
 import com.aiworkdeck.mobile.features.assistants.*
+import com.aiworkdeck.mobile.model.IsoTime
 import com.aiworkdeck.mobile.services.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
@@ -15,6 +16,9 @@ import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** contract/fixtures/assistants.json, every case, through the real Backend and the state the screens draw. */
@@ -55,6 +59,8 @@ class AssistantsFixturesTest {
             val name = c.str("name")!!; val e = c.obj("expect")!!
             val home = home()
             c.str("known")?.let { from -> enqueue(all.first { it.str("name") == from }); cases--; home.refresh() }
+            // A known computer that is away: asked once more for any other, which gets the same answer here.
+            if (c.str("known") != null && c.obj("json")?.obj("data")?.str("desktopStatus").let { it != null && it != "ONLINE" }) { enqueue(c); cases-- }
             enqueue(c); home.refresh()
             assertEquals(name, e.str("view"), if (home.hidden) "hidden" else if (home.failed != null) "error" else "list")
             if (!home.hidden) assertEquals(name, e.str("notice"), home.away ?: home.failed)
@@ -156,6 +162,7 @@ class AssistantsFixturesTest {
             assertEquals(name, "/api/mobile/assistants/1/chat?" + (c.str("after")?.let { "conversationId=c1&after=$it&" } ?: "") + "deviceId=desktop-a", path)
             assertEquals(name, e["messageIds"]!!.jsonArray.map { it.jsonPrimitive.content }, chat.shown.map { it.id }.filter { it != c.str("after") })
             e.str("lastText")?.let { assertEquals(name, it, chat.shown.last().text) }
+            assertEquals(name, e["ended"]?.jsonArray?.map { it.jsonObject.str("id") to it.jsonObject.str("key") }.orEmpty(), chat.shown.filter { it.end != null }.map { it.id to it.end })
             assertEquals(name, e.bool("earlier"), chat.earlier)
             assertEquals(name, e.bool("poll"), chat.polling)
             assertEquals(name, e.str("composer"), chat.composer.name)
@@ -168,6 +175,16 @@ class AssistantsFixturesTest {
             assertEquals(name, e.obj("failure")?.let { FailureLine(it.str("key"), it.str("text")) }, failureLine(chat.lastFailure))
         }
         done("chat")
+    }
+
+    /** A time with an offset is shown in the phone's zone, one without as it is written. */
+    @Test fun times() {
+        for (c in section("times")) {
+            val zone = ZoneId.of(c.str("phoneZone")!!)
+            val at = IsoTime.parse(c.str("raw")!!, zone)?.atZone(zone)?.toLocalDateTime()?.truncatedTo(ChronoUnit.MINUTES)
+            assertEquals(c.str("name"), c.str("expect"), at?.toString())
+            if (at == null) assertEquals(c.str("raw"), finishedText(c.str("raw"), Locale.US, zone))
+        }
     }
 
     @Test fun send() = runTest {
@@ -219,6 +236,7 @@ class AssistantsFixturesTest {
         area.decisions.open(area.decisions.entries.first()); area.decisions.decide(area.decisions.opened!!, EntryAction.accept)
         val requests = replies.map { server.takeRequest() }
         assertEquals("/api/mobile/assistants", requests.first().path)
+        assertEquals("The computer that answered is asked again", "/api/mobile/assistants?deviceId=desktop-a", requests.last().path)
         for (r in requests.drop(1).dropLast(1)) {
             val named = if (r.method == "POST") Json.parseToJsonElement(r.body.readUtf8()).jsonObject.str("deviceId") else r.requestUrl!!.queryParameter("deviceId")
             assertEquals(r.path, "desktop-a", named)

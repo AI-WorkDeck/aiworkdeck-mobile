@@ -4,7 +4,7 @@
 import Foundation
 
 /// UI tests of the assistants area: a made-up computer that answers with contract/fixtures/assistants.json, which the
-/// test passes in the launch environment. No request leaves the phone.
+/// test passes in the launch environment (with `answer`, the text of the answer). No request leaves the phone.
 ///
 /// Arguments: `-AWDAssistantsUITest` turns it on (with `-AWDWorkspaceUITest`); `-AWDAssistantsOffline` the computer is
 /// away after its first list; `-AWDAssistantsQuestion` the first message is answered with a question;
@@ -33,6 +33,8 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
     private var messages: [Object] = []
     private var polls = 0
     private var asked = false
+    private var owed = false
+    private var confirmed = false
     private var listed = false
 
     private init() {
@@ -55,7 +57,7 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
     }
     private var pending: [Object] { entries.filter { $0["decision"] as? String == "PENDING" } }
 
-    func answer(_ path: [String], method: String, body: Object) -> Object {
+    func answer(_ path: [String], method: String, body: Object, after: String?) -> Object {
         lock.lock(); defer { lock.unlock() }
         let away = AssistantsUITestSeed.has("-AWDAssistantsOffline")
         func ok(_ section: String, _ name: String, _ change: Object = [:]) -> Object {
@@ -71,6 +73,12 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
             let total = assistants.reduce(0) { $0 + ($1["pendingCount"] as? Int ?? 0) }
             return ok("list", "online-three", ["assistants": assistants, "pendingTotal": total])
         }
+        if path.last == "assignments", confirmed, !away {
+            // What was confirmed in the conversation comes first.
+            var tasks = data("tasks", "three-groups")["assignments"] as? [Object] ?? []
+            if let task = tasks.first { tasks.insert(task.merging(["id": 99, "title": messages.first?["text"] ?? "", "lastRun": NSNull()]) { _, new in new }, at: 0) }
+            return ok("tasks", "three-groups", ["assignments": tasks])
+        }
         if path.last == "assignments" { return reply("tasks", away ? "offline" : "three-groups") }
         if path.last == "inbox" {
             return away ? reply("inbox", "offline") : ok("inbox", "pending", ["entries": pending, "pendingCount": pending.count])
@@ -83,41 +91,48 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
             guard let entry = entries.first(where: { $0["id"] as? Int == id }) else { return ["code": 1] }
             return ok("entry", "success-draft", ["entry": entry, "pendingCount": pending.count + 1])
         }
-        return chat(path, method: method, body: body, away: away, ok: ok)
+        return chat(path, method: method, body: body, after: after, away: away, ok: ok)
     }
 
-    private func chat(_ path: [String], method: String, body: Object, away: Bool, ok: (String, String, Object) -> Object) -> Object {
+    private func chat(_ path: [String], method: String, body: Object, after: String?, away: Bool, ok: (String, String, Object) -> Object) -> Object {
         if away { return reply("chat", "offline") }
         switch path.last {
         case "answer":
-            asked = false; polls = 0
+            asked = false; polls = 0; owed = true
+            confirmed = body["optionId"] as? String == "approve"
+            say(["text": (data("chat", "question-confirm")["question"] as? Object)?["text"] ?? ""])
             return reply("answer", "accepted")
         case "stop":
-            polls = 100
+            polls = 100; owed = false
+            say(["text": "[Interrupted]"])
             return reply("stop", "stopped")
         case "chat" where method == "POST":
             messages.append(["id": String(messages.count + 1), "role": "user", "text": body["text"] ?? "", "createdAt": "2026-12-22T10:00:00"])
-            asked = AssistantsUITestSeed.has("-AWDAssistantsQuestion"); polls = 0
+            asked = AssistantsUITestSeed.has("-AWDAssistantsQuestion"); polls = 0; owed = true
             return reply("send", "accepted")
         default:
             break
         }
         if AssistantsUITestSeed.has("-AWDAssistantsFailed") { return ok("chat", "failed-no-balance", ["truncated": true]) }
         guard !messages.isEmpty else { return reply("chat", "empty") }
-        if asked { return ok("chat", "question-confirm", ["messages": messages]) }
+        if asked { return ok("chat", "question-confirm", ["messages": since(after)]) }
         polls += 1
         // `-AWDAssistantsSlow` stays at work, for the picture of that state.
         if polls < 2 || (AssistantsUITestSeed.has("-AWDAssistantsSlow") && polls < 100) {
-            return ok("chat", "running-with-activity", ["messages": messages])
+            return ok("chat", "running-with-activity", ["messages": since(after)])
         }
-        if messages.last?["role"] as? String == "user" {
+        if owed {
+            owed = false
             let known = data("chat", "finished-multi-turn")["messages"] as? [Object] ?? []
-            if polls < 100, let answer = known.first(where: { $0["role"] as? String == "assistant" }) {
-                messages.append(answer.merging(["id": String(messages.count + 1)]) { _, new in new })
-            }
+            say(["text": fixture["answer"] ?? known.first { $0["role"] as? String == "assistant" }?["text"] ?? ""])
         }
-        return ok("chat", "finished-multi-turn", ["messages": messages])
+        return ok("chat", "finished-multi-turn", ["messages": since(after)])
     }
+
+    private func say(_ message: Object) {
+        messages.append(["id": String(messages.count + 1), "role": "assistant", "createdAt": "2026-12-22T10:00:09"].merging(message) { _, new in new })
+    }
+    private func since(_ after: String?) -> [Object] { messages.filter { (Int($0["id"] as? String ?? "") ?? 0) > (Int(after ?? "") ?? 0) } }
 }
 
 private final class AssistantsUITestProtocol: URLProtocol {
@@ -136,7 +151,8 @@ private final class AssistantsUITestProtocol: URLProtocol {
         }
         let body = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any] ?? [:]
         let path = request.url!.path.split(separator: "/").map(String.init)
-        let reply = AssistantsUITestComputer.shared.answer(path, method: request.httpMethod ?? "GET", body: body)
+        let reply = AssistantsUITestComputer.shared.answer(path, method: request.httpMethod ?? "GET", body: body,
+            after: URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "after" }?.value)
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: reply))
         client?.urlProtocolDidFinishLoading(self)

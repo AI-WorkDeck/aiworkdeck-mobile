@@ -54,6 +54,9 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `assistants.chat.opener.standing` | 以后对方每发来材料，先帮我列要点 | Whenever the other side sends something, list the key points for me first |
 | `assistants.chat.working` | 正在回答… | Answering… |
 | `assistants.chat.stop` | 停止 | Stop |
+| `assistants.chat.stopped` | 已停止 | Stopped |
+| `assistants.chat.confirmed` | 已确认 | Confirmed |
+| `assistants.chat.cancelled` | 已取消 | Cancelled |
 | `assistants.chat.busy` | 它还在回答，请稍等。 | Still answering. One moment. |
 | `assistants.chat.truncated` | 完整内容请在电脑上看。 | See the full answer on your computer. |
 | `assistants.chat.earlier` | 更早的对话请在电脑上看。 | See earlier messages on your computer. |
@@ -133,12 +136,15 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 - 进行中一行：有 `activity` 就原样显示，没有就用 `assistants.chat.working`。
 - `running=true` 时不能再发。「正在回答」只在进行中那一行说，输入框占位始终是 `assistants.chat.placeholder`；`assistants.chat.busy` 只用于发送被电脑拒绝。
 - 最近一轮没成（`failure != null`）：在对话末尾显示原因，见 4.6；发出下一条消息后消失。
-- 等用户作答以 `question != null` 判断，这时 `running` 一定是 `false`，输入框照常可用。点选项之后恢复轮询，到 `running=false` 为止。
+- 页面可见时：打开、回到「对话」分页、回到前台都立刻取一次；有在跑的轮次每 2 秒取一次，没有时每 15 秒取一次，别处发进来的消息由此出现。没有在跑的轮次、没有问题在等、也没有未送达的消息时，`after` 是最后一条消息；其余时候是用户的最后一条消息。同一时间只有一个请求。
+- 被停止的回答：已经出来的正文照常显示，下面一行灰色 `assistants.chat.stopped`，没有复制图标，也没有 `personal.aiGenerated`，见 4.7。
+- 等用户作答以 `question != null` 判断，这时 `running` 一定是 `false`，输入框照常可用。点选项之后恢复轮询，到 `running=false` 为止。取一次历史失败不会收起问题卡。
 - 问题卡的问题与选项文字都来自服务端。等待时问题只在卡上；答完以后，原来那条消息的正文会带上问题，所以 `after` 要停在问题之前的最后一条用户消息。
+- 答完之后卡片留在原处：选项换成一行所选结果，`approve` 是 `assistants.chat.confirmed`，`cancel` 是 `assistants.chat.cancelled`，其余是选项原文。历史里带着这个问题的消息到了以后，卡片就代表那一段，消息里不再重复问题；问题前面的正文照常显示。到了新消息却对不上这个问题，就以历史为准，收起卡片。进程重开后按普通消息显示。
 - 「新对话」：下一条消息不带 `conversationId`，电脑就新开一段，回执里给新编号。取历史时不带 `conversationId` 则是最近一段，所以选了「新对话」、还没发出第一条之前不取历史。
 - 被截断的消息，正文紧下方一行 `assistants.chat.truncated`，在复制与 AI 标识之前。
 - `truncated=true`（云端略去了更早的消息）：最上面一行 `assistants.chat.earlier`。它以完整的一次读取为准；带 `after` 的读取不带这个键，不表示已经没有更早的。
-- 回答里的 Markdown 逐行显示：标题加粗，`-`、`*`、`+` 显示为圆点，行内的加粗、链接照常。
+- 回答里的 Markdown 见第 7 节。
 - 停止时电脑说没有可停的：先取一次历史，仍在回答才提示没成。
 
 ### 交办（只读）
@@ -155,7 +161,7 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 ## 4. 状态与 code 对应
 
 ### 4.0 哪一台电脑
-助理编号与回报编号只在一台电脑上唯一。列表回包里的 `deviceId` 记在每个助理上，之后关于它的每个请求都带上：`GET` 放查询参数，`POST` 放请求体。列表请求本身不带，由服务端选电脑。内存里的页面与记住的对话编号按「编号 + 电脑」区分；列表换成另一台电脑后，前一台的决定不改动它的数字。
+助理编号与回报编号只在一台电脑上唯一。列表回包里的 `deviceId` 记在每个助理上，之后关于它的每个请求都带上：`GET` 放查询参数，`POST` 放请求体。列表请求带上次成功回应的那台（只在内存里）；第一次没有可带的，由服务端选。带上后那台不在线、版本太旧或已不属于这个账户，就再不带地问一次：另一台能用就换成它，都不能用时说的仍是原来那台（原来那台已不属于这个账户时，说后一次的结果）。列表回包只写一台的 `deviceId`，没有设备清单。内存里的页面与记住的对话编号按「编号 + 电脑」区分；列表换成另一台电脑后，前一台的决定不改动它的数字。
 
 ### 4.1 服务端状态
 
@@ -250,6 +256,19 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `NOT_SIGNED_IN` | `assistants.chat.signedOut` |
 | 其它 | 服务端的 `message`；为空用 `assistants.entry.failed` |
 
+### 4.7 断在半路的回答
+
+| 条件 | 正文下面一行 |
+|---|---|
+| 消息的 `stopped=true` | `assistants.chat.stopped` |
+| 没有 `stopped` 键，正文以 `[已中断]`、`[已中斷]`、`[Interrupted]` 结尾 | `assistants.chat.stopped` |
+| 正文以 `[生成出错，已中断]`、`[生成出錯，已中斷]`、`[Generation error, interrupted]` 结尾 | `assistants.entry.failed`；最后一轮带 `failure` 时只显示 4.6 的原因 |
+
+这些标记是电脑落库时写在末尾的，不显示出来。`stopped=false` 时正文以 `[已中断]` 结尾也原样显示：那是回答自己引用的文字。`stopped` 是待服务端补的字段，`d87920c3e` 的接口里还没有；补上之前靠标记认。
+
+### 4.8 时间
+带偏移（`Z`、`+08:00`）的换成手机所在时区；不带的按原样显示。秒与小数可有可无。
+
 ## 5. 头像色调
 
 `avatar` 是 `"<tone>:<字>"`。色调不认识时用 `pine`；没有字时取名字的首字并转大写。浅色用 `T.AvL.<tone>Bg` / `<tone>Fg`，深色用 `T.AvD`。取值全部是 `design/tokens/awd-palette.json` 的角色：
@@ -275,13 +294,31 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 | `inbox` | `pending`、`empty`、`offline` |
 | `entry` | `success-draft`、`failed`、`failed-other-reason`、`revision-proposal`、`accepted`、`ignored`、`ignored-revision`、`ignored-failed` |
 | `decision` | `accept`、`ignore`、`undo-ignore`、`rejected`、`relay-busy`、`desktop-offline` |
-| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`earlier-left-out`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-after-partial-answer`、`failed-no-message`、`assistant-gone`、`relay-busy` |
+| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`earlier-left-out`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-after-partial-answer`、`failed-no-message`、`assistant-gone`、`relay-busy`、`stopped-before-any-text`、`stopped-after-partial-answer`、`stopped-said-by-the-server`、`stopped-said-by-the-server-with-marker`、`not-stopped-only-quoted`、`stopped-earlier-in-the-conversation`、`broken-off`、`broken-off-with-a-reason` |
 | `send` | `accepted`、`accepted-new-conversation`、`busy`、`rate-limited`、`relay-busy`、`no-balance`、`not-signed-in`、`request-reused`、`desktop-offline`、`refused`、`network-error` |
 | `answer` | `accepted`、`not-accepted` |
 | `stop` | `stopped`、`nothing-to-stop` |
+| `times` | 带与不带偏移的时间，`expect` 是手机所在时区 `phoneZone` 里显示的日期与时分 |
 
+- `chat.expect.ended`：断在半路的回答与它下面那一行的键；不写等于没有。
 - `chat.expect.composer`：`enabled` 可发；`busy` 正在回答，停用并可停止；`disabled` 电脑不在线。
 - `send.expect.keepRequestId=true`：重发时沿用同一个 `requestId`。`httpStatus: 0` 表示没连上。
 - 消息编号是数字字符串，`after` 只收数字。确认卡的选项是 `approve` / `cancel`，普通提问是 `o1`、`o2`……
 - `request` 是手机该发出的请求体；`conversationId: null` 表示不带这个键。
-- 回包与请求体逐条符合 `contract/api/mobile-v1.yaml`（服务端 `d87920c3e`）。`relay-busy` 与 `request-reused` 的 `expect` 是自动再试一次、得到同样回包之后的结果。
+- 回包与请求体逐条符合 `contract/api/mobile-v1.yaml`（服务端 `d87920c3e`），只有消息上的 `stopped` 例外（4.7）。`relay-busy` 与 `request-reused` 的 `expect` 是自动再试一次、得到同样回包之后的结果。
+
+## 7. 回答里的 Markdown
+
+两端各自解析，规则相同，用 `contract/fixtures/markdown.json` 对拍：`expect` 是得到的块，`plain` 是复制出去的文字。只用于电脑上的助理；手机个人助理仍只认行内样式、标题与圆点。
+
+| 写法 | 显示 |
+|---|---|
+| 表格 | 不画成表格。每行一段，段内逐列「**列名**：值」，段与段之间留白；空格子不出现，没有列名的只写值。列名以中日文字或全角符号结尾用「：」，其余用「: 」 |
+| 标题 | 加粗，字号不变 |
+| 列表 | 圆点或原来的编号；缩进多两格就是下一层，最多三层 |
+| 引用 | 前面一条竖线，文字用次要色 |
+| 代码块 | 等宽，整行保留、可横向滚动，任何语言都从左往右 |
+| 行内代码 | 浅底；不含中日韩文字时等宽 |
+| 链接 | 显示文字；只有 `http`、`https` 能点，其余只留文字。图片不加载，显示它的说明 |
+| 分隔线 | 一条细线 |
+| 没有收尾的标记 | 原样显示 |

@@ -49,6 +49,8 @@ final class AssistantsModel {
     @ObservationIgnored var signedOut: (() -> Void)?
     @ObservationIgnored private var available: Bool?
     @ObservationIgnored private var known: [Assistant]?
+    /// The computer that answered last. Asked for by name: left to choose, the cloud may pick one that is too old.
+    @ObservationIgnored private var device: String?
     @ObservationIgnored private var pages: [AssistantKey: AssistantPageModel] = [:]
     @ObservationIgnored private let flight = SingleFlight()
     /// Bumped by every decision, so a list requested before it cannot bring the old counts back.
@@ -88,9 +90,19 @@ final class AssistantsModel {
             loading = true
             defer { loading = false }
             var started: Int, reply: AssistantsReply<AssistantList>?
-            repeat { started = revision; reply = try? await service.list() } while started != revision
+            repeat { started = revision; reply = await fetch() } while started != revision
             if let reply { take(reply) }
         }
+    }
+
+    private func fetch() async -> AssistantsReply<AssistantList>? {
+        let asked = device
+        var reply = try? await service.list(device: asked)
+        // Away: whichever other computer the cloud finds, if that one answers.
+        if asked != nil, let first = reply?.problem, first.desktopAway, let other = try? await service.list(device: nil),
+           other.problem == nil || (first == .noDesktop && other.problem?.desktopAway == true) { reply = other }
+        if reply?.problem == nil, let found = reply?.data?.deviceId { device = found }
+        return reply
     }
 
     private func take(_ reply: AssistantsReply<AssistantList>) {
@@ -285,10 +297,26 @@ final class AssistantPageModel {
     }
 }
 
+/// One line of the conversation. A question keeps its place, and its id, from the moment it is asked to long after.
+enum AssistantChatRow: Equatable, Identifiable {
+    case message(AssistantChatMessage)
+    /// `chosen` nil: waiting for the user.
+    case question(AssistantQuestion, chosen: AssistantQuestion.Option?)
+
+    var id: String {
+        switch self {
+        case .message(let message): message.id
+        case .question(let question, _): "q-" + question.id
+        }
+    }
+}
+
 /// One conversation with one assistant. The computer does the work; this asks how far it is.
 @MainActor @Observable
 final class AssistantChatModel {
     enum Composer { case enabled, busy, disabled }
+    /// A question the user answered here. `message`: the one that asked it, once it is in the conversation.
+    private struct Answered { let question: AssistantQuestion; let chosen: AssistantQuestion.Option; var message: String? = nil }
 
     private(set) var conversationID: String?
     private(set) var messages: [AssistantChatMessage] = []
@@ -311,6 +339,7 @@ final class AssistantChatModel {
     private var running = false
     private var sending = false
     private var failure: AssistantChat.Failure?
+    private var answered: [Answered] = []
     /// Set by the page: true when a reply was not about this conversation alone (signed out, assistant deleted).
     @ObservationIgnored var handled: (AssistantsProblem?) -> Bool = { _ in false }
     @ObservationIgnored private let key: AssistantKey
@@ -318,7 +347,7 @@ final class AssistantChatModel {
     @ObservationIgnored private let flight = SingleFlight()
     /// Everything after this message is replaced by each reply, because an answer still being written keeps its id.
     @ObservationIgnored private var anchor: String?
-    @ObservationIgnored private var answered: String?
+    @ObservationIgnored private var answeredID: String?
     @ObservationIgnored private var acceptedAt: Date?
     @ObservationIgnored private var fastUntil = Date.distantPast
     @ObservationIgnored private var revision = 0
@@ -342,17 +371,30 @@ final class AssistantChatModel {
     /// The messages as they are drawn. The computer also ends its last message with the reason of a failure: that is said
     /// once, on the line for it, and not as an answer.
     var shown: [AssistantChatMessage] {
-        guard let reason = failed?.message?.trimmingCharacters(in: .whitespacesAndNewlines), !reason.isEmpty,
-              let last = messages.last, last.role == "assistant" else { return messages }
-        let text = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.hasSuffix(reason) else { return messages }
-        let rest = text.dropLast(reason.count).trimmingCharacters(in: .whitespacesAndNewlines)
-        return messages.dropLast() + (rest.isEmpty ? [] : [AssistantChatMessage(id: last.id, role: last.role, text: rest, createdAt: last.createdAt, truncated: last.truncated)])
+        let messages = messages.map(\.shown)
+        guard let failed, let last = messages.last, last.role == "assistant" else { return messages }
+        let reason = (failed.message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = last.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reason.isEmpty, text.hasSuffix(reason) { text = text.dropLast(reason.count).trimmingCharacters(in: .whitespacesAndNewlines) }
+        return messages.dropLast() + (text.isEmpty ? [] : [last.ended(text, nil)])
+    }
+    /// The messages with the questions in their places: an answered one stays where it was asked.
+    var rows: [AssistantChatRow] {
+        var rows: [AssistantChatRow] = []
+        for message in shown {
+            let asked = answered.first { $0.message == message.id }
+            let rest = asked.flatMap { message.without(question: $0.question.text) }
+            if rest != "" { rows.append(.message(rest.map { message.ended($0, message.end) } ?? message)) }
+            if let asked { rows.append(.question(asked.question, chosen: asked.chosen)) }
+        }
+        rows += answered.filter { $0.message == nil }.map { .question($0.question, chosen: $0.chosen) }
+        if let question { rows.append(.question(question, chosen: nil)) }
+        return rows
     }
     var showOpeners: Bool { loaded && problem == nil && messages.isEmpty && outgoing == nil && question == nil && failed == nil && !busy }
     var canStop: Bool { running && conversationID != nil && !stopping }
     var pollDelay: Duration {
-        guard busy || Date() < fastUntil else { return .seconds(30) }
+        guard busy || Date() < fastUntil else { return .seconds(15) }
         return .seconds(problem == nil ? 2 : 10)
     }
 
@@ -382,9 +424,9 @@ final class AssistantChatModel {
         let fresh = data.messages ?? [], known = Set(messages.map(\.id))
         var next = fresh
         if let after, let index = messages.firstIndex(where: { $0.id == after }) { next = messages[...index] + fresh }
-        if next != messages { messages = next }
+        if next != messages { messages = next; place(fresh, known) }
         if data.truncated == true { earlier = true } else if after == nil { earlier = false }
-        question = data.question?.id == answered ? nil : data.question
+        question = data.question?.id == answeredID ? nil : data.question
         // With a question open it is the user's turn.
         running = question == nil && data.running == true
         activity = running ? data.activity : nil
@@ -399,9 +441,24 @@ final class AssistantChatModel {
             outgoing?.failure = "personal.notSent"
         }
         // Once a question is answered, the message that asked it is sent again with the question in its text.
-        if question != nil { anchor = messages.last { $0.role == "user" }?.id }
+        if question != nil || answered.contains(where: { $0.message == nil }) { anchor = messages.last { $0.role == "user" }?.id }
         else if !busy { anchor = messages.last?.id }
-        else if anchor == nil, outgoing == nil { anchor = messages.last { $0.role == "user" }?.id }
+        // Nothing new and yet at work: it is going on with its last answer.
+        else if anchor == nil || fresh.isEmpty, outgoing == nil { anchor = messages.last { $0.role == "user" }?.id }
+    }
+
+    /// Finds the message that asked what was answered here.
+    private func place(_ fresh: [AssistantChatMessage], _ known: Set<String>) {
+        answered = answered.compactMap { item in
+            guard item.message == nil else { return item }
+            if let message = fresh.last(where: { $0.role == "assistant" && $0.without(question: item.question.text) != nil }) {
+                var item = item
+                item.message = message.id
+                return item
+            }
+            // The conversation went on without it: what the computer has is what is shown.
+            return fresh.allSatisfy { known.contains($0.id) } ? item : nil
+        }
     }
 
     /// `text` sends an opening line; nil sends the draft.
@@ -450,7 +507,8 @@ final class AssistantChatModel {
         answering = nil
         if handled(reply?.problem) { return }
         if reply?.problem == nil, reply?.data?.accepted == true {
-            answered = question.id
+            answeredID = question.id
+            answered.append(Answered(question: question, chosen: option))
             self.question = nil
             failure = nil
             // The computer may need a moment before it says it is working again.
@@ -479,7 +537,7 @@ final class AssistantChatModel {
         guard loaded, !busy else { return }
         revision += 1
         name(nil)
-        messages = []; outgoing = nil; question = nil; anchor = nil; actionFailed = nil; failure = nil; earlier = false
+        messages = []; outgoing = nil; question = nil; answered = []; anchor = nil; actionFailed = nil; failure = nil; earlier = false
     }
 
     /// The id is all that outlives the process.

@@ -188,6 +188,41 @@ struct AssistantChatMessage: Codable, Equatable, Identifiable, Sendable {
     let text: String
     var createdAt: String? = nil
     var truncated: Bool? = nil
+    /// The user stopped this answer. nil: a computer that does not say, and marks it in the text instead.
+    var stopped: Bool? = nil
+    /// Set here, not by the server: an answer that broke off, and why (a dictionary key).
+    var end: String? = nil
+
+    /// What a computer writes at the end of an answer that broke off, in each language it knows.
+    private static let stopMarks = ["[已中断]", "[已中斷]", "[Interrupted]"]
+    private static let brokenMarks = ["[生成出错，已中断]", "[生成出錯，已中斷]", "[Generation error, interrupted]"]
+
+    /// As it is drawn: without such a mark, and with `end` in its place.
+    var shown: Self {
+        guard role == "assistant" else { return self }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        func without(_ marks: [String]) -> String? {
+            marks.first(where: trimmed.hasSuffix).map { trimmed.dropLast($0.count).trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        if let rest = without(Self.brokenMarks) { return ended(rest, "assistants.entry.failed") }
+        let rest = stopped == false ? nil : without(Self.stopMarks)
+        return stopped == true || rest != nil ? ended(rest ?? text, "assistants.chat.stopped") : self
+    }
+
+    func ended(_ text: String, _ end: String?) -> Self {
+        Self(id: id, role: role, text: text, createdAt: createdAt, truncated: truncated, stopped: stopped, end: end)
+    }
+
+    /// The text without the question it ends with; nil when it does not end with it.
+    func without(question: String) -> String? {
+        func even(_ s: String) -> String {
+            s.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let text = even(text), asked = even(question)
+        guard !asked.isEmpty, text.hasSuffix(asked) else { return nil }
+        return text.dropLast(asked.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
 
 struct AssistantQuestion: Codable, Equatable, Identifiable, Sendable {
@@ -368,7 +403,8 @@ struct AssistantsService: Sendable {
         return URLSession(configuration: configuration)
     }()
 
-    func list() async throws -> AssistantsReply<AssistantList> { try await call("/api/mobile/assistants") }
+    /// Without a device the cloud picks one.
+    func list(device: String?) async throws -> AssistantsReply<AssistantList> { try await call("/api/mobile/assistants", query: ["deviceId": device]) }
 
     func tasks(_ assistant: AssistantKey) async throws -> AssistantsReply<AssistantTasks> {
         try await call("/api/mobile/assistants/\(assistant.id)/assignments", query: ["deviceId": assistant.device])

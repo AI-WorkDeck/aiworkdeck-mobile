@@ -12,6 +12,8 @@ import com.aiworkdeck.mobile.services.AssistantSummary
 import com.aiworkdeck.mobile.services.AssistantsFailure
 import com.aiworkdeck.mobile.services.ChatFailure
 import com.aiworkdeck.mobile.services.ChatMessage
+import com.aiworkdeck.mobile.services.ChatOption
+import com.aiworkdeck.mobile.services.ChatQuestion
 import com.aiworkdeck.mobile.services.EntryCost
 import com.aiworkdeck.mobile.services.InboxEntry
 import java.time.LocalDate
@@ -166,16 +168,58 @@ fun CostLine.text(): String = ltr(amount.orEmpty()).let { if (key == null) it el
 
 // MARK: - Conversation
 
+/** A message as it is drawn. [end]: it is an answer that broke off, and why (a dictionary key). */
+data class ShownMessage(val id: String, val role: String, val text: String, val truncated: Boolean, val end: String?)
+
+/** One line of the conversation. A question keeps its place, and its [id], from the moment it is asked to long after. */
+sealed interface ChatRow {
+    val id: String
+    data class Message(val message: ShownMessage) : ChatRow { override val id get() = message.id }
+    /** [chosen] null: waiting for the user. */
+    data class Question(val question: ChatQuestion, val chosen: ChatOption?) : ChatRow { override val id get() = "q-" + question.id }
+}
+
+/** The one line an answered question ends with. */
+fun chosenText(o: ChatOption): String = when (o.id) {
+    "approve" -> tr("assistants.chat.confirmed")
+    "cancel" -> tr("assistants.chat.cancelled")
+    else -> o.label
+}
+
+/** What a computer writes at the end of an answer that broke off, in each language it knows. */
+private val STOP_MARKS = listOf("[已中断]", "[已中斷]", "[Interrupted]")
+private val BROKEN_MARKS = listOf("[生成出错，已中断]", "[生成出錯，已中斷]", "[Generation error, interrupted]")
+
+internal fun shownMessage(m: ChatMessage): ShownMessage {
+    fun without(marks: List<String>) = marks.firstOrNull { m.text.trimEnd().endsWith(it) }?.let { m.text.trimEnd().removeSuffix(it).trim() }
+    val stopped = if (m.stopped == false) null else without(STOP_MARKS)
+    val broken = without(BROKEN_MARKS)
+    return when {
+        m.role != "assistant" -> ShownMessage(m.id, m.role, m.text, m.truncated, null)
+        broken != null -> ShownMessage(m.id, m.role, broken, m.truncated, "assistants.entry.failed")
+        m.stopped == true || stopped != null -> ShownMessage(m.id, m.role, stopped ?: m.text, m.truncated, "assistants.chat.stopped")
+        else -> ShownMessage(m.id, m.role, m.text, m.truncated, null)
+    }
+}
+
+/** [text] without the [question] it ends with; null when it does not end with it. */
+internal fun withoutQuestion(text: String, question: String): String? {
+    fun even(s: String) = s.replace("\r\n", "\n").replace(Regex("\n{3,}"), "\n\n").trim()
+    val asked = even(question)
+    return even(text).takeIf { asked.isNotEmpty() && it.endsWith(asked) }?.removeSuffix(asked)?.trim()
+}
+
 /**
  * The messages as they are drawn. The computer also ends its last message with the reason of a failure: that is said
  * once, on the line for it ([failure]), and not as an answer.
  */
-fun shownMessages(messages: List<ChatMessage>, failure: ChatFailure?): List<ChatMessage> {
-    val reason = failure?.message?.trim().orEmpty()
-    val last = messages.lastOrNull()?.takeIf { it.role == "assistant" }
-    if (reason.isEmpty() || last == null || !last.text.trim().endsWith(reason)) return messages
-    val rest = last.text.trim().removeSuffix(reason).trim()
-    return messages.dropLast(1) + if (rest.isEmpty()) emptyList() else listOf(last.copy(text = rest))
+fun shownMessages(messages: List<ChatMessage>, failure: ChatFailure?): List<ShownMessage> {
+    val shown = messages.map(::shownMessage)
+    val last = shown.lastOrNull()?.takeIf { it.role == "assistant" }
+    if (failure == null || last == null) return shown
+    val reason = failure.message?.trim().orEmpty()
+    val rest = if (reason.isEmpty()) last.text else last.text.trim().removeSuffix(reason).trim()
+    return shown.dropLast(1) + if (rest.isEmpty()) emptyList() else listOf(last.copy(text = rest, end = null))
 }
 
 /** Why the last turn came to nothing: a sentence of ours, or the computer's own words. */

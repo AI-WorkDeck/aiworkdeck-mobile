@@ -82,6 +82,8 @@ struct AssistantPageView: View {
         .flatList()
         .animation(T.A.arrive, value: page.tasks)
         .refreshable { await page.refreshTasks() }
+        // Something may just have been set up in the conversation.
+        .task { await page.refreshTasks() }
         .accessibilityIdentifier("assistants.tasks")
     }
 
@@ -142,6 +144,7 @@ private struct AssistantTaskRow: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("assistants.task.\(task.id)")
     }
 
     private var quiet: Color { dimmed ? T.LD.fgFaint : T.LD.fgMuted }

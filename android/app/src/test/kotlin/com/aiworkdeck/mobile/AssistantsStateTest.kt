@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -37,14 +38,17 @@ class AssistantsStateTest {
         val sent = mutableListOf<Triple<String, String?, String>>()
         var answer: AssistantsReply<ChatDone> = AssistantsReply.Ok(ChatDone(accepted = true))
         var stop: AssistantsReply<ChatDone> = AssistantsReply.Ok(ChatDone(stopped = true))
-        override suspend fun list() = list.invoke()
+        /** The computers the list was asked of. */
+        val listed = mutableListOf<String?>()
+        override suspend fun list(device: String?): AssistantsReply<AssistantsData> { listed += device; return list.invoke() }
         override suspend fun tasks(device: String?, assistantId: Long) = tasks
         override suspend fun inbox(device: String?, assistantId: Long) = inbox.invoke()
         override suspend fun entry(device: String?, id: Long) = entry.invoke(id)
         override suspend fun decide(device: String?, id: Long, decision: String) = decide.invoke(id, decision)
         override suspend fun chat(device: String?, assistantId: Long, conversationId: String?, after: String?): AssistantsReply<ChatData> { asked += conversationId to after; beforeChat(); return chats.removeFirst() }
         override suspend fun send(device: String?, assistantId: Long, requestId: String, conversationId: String?, text: String): AssistantsReply<ChatSent> { sent += Triple(requestId, conversationId, text); return sends.removeFirst() }
-        override suspend fun answer(device: String?, assistantId: Long, conversationId: String, questionId: String, optionId: String) = answer
+        override suspend fun answer(device: String?, assistantId: Long, conversationId: String, questionId: String, optionId: String): AssistantsReply<ChatDone> { answered = optionId; return answer }
+        var answered: String? = null
         override suspend fun stop(device: String?, assistantId: Long, conversationId: String) = stop
     }
 
@@ -168,6 +172,111 @@ class AssistantsStateTest {
         c.poll()
         assertNull(c.question)
         assertFalse(c.polling)
+    }
+
+    /** The card stays where it is, with what was chosen; the message that asked it slides in behind it without a repeat. */
+    @Test fun anAnsweredCardStaysInPlace() = runTest {
+        val text = "Every Monday.\nUp to $5.00 a month."
+        val q = ChatQuestion("k1", text, listOf(ChatOption("approve", "Confirm"), ChatOption("cancel", "Cancel")))
+        val c = newChat()
+        api.chats += chat(user("5", "from now on"), question = q); c.refresh()
+        assertEquals(listOf("5", "q-k1"), c.rows.map { it.id })
+        assertNull((c.rows.last() as ChatRow.Question).chosen)
+        c.answer("approve")
+        assertEquals(listOf("5", "q-k1"), c.rows.map { it.id })
+        assertEquals("approve", (c.rows.last() as ChatRow.Question).chosen?.id)
+        // The computer has not written anything yet.
+        api.chats += chat(running = true); c.refresh()
+        assertEquals("5", api.asked.last().second)
+        assertEquals(listOf("5", "q-k1"), c.rows.map { it.id })
+        // As the walk showed it: the question comes back as a message of its own, then the result.
+        api.chats += chat(reply("6", text), reply("7", "Set up.")); c.refresh()
+        assertEquals(listOf("5", "q-k1", "7"), c.rows.map { it.id })
+        // From now on it is history like the rest.
+        api.chats += chat(user("8", "ok"), reply("9", "fine")); c.refresh()
+        assertEquals("7", api.asked.last().second)
+        assertEquals(listOf("5", "q-k1", "7", "8", "9"), c.rows.map { it.id })
+        c.startNew()
+        assertTrue(c.rows.isEmpty())
+        L10n.locale = "zh-Hans"
+        assertEquals(listOf("已确认", "已取消", "两份补充协议"), listOf(ChatOption("approve", "x"), ChatOption("cancel", "x"), ChatOption("o2", "两份补充协议")).map(::chosenText))
+    }
+
+    @Test fun aQuestionAfterSomeTextKeepsTheText() = runTest {
+        val q = ChatQuestion("k1", "Which two?", listOf(ChatOption("o1", "A"), ChatOption("o2", "B")))
+        val c = newChat()
+        api.chats += chat(user("5", "compare"), reply("6", "There are three."), question = q); c.refresh()
+        c.answer("o2")
+        api.chats += chat(reply("6", "There are three.\n\n\nWhich two?"), user("7", "B"), running = true); c.refresh()
+        assertEquals(listOf("5", "6", "q-k1", "7"), c.rows.map { it.id })
+        assertEquals("There are three.", (c.rows[1] as ChatRow.Message).message.text)
+    }
+
+    /** The computer tells it differently: its own words stand, and the card goes. */
+    @Test fun aCardTheHistoryDoesNotKnowGoesAway() = runTest {
+        val c = newChat()
+        api.chats += chat(user("5", "x"), question = ChatQuestion("k1", "Sure?", listOf(ChatOption("approve", "Y")))); c.refresh()
+        c.answer("approve")
+        api.chats += chat(reply("6", "Something else.")); c.refresh()
+        assertEquals(listOf("5", "6"), c.rows.map { it.id })
+    }
+
+    /** What was said on the computer or another phone shows up while this page is only being looked at. */
+    @Test fun looksForNewMessagesEveryFifteenSeconds() = runTest {
+        val c = newChat()
+        api.chats += chat(user("1", "q0"), reply("2", "a0")); c.refresh()
+        val page = launch { c.watch() }
+        api.chats += chat(user("3", "from the computer"), running = true)
+        advanceTimeBy(14_999); runCurrent()
+        assertEquals(1, api.asked.size)
+        advanceTimeBy(1); runCurrent()
+        assertEquals("c1" to "2", api.asked.last())
+        assertEquals(listOf("1", "2", "3"), c.messages.map { it.id })
+        assertTrue(c.running)
+        // A turn is going on: every two seconds, then every fifteen again.
+        api.chats += chat(reply("4", "a1"))
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals("c1" to "3", api.asked.last())
+        api.chats += chat()
+        advanceTimeBy(14_999); runCurrent()
+        assertEquals(3, api.asked.size)
+        advanceTimeBy(1); runCurrent()
+        assertEquals("c1" to "4", api.asked.last())
+        page.cancel()
+    }
+
+    @Test fun anOpenQuestionSurvivesAMissedLook() = runTest {
+        val c = newChat()
+        api.chats += chat(user("1", "q0"), question = ChatQuestion("k1", "?", listOf(ChatOption("o1", "A")))); c.refresh()
+        api.chats += AssistantsReply.Away(AWAY_OFFLINE); c.refresh()
+        assertEquals("k1", c.question?.id)
+        assertEquals(AWAY_OFFLINE, c.away)
+    }
+
+    @Test fun whatIsBeingReadIsShownWhileItWorks() = runTest {
+        val c = newChat()
+        api.chats += AssistantsReply.Ok(ChatData("c1", listOf(user("1", "q0")), running = true, activity = "正在读〈付款凭证.pdf〉")); c.refresh()
+        assertTrue(c.working)
+        assertEquals("正在读〈付款凭证.pdf〉", c.activity)
+        api.chats += chat(user("1", "q0"), reply("2", "a0")); c.refresh()
+        assertFalse(c.working); assertNull(c.activity)
+    }
+
+    /** Confirming in the conversation: the instruction is there when the other tab is read. */
+    @Test fun aConfirmedInstructionIsListed() = runTest {
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); home.refresh()
+        home.show(home.assistants.first())
+        val area = home.open!!
+        area.tasks.refresh()
+        assertTrue(area.tasks.data!!.assignments.isEmpty())
+        api.chats += chat(user("5", "from now on"), question = ChatQuestion("k1", "Sure?", listOf(ChatOption("approve", "Y"), ChatOption("cancel", "N")))); area.chat.refresh()
+        area.chat.answer("approve")
+        assertEquals("approve", api.answered)
+        api.tasks = AssistantsReply.Ok(AssignmentsData(listOf(AssignmentItem(1, "List the key points"))))
+        api.chats += chat(reply("6", "Sure?"), reply("7", "Set up.")); area.chat.refresh()
+        area.tasks.refresh()
+        assertEquals(listOf("List the key points"), area.tasks.data!!.assignments.map { it.title })
+        assertFalse(area.chat.polling)
     }
 
     @Test fun stopEndsWhenTheComputerSaysSo() = runTest {
@@ -451,6 +560,29 @@ class AssistantsStateTest {
         assertTrue(next.assistants.isEmpty())
         assertFalse(next.dimmed)
         assertEquals(AWAY_OFFLINE, next.away)
+    }
+
+    /** With two computers on, the one that worked is asked again; when it is away, whichever the cloud finds. */
+    @Test fun theListAsksTheSameComputerAgain() = runTest {
+        val home = AssistantsHome(api, CoroutineScope(EmptyCoroutineContext)); home.refresh(); home.refresh()
+        assertEquals(listOf(null, "pc"), api.listed)
+        val replies = ArrayDeque<AssistantsReply<AssistantsData>>(); api.list = { replies.removeFirst() }
+        fun laptop() = AssistantsReply.Ok(AssistantsData("laptop", listOf(AssistantSummary(1, "L")), 0))
+        // Neither answers: what is said is about the computer on screen, which stays, dimmed.
+        api.listed.clear(); replies += AssistantsReply.Away(AWAY_OFFLINE); replies += AssistantsReply.Away(AWAY_OUTDATED); home.refresh()
+        assertEquals(listOf("pc", null), api.listed)
+        assertEquals(AWAY_OFFLINE, home.away)
+        assertTrue(home.dimmed)
+        replies += AssistantsReply.Away(AWAY_OFFLINE); replies += laptop(); home.refresh()
+        assertEquals(listOf("L"), home.assistants.map { it.name })
+        assertNull(home.away)
+        // The account no longer has that computer.
+        api.listed.clear(); replies += AssistantsReply.Away(AWAY_NO_DESKTOP); replies += AssistantsReply.Away(AWAY_OFFLINE); home.refresh()
+        assertEquals(listOf("laptop", null), api.listed)
+        assertEquals(AWAY_OFFLINE, home.away)
+        // A failed request says nothing about where the computer is.
+        api.listed.clear(); replies += AssistantsReply.Failed(); home.refresh()
+        assertEquals(listOf("laptop"), api.listed)
     }
 
     @Test fun aComputerThatIsTooOldLeavesOnlyTheSentence() = runTest {

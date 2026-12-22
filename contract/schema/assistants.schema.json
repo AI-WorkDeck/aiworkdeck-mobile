@@ -11,7 +11,8 @@
     "chat",
     "send",
     "answer",
-    "stop"
+    "stop",
+    "times"
   ],
   "additionalProperties": false,
   "properties": {
@@ -1476,6 +1477,9 @@
                                 },
                                 "truncated": {
                                   "type": "boolean"
+                                },
+                                "stopped": {
+                                  "type": "boolean"
                                 }
                               }
                             }
@@ -1761,6 +1765,26 @@
               },
               "lastText": {
                 "type": "string"
+              },
+              "ended": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "key"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "^assistants\\."
+                    }
+                  }
+                }
               }
             }
           }
@@ -2202,6 +2226,38 @@
         }
       },
       "minItems": 1
+    },
+    "times": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "raw",
+          "phoneZone",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "raw": {
+            "type": "string"
+          },
+          "phoneZone": {
+            "type": "string"
+          },
+          "expect": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "手机所在时区里显示的日期时间，精确到分"
+          }
+        }
+      }
     }
   },
   "$defs": {

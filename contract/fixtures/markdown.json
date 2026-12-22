@@ -1,0 +1,807 @@
+{
+  "cases": [
+    {
+      "name": "plain-lines",
+      "text": "第一行\n第二行\n\n另一段",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "第一行\n第二行"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "另一段"
+            }
+          ]
+        }
+      ],
+      "plain": "第一行\n第二行\n\n另一段"
+    },
+    {
+      "name": "inline-styles",
+      "text": "a **b** *c* `d` __e__ ***f***",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "a "
+            },
+            {
+              "text": "b",
+              "bold": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "c",
+              "italic": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "d",
+              "code": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "e",
+              "bold": true
+            },
+            {
+              "text": " "
+            },
+            {
+              "text": "f",
+              "bold": true,
+              "italic": true
+            }
+          ]
+        }
+      ],
+      "plain": "a b c d e f"
+    },
+    {
+      "name": "unclosed-stays",
+      "text": "2 * 3 = 6, snake_case_name, **open, `tick",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "2 * 3 = 6, snake_case_name, **open, `tick"
+            }
+          ]
+        }
+      ],
+      "plain": "2 * 3 = 6, snake_case_name, **open, `tick"
+    },
+    {
+      "name": "escapes",
+      "text": "1\\. 不是列表，\\*不是斜体\\*，C:\\work",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "1. 不是列表，*不是斜体*，C:\\work"
+            }
+          ]
+        }
+      ],
+      "plain": "1. 不是列表，*不是斜体*，C:\\work"
+    },
+    {
+      "name": "links",
+      "text": "见[公告](https://x.example/a_(b)?q=1)、[旧站](http://x.example \"说明\")、[文件](file:///a.docx)、[x](javascript:alert(1))、![图](https://x.example/i.png)",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "见"
+            },
+            {
+              "text": "公告",
+              "link": "https://x.example/a_(b)?q=1"
+            },
+            {
+              "text": "、"
+            },
+            {
+              "text": "旧站",
+              "link": "http://x.example"
+            },
+            {
+              "text": "、文件、x、"
+            },
+            {
+              "text": "图",
+              "link": "https://x.example/i.png"
+            }
+          ]
+        }
+      ],
+      "plain": "见公告、旧站、文件、x、图"
+    },
+    {
+      "name": "headings",
+      "text": "# 结论 #\n正文\n### **依据**",
+      "expect": [
+        {
+          "type": "heading",
+          "runs": [
+            {
+              "text": "结论"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "正文"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "runs": [
+            {
+              "text": "依据",
+              "bold": true
+            }
+          ]
+        }
+      ],
+      "plain": "结论\n\n正文\n\n依据"
+    },
+    {
+      "name": "bullets-nested",
+      "text": "两件事：\n- **举证**\n  - 原件\n  * 签收记录\n+ 回函",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "两件事："
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "举证",
+              "bold": true
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 1,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "原件"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 1,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "签收记录"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "回函"
+            }
+          ]
+        }
+      ],
+      "plain": "两件事：\n\n• 举证\n  • 原件\n  • 签收记录\n• 回函"
+    },
+    {
+      "name": "numbers-nested",
+      "text": "1. 先看合同\n   - 第 6 条\n   - 第 9 条\n2. 再看附件\n\n10) 最后",
+      "expect": [
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "1.",
+          "runs": [
+            {
+              "text": "先看合同"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 1,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "第 6 条"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 1,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "第 9 条"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "2.",
+          "runs": [
+            {
+              "text": "再看附件"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "10)",
+          "runs": [
+            {
+              "text": "最后"
+            }
+          ]
+        }
+      ],
+      "plain": "1. 先看合同\n  • 第 6 条\n  • 第 9 条\n2. 再看附件\n10) 最后"
+    },
+    {
+      "name": "item-continued",
+      "text": "1. **举证期限**\n\n   12 月 23 日截止。\n2. 开庭\n后面是正文",
+      "expect": [
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "1.",
+          "runs": [
+            {
+              "text": "举证期限",
+              "bold": true
+            },
+            {
+              "text": "\n12 月 23 日截止。"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "2.",
+          "runs": [
+            {
+              "text": "开庭"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "后面是正文"
+            }
+          ]
+        }
+      ],
+      "plain": "1. 举证期限\n12 月 23 日截止。\n2. 开庭\n\n后面是正文"
+    },
+    {
+      "name": "not-a-list",
+      "text": "-5 度\n1.5 倍\n**- 不是**",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "-5 度\n1.5 倍\n"
+            },
+            {
+              "text": "- 不是",
+              "bold": true
+            }
+          ]
+        }
+      ],
+      "plain": "-5 度\n1.5 倍\n- 不是"
+    },
+    {
+      "name": "quote",
+      "text": "> 第六条 违约金为 **20%**。\n> - 自逾期之日起\n\n以上。",
+      "expect": [
+        {
+          "type": "quote",
+          "blocks": [
+            {
+              "type": "text",
+              "runs": [
+                {
+                  "text": "第六条 违约金为 "
+                },
+                {
+                  "text": "20%",
+                  "bold": true
+                },
+                {
+                  "text": "。"
+                }
+              ]
+            },
+            {
+              "type": "item",
+              "depth": 0,
+              "marker": "•",
+              "runs": [
+                {
+                  "text": "自逾期之日起"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "以上。"
+            }
+          ]
+        }
+      ],
+      "plain": "第六条 违约金为 20%。\n\n• 自逾期之日起\n\n以上。"
+    },
+    {
+      "name": "code-block",
+      "text": "运行：\n```sql\nselect *\n  from t;\n\n# not a heading\n```\n完成",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "运行："
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "text": "select *\n  from t;\n\n# not a heading"
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "完成"
+            }
+          ]
+        }
+      ],
+      "plain": "运行：\n\nselect *\n  from t;\n\n# not a heading\n\n完成"
+    },
+    {
+      "name": "code-block-in-a-list-and-unclosed",
+      "text": "- 见下\n  ~~~\n  a | b\n  ---",
+      "expect": [
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "见下"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "text": "a | b\n---"
+        }
+      ],
+      "plain": "• 见下\n\na | b\n---"
+    },
+    {
+      "name": "rules",
+      "text": "上\n---\n中\n\n* * *\n下",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "上"
+            }
+          ]
+        },
+        {
+          "type": "rule"
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "中"
+            }
+          ]
+        },
+        {
+          "type": "rule"
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "下"
+            }
+          ]
+        }
+      ],
+      "plain": "上\n\n---\n\n中\n\n---\n\n下"
+    },
+    {
+      "name": "table-from-the-walk",
+      "text": "四个关键节点：\n\n| 日期 | 事项 |\n|---|---|\n| 12月25日（周五） | 卖方交付更新后的披露清单 |\n| 12月30日 | 买方完成补充尽职调查 |\n\n**需注意**：仅 3 天。",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "四个关键节点："
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "label": [
+                  {
+                    "text": "日期"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "12月25日（周五）"
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "事项"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "卖方交付更新后的披露清单"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "label": [
+                  {
+                    "text": "日期"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "12月30日"
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "事项"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "买方完成补充尽职调查"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "需注意",
+              "bold": true
+            },
+            {
+              "text": "：仅 3 天。"
+            }
+          ]
+        }
+      ],
+      "plain": "四个关键节点：\n\n日期：12月25日（周五）\n事项：卖方交付更新后的披露清单\n\n日期：12月30日\n事项：买方完成补充尽职调查\n\n需注意：仅 3 天。"
+    },
+    {
+      "name": "table-right-after-text-without-outer-pipes",
+      "text": "Dates:\nWhat | When | \n:-- | --:\n**Reply** | 25 Dec\nafter",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "Dates:"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "label": [
+                  {
+                    "text": "What"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "Reply",
+                    "bold": true
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "When"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "25 Dec"
+                  }
+                ]
+              }
+            ]
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "after"
+            }
+          ]
+        }
+      ],
+      "plain": "Dates:\n\nWhat: Reply\nWhen: 25 Dec\n\nafter"
+    },
+    {
+      "name": "table-uneven-cells",
+      "text": "|  | 甲方 | 乙方 |\n|---|---|---|\n| 付款 | 30 日内 | |\n| 解除 | a \\| b<br>c | d | e |",
+      "expect": [
+        {
+          "type": "table",
+          "rows": [
+            [
+              {
+                "label": [],
+                "value": [
+                  {
+                    "text": "付款"
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "甲方"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "30 日内"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "label": [],
+                "value": [
+                  {
+                    "text": "解除"
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "甲方"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "a | b\nc"
+                  }
+                ]
+              },
+              {
+                "label": [
+                  {
+                    "text": "乙方"
+                  }
+                ],
+                "value": [
+                  {
+                    "text": "d"
+                  }
+                ]
+              },
+              {
+                "label": [],
+                "value": [
+                  {
+                    "text": "e"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ],
+      "plain": "付款\n甲方：30 日内\n\n解除\n甲方：a | b\nc\n乙方：d\ne"
+    },
+    {
+      "name": "table-heading-only",
+      "text": "| 日期 | 事项 |\n|---|---|",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "日期 · 事项",
+              "bold": true
+            }
+          ]
+        }
+      ],
+      "plain": "日期 · 事项"
+    },
+    {
+      "name": "pipes-that-are-not-a-table",
+      "text": "a | b\n\n甲 | 乙 | 丙",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "a | b"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "甲 | 乙 | 丙"
+            }
+          ]
+        }
+      ],
+      "plain": "a | b\n\n甲 | 乙 | 丙"
+    },
+    {
+      "name": "already-flattened-by-the-server",
+      "text": "**日期**：12月25日\n**事项**：披露清单",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "日期",
+              "bold": true
+            },
+            {
+              "text": "：12月25日\n"
+            },
+            {
+              "text": "事项",
+              "bold": true
+            },
+            {
+              "text": "：披露清单"
+            }
+          ]
+        }
+      ],
+      "plain": "日期：12月25日\n事项：披露清单"
+    },
+    {
+      "name": "windows-line-ends",
+      "text": "a\r\n- b\r\n",
+      "expect": [
+        {
+          "type": "text",
+          "runs": [
+            {
+              "text": "a"
+            }
+          ]
+        },
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "b"
+            }
+          ]
+        }
+      ],
+      "plain": "a\n\n• b"
+    },
+    {
+      "name": "arabic",
+      "text": "- **الموعد**: `2026-12-24`",
+      "expect": [
+        {
+          "type": "item",
+          "depth": 0,
+          "marker": "•",
+          "runs": [
+            {
+              "text": "الموعد",
+              "bold": true
+            },
+            {
+              "text": ": "
+            },
+            {
+              "text": "2026-12-24",
+              "code": true
+            }
+          ]
+        }
+      ],
+      "plain": "• الموعد: 2026-12-24"
+    },
+    {
+      "name": "empty",
+      "text": "\n  \n",
+      "expect": [],
+      "plain": ""
+    }
+  ]
+}

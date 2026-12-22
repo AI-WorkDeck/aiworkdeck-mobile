@@ -154,6 +154,8 @@ final class AssistantsTests: XCTestCase {
             chat.apply(reply, after: item["after"] as? String)
             XCTAssertEqual(chat.shown.map(\.id), expect["messageIds"] as? [String], label)
             if let text = expect["lastText"] as? String { XCTAssertEqual(chat.shown.last?.text, text, label) }
+            let ended = (expect["ended"] as? [Object] ?? []).map { "\($0["id"]!) \($0["key"]!)" }
+            XCTAssertEqual(chat.shown.filter { $0.end != nil }.map { "\($0.id) \($0.end!)" }, ended, label)
             XCTAssertEqual(chat.earlier, expect["earlier"] as? Bool, label)
             XCTAssertEqual(chat.busy, expect["poll"] as? Bool, label)
             let composer: AssistantChatModel.Composer = switch expect["composer"] as! String { case "busy": .busy; case "disabled": .disabled; default: .enabled }
@@ -251,7 +253,7 @@ final class AssistantsTests: XCTestCase {
         XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "m2")
         XCTAssertEqual(chat.messages.map(\.text), ["a", "b", "c", "d and more"])
         XCTAssertFalse(chat.busy)
-        XCTAssertEqual(chat.pollDelay, .seconds(30))
+        XCTAssertEqual(chat.pollDelay, .seconds(15))
         await chat.refresh()
         XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "m4")
     }
@@ -292,6 +294,8 @@ final class AssistantsTests: XCTestCase {
         let area = AssistantsModel(service: AssistantsStub.service())
         await area.refresh()
         XCTAssertNil(AssistantsStub.requests.first?.query["deviceId"], "The list is what says which computer it is")
+        await area.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["deviceId"], "desktop-a", "The computer that answered is asked again")
         let key = try XCTUnwrap(area.list?.rows.first?.assistant.key)
         XCTAssertEqual(key, mine)
         let page = area.page(key)
@@ -342,6 +346,34 @@ final class AssistantsTests: XCTestCase {
         await page.decide(entry, .accept)
         XCTAssertEqual(area.badge, 5)
         XCTAssertEqual(area.list?.rows.first?.pending, 5)
+    }
+
+    /// With two computers on, the one that worked is asked again; when it is away, whichever the cloud finds.
+    func testTheListFallsBackToAnotherComputer() async throws {
+        func from(_ device: String, _ status: String) throws -> Object {
+            var json = try fixture("list", status == "ONLINE" ? "minimal" : "offline-known"), data = json["data"] as! Object
+            data["deviceId"] = device; data["desktopStatus"] = status; json["data"] = data
+            return json
+        }
+        func asked() -> [String?] { AssistantsStub.requests.map { $0.query["deviceId"] } }
+        let area = AssistantsModel(service: AssistantsStub.service())
+        AssistantsStub.answer("/assistants", try from("desktop-a", "ONLINE"))
+        await area.refresh()
+        // Neither answers: what is said is about the computer on screen, which stays, dimmed.
+        AssistantsStub.answer("/assistants", try from("desktop-a", "OFFLINE"), then: try from("desktop-b", "UPDATE_REQUIRED"))
+        await area.refresh()
+        XCTAssertEqual(asked(), [nil, "desktop-a", nil])
+        XCTAssertEqual(area.list?.problem, .offline)
+        XCTAssertEqual(area.list?.dimmed, true)
+        AssistantsStub.answer("/assistants", try from("desktop-a", "OFFLINE"), then: try from("desktop-b", "ONLINE"))
+        await area.refresh()
+        XCTAssertNil(area.list?.problem)
+        XCTAssertEqual(area.list?.rows.first?.assistant.key.device, "desktop-b")
+        // The account no longer has that computer.
+        AssistantsStub.answer("/assistants", try from("desktop-b", "NO_DESKTOP"), then: try from("desktop-a", "OFFLINE"))
+        await area.refresh()
+        XCTAssertEqual(Array(asked().suffix(2)), ["desktop-b", nil])
+        XCTAssertEqual(area.list?.problem, .offline)
     }
 
     /// Only a proposed revision keeps Accept off; the instruction's mode alone does not.
@@ -535,8 +567,147 @@ final class AssistantsTests: XCTestCase {
         XCTAssertFalse(chat.earlier)
     }
 
-    func testHeadingsAndBulletsOfAnAnswer() {
-        XCTAssertEqual(AssistantsText.lines("## Dates ##\nTwo:\n- **24 Dec**\n  * b\n1. c\n# **D**\n-5"), "**Dates**\nTwo:\n• **24 Dec**\n  • b\n1. c\n**D**\n-5")
+    /// contract/fixtures/markdown.json, every case: the blocks an answer becomes, and what is copied. Android runs the same file.
+    func testMarkdown() throws {
+        let url = Bundle(for: Self.self).resourceURL!.appendingPathComponent("fixtures/markdown.json")
+        let cases = (try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! Object)["cases"] as! [Object]
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            let blocks = AnswerMarkdown.blocks(item["text"] as! String)
+            XCTAssertEqual(blocks.map(json) as NSArray, item["expect"] as! NSArray, name(item))
+            XCTAssertEqual(AnswerMarkdown.plain(blocks), item["plain"] as? String, name(item))
+        }
+    }
+    private func json(_ block: MarkdownBlock) -> Object {
+        switch block {
+        case .paragraph(let runs): return ["type": "text", "runs": json(runs)]
+        case .heading(let runs): return ["type": "heading", "runs": json(runs)]
+        case .item(let depth, let marker, let runs): return ["type": "item", "depth": depth, "marker": marker, "runs": json(runs)]
+        case .quote(let blocks): return ["type": "quote", "blocks": blocks.map(json)]
+        case .code(let text): return ["type": "code", "text": text]
+        case .table(let rows): return ["type": "table", "rows": rows.map { $0.map { ["label": json($0.label), "value": json($0.value)] } }]
+        case .rule: return ["type": "rule"]
+        }
+    }
+    private func json(_ runs: [MarkdownRun]) -> [Object] {
+        runs.map { run in
+            var out: Object = ["text": run.text]
+            if run.bold { out["bold"] = true }
+            if run.italic { out["italic"] = true }
+            if run.code { out["code"] = true }
+            if let link = run.link { out["link"] = link }
+            return out
+        }
+    }
+
+    private func asking(_ messages: [(String, String, String)], _ text: String, _ options: [String]) -> Object {
+        var reply = chatReply(messages, running: false), data = reply["data"] as! Object
+        data["question"] = ["id": "k1", "text": text, "options": options.map { ["id": $0, "label": "label " + $0] }] as Object
+        reply["data"] = data
+        return reply
+    }
+
+    /// The card stays where it is, with what was chosen; the message that asked it slides in behind it without a repeat.
+    func testAnAnsweredCardStaysInPlace() async throws {
+        let text = "Every Monday.\nUp to $5.00 a month.", chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", asking([("5", "user", "from now on")], text, ["approve", "cancel"]))
+        AssistantsStub.answer("/chat/answer", try fixture("answer", "accepted"))
+        await chat.refresh()
+        let option = try XCTUnwrap(chat.question?.options.first), question = try XCTUnwrap(chat.question)
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "q-k1"])
+        XCTAssertEqual(chat.rows.last, .question(question, chosen: nil))
+        await chat.answer(option)
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "q-k1"])
+        XCTAssertEqual(chat.rows.last, .question(question, chosen: option))
+        // The computer has not written anything yet.
+        AssistantsStub.answer("GET /chat", chatReply([], running: true))
+        await chat.refresh()
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "q-k1"])
+        // As the walk showed it: the question comes back as a message of its own, then the result.
+        AssistantsStub.answer("GET /chat", chatReply([("6", "assistant", text), ("7", "assistant", "Set up.")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "5")
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "q-k1", "7"])
+        AssistantsStub.answer("GET /chat", chatReply([("8", "user", "ok")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "7")
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "q-k1", "7", "8"])
+        chat.newConversation()
+        XCTAssertTrue(chat.rows.isEmpty)
+        let language = L10n.locale
+        defer { L10n.locale = language }
+        L10n.locale = "zh-Hans"
+        XCTAssertEqual(["approve", "cancel", "o2"].map { AssistantsText.chosen(.init(id: $0, label: "B")) }, ["已确认", "已取消", "B"])
+    }
+
+    func testAQuestionAfterSomeTextKeepsTheText() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("/chat/answer", try fixture("answer", "accepted"))
+        AssistantsStub.answer("GET /chat", asking([("5", "user", "compare"), ("6", "assistant", "There are three.")], "Which two?", ["o1", "o2"]))
+        await chat.refresh()
+        await chat.answer(try XCTUnwrap(chat.question?.options.last))
+        // Not at work yet: the message that asked is still to come, so the next look starts before it.
+        AssistantsStub.answer("GET /chat", chatReply([("6", "assistant", "There are three.")], running: false))
+        await chat.refresh()
+        AssistantsStub.answer("GET /chat", chatReply([("6", "assistant", "There are three.\n\n\nWhich two?"), ("7", "user", "B")], running: true))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "5")
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "6", "q-k1", "7"])
+        guard case .message(let message) = chat.rows[1] else { return XCTFail() }
+        XCTAssertEqual(message.text, "There are three.")
+    }
+
+    /// The computer tells it differently: its own words stand, and the card goes.
+    func testACardTheHistoryDoesNotKnowGoesAway() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("/chat/answer", try fixture("answer", "accepted"))
+        AssistantsStub.answer("GET /chat", asking([("5", "user", "x")], "Sure?", ["approve"]))
+        await chat.refresh()
+        await chat.answer(try XCTUnwrap(chat.question?.options.first))
+        AssistantsStub.answer("GET /chat", chatReply([("6", "assistant", "Something else.")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(chat.rows.map(\.id), ["5", "6"])
+    }
+
+    /// What was said on the computer or another phone shows up while this page is only being looked at.
+    func testMessagesFromElsewhereAreFound() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", chatReply([("1", "user", "q0"), ("2", "assistant", "a0")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(chat.pollDelay, .seconds(15))
+        AssistantsStub.answer("GET /chat", chatReply([("3", "user", "from the computer")], running: true))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "2")
+        XCTAssertEqual(chat.messages.map(\.id), ["1", "2", "3"])
+        XCTAssertEqual(chat.pollDelay, .seconds(2))
+    }
+
+    /// The computer goes on with an answer that broke off: the same message, longer.
+    func testAnAnswerThatGoesOnIsReadAgain() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", chatReply([("1", "user", "q0"), ("2", "assistant", "half")], running: false))
+        await chat.refresh()
+        AssistantsStub.answer("GET /chat", chatReply([], running: true))
+        await chat.refresh()
+        AssistantsStub.answer("GET /chat", chatReply([("2", "assistant", "half and the rest")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.last?.query["after"], "1")
+        XCTAssertEqual(chat.messages.map(\.text), ["q0", "half and the rest"])
+    }
+
+    /// Confirming in the conversation: the instruction is there when the other tab is read.
+    func testAConfirmedInstructionIsListed() async throws {
+        let page = AssistantsModel(service: AssistantsStub.service()).page(mine)
+        AssistantsStub.answer("/assignments", try fixture("tasks", "empty"))
+        AssistantsStub.answer("GET /chat", try fixture("chat", "question-confirm"))
+        AssistantsStub.answer("/chat/answer", try fixture("answer", "accepted"))
+        await page.refreshTasks(); await page.chat.refresh()
+        XCTAssertEqual(page.tasks, [])
+        await page.chat.answer(try XCTUnwrap(page.chat.question?.options.first))
+        XCTAssertEqual(AssistantsStub.requests.last?.body["optionId"] as? String, "approve")
+        AssistantsStub.answer("/assignments", try fixture("tasks", "three-groups"))
+        await page.refreshTasks()
+        XCTAssertEqual(page.tasks?.isEmpty, false)
     }
 
     // MARK: Requests
@@ -723,6 +894,13 @@ final class AssistantsTests: XCTestCase {
     func testFinishedTimes() throws {
         let plain = try XCTUnwrap(AssistantsText.moment("2026-12-22T09:32:10"))
         for raw in ["2026-12-22T09:32", "2026-12-22T09:32:10.482913"] { XCTAssertEqual(AssistantsText.moment(raw), plain, raw) }
+        // With an offset it is the phone's time; without one it is shown as it is written.
+        for item in try cases("times") {
+            let zone = try XCTUnwrap(TimeZone(identifier: item["phoneZone"] as! String)), shown = DateFormatter()
+            shown.locale = Locale(identifier: "en_US_POSIX"); shown.timeZone = zone; shown.dateFormat = "yyyy-MM-dd'T'HH:mm"
+            XCTAssertEqual(AssistantsText.instant(item["raw"] as? String, zone: zone).map(shown.string), item["expect"] as? String, name(item))
+        }
+        XCTAssertNotEqual(AssistantsText.moment("2026-12-22T09:32:10+08:00"), AssistantsText.moment("2026-12-22T09:32:10-03:30"))
     }
 
     /// The parts of a sentence are put together in the interface language, with no placeholder left.

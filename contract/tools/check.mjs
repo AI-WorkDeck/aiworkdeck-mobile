@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
 import { loadContract, manifestFor, DATA_FILES, outputs, sha256 } from './lib.mjs'
 
-const FIXTURES = ['tally', 'transitions', 'status-merge', 'restore', 'delete-warning', 'billing', 'desktop-copy', 'personal-name', 'assistants']
+const FIXTURES = ['tally', 'transitions', 'status-merge', 'restore', 'delete-warning', 'billing', 'desktop-copy', 'personal-name', 'assistants', 'markdown']
 
 function evalGuard(guard, attempts, state, problems) {
   if (!guard) return true
@@ -240,6 +240,8 @@ const ALLOWED_CJK_FILE_SUFFIXES = [
   'harmony/entry/src/main/ets/ScreenshotMode.ets',
 ]
 const ALLOWED_CJK_LINE_PATTERNS = [
+  // 电脑落库时写在中断回答末尾的标记（AgentOrchestrator 的 CANCEL_MARKER / ERROR_MARKER）：拿来认，不拿来显示
+  /\b(STOP_MARKS|BROKEN_MARKS|stopMarks|brokenMarks) = /,
   /\b(?:albumLogger|logger)\.(?:warning|info)\s*\(/,
   /\b(?:preconditionFailure|DecodingError\.dataCorrupted|IOException)\s*\(/,
   /\berror\s*\(\s*"(?:未知|契约)/,

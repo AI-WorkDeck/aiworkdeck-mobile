@@ -42,10 +42,21 @@ struct AssistantChatView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("assistants.chat.earlier")
                     }
-                    ForEach(chat.shown) { message in
-                        PersonalMessageView(message: PersonalMessage(role: message.role, content: message.role == "assistant" ? AssistantsText.lines(message.text) : message.text, createdAt: message.id),
-                                            note: message.truncated == true ? tr("assistants.chat.truncated") : nil)
-                            .arrivalTransition(reduceMotion: reduceMotion)
+                    ForEach(chat.rows) { row in
+                        Group {
+                            switch row {
+                            case .message(let message) where message.role == "assistant":
+                                AssistantAnswerView(text: message.text, note: message.truncated == true ? tr("assistants.chat.truncated") : nil, end: message.end)
+                            case .message(let message):
+                                PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id))
+                            case .question(let question, let chosen):
+                                AssistantQuestionCard(question: question, chosen: chosen, answering: chat.answering, enabled: chat.problem?.desktopAway != true) { option in
+                                    sendTick += 1
+                                    Task { await chat.answer(option) }
+                                }
+                            }
+                        }
+                        .arrivalTransition(reduceMotion: reduceMotion)
                     }
                     if let outgoing = chat.outgoing {
                         PersonalMessageView(
@@ -55,13 +66,6 @@ struct AssistantChatView: View {
                             retry: { sendTick += 1; Task { await chat.resend() } }
                         )
                         .disabled(chat.composer != .enabled)
-                        .arrivalTransition(reduceMotion: reduceMotion)
-                    }
-                    if let question = chat.question {
-                        AssistantQuestionCard(question: question, answering: chat.answering, enabled: chat.problem?.desktopAway != true) { option in
-                            sendTick += 1
-                            Task { await chat.answer(option) }
-                        }
                         .arrivalTransition(reduceMotion: reduceMotion)
                     }
                     if let working = chat.working {
@@ -80,15 +84,14 @@ struct AssistantChatView: View {
                 }
                 .padding(.horizontal, T.Sp.s5)
                 .padding(.vertical, T.Sp.s4)
-                .animation(T.A.arrive, value: chat.messages.count)
+                .animation(T.A.arrive, value: chat.rows)
                 .animation(T.A.arrive, value: chat.outgoing)
-                .animation(T.A.arrive, value: chat.question)
                 .animation(T.A.arrive, value: chat.working)
                 .animation(T.A.arrive, value: chat.failed)
             }
             .scrollDismissesKeyboard(.interactively)
             .onAppear { proxy.scrollTo(Self.bottom, anchor: .bottom) }
-            .onChange(of: [chat.messages.count, chat.outgoing == nil ? 0 : 1, chat.question == nil ? 0 : 1, chat.working == nil ? 0 : 1, chat.failed == nil ? 0 : 1]) { _, _ in
+            .onChange(of: [chat.rows.count, chat.outgoing == nil ? 0 : 1, chat.working == nil ? 0 : 1, chat.failed == nil ? 0 : 1]) { _, _ in
                 withAnimation(T.A.arrive) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
             }
         }
@@ -191,9 +194,11 @@ private struct AssistantWorkingLine: View {
     }
 }
 
-/// A question the assistant needs answered before it goes on. Every option weighs the same.
+/// A question the assistant needs answered before it goes on. Every option weighs the same. Once answered the card
+/// stays, with one line for the options.
 private struct AssistantQuestionCard: View {
     let question: AssistantQuestion
+    let chosen: AssistantQuestion.Option?
     let answering: String?
     let enabled: Bool
     let choose: (AssistantQuestion.Option) -> Void
@@ -202,21 +207,29 @@ private struct AssistantQuestionCard: View {
         VStack(alignment: .leading, spacing: T.Sp.s3) {
             Text(question.text).font(T.F.lead()).lineSpacing(4).foregroundStyle(T.LD.fg)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: T.Sp.s2) {
-                ForEach(question.options) { option in
-                    Button { choose(option) } label: {
-                        ZStack {
-                            Text(option.label).lineLimit(nil).multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .padding(.vertical, T.Sp.s2)
-                                .opacity(answering == option.id ? 0 : 1)
-                            if answering == option.id { ProgressView().controlSize(.small).tint(T.LD.fgFaint) }
+            if let chosen {
+                Text(AssistantsText.chosen(chosen)).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("assistants.answered")
+                    .transition(.opacity)
+            } else {
+                VStack(spacing: T.Sp.s2) {
+                    ForEach(question.options) { option in
+                        Button { choose(option) } label: {
+                            ZStack {
+                                Text(option.label).lineLimit(nil).multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .padding(.vertical, T.Sp.s2)
+                                    .opacity(answering == option.id ? 0 : 1)
+                                if answering == option.id { ProgressView().controlSize(.small).tint(T.LD.fgFaint) }
+                            }
                         }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(answering != nil || !enabled)
+                        .accessibilityIdentifier("assistants.option.\(option.id)")
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(answering != nil || !enabled)
-                    .accessibilityIdentifier("assistants.option.\(option.id)")
                 }
+                .transition(.opacity)
             }
         }
         .padding(T.Sp.s4)

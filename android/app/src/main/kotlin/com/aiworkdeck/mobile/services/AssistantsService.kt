@@ -44,7 +44,9 @@ import kotlinx.serialization.json.put
 @Serializable data class InboxData(val pendingCount: Int? = null, val entries: List<InboxEntry> = emptyList())
 @Serializable data class EntryData(val entry: InboxEntry? = null, val pendingCount: Int? = null)
 
-@Serializable data class ChatMessage(val id: String, val role: String, val text: String = "", val truncated: Boolean = false)
+@Serializable data class ChatMessage(val id: String, val role: String, val text: String = "", val truncated: Boolean = false,
+    /** The user stopped this answer. Null: a computer that does not say, and marks it in the text instead. */
+    val stopped: Boolean? = null)
 @Serializable data class ChatOption(val id: String, val label: String = "")
 @Serializable data class ChatQuestion(val id: String, val text: String = "", val options: List<ChatOption> = emptyList())
 @Serializable data class ChatData(val conversationId: String? = null, val messages: List<ChatMessage> = emptyList(), val running: Boolean = false,
@@ -82,7 +84,8 @@ const val AWAY_OUTDATED = "assistants.updateDesktop"
 
 /** The relay routes; an interface so the screens' state is tested without a network. [device]: see [AssistantsData.deviceId]. */
 interface AssistantsApi {
-    suspend fun list(): AssistantsReply<AssistantsData>
+    /** Without a [device] the cloud picks one. */
+    suspend fun list(device: String?): AssistantsReply<AssistantsData>
     suspend fun tasks(device: String?, assistantId: Long): AssistantsReply<AssignmentsData>
     suspend fun inbox(device: String?, assistantId: Long): AssistantsReply<InboxData>
     suspend fun entry(device: String?, id: Long): AssistantsReply<EntryData>
@@ -99,7 +102,7 @@ interface AssistantsApi {
  * [onSignedOut]: the session is no longer valid, whichever request found out.
  */
 class AssistantsService(private val call: suspend (path: String, body: JsonObject?) -> Pair<Int, String>, private val onSignedOut: () -> Unit = {}) : AssistantsApi {
-    override suspend fun list() = request("assistants", AssistantsData.serializer())
+    override suspend fun list(device: String?) = request("assistants" + query("deviceId" to device), AssistantsData.serializer())
     override suspend fun tasks(device: String?, assistantId: Long) =
         request("assistants/$assistantId/assignments" + query("deviceId" to device), AssignmentsData.serializer())
     override suspend fun inbox(device: String?, assistantId: Long) =

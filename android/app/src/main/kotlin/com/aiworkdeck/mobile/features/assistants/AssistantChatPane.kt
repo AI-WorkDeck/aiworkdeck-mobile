@@ -3,6 +3,7 @@
 package com.aiworkdeck.mobile.features.assistants
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -43,18 +44,22 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.aiworkdeck.mobile.R
 import com.aiworkdeck.mobile.design.*
 import com.aiworkdeck.mobile.features.personal.PersonalMessage
+import com.aiworkdeck.mobile.services.ChatOption
 import com.aiworkdeck.mobile.services.ChatQuestion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** The conversation, its one status line and the composer. Follows the answer only while it is on screen. */
+/** The conversation, its one status line and the composer. Read at once when it comes on screen, and followed only while it is there. */
 @Composable
 internal fun AssistantChatPane(area: AssistantArea, scope: CoroutineScope, active: Boolean) {
     val chat = area.chat
     val haptics = LocalHapticFeedback.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(chat, active, lifecycle) {
+        if (active) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.refresh() }
+    }
     LaunchedEffect(chat, chat.polling, active, lifecycle) {
-        if (chat.polling && active) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.poll() }
+        if (active) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.watch() }
     }
     fun send(text: String) { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { chat.send(text) } }
     Column(Modifier.fillMaxSize()) {
@@ -78,11 +83,11 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
     val chat = area.chat
     val list = rememberLazyListState()
     val openers = chat.showOpeners
-    val shown = chat.shown
+    val rows = chat.rows
     // The first time a conversation is drawn it is already at its end; after that new lines arrive with motion.
     var placed by remember(chat) { mutableStateOf(false) }
-    LaunchedEffect(shown.size, chat.outgoing?.requestId, chat.working, chat.question?.id, chat.lastFailure) {
-        val last = (if (chat.earlier) 1 else 0) + shown.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.question != null) 1 else 0) + (if (chat.working || chat.lastFailure != null) 1 else 0) - 1
+    LaunchedEffect(rows.size, chat.outgoing?.requestId, chat.working, chat.lastFailure) {
+        val last = (if (chat.earlier) 1 else 0) + rows.size + (if (chat.outgoing != null) 1 else 0) + (if (chat.working || chat.lastFailure != null) 1 else 0) - 1
         if (last < 0) return@LaunchedEffect
         if (placed) list.animateScrollToItem(last) else { list.scrollToItem(last); placed = true }
     }
@@ -102,8 +107,15 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
         if (chat.earlier) item(key = "earlier") {
             Text(tr("assistants.chat.earlier"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.fillMaxWidth().testTag("assistants.chat.earlier"))
         }
-        items(shown, key = { it.id }) { m ->
-            Box(Modifier.arrive(enabled = placed)) { PersonalMessage(m.role, m.text, note = if (m.truncated) tr("assistants.chat.truncated") else null) }
+        items(rows, key = { it.id }) { row ->
+            when (row) {
+                is ChatRow.Message -> Box(Modifier.arrive(enabled = placed)) {
+                    val m = row.message
+                    if (m.role == "assistant") AssistantAnswer(m.text, note = if (m.truncated) tr("assistants.chat.truncated") else null, end = m.end)
+                    else PersonalMessage(m.role, m.text)
+                }
+                is ChatRow.Question -> QuestionCard(row.question, row.chosen, chat.answering, chat.answerFailed, enabled = chat.away == null, onAnswer)
+            }
         }
         chat.outgoing?.let { o ->
             item(key = o.requestId) {
@@ -113,7 +125,6 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
                 }
             }
         }
-        chat.question?.let { q -> item(key = "q-" + q.id) { QuestionCard(q, chat.answering, chat.answerFailed, enabled = chat.away == null, onAnswer) } }
         failureLine(chat.lastFailure)?.let { f ->
             item(key = "failure") { Text(f.text ?: tr(f.key.orEmpty()), style = Fonts.body(), color = Tk.L.danger, modifier = Modifier.fillMaxWidth().arrive().testTag("assistants.chat.failure")) }
         }
@@ -121,15 +132,21 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
     }
 }
 
-/** The computer needs an answer before it goes on. Every option looks the same: which one is safe is the user's call. */
+/**
+ * The computer needs an answer before it goes on. Every option looks the same: which one is safe is the user's call.
+ * Once answered the card stays, with one line for the options.
+ */
 @Composable
-private fun QuestionCard(q: ChatQuestion, answering: String?, failed: String?, enabled: Boolean, onAnswer: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().arrive().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.raised).padding(Tk.Sp.s4).testTag("assistants.question"),
+private fun QuestionCard(q: ChatQuestion, chosen: ChatOption?, answering: String?, failed: String?, enabled: Boolean, onAnswer: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().arrive().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.raised)
+        .animateContentSize(tween(if (reduceMotion()) 0 else Motion.baseMs, easing = Motion.easeOut)).padding(Tk.Sp.s4).testTag("assistants.question"),
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
         Text(q.text, style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.padding(bottom = Tk.Sp.s2).semantics { liveRegion = LiveRegionMode.Polite })
-        for (o in q.options) SecondaryButton(o.label, { onAnswer(o.id) }, enabled = enabled && (answering == null || answering == o.id), busy = answering == o.id,
+        if (chosen != null) Text(chosenText(chosen), style = Fonts.body(), color = Tk.L.fgMuted,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("assistants.answered"))
+        else for (o in q.options) SecondaryButton(o.label, { onAnswer(o.id) }, enabled = enabled && (answering == null || answering == o.id), busy = answering == o.id,
             fill = Tk.L.card, modifier = Modifier.testTag("assistants.option.${o.id}"))
-        if (failed != null) Text(tr(failed), style = Fonts.small(), color = Tk.L.danger)
+        if (chosen == null && failed != null) Text(tr(failed), style = Fonts.small(), color = Tk.L.danger)
     }
 }
 

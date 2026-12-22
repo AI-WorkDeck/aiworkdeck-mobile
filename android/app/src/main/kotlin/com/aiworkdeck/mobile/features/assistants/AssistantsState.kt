@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.aiworkdeck.mobile.services.AWAY_NO_DESKTOP
 import com.aiworkdeck.mobile.services.AWAY_OFFLINE
 import com.aiworkdeck.mobile.services.AssignmentsData
 import com.aiworkdeck.mobile.services.AssistantSummary
@@ -16,6 +17,7 @@ import com.aiworkdeck.mobile.services.AssistantsReply
 import com.aiworkdeck.mobile.services.ChatData
 import com.aiworkdeck.mobile.services.ChatFailure
 import com.aiworkdeck.mobile.services.ChatMessage
+import com.aiworkdeck.mobile.services.ChatOption
 import com.aiworkdeck.mobile.services.ChatQuestion
 import com.aiworkdeck.mobile.services.InboxData
 import com.aiworkdeck.mobile.services.InboxEntry
@@ -91,7 +93,9 @@ class Pane<T : Any>(private val merge: (T) -> T = { it }, private val onGone: ()
  * each assistant's page, so a draft or a message on its way survives going back or to another tab.
  */
 class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) {
-    private val pane = Pane(fetch = api::list)
+    private val pane = Pane(fetch = ::list)
+    /** The computer that answered last. Asked for by name: left to choose, the cloud may pick one that is too old. */
+    private var device: String? = null
     private val pages = mutableMapOf<Pair<String?, Long>, AssistantArea>()
     /** This server does not offer the area: the tab is the cloud assistant alone, as before. */
     var hidden by mutableStateOf(false)
@@ -111,6 +115,16 @@ class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) 
     /** Counts are only shown while they are known to be current. */
     val badge: Int? get() = if (hidden || dimmed) null else shownCount(pane.data?.pendingTotal)
     fun pendingOf(a: AssistantSummary): Int? = if (dimmed) null else shownCount(a.pendingCount)
+
+    private suspend fun list(): AssistantsReply<AssistantsData> {
+        val asked = device
+        val first = api.list(asked)
+        // Away: whichever other computer the cloud finds, if that one answers.
+        val reply = if (asked == null || first !is AssistantsReply.Away) first
+            else api.list(null).let { if (it is AssistantsReply.Ok || it is AssistantsReply.Away && first.key == AWAY_NO_DESKTOP) it else first }
+        (reply as? AssistantsReply.Ok)?.data?.deviceId?.let { device = it }
+        return reply
+    }
 
     suspend fun refresh() {
         when (pane.refresh()) {
@@ -252,7 +266,13 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
 /** What the user just sent, until the computer's own copy of it arrives. Retry keeps the same [requestId]. */
 data class Outgoing(val requestId: String, val text: String, val conversationId: String?, val accepted: Boolean = false, val failed: String? = null)
 
-/** One conversation with an assistant: short requests, then a poll every two seconds while it is answering. */
+/** A question the user answered here. [messageId]: the message that asked it, once it is in the conversation. */
+private data class Answered(val question: ChatQuestion, val chosen: ChatOption, val messageId: String? = null)
+
+/**
+ * One conversation with an assistant: short requests, then a poll every two seconds while it is answering, and every
+ * fifteen while it is only being looked at.
+ */
 class AssistantChat(private val assistantId: Long, private val device: String?, private val api: AssistantsApi, private val onGone: () -> Unit = {},
                     private val newId: () -> String = { UUID.randomUUID().toString() }) {
     enum class Composer { enabled, busy, disabled }
@@ -295,6 +315,7 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
     /** "New chat" was chosen and nothing sent yet: without an id the server would bring back the last conversation. */
     private var fresh = false
     private var answeredId: String? = null
+    private var answered by mutableStateOf<List<Answered>>(emptyList())
     /** Polls still owed after something was accepted, in case the turn has not started yet. */
     private var grace = 0
     private var misses = 0
@@ -315,15 +336,29 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
     val lastFailure: ChatFailure? get() = failure.takeIf { composer != Composer.busy && outgoing == null && question == null }
 
     /** The messages as they are drawn. */
-    val shown: List<ChatMessage> get() = shownMessages(messages, lastFailure)
+    val shown: List<ShownMessage> get() = shownMessages(messages, lastFailure)
+
+    /** The messages with the questions in their places: an answered one stays where it was asked. */
+    val rows: List<ChatRow> get() = buildList {
+        for (m in shown) {
+            val asked = answered.firstOrNull { it.messageId == m.id }
+            val rest = asked?.let { withoutQuestion(m.text, it.question.text) }
+            if (rest == null || rest.isNotEmpty()) add(ChatRow.Message(if (rest == null) m else m.copy(text = rest)))
+            if (asked != null) add(ChatRow.Question(asked.question, asked.chosen))
+        }
+        answered.filter { it.messageId == null }.forEach { add(ChatRow.Question(it.question, it.chosen)) }
+        question?.let { add(ChatRow.Question(it, null)) }
+    }
 
     suspend fun refresh() { flight.run { ask() } }
 
     private suspend fun ask() {
         if (fresh && away == null && failed == null) return
         val at = step
-        // From the last question on, not from the last message: an answer grows until its turn ends.
-        val after = messages.lastOrNull { it.role == "user" }?.id
+        // During a turn from the user's last message on: an answer grows until its turn ends, and a question is written
+        // into the message that asked it once it is answered.
+        val turn = polling || running || outgoing != null || question != null || answered.any { it.messageId == null }
+        val after = (if (turn) messages.lastOrNull { it.role == "user" } else messages.lastOrNull())?.id
         val reply = if (fresh) api.chat(device, assistantId, null, null) else api.chat(device, assistantId, conversationId, after)
         if (at != step || reply.isElsewhere(onGone)) return
         when (reply) {
@@ -338,7 +373,7 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
     /** One missed answer in the middle of a turn is no reason to stop following it. */
     private fun miss(giveUp: () -> Unit) {
         if (polling && ++misses < MAX_MISSES) return
-        misses = 0; polling = false; running = false; activity = null; question = null
+        misses = 0; polling = false; running = false; activity = null
         giveUp()
     }
 
@@ -353,6 +388,12 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
             if (i < 0) { messages.add(m); moved = true } else if (messages[i] != m) { messages[i] = m; moved = true }
         }
         outgoing?.let { o -> if (d.messages.any { it.id !in known && it.role == "user" && (o.accepted || it.text.trim() == o.text) }) outgoing = null }
+        if (moved) answered = answered.mapNotNull { a ->
+            if (a.messageId != null) a
+            else d.messages.lastOrNull { it.role == "assistant" && withoutQuestion(it.text, a.question.text) != null }?.let { a.copy(messageId = it.id) }
+                // The conversation went on without it: what the computer has is what is shown.
+                ?: a.takeIf { d.messages.all { it.id in known } }
+        }
         val q = d.question?.takeIf { it.id != answeredId }
         // With a question open it is the user's turn.
         running = d.running && q == null; activity = d.activity?.takeIf { running && it.isNotBlank() }
@@ -367,6 +408,9 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
 
     /** Follows the turn until it ends. */
     suspend fun poll() { while (polling) { delay(POLL_MS); if (polling) refresh() } }
+
+    /** While the conversation is on screen: follows a turn, and between turns looks for what was said elsewhere. */
+    suspend fun watch() { while (true) { if (polling) poll() else { delay(IDLE_MS); if (!polling) refresh() } } }
 
     /** Sends [text]; sending an unsent message's text again is a retry, a different one replaces it. */
     suspend fun send(text: String = draft) {
@@ -416,7 +460,8 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
             val reply = api.answer(device, assistantId, id, q.id, optionId)
             step++
             if (reply.isElsewhere(onGone)) return
-            if (reply is AssistantsReply.Ok && reply.data.accepted) { answeredId = q.id; question = null; failure = null; running = true; activity = null; follow() }
+            if (reply is AssistantsReply.Ok && reply.data.accepted) { answeredId = q.id; question = null
+                q.options.firstOrNull { it.id == optionId }?.let { answered = answered + Answered(q, it) }; failure = null; running = true; activity = null; follow() }
             else { answerFailed = notSent(reply); if (reply is AssistantsReply.Ok) refresh() }
         } finally { answering = null }
     }
@@ -438,12 +483,13 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
 
     fun startNew() {
         if (!canStartNew) return
-        step++; fresh = true; conversationId = null; messages.clear(); outgoing = null; question = null; answeredId = null
+        step++; fresh = true; conversationId = null; messages.clear(); outgoing = null; question = null; answeredId = null; answered = emptyList()
         activity = null; running = false; polling = false; answerFailed = null; stopFailed = null; failed = null; failure = null; earlier = false
     }
 
     companion object {
         const val POLL_MS = 2_000L
+        const val IDLE_MS = 15_000L
         const val NOT_SENT = "personal.notSent"
         private const val GRACE = 5
         /** A minute: a message that was taken shows up in the conversation as soon as its turn starts. */
