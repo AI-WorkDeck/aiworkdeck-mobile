@@ -16277,6 +16277,28 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "hi": "पूरा उत्तर अपने कंप्यूटर पर देखें।",
     "ar": "اطّلع على الرد كاملًا على الكمبيوتر."
   },
+  "assistants.table.more": {
+    "zh-Hans": "还有 {count} 行，请在电脑上看。",
+    "zh-Hant": "還有 {count} 行，請在電腦上查看。",
+    "en": "Rows not shown: {count}. See them on your computer.",
+    "ja": "残り {count} 行はパソコンでご覧ください。",
+    "ko": "나머지 {count}행은 컴퓨터에서 확인하세요.",
+    "th": "เหลืออีก {count} แถว ดูได้บนคอมพิวเตอร์",
+    "ms": "Baki {count} baris lagi. Lihat pada komputer anda.",
+    "id": "Masih ada {count} baris. Lihat di komputer Anda.",
+    "vi": "Còn {count} hàng nữa. Xem trên máy tính.",
+    "fr": "Lignes non affichées : {count}. Consultez-les sur votre ordinateur.",
+    "de": "Weitere Zeilen: {count}. Sie finden sie auf Ihrem Computer.",
+    "es": "Filas no mostradas: {count}. Consúltalas en tu ordenador.",
+    "pt-BR": "Linhas não exibidas: {count}. Veja no seu computador.",
+    "it": "Righe non mostrate: {count}. Leggile sul computer.",
+    "ru": "Ещё строк: {count}. Смотрите их на компьютере.",
+    "el": "Γραμμές που δεν εμφανίζονται: {count}. Δείτε τις στον υπολογιστή σας.",
+    "tr": "{count} satır daha var. Bilgisayarınızda görün.",
+    "nl": "Niet getoonde rijen: {count}. Bekijk ze op je computer.",
+    "hi": "{count} और पंक्तियाँ। अपने कंप्यूटर पर देखें।",
+    "ar": "صفوف غير معروضة: {count}. اطّلع عليها على الكمبيوتر."
+  },
   "assistants.chat.earlier": {
     "zh-Hans": "更早的对话请在电脑上看。",
     "zh-Hant": "更早的對話請在電腦上查看。",

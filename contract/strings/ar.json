@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "تم الإلغاء",
   "assistants.chat.busy": "ما زال يرد. انتظر لحظة.",
   "assistants.chat.truncated": "اطّلع على الرد كاملًا على الكمبيوتر.",
+  "assistants.table.more": "صفوف غير معروضة: {count}. اطّلع عليها على الكمبيوتر.",
   "assistants.chat.earlier": "اطّلع على الرسائل السابقة على الكمبيوتر.",
   "assistants.chat.noBalance": "نفد رصيد الذكاء الاصطناعي. اشحن الرصيد على الكمبيوتر ثم حاول مجددًا.",
   "assistants.chat.signedOut": "تم تسجيل خروج الحساب على الكمبيوتر.",

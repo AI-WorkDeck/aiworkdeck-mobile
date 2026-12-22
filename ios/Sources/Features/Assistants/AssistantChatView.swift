@@ -32,31 +32,40 @@ struct AssistantChatView: View {
 
     // MARK: Conversation
 
+    private var arrival: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)) }
+
     private var conversation: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: T.Sp.s5) {
+                // Only what has been said is lazy: a lazy stack keeps the place of a row that leaves, and the message on its
+                // way and the working line leave with every answer.
+                VStack(alignment: .leading, spacing: T.Sp.s5) {
                     if !chat.loaded, chat.problem == nil, chat.messages.isEmpty { LoadingSlot() }
                     if chat.earlier {
                         Text(tr("assistants.chat.earlier")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("assistants.chat.earlier")
                     }
-                    ForEach(chat.rows) { row in
-                        Group {
-                            switch row {
-                            case .message(let message) where message.role == "assistant":
-                                AssistantAnswerView(text: message.text, note: message.truncated == true ? tr("assistants.chat.truncated") : nil, end: message.end)
-                            case .message(let message):
-                                PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id))
-                            case .question(let question, let chosen):
-                                AssistantQuestionCard(question: question, chosen: chosen, answering: chat.answering, enabled: chat.problem?.desktopAway != true) { option in
-                                    sendTick += 1
-                                    Task { await chat.answer(option) }
+                    if !chat.rows.isEmpty {
+                        LazyVStack(alignment: .leading, spacing: T.Sp.s5) {
+                            ForEach(chat.rows) { row in
+                                Group {
+                                    switch row {
+                                    case .message(let message) where message.role == "assistant":
+                                        AssistantAnswerView(blocks: chat.blocks(message), note: message.truncated == true ? tr("assistants.chat.truncated") : nil, end: message.end)
+                                    case .message(let message):
+                                        PersonalMessageView(message: PersonalMessage(role: message.role, content: message.text, createdAt: message.id))
+                                    case .question(let question, let chosen):
+                                        AssistantQuestionCard(question: question, chosen: chosen, answering: chat.answering, enabled: chat.problem?.desktopAway != true) { option in
+                                            sendTick += 1
+                                            Task { await chat.answer(option) }
+                                        }
+                                    }
                                 }
+                                // The user's own message takes the place of the one on its way, which looks the same: nothing moves.
+                                .transition(row.isFromUser ? .identity : arrival)
                             }
                         }
-                        .arrivalTransition(reduceMotion: reduceMotion)
                     }
                     if let outgoing = chat.outgoing {
                         PersonalMessageView(
@@ -66,10 +75,10 @@ struct AssistantChatView: View {
                             retry: { sendTick += 1; Task { await chat.resend() } }
                         )
                         .disabled(chat.composer != .enabled)
-                        .arrivalTransition(reduceMotion: reduceMotion)
+                        .transition(.asymmetric(insertion: arrival, removal: .identity))
                     }
                     if let working = chat.working {
-                        AssistantWorkingLine(text: working, canStop: chat.canStop) { Task { await chat.stop() } }.transition(.opacity)
+                        AssistantWorkingLine(text: working).transition(.opacity)
                     }
                     if let reason = AssistantsText.failure(chat.failed) {
                         Text(reason.text ?? tr(reason.key ?? "")).font(T.F.body()).foregroundStyle(T.LD.danger)
@@ -151,9 +160,18 @@ struct AssistantChatView: View {
                     .padding(.vertical, 11)
                     .disabled(chat.composer != .enabled)
                     .accessibilityIdentifier("assistants.input")
-                RoundSendButton(enabled: canSend) { focused = false; sendTick += 1; Task { await chat.send() } }
-                    .accessibilityLabel(tr("personal.send"))
-                    .accessibilityIdentifier("assistants.send")
+                // While it is answering, Stop takes the send button's place.
+                if chat.composer == .busy {
+                    Button(tr("assistants.chat.stop")) { Task { await chat.stop() } }
+                        .buttonStyle(TextButtonStyle(font: T.F.body().weight(.semibold)))
+                        .disabled(!chat.canStop)
+                        .padding(.trailing, T.Sp.s4)
+                        .accessibilityIdentifier("assistants.stop")
+                } else {
+                    RoundSendButton(enabled: canSend) { focused = false; sendTick += 1; Task { await chat.send() } }
+                        .accessibilityLabel(tr("personal.send"))
+                        .accessibilityIdentifier("assistants.send")
+                }
             }
             .padding(.leading, T.Sp.s4)
             .frame(minHeight: 44)
@@ -166,11 +184,9 @@ struct AssistantChatView: View {
     }
 }
 
-/// What the assistant is doing now, where the answer will come, and the way to stop it.
+/// What the assistant is doing now, where the answer will come.
 private struct AssistantWorkingLine: View {
     let text: String
-    let canStop: Bool
-    let stop: () -> Void
     @State private var dim = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -180,11 +196,6 @@ private struct AssistantWorkingLine: View {
             Text(text).font(T.F.body()).foregroundStyle(T.LD.fgMuted).lineLimit(2)
                 .contentTransition(.opacity)
                 .accessibilityIdentifier("assistants.working")
-            Spacer(minLength: T.Sp.s2)
-            Button(tr("assistants.chat.stop"), action: stop)
-                .buttonStyle(TextButtonStyle(font: T.F.body().weight(.semibold)))
-                .disabled(!canStop)
-                .accessibilityIdentifier("assistants.stop")
         }
         .frame(minHeight: T.touchMin)
         .onAppear {

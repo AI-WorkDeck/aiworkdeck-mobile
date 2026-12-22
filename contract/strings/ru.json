@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Отменено",
   "assistants.chat.busy": "Ответ ещё готовится. Подождите немного.",
   "assistants.chat.truncated": "Полный ответ смотрите на компьютере.",
+  "assistants.table.more": "Ещё строк: {count}. Смотрите их на компьютере.",
   "assistants.chat.earlier": "Более ранние сообщения смотрите на компьютере.",
   "assistants.chat.noBalance": "Кредиты ИИ закончились. Пополните баланс на компьютере и повторите попытку.",
   "assistants.chat.signedOut": "На компьютере выполнен выход из учётной записи.",

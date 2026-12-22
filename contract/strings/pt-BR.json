@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Cancelado",
   "assistants.chat.busy": "Ainda está respondendo. Aguarde um momento.",
   "assistants.chat.truncated": "Veja a resposta completa no seu computador.",
+  "assistants.table.more": "Linhas não exibidas: {count}. Veja no seu computador.",
   "assistants.chat.earlier": "Veja as mensagens anteriores no seu computador.",
   "assistants.chat.noBalance": "O crédito de IA acabou. Recarregue no computador e tente novamente.",
   "assistants.chat.signedOut": "A conta no seu computador está desconectada.",

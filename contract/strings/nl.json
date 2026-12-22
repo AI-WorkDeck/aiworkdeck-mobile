@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Geannuleerd",
   "assistants.chat.busy": "Het antwoord is nog onderweg. Een ogenblik.",
   "assistants.chat.truncated": "Bekijk het volledige antwoord op je computer.",
+  "assistants.table.more": "Niet getoonde rijen: {count}. Bekijk ze op je computer.",
   "assistants.chat.earlier": "Bekijk eerdere berichten op je computer.",
   "assistants.chat.noBalance": "AI-tegoed is op. Waardeer het op je computer op en probeer het opnieuw.",
   "assistants.chat.signedOut": "Het account op je computer is uitgelogd.",

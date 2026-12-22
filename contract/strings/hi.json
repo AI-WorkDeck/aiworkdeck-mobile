@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "रद्द किया गया",
   "assistants.chat.busy": "अभी उत्तर दिया जा रहा है। थोड़ा इंतज़ार करें।",
   "assistants.chat.truncated": "पूरा उत्तर अपने कंप्यूटर पर देखें।",
+  "assistants.table.more": "{count} और पंक्तियाँ। अपने कंप्यूटर पर देखें।",
   "assistants.chat.earlier": "पुराने संदेश अपने कंप्यूटर पर देखें।",
   "assistants.chat.noBalance": "AI क्रेडिट समाप्त हो गया। कंप्यूटर पर रिचार्ज करके फिर कोशिश करें।",
   "assistants.chat.signedOut": "आपके कंप्यूटर पर खाता साइन आउट है।",

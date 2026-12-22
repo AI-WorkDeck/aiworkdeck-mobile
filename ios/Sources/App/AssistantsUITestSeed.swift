@@ -4,7 +4,7 @@
 import Foundation
 
 /// UI tests of the assistants area: a made-up computer that answers with contract/fixtures/assistants.json, which the
-/// test passes in the launch environment (with `answer`, the text of the answer). No request leaves the phone.
+/// test passes in the launch environment (with `answerText` for the text of the answer; `answer` is one of its sections). No request leaves the phone.
 ///
 /// Arguments: `-AWDAssistantsUITest` turns it on (with `-AWDWorkspaceUITest`); `-AWDAssistantsOffline` the computer is
 /// away after its first list; `-AWDAssistantsQuestion` the first message is answered with a question;
@@ -104,7 +104,8 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
             return reply("answer", "accepted")
         case "stop":
             polls = 100; owed = false
-            say(["text": "[Interrupted]"])
+            // With `answerText` in the fixture, that much had been written.
+            say(["text": ((fixture["answerText"] as? String).map { $0 + "\n\n" } ?? "") + "[Interrupted]"])
             return reply("stop", "stopped")
         case "chat" where method == "POST":
             messages.append(["id": String(messages.count + 1), "role": "user", "text": body["text"] ?? "", "createdAt": "2026-12-22T10:00:00"])
@@ -124,7 +125,7 @@ private final class AssistantsUITestComputer: @unchecked Sendable {
         if owed {
             owed = false
             let known = data("chat", "finished-multi-turn")["messages"] as? [Object] ?? []
-            say(["text": fixture["answer"] ?? known.first { $0["role"] as? String == "assistant" }?["text"] ?? ""])
+            say(["text": fixture["answerText"] ?? known.first { $0["role"] as? String == "assistant" }?["text"] ?? ""])
         }
         return ok("chat", "finished-multi-turn", ["messages": since(after)])
     }

@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Đã hủy",
   "assistants.chat.busy": "Vẫn đang trả lời. Vui lòng đợi một chút.",
   "assistants.chat.truncated": "Xem toàn bộ nội dung trên máy tính.",
+  "assistants.table.more": "Còn {count} hàng nữa. Xem trên máy tính.",
   "assistants.chat.earlier": "Xem các tin nhắn trước đó trên máy tính.",
   "assistants.chat.noBalance": "Số dư AI đã hết. Hãy nạp thêm trên máy tính rồi thử lại.",
   "assistants.chat.signedOut": "Tài khoản trên máy tính đã đăng xuất.",

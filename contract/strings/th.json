@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "ยกเลิกแล้ว",
   "assistants.chat.busy": "ยังตอบอยู่ โปรดรอสักครู่",
   "assistants.chat.truncated": "ดูเนื้อหาทั้งหมดบนคอมพิวเตอร์",
+  "assistants.table.more": "เหลืออีก {count} แถว ดูได้บนคอมพิวเตอร์",
   "assistants.chat.earlier": "ดูข้อความก่อนหน้านี้บนคอมพิวเตอร์",
   "assistants.chat.noBalance": "เครดิต AI หมดแล้ว เติมเงินบนคอมพิวเตอร์แล้วลองอีกครั้ง",
   "assistants.chat.signedOut": "บัญชีบนคอมพิวเตอร์ออกจากระบบแล้ว",

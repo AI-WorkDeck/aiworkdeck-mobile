@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Annulé",
   "assistants.chat.busy": "La réponse est encore en cours. Un instant.",
   "assistants.chat.truncated": "Consultez la réponse complète sur votre ordinateur.",
+  "assistants.table.more": "Lignes non affichées : {count}. Consultez-les sur votre ordinateur.",
   "assistants.chat.earlier": "Consultez les messages précédents sur votre ordinateur.",
   "assistants.chat.noBalance": "Le crédit IA est épuisé. Rechargez sur votre ordinateur, puis réessayez.",
   "assistants.chat.signedOut": "Le compte est déconnecté sur votre ordinateur.",

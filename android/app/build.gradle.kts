@@ -103,6 +103,8 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     kotlin { jvmToolchain(21) }
     testOptions.unitTests.isIncludeAndroidResources = false
+    // CI: only calls that are newer than minSdk. Without the property lint is as it comes.
+    if (project.findProperty("awd.lintNewApi") == "true") lint { checkOnly += "NewApi"; error += "NewApi" }
 }
 
 dependencies {

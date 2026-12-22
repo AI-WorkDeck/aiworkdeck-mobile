@@ -2,31 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import SwiftUI
 
-/// One answer. `note`: something about the text itself, right under it. `end`: why it broke off (a dictionary key); that
-/// line then takes the place of the copy icon and the AI notice.
+/// One answer. `note`: something about the text itself, right under it. `end`: why it broke off (a dictionary key), on a
+/// line of its own at the end. Whatever was written keeps the copy icon and the AI notice; with nothing written there is only `end`.
 struct AssistantAnswerView: View {
     let blocks: [MarkdownBlock]
     let note: String?
     let end: String?
-
-    init(text: String, note: String?, end: String?) {
-        blocks = AnswerMarkdown.blocks(ReplyText.stripEmoji(text))
-        self.note = note
-        self.end = end
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: T.Sp.s2) {
             // Not selectable: a native copy would leave out the AI notice that every copy must carry.
             if !blocks.isEmpty { AnswerBlocks(blocks: blocks, color: T.LD.fg).textSelection(.disabled) }
             if let note { Text(note).font(T.F.small()).foregroundStyle(T.LD.fgMuted).fixedSize(horizontal: false, vertical: true) }
-            if let end {
-                Text(tr(end)).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
-                    .padding(.top, blocks.isEmpty ? 0 : T.Sp.s1)
-                    .accessibilityIdentifier("assistants.chat.ended")
-            } else {
-                AnswerFooter(copyText: tr("personal.aiGenerated") + "\n" + AnswerMarkdown.plain(blocks))
-            }
+            if end == nil || !blocks.isEmpty { AnswerFooter(copyText: tr("personal.aiGenerated") + "\n" + AnswerMarkdown.plain(blocks)) }
+            if let end { Text(tr(end)).font(T.F.body()).foregroundStyle(T.LD.fgMuted).accessibilityIdentifier("assistants.chat.ended") }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -75,12 +64,17 @@ private struct AnswerBlocks: View {
             .environment(\.layoutDirection, .leftToRight)
         case .table(let rows):
             VStack(alignment: .leading, spacing: T.Sp.s4) {
-                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                ForEach(Array(rows.prefix(AnswerMarkdown.maxRows).enumerated()), id: \.offset) { _, row in
                     VStack(alignment: .leading, spacing: T.Sp.s1) {
                         ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
                             text(cell.label.map(bold) + [MarkdownRun(text: AnswerMarkdown.separator(cell.label), bold: true)] + cell.value)
                         }
                     }
+                }
+                if rows.count > AnswerMarkdown.maxRows {
+                    Text(tr("assistants.table.more", ["count": String(rows.count - AnswerMarkdown.maxRows)])).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("assistants.table.more")
                 }
             }
         case .rule: Hairline(color: T.LD.rule)

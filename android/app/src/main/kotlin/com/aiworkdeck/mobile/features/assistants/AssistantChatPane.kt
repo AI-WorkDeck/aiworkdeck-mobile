@@ -11,6 +11,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -138,14 +139,14 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
  */
 @Composable
 private fun QuestionCard(q: ChatQuestion, chosen: ChatOption?, answering: String?, failed: String?, enabled: Boolean, onAnswer: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().arrive().clip(RoundedCornerShape(Tk.R.lg)).background(Tk.L.raised)
+    Column(Modifier.fillMaxWidth().arrive().border(1.dp, Tk.L.rule, RoundedCornerShape(Tk.R.lg))
         .animateContentSize(tween(if (reduceMotion()) 0 else Motion.baseMs, easing = Motion.easeOut)).padding(Tk.Sp.s4).testTag("assistants.question"),
         verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
         Text(q.text, style = Fonts.lead(), color = Tk.L.fg, modifier = Modifier.padding(bottom = Tk.Sp.s2).semantics { liveRegion = LiveRegionMode.Polite })
         if (chosen != null) Text(chosenText(chosen), style = Fonts.body(), color = Tk.L.fgMuted,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("assistants.answered"))
         else for (o in q.options) SecondaryButton(o.label, { onAnswer(o.id) }, enabled = enabled && (answering == null || answering == o.id), busy = answering == o.id,
-            fill = Tk.L.card, modifier = Modifier.testTag("assistants.option.${o.id}"))
+            modifier = Modifier.testTag("assistants.option.${o.id}"))
         if (chosen == null && failed != null) Text(tr(failed), style = Fonts.small(), color = Tk.L.danger)
     }
 }

@@ -309,6 +309,7 @@ enum AssistantChatRow: Equatable, Identifiable {
         case .question(let question, _): "q-" + question.id
         }
     }
+    var isFromUser: Bool { if case .message(let message) = self { message.role == "user" } else { false } }
 }
 
 /// One conversation with one assistant. The computer does the work; this asks how far it is.
@@ -337,6 +338,8 @@ final class AssistantChatModel {
     var draft = ""
 
     private var running = false
+    /// "New chat" was chosen and nothing sent yet: without an id the computer would bring back the last conversation.
+    private var fresh = false
     private var sending = false
     private var failure: AssistantChat.Failure?
     private var answered: [Answered] = []
@@ -349,7 +352,9 @@ final class AssistantChatModel {
     @ObservationIgnored private var anchor: String?
     @ObservationIgnored private var answeredID: String?
     @ObservationIgnored private var acceptedAt: Date?
-    @ObservationIgnored private var fastUntil = Date.distantPast
+    /// An answer to a question was taken: until then the computer may not say yet that it is working again.
+    @ObservationIgnored private var resumesBy = Date.distantPast
+    @ObservationIgnored private var parsed: [String: (text: String, blocks: [MarkdownBlock])] = [:]
     @ObservationIgnored private var revision = 0
 
     init(key: AssistantKey, service: AssistantsService) {
@@ -394,7 +399,7 @@ final class AssistantChatModel {
     var showOpeners: Bool { loaded && problem == nil && messages.isEmpty && outgoing == nil && question == nil && failed == nil && !busy }
     var canStop: Bool { running && conversationID != nil && !stopping }
     var pollDelay: Duration {
-        guard busy || Date() < fastUntil else { return .seconds(15) }
+        guard busy else { return .seconds(15) }
         return .seconds(problem == nil ? 2 : 10)
     }
 
@@ -402,7 +407,7 @@ final class AssistantChatModel {
 
     private func ask() async {
         // A new conversation has nothing to ask about until its first message is sent, except whether the computer is back.
-        let blank = loaded && conversationID == nil
+        let blank = fresh
         guard !sending, answering == nil, !blank || problem != nil else { return }
         let started = revision
         let after = conversationID == nil ? nil : anchor
@@ -421,20 +426,21 @@ final class AssistantChatModel {
         guard reply.problem == nil, let data = reply.data else { return }
         loaded = true
         name(data.conversationId ?? conversationID)
-        let fresh = data.messages ?? [], known = Set(messages.map(\.id))
-        var next = fresh
-        if let after, let index = messages.firstIndex(where: { $0.id == after }) { next = messages[...index] + fresh }
-        if next != messages { messages = next; place(fresh, known) }
+        let sent = data.messages ?? [], known = Set(messages.map(\.id))
+        var next = sent
+        if let after, let index = messages.firstIndex(where: { $0.id == after }) { next = messages[...index] + sent }
+        if next != messages { messages = next; resumesBy = .distantPast; place(sent, known) }
         if data.truncated == true { earlier = true } else if after == nil { earlier = false }
         question = data.question?.id == answeredID ? nil : data.question
         // With a question open it is the user's turn.
-        running = question == nil && data.running == true
+        if data.running == true || question != nil { resumesBy = .distantPast }
+        running = question == nil && (data.running == true || Date() < resumesBy)
         activity = running ? data.activity : nil
         failure = data.failure
         // Nothing is left to stop or to answer.
         if !running, question == nil { actionFailed = nil }
         // Once a message was taken, the next one of the user's to arrive is it, whatever the computer made of its text.
-        if let waiting = outgoing, fresh.contains(where: { $0.role == "user" && !known.contains($0.id) && (acceptedAt != nil || $0.text == waiting.text) }) {
+        if let waiting = outgoing, sent.contains(where: { $0.role == "user" && !known.contains($0.id) && (acceptedAt != nil || $0.text == waiting.text) }) {
             outgoing = nil
         } else if let acceptedAt, outgoing?.failure == nil, Date().timeIntervalSince(acceptedAt) > 60 {
             // Taken a minute ago and still not in the conversation.
@@ -444,7 +450,7 @@ final class AssistantChatModel {
         if question != nil || answered.contains(where: { $0.message == nil }) { anchor = messages.last { $0.role == "user" }?.id }
         else if !busy { anchor = messages.last?.id }
         // Nothing new and yet at work: it is going on with its last answer.
-        else if anchor == nil || fresh.isEmpty, outgoing == nil { anchor = messages.last { $0.role == "user" }?.id }
+        else if anchor == nil || sent.isEmpty, outgoing == nil { anchor = messages.last { $0.role == "user" }?.id }
     }
 
     /// Finds the message that asked what was answered here.
@@ -489,11 +495,11 @@ final class AssistantChatModel {
         if handled(reply?.problem) { return }
         if let reply, reply.problem == nil, reply.data?.accepted == true {
             name(reply.data?.conversationId ?? conversationID)
-            acceptedAt = Date()
+            acceptedAt = Date(); fresh = false
         } else {
             let reason = reply?.problem
             outgoing?.failure = reason?.key("personal.notSent") ?? "personal.notSent"
-            if reason == .busy { running = true }
+            if reason == .busy, !fresh { running = true }
             if reason?.desktopAway == true { problem = reason }
         }
         wake += 1
@@ -511,8 +517,8 @@ final class AssistantChatModel {
             answered.append(Answered(question: question, chosen: option))
             self.question = nil
             failure = nil
-            // The computer may need a moment before it says it is working again.
-            fastUntil = Date().addingTimeInterval(10)
+            running = true; activity = nil
+            resumesBy = Date().addingTimeInterval(10)
         } else {
             actionFailed = reply?.problem?.key("personal.notSent") ?? "personal.notSent"
         }
@@ -537,7 +543,16 @@ final class AssistantChatModel {
         guard loaded, !busy else { return }
         revision += 1
         name(nil)
+        fresh = true; parsed = [:]; resumesBy = .distantPast
         messages = []; outgoing = nil; question = nil; answered = []; anchor = nil; actionFailed = nil; failure = nil; earlier = false
+    }
+
+    /// The text of an answer as it is drawn. Kept until it changes: the page is drawn again with every key typed.
+    func blocks(_ message: AssistantChatMessage) -> [MarkdownBlock] {
+        if let known = parsed[message.id], known.text == message.text { return known.blocks }
+        let blocks = AnswerMarkdown.blocks(ReplyText.stripEmoji(message.text))
+        parsed[message.id] = (message.text, blocks)
+        return blocks
     }
 
     /// The id is all that outlives the process.

@@ -8,6 +8,7 @@ import com.aiworkdeck.mobile.features.assistants.plainText
 import com.aiworkdeck.mobile.features.personal.MdRun
 import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -21,6 +22,28 @@ class AnswerMarkdownTest {
             assertEquals(name, c["expect"], JsonArray(blocks.map(::json)))
             assertEquals(name, c["plain"]!!.jsonPrimitive.content, plainText(blocks))
         }
+    }
+
+    /** What no assistant writes on purpose: it must not crash or hang, and falls back to plain text. */
+    @Test fun everyStressCase() {
+        val cases = Json.parseToJsonElement(File("../../contract/fixtures/markdown.json").readText()).jsonObject["stress"]!!.jsonArray.map { it.jsonObject }
+        for (c in cases) {
+            val name = c["name"]!!.jsonPrimitive.content
+            val text = c["parts"]!!.jsonArray.joinToString("") { it.jsonArray[0].jsonPrimitive.content.repeat(it.jsonArray[1].jsonPrimitive.int) }
+            val started = System.nanoTime()
+            val blocks = answerBlocks(text)
+            val took = (System.nanoTime() - started) / 1_000_000
+            assertEquals(name, c["shape"]!!.jsonPrimitive.content, shape(blocks))
+            assertEquals(name, c["plainLength"]!!.jsonPrimitive.int, plainText(blocks).length)
+            assertTrue("$name took $took ms", took < 1_000)
+        }
+    }
+    /** `item*400,text`, `quote[text]` */
+    private fun shape(blocks: List<MdBlock>): String {
+        val names = blocks.map { if (it is MdBlock.Quote) "quote[${shape(it.blocks)}]" else json(it)["type"]!!.jsonPrimitive.content }
+        val out = mutableListOf<Pair<String, Int>>()
+        for (n in names) if (out.lastOrNull()?.first == n) out[out.lastIndex] = n to out.last().second + 1 else out += n to 1
+        return out.joinToString(",") { (n, count) -> if (count == 1) n else "$n*$count" }
     }
 
     private fun json(b: MdBlock): JsonObject = buildJsonObject {

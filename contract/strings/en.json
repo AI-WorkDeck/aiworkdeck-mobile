@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Cancelled",
   "assistants.chat.busy": "Still answering. One moment.",
   "assistants.chat.truncated": "See the full answer on your computer.",
+  "assistants.table.more": "Rows not shown: {count}. See them on your computer.",
   "assistants.chat.earlier": "See earlier messages on your computer.",
   "assistants.chat.noBalance": "AI credit has run out. Top up on your computer and try again.",
   "assistants.chat.signedOut": "The account on your computer is signed out.",

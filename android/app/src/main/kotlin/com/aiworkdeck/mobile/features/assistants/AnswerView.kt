@@ -27,8 +27,8 @@ import com.aiworkdeck.mobile.features.personal.runsText
 import com.aiworkdeck.mobile.features.personal.stripEmoji
 
 /**
- * One answer. [note]: something about the text itself, right under it. [end]: why it broke off (a dictionary key); that
- * line then takes the place of the copy icon and the AI notice.
+ * One answer. [note]: something about the text itself, right under it. [end]: why it broke off (a dictionary key), on a
+ * line of its own at the end. Whatever was written keeps the copy icon and the AI notice; with nothing written there is only [end].
  */
 @Composable
 internal fun AssistantAnswer(text: String, note: String?, end: String?) {
@@ -37,8 +37,8 @@ internal fun AssistantAnswer(text: String, note: String?, end: String?) {
     Column(Modifier.fillMaxWidth()) {
         Blocks(blocks, Tk.L.fg)
         if (note != null) Text(note, style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
-        if (end == null) AnswerFooter(remember(blocks) { plainText(blocks) })
-        else Text(tr(end), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = if (blocks.isEmpty()) 0.dp else Tk.Sp.s3).testTag("assistants.chat.ended"))
+        if (end == null || blocks.isNotEmpty()) AnswerFooter(remember(blocks) { plainText(blocks) })
+        if (end != null) Text(tr(end), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.testTag("assistants.chat.ended"))
     }
 }
 
@@ -64,9 +64,11 @@ private fun Blocks(blocks: List<MdBlock>, color: Color) {
                 }
                 is MdBlock.Code -> CodeBlock(block.text)
                 is MdBlock.Table -> Column(Modifier.testTag("assistants.table"), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
-                    for (row in block.rows) Column {
+                    for (row in block.rows.take(MAX_ROWS)) Column {
                         for (cell in row) Runs(cell.label.map { it.copy(bold = true) } + listOf(MdRun(separator(cell.label), bold = true)).filter { it.text.isNotEmpty() } + cell.value, color)
                     }
+                    if (block.rows.size > MAX_ROWS) Text(tr("assistants.table.more", mapOf("count" to block.rows.size - MAX_ROWS)), style = Fonts.body(), color = Tk.L.fgMuted,
+                        modifier = Modifier.testTag("assistants.table.more"))
                 }
                 MdBlock.Rule -> Hairline(color = Tk.L.rule)
             }

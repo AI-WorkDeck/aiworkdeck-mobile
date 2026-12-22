@@ -98,10 +98,10 @@ internal fun EntryDetail(name: String, decisions: AssistantDecisions, entry: Inb
         Hairline(color = Tk.L.rule)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
             decisions.pane.away?.let { QuietLine(it, Modifier.padding(horizontal = Tk.Sp.s1)) }
-            decisions.error?.let { StatusLine(tr(it), Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.detail.error"), error = true) }
+            decisions.errors[entry.id]?.let { StatusLine(tr(it), Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.detail.error"), error = true) }
             if (opensOnDesktop(entry)) QuietLine("assistants.entry.openOnDesktop", Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.openOnDesktop"), color = Tk.L.fg)
-            // Offline nothing can be decided; while one is on its way its outcome already shows.
-            val ready = decisions.deciding == null && decisions.pane.away == null
+            // Offline nothing can be decided; while this one is on its way its outcome already shows.
+            val ready = entry.id !in decisions.deciding && decisions.pane.away == null
             Crossfade(entry.decision, animationSpec = tween(Motion.baseMs), label = "decision") { decision ->
                 val shown = entry.copy(decision = decision)
                 val actions = actionsOf(shown)

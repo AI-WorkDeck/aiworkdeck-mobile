@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Dibatalkan",
   "assistants.chat.busy": "Masih menjawab. Tunggu sebentar.",
   "assistants.chat.truncated": "Lihat jawapan penuh pada komputer anda.",
+  "assistants.table.more": "Baki {count} baris lagi. Lihat pada komputer anda.",
   "assistants.chat.earlier": "Lihat mesej terdahulu pada komputer anda.",
   "assistants.chat.noBalance": "Kredit AI telah habis. Tambah nilai pada komputer dan cuba lagi.",
   "assistants.chat.signedOut": "Akaun pada komputer anda telah dilog keluar.",

@@ -25,7 +25,8 @@ jobs:
           # SDK 源端已下线 `tools` 包，action 默认 packages 含它会让 sdkmanager 退 1（dev-board#668）
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :app:testIntlDebugUnitTest :app:testCnDebugUnitTest :app:assembleIntlDebug :app:assembleCnDebug --console=plain
+      # Lint only for calls newer than minSdk (they compile and then crash on older phones, dev-board#2588).
+      - run: ./gradlew :app:testIntlDebugUnitTest :app:testCnDebugUnitTest :app:assembleIntlDebug :app:assembleCnDebug :app:lintIntlDebug -Pawd.lintNewApi=true --console=plain
       - name: 大陆变体不得含 GMS
         # 校验发版用的 release 配置；管道两端都要判：gradle 自己挂掉时 grep 找不到 GMS 也会「通过」
         run: |

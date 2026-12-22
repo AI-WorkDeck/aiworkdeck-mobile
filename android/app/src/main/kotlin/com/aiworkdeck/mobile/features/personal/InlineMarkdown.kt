@@ -22,15 +22,21 @@ fun inlineMarkdown(source: String): List<MdRun> {
         }
         if (i < lines.lastIndex) out += MdRun("\n")
     }
-    return merge(out)
+    return mergeRuns(out)
 }
 
 /** The styled runs of one line, without looking for headings or list markers. */
-internal fun inlineRuns(line: String): List<MdRun> = merge(mutableListOf<MdRun>().also { parseInline(line, false, false, it) })
+internal fun inlineRuns(line: String): List<MdRun> = mergeRuns(mutableListOf<MdRun>().also { parseInline(line, false, false, it) })
 
-private fun parseInline(s: String, bold: Boolean, italic: Boolean, out: MutableList<MdRun>, link: String? = null) {
+/** Styles inside styles go this deep; what is inside the last one is drawn as it is written. */
+private const val MAX_DEPTH = 8
+
+private fun parseInline(s: String, bold: Boolean, italic: Boolean, out: MutableList<MdRun>, link: String? = null, depth: Int = 0) {
+    if (depth >= MAX_DEPTH) { out += MdRun(s, bold, italic, link = link); return }
     val plain = StringBuilder()
     fun flush() { if (plain.isNotEmpty()) { out += MdRun(plain.toString(), bold, italic, link = link); plain.clear() } }
+    /** The next `](`, looked for again only once it is behind; the length when there is none. */
+    var close = 0
     var i = 0
     while (i < s.length) {
         val c = s[i]
@@ -45,11 +51,11 @@ private fun parseInline(s: String, bold: Boolean, italic: Boolean, out: MutableL
         // A picture is not fetched: its description is a link to it.
         val open = if (c == '!' && s.startsWith("![", i)) i + 1 else i
         if (s[open] == '[' && link == null) {
-            val close = s.indexOf("](", open + 1)
-            val end = if (close > open + 1) closing(s, close + 2) else -1
+            if (close in 0..open) close = s.indexOf("](", open + 1).let { if (it < 0) s.length else it }
+            val end = if (close > open + 1 && close < s.length) closing(s, close + 2) else -1
             if (end > 0) {
                 val url = s.substring(close + 2, end).trim().substringBefore(' ')
-                flush(); parseInline(s.substring(open + 1, close), bold, italic, out, url.takeIf { it.startsWith("https://") || it.startsWith("http://") })
+                flush(); parseInline(s.substring(open + 1, close), bold, italic, out, url.takeIf { it.startsWith("https://") || it.startsWith("http://") }, depth + 1)
                 i = end + 1; continue
             }
         }
@@ -58,14 +64,14 @@ private fun parseInline(s: String, bold: Boolean, italic: Boolean, out: MutableL
             var end = s.indexOf("$c$c", i + 2)
             // ***both***: the last two of the closing three are the bold ones.
             while (end > 0 && end + 2 < s.length && s[end + 2] == c) end++
-            if (end > i + 2 && delimiterOk(s, i, end + 2, c)) { flush(); parseInline(s.substring(i + 2, end), true, italic, out, link); i = end + 2; continue }
+            if (end > i + 2 && delimiterOk(s, i, end + 2, c)) { flush(); parseInline(s.substring(i + 2, end), true, italic, out, link, depth + 1); i = end + 2; continue }
         }
         // Italic: *text* or _text_ (an underscore inside a word, as in snake_case, is literal)
         if ((c == '*' || c == '_') && i + 1 < s.length && !s[i + 1].isWhitespace() && s[i + 1] != c) {
             var end = s.indexOf(c, i + 1)
             while (end > 0 && end + 1 < s.length && s[end + 1] == c) end = s.indexOf(c, end + 2)
             if (end > i + 1 && !s[end - 1].isWhitespace() && delimiterOk(s, i, end + 1, c)) {
-                flush(); parseInline(s.substring(i + 1, end), bold, true, out, link); i = end + 1; continue
+                flush(); parseInline(s.substring(i + 1, end), bold, true, out, link, depth + 1); i = end + 1; continue
             }
         }
         plain.append(c); i++
@@ -90,13 +96,18 @@ private fun delimiterOk(s: String, start: Int, after: Int, c: Char): Boolean {
     return !before.isLetterOrDigit() && !next.isLetterOrDigit()
 }
 
-private fun merge(runs: List<MdRun>): List<MdRun> {
+/** Neighbours drawn one way become one run. */
+internal fun mergeRuns(runs: List<MdRun>): List<MdRun> {
     val out = mutableListOf<MdRun>()
+    val text = StringBuilder()
+    var style: MdRun? = null
+    fun flush() { style?.let { out += it.copy(text = text.toString()) }; text.clear() }
     for (r in runs) {
         if (r.text.isEmpty()) continue
-        val last = out.lastOrNull()
-        if (last != null && last.copy(text = "") == r.copy(text = "")) out[out.lastIndex] = last.copy(text = last.text + r.text)
-        else out += r
+        val own = r.copy(text = "")
+        if (own != style) { flush(); style = own }
+        text.append(r.text)
     }
+    flush()
     return out
 }

@@ -201,8 +201,10 @@ struct AssistantChatMessage: Codable, Equatable, Identifiable, Sendable {
     var shown: Self {
         guard role == "assistant" else { return self }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Such a mark has the last line to itself. Anywhere else it is something the answer quotes.
+        let last = trimmed.lastIndex(of: "\n").map { trimmed.index(after: $0) } ?? trimmed.startIndex
         func without(_ marks: [String]) -> String? {
-            marks.first(where: trimmed.hasSuffix).map { trimmed.dropLast($0.count).trimmingCharacters(in: .whitespacesAndNewlines) }
+            marks.contains(trimmed[last...].trimmingCharacters(in: .whitespaces)) ? trimmed[..<last].trimmingCharacters(in: .whitespacesAndNewlines) : nil
         }
         if let rest = without(Self.brokenMarks) { return ended(rest, "assistants.entry.failed") }
         let rest = stopped == false ? nil : without(Self.stopMarks)

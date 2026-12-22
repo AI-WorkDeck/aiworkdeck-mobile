@@ -59,6 +59,7 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 | `assistants.chat.cancelled` | 已取消 | Cancelled |
 | `assistants.chat.busy` | 它还在回答，请稍等。 | Still answering. One moment. |
 | `assistants.chat.truncated` | 完整内容请在电脑上看。 | See the full answer on your computer. |
+| `assistants.table.more` | 还有 {count} 行，请在电脑上看。 | Rows not shown: {count}. See them on your computer. |
 | `assistants.chat.earlier` | 更早的对话请在电脑上看。 | See earlier messages on your computer. |
 | `assistants.chat.noBalance` | AI 额度已用完，请在电脑上充值后再试。 | AI credit has run out. Top up on your computer and try again. |
 | `assistants.chat.signedOut` | 电脑上的账户已退出登录。 | The account on your computer is signed out. |
@@ -131,17 +132,17 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 - 顶部是助理名字；分页 `assistants.tab.chat`、`assistants.tab.tasks`、`assistants.tab.decisions`（后面跟数字，无障碍名同列表）。
 
 ### 对话
-- 输入框 `assistants.chat.placeholder`；停止 `assistants.chat.stop`；新对话 `personal.newChat`。
+- 输入框 `assistants.chat.placeholder`；停止 `assistants.chat.stop`，正在回答时占发送按钮的位置；新对话 `personal.newChat`。
 - 空对话两句开场：`assistants.chat.opener.dates`，加 `assistants.chat.opener.newFiles`（`{name}` 取列表里这个助理的 `recentMatterName`）。它为空时第二句改用 `assistants.chat.opener.standing`。
 - 进行中一行：有 `activity` 就原样显示，没有就用 `assistants.chat.working`。
 - `running=true` 时不能再发。「正在回答」只在进行中那一行说，输入框占位始终是 `assistants.chat.placeholder`；`assistants.chat.busy` 只用于发送被电脑拒绝。
 - 最近一轮没成（`failure != null`）：在对话末尾显示原因，见 4.6；发出下一条消息后消失。
 - 页面可见时：打开、回到「对话」分页、回到前台都立刻取一次；有在跑的轮次每 2 秒取一次，没有时每 15 秒取一次，别处发进来的消息由此出现。没有在跑的轮次、没有问题在等、也没有未送达的消息时，`after` 是最后一条消息；其余时候是用户的最后一条消息。同一时间只有一个请求。
-- 被停止的回答：已经出来的正文照常显示，下面一行灰色 `assistants.chat.stopped`，没有复制图标，也没有 `personal.aiGenerated`，见 4.7。
-- 等用户作答以 `question != null` 判断，这时 `running` 一定是 `false`，输入框照常可用。点选项之后恢复轮询，到 `running=false` 为止。取一次历史失败不会收起问题卡。
-- 问题卡的问题与选项文字都来自服务端。等待时问题只在卡上；答完以后，原来那条消息的正文会带上问题，所以 `after` 要停在问题之前的最后一条用户消息。
+- 被停止或没有完成、但已经有部分正文的回答：正文照常显示，复制图标与 `personal.aiGenerated` 照样要有，下面另起一行灰色 `assistants.chat.stopped` 或 `assistants.entry.failed`。完全没有正文时只有那一行，见 4.7。
+- 等用户作答以 `question != null` 判断，这时 `running` 一定是 `false`，输入框照常可用。点选项被收下后立刻算正在回答：输入框停用，显示进行中一行；电脑一时还没开始也保持约 10 秒，之后到 `running=false` 为止。取一次历史失败不会收起问题卡。
+- 问题卡只描边、不填底色，免得与用户的气泡混淆。问题与选项文字都来自服务端。等待时问题只在卡上；答完以后，原来那条消息的正文会带上问题，所以 `after` 要停在问题之前的最后一条用户消息。
 - 答完之后卡片留在原处：选项换成一行所选结果，`approve` 是 `assistants.chat.confirmed`，`cancel` 是 `assistants.chat.cancelled`，其余是选项原文。历史里带着这个问题的消息到了以后，卡片就代表那一段，消息里不再重复问题；问题前面的正文照常显示。到了新消息却对不上这个问题，就以历史为准，收起卡片。进程重开后按普通消息显示。
-- 「新对话」：下一条消息不带 `conversationId`，电脑就新开一段，回执里给新编号。取历史时不带 `conversationId` 则是最近一段，所以选了「新对话」、还没发出第一条之前不取历史。
+- 「新对话」：下一条消息不带 `conversationId`，电脑就新开一段，回执里给新编号。取历史时不带 `conversationId` 则是最近一段，所以选了「新对话」、还没发出第一条之前不取历史。只有用户点了「新对话」才算；原本就没有对话（`conversationId: null`）时照常每 15 秒取，电脑上新开的对话由此出现。
 - 被截断的消息，正文紧下方一行 `assistants.chat.truncated`，在复制与 AI 标识之前。
 - `truncated=true`（云端略去了更早的消息）：最上面一行 `assistants.chat.earlier`。它以完整的一次读取为准；带 `after` 的读取不带这个键，不表示已经没有更早的。
 - 回答里的 Markdown 见第 7 节。
@@ -155,7 +156,7 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 - 列表空态 `assistants.decisions.empty`。失败的行标 `assistants.entry.failed`。
 - 详情小标题：`assistants.entry.did`、`assistants.entry.needs`、`assistants.entry.remarks`、`assistants.entry.draft`、`assistants.entry.cost`、`assistants.entry.finished`；没有内容的段整段不出现。草稿只写文件名，后面跟 `assistants.entry.draftOnDesktop`，不能点。失败时显示 `assistants.entry.failed` 与服务端的 `failure.message`；`failure.message` 以标题开头时，用它作大标题，下面不再重复。
 - 页标题：待决定时是 `assistants.tab.decisions`，决定之后是助理名字。
-- 按钮规则见 4.5。接受前确认一次：有 `outputFile` 时 `assistants.entry.acceptDraft` / `.acceptDraftNote`，没有时 `assistants.entry.markDone` / `.markDoneNote`，按钮 `assistants.entry.accept` / `common.cancel`。忽略不确认，忽略后原位显示 `assistants.entry.ignored` 与 `assistants.entry.undo`。
+- 按钮规则见 4.5。忽略与接受并排，接受在行尾一侧。一条的决定在途时只停用它自己的按钮，其余的照常可以决定；全部有回音之前，列表与数字不取服务端的旧值。接受前确认一次：有 `outputFile` 时 `assistants.entry.acceptDraft` / `.acceptDraftNote`，没有时 `assistants.entry.markDone` / `.markDoneNote`，按钮 `assistants.entry.accept` / `common.cancel`。忽略不确认，忽略后原位显示 `assistants.entry.ignored` 与 `assistants.entry.undo`。
 - 操作失败：只回滚这一条，提示 `assistants.saveFailed`（电脑正忙时是 `assistants.relayBusy`），再取一次详情；电脑其实已经收下（读回的决定等于所请求的）就照收下处理，不再提示。回包是电脑不在线时，显示 `assistants.offline` 那一句，不显示 `assistants.saveFailed`。
 
 ## 4. 状态与 code 对应
@@ -258,13 +259,15 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 
 ### 4.7 断在半路的回答
 
-| 条件 | 正文下面一行 |
+只有完全没有正文时，才没有复制图标与 `personal.aiGenerated`。
+
+| 条件 | 最后另起一行 |
 |---|---|
 | 消息的 `stopped=true` | `assistants.chat.stopped` |
-| 没有 `stopped` 键，正文以 `[已中断]`、`[已中斷]`、`[Interrupted]` 结尾 | `assistants.chat.stopped` |
-| 正文以 `[生成出错，已中断]`、`[生成出錯，已中斷]`、`[Generation error, interrupted]` 结尾 | `assistants.entry.failed`；最后一轮带 `failure` 时只显示 4.6 的原因 |
+| 没有 `stopped` 键，`[已中断]`、`[已中斷]`、`[Interrupted]` 是全文或独占最后一行 | `assistants.chat.stopped` |
+| `[生成出错，已中断]`、`[生成出錯，已中斷]`、`[Generation error, interrupted]` 是全文或独占最后一行 | `assistants.entry.failed`；最后一轮带 `failure` 时只显示 4.6 的原因 |
 
-这些标记是电脑落库时写在末尾的，不显示出来。`stopped=false` 时正文以 `[已中断]` 结尾也原样显示：那是回答自己引用的文字。`stopped` 是待服务端补的字段，`d87920c3e` 的接口里还没有；补上之前靠标记认。
+这些标记是电脑落库时写在末尾的（前面空一行，或者整条只有它），不显示出来。跟在一句话后面的是回答引用的文字，原样显示；`stopped=false` 时独占最后一行的 `[已中断]` 也原样显示：那是回答自己引用的文字。`stopped` 是待服务端补的字段，`d87920c3e` 的接口里还没有；补上之前靠标记认。
 
 ### 4.8 时间
 带偏移（`Z`、`+08:00`）的换成手机所在时区；不带的按原样显示。秒与小数可有可无。
@@ -294,7 +297,7 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 | `inbox` | `pending`、`empty`、`offline` |
 | `entry` | `success-draft`、`failed`、`failed-other-reason`、`revision-proposal`、`accepted`、`ignored`、`ignored-revision`、`ignored-failed` |
 | `decision` | `accept`、`ignore`、`undo-ignore`、`rejected`、`relay-busy`、`desktop-offline` |
-| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`earlier-left-out`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-after-partial-answer`、`failed-no-message`、`assistant-gone`、`relay-busy`、`stopped-before-any-text`、`stopped-after-partial-answer`、`stopped-said-by-the-server`、`stopped-said-by-the-server-with-marker`、`not-stopped-only-quoted`、`stopped-earlier-in-the-conversation`、`broken-off`、`broken-off-with-a-reason` |
+| `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`earlier-left-out`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-after-partial-answer`、`failed-no-message`、`assistant-gone`、`relay-busy`、`stopped-before-any-text`、`stopped-after-partial-answer`、`mark-quoted-in-the-last-sentence`、`broken-mark-quoted-in-the-last-sentence`、`stopped-said-by-the-server`、`stopped-said-by-the-server-with-marker`、`not-stopped-only-quoted`、`stopped-earlier-in-the-conversation`、`broken-off`、`broken-off-with-a-reason` |
 | `send` | `accepted`、`accepted-new-conversation`、`busy`、`rate-limited`、`relay-busy`、`no-balance`、`not-signed-in`、`request-reused`、`desktop-offline`、`refused`、`network-error` |
 | `answer` | `accepted`、`not-accepted` |
 | `stop` | `stopped`、`nothing-to-stop` |
@@ -313,12 +316,14 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 
 | 写法 | 显示 |
 |---|---|
-| 表格 | 不画成表格。每行一段，段内逐列「**列名**：值」，段与段之间留白；空格子不出现，没有列名的只写值。列名以中日文字或全角符号结尾用「：」，其余用「: 」 |
+| 表格 | 不画成表格。每行一段，段内逐列「**列名**：值」，段与段之间留白；空格子不出现，没有列名的只写值。列名以中日文字或全角符号结尾用「：」，其余用「: 」。最多画 60 行，再多就在后面写一行 `assistants.table.more`；复制出去的仍是全部 |
 | 标题 | 加粗，字号不变 |
 | 列表 | 圆点或原来的编号；缩进多两格就是下一层，最多三层 |
-| 引用 | 前面一条竖线，文字用次要色 |
+| 引用 | 前面一条竖线，文字用次要色；最多三层，再往里原样显示 |
 | 代码块 | 等宽，整行保留、可横向滚动，任何语言都从左往右 |
 | 行内代码 | 浅底；不含中日韩文字时等宽 |
 | 链接 | 显示文字；只有 `http`、`https` 能点，其余只留文字。图片不加载，显示它的说明 |
 | 分隔线 | 一条细线 |
 | 没有收尾的标记 | 原样显示 |
+
+上限（`stress` 一段用例，两端都不得崩溃或超时）：样式最多套 8 层；一行超过 5000 字不找样式；一条消息超过 40000 字或 400 块，后面的合成一段纯文字。解析结果按消息记住，文字不变就不重新解析。

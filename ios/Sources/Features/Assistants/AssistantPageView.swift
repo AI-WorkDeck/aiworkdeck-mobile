@@ -103,6 +103,7 @@ struct AssistantPageView: View {
             top(page.inboxProblem, loaded: page.inbox != nil, empty: page.inbox?.isEmpty == true ? "assistants.decisions.empty" : nil) { await page.refreshInbox() }
             ForEach(page.inbox ?? []) { entry in
                 NavigationLink(value: AssistantsRoute.entry(assistant: page.key, entry: entry.id)) { AssistantEntryRow(entry: entry, dimmed: away).assistantsLink() }
+                    .navigationLinkIndicatorVisibility(.hidden)
                     .accessibilityIdentifier("assistants.entry.\(entry.id)")
                     .assistantsRow(padded: false)
             }
@@ -177,6 +178,7 @@ struct AssistantEntryView: View {
     let page: AssistantPageModel
     let id: Int64
     @State private var confirming = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView {
@@ -241,16 +243,20 @@ struct AssistantEntryView: View {
             }
             if entry.decision == "PENDING" {
                 if entry.openOnDesktop { note("assistants.entry.openOnDesktop", color: T.LD.fg) }
-                if !entry.failed {
-                    Button(tr("assistants.entry.accept")) { confirming = true }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .disabled(locked || !entry.actions.contains(.accept))
-                        .accessibilityIdentifier("assistants.accept")
+                // Side by side, the main one at the end; too large for that, one under the other.
+                let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: T.Sp.s2)) : AnyLayout(HStackLayout(spacing: T.Sp.s2))
+                row {
+                    Button(tr("assistants.entry.ignore")) { decide(.ignore) }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(locked)
+                        .accessibilityIdentifier("assistants.ignore")
+                    if !entry.failed {
+                        Button(tr("assistants.entry.accept")) { confirming = true }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .disabled(locked || !entry.actions.contains(.accept))
+                            .accessibilityIdentifier("assistants.accept")
+                    }
                 }
-                Button(tr("assistants.entry.ignore")) { decide(.ignore) }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(locked)
-                    .accessibilityIdentifier("assistants.ignore")
             } else if let key = entry.statusKey {
                 HStack(spacing: T.Sp.s3) {
                     Text(tr(key)).font(T.F.lead()).foregroundStyle(T.LD.fgMuted).accessibilityIdentifier("assistants.decided")

@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Abgebrochen",
   "assistants.chat.busy": "Die Antwort läuft noch. Einen Moment bitte.",
   "assistants.chat.truncated": "Die vollständige Antwort finden Sie auf Ihrem Computer.",
+  "assistants.table.more": "Weitere Zeilen: {count}. Sie finden sie auf Ihrem Computer.",
   "assistants.chat.earlier": "Frühere Nachrichten finden Sie auf Ihrem Computer.",
   "assistants.chat.noBalance": "Das KI-Guthaben ist aufgebraucht. Laden Sie es am Computer auf und versuchen Sie es erneut.",
   "assistants.chat.signedOut": "Das Konto auf Ihrem Computer ist abgemeldet.",

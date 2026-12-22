@@ -578,6 +578,46 @@ final class AssistantsTests: XCTestCase {
             XCTAssertEqual(AnswerMarkdown.plain(blocks), item["plain"] as? String, name(item))
         }
     }
+    /// What no assistant writes on purpose: it must not crash or hang, and falls back to plain text. On a thread with the
+    /// small stack every thread but the first one has.
+    func testMarkdownUnderStress() throws {
+        let url = Bundle(for: Self.self).resourceURL!.appendingPathComponent("fixtures/markdown.json")
+        let cases = (try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! Object)["stress"] as! [Object]
+        XCTAssertFalse(cases.isEmpty)
+        for item in cases {
+            let text = (item["parts"] as! [[Any]]).map { String(repeating: $0[0] as! String, count: $0[1] as! Int) }.joined()
+            let started = Date(), result = Parsed(), done = DispatchSemaphore(value: 0)
+            let thread = Thread { result.blocks = AnswerMarkdown.blocks(text); done.signal() }
+            thread.stackSize = 512 * 1024
+            thread.start()
+            done.wait()
+            XCTAssertLessThan(Date().timeIntervalSince(started), 2, name(item))
+            XCTAssertEqual(shape(result.blocks), item["shape"] as? String, name(item))
+            XCTAssertEqual(AnswerMarkdown.plain(result.blocks).utf16.count, item["plainLength"] as? Int, name(item))
+        }
+    }
+    private final class Parsed: @unchecked Sendable { var blocks: [MarkdownBlock] = [] }
+    /// `item*400,text`, `quote[text]`
+    private func shape(_ blocks: [MarkdownBlock]) -> String {
+        var out: [(String, Int)] = []
+        for block in blocks {
+            let name = if case .quote(let inner) = block { "quote[\(shape(inner))]" } else { json(block)["type"] as! String }
+            if out.last?.0 == name { out[out.count - 1].1 += 1 } else { out.append((name, 1)) }
+        }
+        return out.map { $0.1 == 1 ? $0.0 : "\($0.0)*\($0.1)" }.joined(separator: ",")
+    }
+
+    /// Every key typed draws the page again; an answer that has not changed is not read again.
+    func testAnAnswerIsReadOnce() {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        let answer = AssistantChatMessage(id: "1", role: "assistant", text: "**a**\n\nb")
+        func storage(_ blocks: [MarkdownBlock]) -> UnsafePointer<MarkdownBlock>? { blocks.withUnsafeBufferPointer(\.baseAddress) }
+        let first = chat.blocks(answer)
+        XCTAssertEqual(first.count, 2)
+        XCTAssertTrue(storage(first) == storage(chat.blocks(answer)))
+        XCTAssertEqual(chat.blocks(.init(id: "1", role: "assistant", text: "x")), [.paragraph([MarkdownRun(text: "x")])])
+    }
+
     private func json(_ block: MarkdownBlock) -> Object {
         switch block {
         case .paragraph(let runs): return ["type": "text", "runs": json(runs)]
@@ -833,6 +873,42 @@ final class AssistantsTests: XCTestCase {
         let task = try XCTUnwrap(reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments?.first)
         let month = AssistantsText.text(try XCTUnwrap(AssistantsText.third(task)))
         XCTAssertTrue(month.contains("\u{2066}¥0.86\u{2069}") && month.contains("\u{2066}¥20.00\u{2069}"), month)
+    }
+
+    /// The first conversation may be started on the computer: this phone finds it, unless "New chat" was chosen here.
+    func testAConversationStartedOnTheComputerIsFound() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", try fixture("chat", "empty"))
+        await chat.refresh()
+        XCTAssertTrue(chat.showOpeners)
+        XCTAssertNil(chat.conversationID)
+        AssistantsStub.answer("GET /chat", try fixture("chat", "finished-multi-turn"))
+        await chat.refresh()
+        XCTAssertEqual(chat.conversationID, "c1")
+        XCTAssertFalse(chat.messages.isEmpty)
+        chat.newConversation()
+        let asked = AssistantsStub.requests.count
+        await chat.refresh()
+        XCTAssertEqual(AssistantsStub.requests.count, asked)
+        XCTAssertTrue(chat.showOpeners)
+    }
+
+    /// From the tap on: the computer is at work, and stays so when it needs a moment to say it itself.
+    func testAnAnsweredQuestionIsWorkedOnAtOnce() async throws {
+        let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
+        AssistantsStub.answer("GET /chat", asking([("5", "user", "from now on")], "Ok?", ["approve", "cancel"]))
+        AssistantsStub.answer("/chat/answer", try fixture("answer", "accepted"))
+        await chat.refresh()
+        XCTAssertEqual(chat.composer, .enabled)
+        await chat.answer(try XCTUnwrap(chat.question?.options.first))
+        XCTAssertEqual(chat.composer, .busy)
+        XCTAssertNotNil(chat.working)
+        AssistantsStub.answer("GET /chat", chatReply([], running: false))
+        await chat.refresh()
+        XCTAssertEqual(chat.composer, .busy)
+        AssistantsStub.answer("GET /chat", chatReply([("6", "assistant", "Done.")], running: false))
+        await chat.refresh()
+        XCTAssertEqual(chat.composer, .enabled)
     }
 
     /// A new conversation while the computer is away must notice when it comes back.

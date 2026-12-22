@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Annullato",
   "assistants.chat.busy": "Sta ancora rispondendo. Un momento.",
   "assistants.chat.truncated": "Leggi la risposta completa sul computer.",
+  "assistants.table.more": "Righe non mostrate: {count}. Leggile sul computer.",
   "assistants.chat.earlier": "Leggi i messaggi precedenti sul computer.",
   "assistants.chat.noBalance": "Il credito IA è esaurito. Ricarica sul computer e riprova.",
   "assistants.chat.signedOut": "L’account sul computer è disconnesso.",

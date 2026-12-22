@@ -53,6 +53,7 @@ private struct AssistantsListView: View {
             }
             ForEach(list.rows) { row in
                 NavigationLink(value: AssistantsRoute.assistant(row.assistant.key)) { AssistantRow(row: row, dimmed: list.dimmed).assistantsLink() }
+                    .navigationLinkIndicatorVisibility(.hidden)
                     .accessibilityIdentifier("assistants.row.\(row.id)")
                     .assistantsRow(padded: false)
             }
@@ -63,6 +64,7 @@ private struct AssistantsListView: View {
                 }
                 .assistantsLink()
             }
+            .navigationLinkIndicatorVisibility(.hidden)
             .accessibilityIdentifier("assistants.personal")
             .assistantsRow(padded: false)
         }
@@ -164,13 +166,13 @@ extension View {
             .overlay(alignment: .bottom) { Hairline(color: T.LD.rule) }
     }
 
-    /// The same for a row that opens something: its arrow is inside, so the line reaches the margin under it.
+    /// The same for a row that opens something: its arrow is inside, so the line reaches the margin under it. The link
+    /// itself hides the list's own arrow (`navigationLinkIndicatorVisibility`); from in here that has no effect.
     func assistantsLink() -> some View {
         HStack(spacing: T.Sp.s2) {
             self.frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "chevron.forward").font(T.F.small().weight(.semibold)).foregroundStyle(T.LD.fgFaint).accessibilityHidden(true)
         }
         .assistantsLine()
-        .navigationLinkIndicatorVisibility(.hidden)
     }
 }

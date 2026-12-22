@@ -45,7 +45,7 @@ jobs:
   simulator:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-build')
     runs-on: xcode-27
-    timeout-minutes: 100
+    timeout-minutes: 120
     # The large-iPhone runner fails for environmental reasons (empty accessibility
     # trees, app launch failures, timeouts) while the same tests pass locally on the
     # same device and runtime. It still runs and reports, but does not block the
@@ -144,7 +144,13 @@ jobs:
           # Dark pass for the design-review shots (Personal tabs, Firm and the assistants area follow the system; POLISH M42).
           xcrun simctl ui "$DEVICE_ID" appearance dark
           export TEST_RUNNER_AWD_APPEARANCE=dark
-          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" -only-testing:WorkdeckUITests/FirmFixtureShotsTests -only-testing:WorkdeckUITests/AssistantsAreaTests
+          # Of the assistants area only what shows its pages: list, tasks, decisions, one decision and its confirmation; an
+          # answer; an answer with a table, a quote and code; one that is stopped.
+          DARK=(-only-testing:WorkdeckUITests/FirmFixtureShotsTests)
+          for t in testAcceptADecision testAMessageIsAnswered testAnAnswerWithATable testWorkingCanBeStopped; do
+            DARK+=("-only-testing:WorkdeckUITests/AssistantsAreaTests/$t")
+          done
+          run_with_rerun "$RUNNER_TEMP/auth-tests-dark.xcresult" "${DARK[@]}"
       - name: Export simulator screenshots and recordings
         if: always()
         run: |

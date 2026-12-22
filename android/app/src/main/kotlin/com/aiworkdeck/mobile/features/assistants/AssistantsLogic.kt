@@ -191,7 +191,9 @@ private val STOP_MARKS = listOf("[已中断]", "[已中斷]", "[Interrupted]")
 private val BROKEN_MARKS = listOf("[生成出错，已中断]", "[生成出錯，已中斷]", "[Generation error, interrupted]")
 
 internal fun shownMessage(m: ChatMessage): ShownMessage {
-    fun without(marks: List<String>) = marks.firstOrNull { m.text.trimEnd().endsWith(it) }?.let { m.text.trimEnd().removeSuffix(it).trim() }
+    // Such a mark has the last line to itself. Anywhere else it is something the answer quotes.
+    val text = m.text.trimEnd()
+    fun without(marks: List<String>) = if (text.substringAfterLast('\n').trim() in marks) text.substringBeforeLast('\n', "").trim() else null
     val stopped = if (m.stopped == false) null else without(STOP_MARKS)
     val broken = without(BROKEN_MARKS)
     return when {

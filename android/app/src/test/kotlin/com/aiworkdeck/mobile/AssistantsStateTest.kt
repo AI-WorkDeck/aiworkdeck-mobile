@@ -425,15 +425,41 @@ class AssistantsStateTest {
         assertEquals(1, d.pending)
         assertEquals(2, home.badge)
         // A second tap, and a refresh with the old list, change nothing meanwhile.
-        d.decide(entry(2), EntryAction.ignore); d.refresh()
+        d.decide(entry(1), EntryAction.ignore); d.refresh()
         assertEquals(listOf(2L), d.entries.map { it.id })
         api.inbox = { AssistantsReply.Ok(InboxData(1, listOf(entry(2)))) }
         api.list = { AssistantsReply.Ok(AssistantsData("pc", listOf(AssistantSummary(1, "A", null, 1)), 2)) }
         answer.complete(AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"), 2))); work.join()
         assertEquals("ACCEPTED", d.opened?.decision)
-        assertNull(d.error)
+        assertEquals(emptyMap<Long, String>(), d.errors)
         assertEquals(emptyList<EntryAction>(), actionsOf(d.opened!!))
         assertEquals(1, d.pending)
+        assertEquals(2, home.badge)
+    }
+
+    /** Two at once: the one that fails comes back, the one that went through stays decided, and no count jumps meanwhile. */
+    @Test fun oneOnItsWayLeavesTheOthersToBeDecided() = runTest {
+        val (d, home) = decisions(*arrayOf(entry(1), entry(2), entry(3)))
+        val answers = mapOf(1L to CompletableDeferred<AssistantsReply<EntryData>>(), 2L to CompletableDeferred())
+        api.decide = { id, _ -> answers.getValue(id).await() }
+        val one = launch { d.decide(d.entries[0], EntryAction.accept) }; runCurrent()
+        val two = launch { d.decide(d.entries.first { it.id == 2L }, EntryAction.accept) }; runCurrent()
+        assertEquals(setOf(1L, 2L), d.deciding)
+        assertEquals(listOf(3L), d.entries.map { it.id })
+        assertEquals(1, home.badge)
+        // The computer still has the old counts.
+        home.refresh()
+        assertEquals(1, home.badge)
+        answers.getValue(2).complete(AssistantsReply.Ok(EntryData(entry(2, "ACCEPTED"), 1))); two.join()
+        assertEquals(setOf(1L), d.deciding)
+        assertEquals(listOf(3L), d.entries.map { it.id })
+        assertEquals(1, home.badge)
+        api.inbox = { AssistantsReply.Ok(InboxData(2, listOf(entry(1), entry(3)))) }
+        api.list = { AssistantsReply.Ok(AssistantsData("pc", listOf(AssistantSummary(1, "A", null, 2)), 2)) }
+        answers.getValue(1).complete(AssistantsReply.Failed()); one.join()
+        assertEquals(listOf(1L, 3L), d.entries.map { it.id })
+        assertEquals(mapOf(1L to "assistants.saveFailed"), d.errors)
+        assertEquals(emptySet<Long>(), d.deciding)
         assertEquals(2, home.badge)
     }
 
@@ -442,11 +468,11 @@ class AssistantsStateTest {
         api.entry = { AssistantsReply.Ok(EntryData(entry(1))) }
         d.open(d.entries.first()); d.decide(d.opened!!, EntryAction.accept)
         assertEquals("PENDING", d.opened?.decision)
-        assertEquals("assistants.saveFailed", d.error)
+        assertEquals(mapOf(1L to "assistants.saveFailed"), d.errors)
         assertEquals(listOf(1L, 2L), d.entries.map { it.id })
         assertEquals(2, d.pending)
         assertEquals(3, home.badge)
-        assertNull(d.deciding)
+        assertEquals(emptySet<Long>(), d.deciding)
     }
 
     @Test fun anAcceptWhoseAnswerWasLostStandsIfTheComputerTookIt() = runTest {
@@ -454,7 +480,7 @@ class AssistantsStateTest {
         api.entry = { AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"))) }
         api.decide = { _, _ -> api.inbox = { AssistantsReply.Ok(InboxData(0)) }; AssistantsReply.Failed() }
         d.decide(d.entries.first(), EntryAction.accept)
-        assertNull(d.error)
+        assertEquals(emptyMap<Long, String>(), d.errors)
         assertTrue(d.entries.isEmpty())
         assertNull(d.pending)
     }
@@ -516,7 +542,7 @@ class AssistantsStateTest {
         api.decide = { _, _ -> AssistantsReply.Away(AWAY_OFFLINE) }
         api.entry = { AssistantsReply.Away(AWAY_OFFLINE) }; api.inbox = { AssistantsReply.Away(AWAY_OFFLINE) }; api.list = { AssistantsReply.Away(AWAY_OFFLINE) }
         d.decide(d.entries.first(), EntryAction.accept)
-        assertNull(d.error)
+        assertEquals(emptyMap<Long, String>(), d.errors)
         assertEquals(AWAY_OFFLINE, d.pane.away)
         assertEquals(listOf("PENDING", "PENDING"), d.entries.map { it.decision })
         assertTrue(home.dimmed)
@@ -531,7 +557,7 @@ class AssistantsStateTest {
         }
         api.entry = { AssistantsReply.Ok(EntryData(entry(1, "ACCEPTED"))) }
         d.decide(d.entries.first(), EntryAction.accept)
-        assertNull(d.error); assertNull(d.pane.away)
+        assertEquals(emptyMap<Long, String>(), d.errors); assertNull(d.pane.away)
         assertEquals(listOf(2L), d.entries.map { it.id })
         assertEquals(2, home.badge)
     }

@@ -803,5 +803,264 @@
       "expect": [],
       "plain": ""
     }
+  ],
+  "stress": [
+    {
+      "name": "open-brackets",
+      "parts": [
+        [
+          "[",
+          20000
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 20000
+    },
+    {
+      "name": "open-brackets-within-a-line",
+      "parts": [
+        [
+          "[",
+          4999
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 4999
+    },
+    {
+      "name": "a-line-of-asterisks",
+      "parts": [
+        [
+          "*",
+          20000
+        ]
+      ],
+      "shape": "rule",
+      "plainLength": 3
+    },
+    {
+      "name": "asterisks-after-a-letter",
+      "parts": [
+        [
+          "a",
+          1
+        ],
+        [
+          "*",
+          20000
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 20001
+    },
+    {
+      "name": "styles-inside-styles",
+      "parts": [
+        [
+          "a",
+          1
+        ],
+        [
+          "*",
+          4000
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 3969
+    },
+    {
+      "name": "quote-marks",
+      "parts": [
+        [
+          ">",
+          5000
+        ],
+        [
+          "x",
+          1
+        ]
+      ],
+      "shape": "quote[quote[quote[text]]]",
+      "plainLength": 4998
+    },
+    {
+      "name": "quote-marks-with-spaces",
+      "parts": [
+        [
+          "> ",
+          5000
+        ],
+        [
+          "x",
+          1
+        ]
+      ],
+      "shape": "quote[quote[quote[text]]]",
+      "plainLength": 9995
+    },
+    {
+      "name": "quotes-over-many-lines",
+      "parts": [
+        [
+          "> > > > a\n",
+          2000
+        ]
+      ],
+      "shape": "quote[quote[quote[text]]]",
+      "plainLength": 7999
+    },
+    {
+      "name": "links-that-never-close",
+      "parts": [
+        [
+          "[a](",
+          1200
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 4800
+    },
+    {
+      "name": "underscores-inside-words",
+      "parts": [
+        [
+          "_b__c",
+          900
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 4500
+    },
+    {
+      "name": "spaces-inside-a-line",
+      "parts": [
+        [
+          "a",
+          1
+        ],
+        [
+          " ",
+          20000
+        ],
+        [
+          "b",
+          1
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 20002
+    },
+    {
+      "name": "spaces-in-the-line-under-the-column-names",
+      "parts": [
+        [
+          "|a|\n|---",
+          1
+        ],
+        [
+          " ",
+          20000
+        ],
+        [
+          "x",
+          1
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 20009
+    },
+    {
+      "name": "spaces-in-a-cell",
+      "parts": [
+        [
+          "|a|\n|---|\n|b",
+          1
+        ],
+        [
+          " ",
+          20000
+        ],
+        [
+          "c|",
+          1
+        ]
+      ],
+      "shape": "table",
+      "plainLength": 20005
+    },
+    {
+      "name": "many-items",
+      "parts": [
+        [
+          "- a\n",
+          5000
+        ]
+      ],
+      "shape": "item*400,text",
+      "plainLength": 20000
+    },
+    {
+      "name": "many-paragraphs",
+      "parts": [
+        [
+          "a\n\n",
+          5000
+        ]
+      ],
+      "shape": "text*400",
+      "plainLength": 14998
+    },
+    {
+      "name": "one-item-of-many-lines",
+      "parts": [
+        [
+          "- a\n",
+          1
+        ],
+        [
+          "  `b`c\n",
+          4000
+        ]
+      ],
+      "shape": "item",
+      "plainLength": 12003
+    },
+    {
+      "name": "one-paragraph-of-many-lines",
+      "parts": [
+        [
+          "`b`c\n",
+          7000
+        ]
+      ],
+      "shape": "text",
+      "plainLength": 20999
+    },
+    {
+      "name": "a-very-long-text",
+      "parts": [
+        [
+          "一二三四五六七八九\n",
+          6000
+        ]
+      ],
+      "shape": "text*2",
+      "plainLength": 60000
+    },
+    {
+      "name": "a-long-table",
+      "parts": [
+        [
+          "|甲|乙|\n|-|-|\n",
+          1
+        ],
+        [
+          "|1|2|\n",
+          800
+        ]
+      ],
+      "shape": "table",
+      "plainLength": 7198
+    }
   ]
 }

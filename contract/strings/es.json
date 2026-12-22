@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "Cancelado",
   "assistants.chat.busy": "Todavía está respondiendo. Un momento.",
   "assistants.chat.truncated": "Consulta la respuesta completa en tu ordenador.",
+  "assistants.table.more": "Filas no mostradas: {count}. Consúltalas en tu ordenador.",
   "assistants.chat.earlier": "Consulta los mensajes anteriores en tu ordenador.",
   "assistants.chat.noBalance": "Se agotó el crédito de IA. Recarga en tu ordenador e inténtalo de nuevo.",
   "assistants.chat.signedOut": "La cuenta de tu ordenador tiene la sesión cerrada.",

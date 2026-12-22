@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "已取消",
   "assistants.chat.busy": "它還在回答，請稍候。",
   "assistants.chat.truncated": "完整內容請在電腦上查看。",
+  "assistants.table.more": "還有 {count} 行，請在電腦上查看。",
   "assistants.chat.earlier": "更早的對話請在電腦上查看。",
   "assistants.chat.noBalance": "AI 額度已用完，請在電腦上儲值後再試。",
   "assistants.chat.signedOut": "電腦上的帳號已登出。",

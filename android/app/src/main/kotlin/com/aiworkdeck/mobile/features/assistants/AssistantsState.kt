@@ -93,7 +93,9 @@ class Pane<T : Any>(private val merge: (T) -> T = { it }, private val onGone: ()
  * each assistant's page, so a draft or a message on its way survives going back or to another tab.
  */
 class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) {
-    private val pane = Pane(fetch = ::list)
+    private val pane = Pane(::current, fetch = ::list)
+    /** Decisions the computer has not answered yet; until then its counts are not the ones to show. */
+    private var undecided = 0
     /** The computer that answered last. Asked for by name: left to choose, the cloud may pick one that is too old. */
     private var device: String? = null
     private val pages = mutableMapOf<Pair<String?, Long>, AssistantArea>()
@@ -115,6 +117,8 @@ class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) 
     /** Counts are only shown while they are known to be current. */
     val badge: Int? get() = if (hidden || dimmed) null else shownCount(pane.data?.pendingTotal)
     fun pendingOf(a: AssistantSummary): Int? = if (dimmed) null else shownCount(a.pendingCount)
+
+    private fun current(fresh: AssistantsData): AssistantsData = pane.data.takeIf { undecided > 0 } ?: fresh
 
     private suspend fun list(): AssistantsReply<AssistantsData> {
         val asked = device
@@ -157,7 +161,13 @@ class AssistantsHome(private val api: AssistantsApi, val scope: CoroutineScope) 
         if (d.deviceId != device) d else d.copy(pendingTotal = d.pendingTotal?.let { (it + by).coerceAtLeast(0) },
             assistants = d.assistants.map { if (it.id == assistantId) it.copy(pendingCount = it.pendingCount?.let { n -> (n + by).coerceAtLeast(0) }) else it })
     }
-    internal fun setTotal(device: String?, total: Int) = pane.edit { if (it.deviceId != device) it else it.copy(pendingTotal = total) }
+    /** The counts change with the tap; [decisionEnded] takes back what did not go through, or has the computer's own [total]. */
+    internal fun decisionBegan(device: String?, assistantId: Long, by: Int) { undecided++; adjust(device, assistantId, by) }
+    internal fun decisionEnded(device: String?, assistantId: Long, by: Int = 0, total: Int? = null) {
+        undecided--
+        adjust(device, assistantId, by)
+        if (total != null && undecided == 0) pane.edit { if (it.deviceId != device) it else it.copy(pendingTotal = total) }
+    }
 }
 
 enum class AssistantTab(val key: String) { chat("assistants.tab.chat"), tasks("assistants.tab.tasks"), decisions("assistants.tab.decisions") }
@@ -188,18 +198,21 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
     /** The entry on screen; kept even when the list no longer has it. */
     var opened by mutableStateOf<InboxEntry?>(null)
         private set
-    var deciding by mutableStateOf<EntryAction?>(null)
+    /** The entries whose decision is on its way. The others can be decided meanwhile. */
+    var deciding by mutableStateOf<Set<Long>>(emptySet())
         private set
-    var error by mutableStateOf<String?>(null)
+    /** Decisions that did not go through: what to say, by entry (a dictionary key). */
+    var errors by mutableStateOf<Map<Long, String>>(emptyMap())
         private set
 
     val entries: List<InboxEntry> get() = pane.data?.entries.orEmpty().filter { it.decision != "ACCEPTED" }
     val pending: Int? get() = if (pane.dimmed) null else shownCount(pane.data?.pendingCount)
 
     /** Not while a decision is on its way: the list would still have the entry undecided. */
-    suspend fun refresh() { if (deciding == null) pane.refresh() }
+    suspend fun refresh() { if (deciding.isEmpty()) pane.refresh() }
 
     private fun merge(fresh: InboxData): InboxData {
+        if (deciding.isNotEmpty()) pane.data?.let { return it }
         val list = fresh.entries.filter { it.assistantId == null || it.assistantId == assistantId }.toMutableList()
         for ((id, kept) in handled.toMap()) {
             if (list.any { it.id == id }) handled.remove(id) else list.add(kept.first.coerceAtMost(list.size), kept.second)
@@ -209,15 +222,15 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
     }
 
     /** Shows [entry] now and reads it again from the computer. */
-    suspend fun open(entry: InboxEntry) { opened = entry; error = null; reload(entry.id) }
-    fun close() { opened = null; error = null }
+    suspend fun open(entry: InboxEntry) { opened = entry; errors -= entry.id; reload(entry.id) }
+    fun close() { opened = null }
 
     /** [settling]: a decision was put back, so what the computer says replaces it. */
     private suspend fun reload(id: Long, settling: Boolean = false): InboxEntry? {
         val reply = api.entry(device, id)
         if (reply.isElsewhere(onGone)) return null
         val fresh = (reply as? AssistantsReply.Ok)?.data?.entry?.takeIf { it.id == id } ?: return null
-        if (deciding == null || settling) replace(fresh)
+        if (id !in deciding || settling) replace(fresh)
         return fresh
     }
 
@@ -230,36 +243,35 @@ class AssistantDecisions(private val assistantId: Long, private val device: Stri
         }
     }
 
-    private fun count(by: Int) {
-        pane.edit { it.copy(pendingCount = it.pendingCount?.let { n -> (n + by).coerceAtLeast(0) }) }
-        home.adjust(device, assistantId, by)
-    }
+    private fun count(by: Int) = pane.edit { it.copy(pendingCount = it.pendingCount?.let { n -> (n + by).coerceAtLeast(0) }) }
 
     suspend fun decide(entry: InboxEntry, action: EntryAction) {
-        if (deciding != null || pane.away != null || action !in actionsOf(entry)) return
+        if (entry.id in deciding || pane.away != null || action !in actionsOf(entry)) return
         val target = when (action) { EntryAction.accept -> "ACCEPTED"; EntryAction.ignore -> "IGNORED"; EntryAction.undo -> "PENDING" }
         val by = if (action == EntryAction.undo) 1 else -1
-        deciding = action; error = null
+        deciding += entry.id; errors -= entry.id
+        var ended = false
+        fun end(by: Int = 0, total: Int? = null) { if (!ended) { ended = true; home.decisionEnded(device, assistantId, by, total) } }
         try {
-            replace(entry.copy(decision = target)); count(by)
+            replace(entry.copy(decision = target)); count(by); home.decisionBegan(device, assistantId, by)
             val reply = api.decide(device, entry.id, target)
             val data = (reply as? AssistantsReply.Ok)?.data
             val saved = data?.entry?.takeIf { it.decision == target }
             if (saved != null) {
                 replace(saved)
-                data.pendingCount?.let { home.setTotal(device, it) }
+                end(total = data.pendingCount)
             } else {
-                replace(entry); count(-by)
+                replace(entry); count(-by); end(-by)
                 if (reply.isElsewhere(onGone)) return
                 // With the computer away that is what there is to say; anything else did not go through.
                 if (reply is AssistantsReply.Away) pane.leave(reply.key)
-                else error = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.saveFailed")
+                else errors += entry.id to failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.saveFailed")
                 // The computer may have taken a request whose answer never arrived: ask it what stands.
                 val truth = reload(entry.id, settling = true)
-                if (truth != null && truth.decision == target) { count(by); error = null }
+                if (truth != null && truth.decision == target) { count(by); home.adjust(device, assistantId, by); errors -= entry.id }
             }
-        } finally { deciding = null }
-        pane.refresh(); home.refresh()
+        } finally { deciding -= entry.id; end() }
+        refresh(); home.refresh()
     }
 }
 

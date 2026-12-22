@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "キャンセルしました",
   "assistants.chat.busy": "まだ回答中です。少しお待ちください。",
   "assistants.chat.truncated": "全文はパソコンでご覧ください。",
+  "assistants.table.more": "残り {count} 行はパソコンでご覧ください。",
   "assistants.chat.earlier": "これより前の会話はパソコンでご覧ください。",
   "assistants.chat.noBalance": "AI クレジットを使い切りました。パソコンでチャージしてからもう一度お試しください。",
   "assistants.chat.signedOut": "パソコンのアカウントがサインアウトされています。",

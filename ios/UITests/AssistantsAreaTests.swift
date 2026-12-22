@@ -11,7 +11,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         continueAfterFailure = false
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "assistants", withExtension: "json"))
         var fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-        if let answer { fixture["answer"] = answer }
+        if let answer { fixture["answerText"] = answer }
         let json = try JSONSerialization.data(withJSONObject: fixture)
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDAssistantsUITest",
@@ -134,6 +134,10 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["personal.copyMessage"].waitForExistence(timeout: 15))
         XCTAssertFalse(element(app, "assistants.working").exists)
         picture("answer")
+        // Nothing keeps the place of what has left: the answer follows the message.
+        let asked = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "这周我有哪些")).firstMatch.frame
+        let answer = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "这周有两个")).firstMatch.frame
+        XCTAssertLessThan(answer.minY - asked.maxY, 60)
     }
 
     /// Tables, lists, a quote and code, from contract/fixtures/markdown.json: no marks left on screen.
@@ -179,6 +183,23 @@ final class AssistantsAreaTests: AWDUITestCase {
         XCTAssertTrue(element(app, "assistants.chat.ended").waitForExistence(timeout: 12))
         XCTAssertFalse(element(app, "personal.aiGenerated").exists, "Nothing was generated")
         picture("stopped")
+    }
+
+    /// Stopped halfway: what was written is still AI-generated, says so and can be copied; that it was stopped has its own line.
+    @MainActor func testAStoppedAnswerKeepsItsNotice() throws {
+        let app = try open(["-AWDAssistantsSlow"], answer: "先看付款期限。")
+        tap(element(app, "assistants.row.1"))
+        tap(app.buttons["assistants.opener.1"])
+        let stop = app.buttons["assistants.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 12))
+        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: stop)
+        waitForExpectations(timeout: 12)
+        stop.tap()
+        XCTAssertTrue(element(app, "assistants.chat.ended").waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["先看付款期限。"].exists)
+        XCTAssertTrue(element(app, "personal.aiGenerated").exists)
+        XCTAssertTrue(app.buttons["personal.copyMessage"].exists)
+        picture("stopped-halfway")
     }
 
     @MainActor func testAQuestionIsAnsweredWithATap() throws {

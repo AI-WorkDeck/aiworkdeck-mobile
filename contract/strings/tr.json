@@ -732,6 +732,7 @@
   "assistants.chat.cancelled": "İptal edildi",
   "assistants.chat.busy": "Hâlâ yanıtlıyor. Lütfen biraz bekleyin.",
   "assistants.chat.truncated": "Yanıtın tamamını bilgisayarınızda görün.",
+  "assistants.table.more": "{count} satır daha var. Bilgisayarınızda görün.",
   "assistants.chat.earlier": "Önceki mesajları bilgisayarınızda görün.",
   "assistants.chat.noBalance": "AI kredisi bitti. Bilgisayarınızda bakiye yükleyip yeniden deneyin.",
   "assistants.chat.signedOut": "Bilgisayarınızdaki hesabın oturumu kapalı.",
