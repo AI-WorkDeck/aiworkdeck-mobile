@@ -38,13 +38,21 @@ enum AssistantsText {
     /// The rule is the computer's clock, as set there. Where the phone's clock will say something else at that moment, the sentence says whose it is.
     static func trigger(of task: AssistantTask, zone: TimeZone = .current) -> String? {
         guard let line = trigger(task.trigger) else { return nil }
-        return isComputerTime(task, zone: zone) ? tr("assistants.trigger.computerTime", ["trigger": text(line)]) : text(line)
+        return text(line) + (isComputerTime(task, zone: zone) ? unbroken(tr("assistants.trigger.computerTime", ["trigger": ""])) : "")
     }
 
-    /// Nothing to compare with (paused, completed) means no.
+    /// The note goes to the next line whole: a line may end before it, not inside it. Chinese, Japanese, Korean and Thai
+    /// could be broken between any letters or words, the others at the spaces.
+    private static func unbroken(_ note: String) -> String {
+        note.prefix(1) + note.dropFirst().map { letter in
+            let code = letter.unicodeScalars.first!.value
+            return letter == " " ? "\u{A0}" : code >= 0x2E80 || (0xE00...0xE7F).contains(code) ? "\u{2060}\(letter)" : String(letter)
+        }.joined()
+    }
+
+    /// Only a sentence that says a time. Nothing to compare with (paused, completed) means no.
     static func isComputerTime(_ task: AssistantTask, zone: TimeZone = .current) -> Bool {
-        guard let time = task.trigger?.timeOfDay ?? (task.trigger?.type == "DATE_APPROACHING" ? "09:00" : nil),
-              let next = instant(task.nextFireAt, zone: zone) else { return false }
+        guard let time = trigger(task.trigger)?.params["time"], let next = instant(task.nextFireAt, zone: zone) else { return false }
         let clock = DateFormatter()
         clock.locale = Locale(identifier: "en_US_POSIX")
         clock.timeZone = zone

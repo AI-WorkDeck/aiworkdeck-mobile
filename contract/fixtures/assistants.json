@@ -5256,7 +5256,7 @@
       "expect": false
     },
     {
-      "name": "date-at-nine-by-default-shanghai",
+      "name": "date-says-no-clock-shanghai",
       "trigger": {
         "type": "DATE_APPROACHING",
         "frequency": null,
@@ -5271,7 +5271,7 @@
       "expect": false
     },
     {
-      "name": "date-at-nine-by-default-tokyo",
+      "name": "date-says-no-clock-tokyo",
       "trigger": {
         "type": "DATE_APPROACHING",
         "frequency": null,
@@ -5283,10 +5283,10 @@
       },
       "nextFireAt": "2027-01-12T01:00:00Z",
       "phoneZone": "Asia/Tokyo",
-      "expect": true
+      "expect": false
     },
     {
-      "name": "date-with-its-own-time",
+      "name": "date-with-its-own-time-says-no-clock",
       "trigger": {
         "type": "DATE_APPROACHING",
         "frequency": null,
@@ -5297,7 +5297,7 @@
         "targetLabel": null
       },
       "nextFireAt": "2027-01-12T06:30:00Z",
-      "phoneZone": "Asia/Shanghai",
+      "phoneZone": "Asia/Tokyo",
       "expect": false
     },
     {

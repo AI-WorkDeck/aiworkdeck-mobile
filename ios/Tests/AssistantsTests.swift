@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import CoreText
 import XCTest
 @testable import Workdeck
 
@@ -1025,11 +1026,43 @@ final class AssistantsTests: XCTestCase {
         let tasks = try reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments ?? []
         for (locale, note) in [("zh-Hans", "（电脑上的时间）"), ("en", " (time on your computer)"), ("ar", " (الوقت على الكمبيوتر)")] {
             L10n.locale = locale
-            for (id, says) in [(12, false), (13, true), (14, true), (16, false)] {
+            for (id, says) in [(12, false), (13, true), (14, false), (16, false)] {
                 let task = try XCTUnwrap(tasks.first { $0.id == id }), plain = AssistantsText.text(try XCTUnwrap(AssistantsText.trigger(task.trigger)))
                 XCTAssertEqual(AssistantsText.trigger(of: task, zone: shanghai), plain, "\(locale) \(id)")
-                XCTAssertEqual(AssistantsText.trigger(of: task, zone: tokyo), says ? plain + note : plain, "\(locale) \(id)")
+                let said = AssistantsText.trigger(of: task, zone: tokyo)?.replacingOccurrences(of: "\u{2060}", with: "").replacingOccurrences(of: "\u{A0}", with: " ")
+                XCTAssertEqual(said, (says ? plain + note : plain).replacingOccurrences(of: "\u{A0}", with: " "), "\(locale) \(id)")
             }
+        }
+    }
+
+    /// However narrow the row, a line ends before the note or after it, in every language.
+    func testTheNoteIsNotBrokenAcrossLines() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo")), font = CTFontCreateUIFontForLanguage(.system, 17, nil)!
+        let task = try XCTUnwrap(reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments?.first { $0.id == 13 })
+        func width(_ text: NSAttributedString) -> Double { CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), nil, nil, nil) }
+        for locale in L10n.supportedLocales {
+            L10n.locale = locale.code
+            let plain = AssistantsText.text(try XCTUnwrap(AssistantsText.trigger(task.trigger))), said = try XCTUnwrap(AssistantsText.trigger(of: task, zone: tokyo))
+            guard said != plain else { XCTFail(locale.code); continue }
+            let row = NSAttributedString(string: "星河置业租赁合同审查 · " + said, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+            var start = row.length - (said as NSString).length + (plain as NSString).length
+            if (row.string as NSString).character(at: start) == 32 { start += 1 }
+            // Without a space before it, the note may take the time along.
+            let from = (row.string as NSString).range(of: " ", options: .backwards, range: NSRange(location: 0, length: start)).upperBound
+            let note = width(row.attributedSubstring(from: NSRange(location: from, length: row.length - from)))
+            let setter = CTTypesetterCreateWithAttributedString(row)
+            var wrapped = false
+            for room in stride(from: note + 24, to: width(row), by: 3) {
+                var at = 0
+                while at < row.length {
+                    at += CTTypesetterSuggestLineBreak(setter, at, room)
+                    XCTAssertFalse(at > start && at < row.length, "\(locale.code) \(room): broken at \(at), the note starts at \(start)")
+                    wrapped = wrapped || at < row.length
+                }
+            }
+            XCTAssertTrue(wrapped, locale.code)
         }
     }
 
