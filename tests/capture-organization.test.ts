@@ -174,15 +174,25 @@ test('a finished capture asks once per run: not with sorting off, not over the n
   assert.match(opened[0], /mode=ask/)
   await finished()
   assert.equal(opened.length, 1, 'closed without an answer: not again in this run')
+  const show = (globalThis as any).wx.navigateTo
+  storage.set('awd.session', 'synthetic-session-e')
+  setCaptureOrganizationEnabled(true)
+  ;(globalThis as any).wx.navigateTo = (o: any) => o.fail()
+  await finished()
+  ;(globalThis as any).wx.navigateTo = show
+  await finished()
+  assert.equal(opened.length, 2, 'the page could not open the first time: asked after the next capture')
   storage.set('awd.session', 'synthetic-session-d')
   setCaptureOrganizationEnabled(true)
   await finished()
-  assert.equal(opened.length, 2)
+  assert.equal(opened.length, 3)
 })
 
 test('the question comes with a finished capture, not with opening the app', () => {
   const page = readFileSync(new URL('../miniprogram/pages/index/index.ts', import.meta.url), 'utf8')
-  assert.match(page, /onCaptured\(\(\) => setTimeout\(\(\) => \{ void askCloudConsentAfterCapture/)
+  const show = page.slice(page.indexOf('  onShow() {'), page.indexOf('  onHide() {'))
+  assert.doesNotMatch(show, /captureFinished|askCloudConsent/)
+  assert.ok(page.match(/this\.captureFinished\(\)/g)!.length >= 4, 'photo, recording, system camera photo and video')
   assert.equal(page.match(/askCloudConsentAfterCapture\(/g)!.length, 1)
 })
 

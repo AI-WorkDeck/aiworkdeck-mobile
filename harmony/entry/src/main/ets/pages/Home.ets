@@ -686,6 +686,7 @@ export struct Home {
     // 中途从设置里换了项目也不该把这一段搬到别人的电脑上去
     const target: RelayProject | null = AppModel.shared.selectedProject
     const loc: Loc | null = this.locSnapshot
+    this.startingCaptures += 1
     this.camera.startVideo().then((): void => {
       this.videoProject = target
       this.videoLoc = loc
@@ -697,7 +698,7 @@ export struct Home {
       hilog.error(DOMAIN, TAG, 'startVideo failed: %{public}s', `${e}`)
       if (!this.alive) return
       toast(this.getUIContext(), errorText(e))
-    })
+    }).finally((): void => { this.startingCaptures -= 1 })
   }
 
   /** 在录的录像停下并落库。退后台、这一屏被换掉、用户按停走的是同一条路。 */
@@ -716,11 +717,14 @@ export struct Home {
     })
   }
 
+  /** Video or audio recordings that are being started right now. */
+  private startingCaptures: number = 0
+
   /** A photo, video or recording is done: the place to ask for the consent before it is sorted (dev-board#2650). */
   private captureFinished(): void {
     if (!this.alive) return
     CloudConsentService.askAfterCapture(this.getUIContext(),
-      (): boolean => this.alive && !this.recordingVideo && !RecorderService.shared.state.isRecording).catch((): void => {})
+      (): boolean => this.alive && this.startingCaptures === 0 && !this.recordingVideo && !RecorderService.shared.state.isRecording).catch((): void => {})
   }
 
   private toggleAudio(): void {
@@ -732,9 +736,10 @@ export struct Home {
       return
     }
     if (!this.hasMic) return
+    this.startingCaptures += 1
     svc.start(AppModel.shared.selectedProject, this.locSnapshot).catch((e: Object): void => {
       hilog.error(DOMAIN, TAG, 'start recording failed: %{public}s', `${e}`)
-    })
+    }).finally((): void => { this.startingCaptures -= 1 })
   }
 
   // MARK: - 权限

@@ -317,7 +317,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             firmOverview.flatMap { it.second.matters }.firstOrNull { it.id == "mtr-review" }?.let { firmMatter = it }
     }
     LaunchedEffect(isSignedIn) {
-        if (!isSignedIn) { tab = initialTab; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
+        if (!isSignedIn) { finishedCaptures = 0; tab = initialTab; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
         else if (!ScreenshotMode.enabled) {
             val consent = try { ServiceLocator.backend.backupConsent() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             consent?.let {

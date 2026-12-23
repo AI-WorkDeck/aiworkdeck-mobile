@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,14 +106,14 @@ private var settledFor: String? = null
  */
 @Composable
 fun CloudConsentAfterCapture(finished: Int, active: Boolean, free: Boolean) {
-    var ask by remember { mutableStateOf(false) }
-    val freeNow by rememberUpdatedState(free)
+    var ask by rememberSaveable { mutableStateOf(false) }
+    val freeNow by rememberUpdatedState(active && free)
     LaunchedEffect(finished) {
         val account = ServiceLocator.backend.personalAccountScope()
         if (finished == 0 || account == null || settledFor == account || !ServiceLocator.prefs.organizeCaptures(account)) return@LaunchedEffect
         try {
             val state = ServiceLocator.backend.cloudConsent().state
-            // The next recording may have started meanwhile: then after that one.
+            // The next recording may have started, or another screen may cover Capture: then after the next capture.
             if (account != ServiceLocator.backend.personalAccountScope() || state == "ask" && !freeNow) return@LaunchedEffect
             settledFor = account
             ask = state == "ask"

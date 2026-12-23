@@ -21,6 +21,7 @@ export function openCloudConsent(mode: 'ask' | 'blocked' | 'yes'): Promise<boole
 }
 /** 询问页打开时按编号领走自己的回话口：每一问只由自己那一页回，迟到的保存、连开两页都不会串。 */
 export function claimCloudConsent(id: string | undefined): (agreed: boolean) => void {
+  settled = getSession() // 真的打开了才算问过
   const done = waiting.get(id ?? '')
   waiting.delete(id ?? '')
   return done ?? (() => {})
@@ -38,8 +39,8 @@ export async function askCloudConsentAfterCapture(free: () => boolean): Promise<
   try {
     const { state } = await cloudConsent()
     if (session !== getSession() || (state === 'ask' && !free())) return
-    settled = session
     if (state === 'ask') await openCloudConsent('ask')
+    else settled = session
   } catch {
     // 没查到：下一件拍完再查；期间不整理
   } finally { busy = false }

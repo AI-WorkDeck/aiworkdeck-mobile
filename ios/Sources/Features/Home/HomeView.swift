@@ -140,7 +140,8 @@ struct HomeView: View {
         .onChange(of: audioMode, initial: true) { _, value in model.captureAudioMode = value }
         // Set again on appear: after a tab round trip audioMode has not changed, so onChange would not fire (#239 review L5).
         .onAppear { model.captureAudioMode = audioMode }
-        .onChange(of: capturing) { was, now in if was && !now { finishedCaptures += 1 } }
+        // Not `capturing`: that is also true while drafts are restored at start.
+        .onChange(of: camera.isRecording || recorder.isRecording) { was, now in if was && !now { finishedCaptures += 1 } }
         .asksCloudConsent(afterCapture: finishedCaptures)
         .onDisappear { model.captureAudioMode = false }
         .fullScreenCover(item: $recentViewer) { target in

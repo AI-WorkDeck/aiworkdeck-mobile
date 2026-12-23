@@ -14,7 +14,7 @@ import { askCloudConsentAfterCapture } from '../../utils/cloud-consent'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSession, getSelectedProject, type RelayProject } from '../../utils/api'
-import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, onCaptured, type QueueItem } from '../../utils/queue'
+import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
 import { reportDiag } from '../../utils/diag'
@@ -192,8 +192,6 @@ Page({
     // the phone (the queue uploads only with a session and the project chosen at capture); no request is sent.
     const guest = !getSession()
     if (!guest) void promptBackupOnFirstUse()
-    // 这一件拍完再问（dev-board#2650）；稍等一下，让录制状态先落定
-    onCaptured(() => setTimeout(() => { void askCloudConsentAfterCapture(() => this.visible && !this.data.recording) }, 600))
     const project = getSelectedProject()
     this.setData({
       personalTitle: t('personal.assistant'),
@@ -515,6 +513,7 @@ Page({
       success: (res) => {
         this.saveToAlbumIfEnabled(res.tempImagePath, 'image').then(() => {
           enqueueCapture(res.tempImagePath, 'image', project)
+          this.captureFinished()
         })
       },
       fail: () => {
@@ -558,7 +557,7 @@ Page({
           this.setData({ recordPaused: true, pausePending: false, recordSegment: prevSeg, recordSegmentText: segmentText(prevSeg) })
           wx.showToast({ title: t('rec.resume.videoFailed'), icon: 'none' })
         } else {
-          this.stopRecordUi()
+          this.stopRecordUi(false)
           wx.showToast({ title: t('camera.error.start'), icon: 'none' })
         }
       },
@@ -703,10 +702,18 @@ Page({
 
   // ---------- 录制计时（录像/录音共用） ----------
 
-  stopRecordUi() {
+  /** 一件拍完、录完：在它被整理之前，需要的话问一次云端 AI 的单独同意（dev-board#2650）。 */
+  captureFinished() {
+    void askCloudConsentAfterCapture(() => this.visible && !this.data.recording)
+  },
+
+  /** captured：这次录制录到了东西；根本没录起来时为 false。 */
+  stopRecordUi(captured = true) {
+    const finished = captured && this.data.recording
     this.videoGeneration += 1
     this.stopRecordTimer()
     this.setData({ recordPaused: false, pausePending: false, silenceUnavailable: false, recording: false, recordElapsed: '00:00', recordSegment: 1, recordSegmentText: segmentText(1), recordInterrupted: false })
+    if (finished) this.captureFinished()
   },
 
   startRecordTimer() {
@@ -740,9 +747,11 @@ Page({
       const item = enqueueCapture(media.tempFilePath, 'video', project, 1)
       if (media.thumbTempFilePath) setVideoThumb(item.clientMediaId, media.thumbTempFilePath)
       await this.recordMoreSegments(project, 1)
+      this.captureFinished()
     } else {
       await this.saveToAlbumIfEnabled(media.tempFilePath, 'image')
       enqueueCapture(media.tempFilePath, 'image', project)
+      this.captureFinished()
     }
   },
 
