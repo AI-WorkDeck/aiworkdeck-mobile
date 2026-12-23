@@ -12,7 +12,8 @@ final class CloudConsentFlowTests: AWDUITestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDCloudConsentUITest", "-AWDUITestLocale", "zh-Hans", "-saveToPhotoAlbum", "NO"] + extra
+        // No album: its permission prompt would come first after a photo. As a property list, so that it is read as a Bool.
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDCloudConsentUITest", "-AWDUITestLocale", "zh-Hans", "-saveToPhotoAlbum", "<false/>"] + extra
         launchReady(app)
         // By icon: the tab's name is in the app's language.
         let icon = PersonalTab.capture.icon
