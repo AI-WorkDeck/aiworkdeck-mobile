@@ -1,0 +1,18 @@
+<!-- SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# Recorded texts and values of the default brand
+
+CI compares the app with these files, so that the default brand does not change by accident. After a wanted change run
+`node .brand-kit/brand/tools/snapshot.mjs --record --golden "$PWD/tests/brand-golden"` and give the reason in the PR.
+Ids and names of real builds are checked separately, against `tests/fixtures/identity-default.json`.
+
+First recorded from be050b2, the last commit before the brand work. Accepted changes since then:
+
+| Differences | What | Seen by a user |
+|---|---|---|
+| 6 | Turkish texts: straight instead of curly apostrophe after the name (approved 2026-12-22): `guest.projects`, `login.accountHelp.register`, `login.accountHelp.reset`, `assistants.offline`, `assistants.noDesktop`, `assistants.updateDesktop` | yes |
+| 18 | `login.region.intlHint` removed; no screen used it. 18 of its 20 languages were recorded, two do not hold the address in a recorded form | no |
+| 5 | support address and album folder now read from the brand, no longer written in the code | no, same values |
+| 5 | generated `Capabilities.*` and the HarmonyOS index: case library, firm portals and filing number moved to the brand file | no, same values |
+| 16 | ids, names and team in `project.yml` and `build.gradle.kts` are now variables | no, `check-identity.py` checks the built values |

@@ -1,17 +1,4 @@
 {
- "android/app/src/main/kotlin/com/aiworkdeck/mobile/features/settings/SettingsScreen.kt": {
-  "fe8338f5b087": "hi@aiworkdeck.com"
- },
- "android/app/src/main/kotlin/com/aiworkdeck/mobile/services/AlbumSaver.kt": {
-  "fafb5fe48a82": "AI WorkDeck"
- },
- "harmony/entry/src/main/ets/pages/Settings.ets": {
-  "fe8338f5b087": "hi@aiworkdeck.com"
- },
- "ios/Sources/Features/Settings/SettingsView.swift": {
-  "9233b3e3ca40": "mailto:hi@aiworkdeck.com",
-  "fe8338f5b087": "hi@aiworkdeck.com"
- },
  "miniprogram/legal/text.ts": {
   "073beca98a6d": "就本条款的任何问题，可发送邮件至 hi@aiworkdeck.com。",
   "1abb45f36320": "你可申请查阅、更正、复制或删除个人信息、撤回同意、限制处理，以及按适用法律申请数据转移或提出投诉。请联系 hi@aiworkdeck.com；我们通常在十五个工作日内回复。我们会核验账户归属，但不会要求提供密码或登录验证码。",
@@ -26,5 +13,24 @@
   "dfbec77eacbd": "These Terms form an agreement between you and BEIJING GONG FU INFORMATION TECHNOLOGY LIMITED (\"we\", \"us\") covering www.workdeck.ai, the AI WorkDeck desktop application, the Office add-ins, the Skill and plugin plazas and related services (together, the \"Service\"). By registering an account, generating an account key or otherwise using the Service, you confirm that you have read, understood and accepted these Terms.",
   "f6dd9f9b0afd": "本条款是你与北京公富信息技术有限公司（下称「我们」）之间就 AI WorkDeck 官方网站（www.aiworkdeck.com）及桌面端软件、插件、Skill 广场等相关服务（合称「本服务」）订立的协议。注册账户、生成账户 Key 或使用本服务，即表示你已阅读、理解并同意本条款全部内容。",
   "fbc45782828f": "服务运营者：北京公富信息技术有限公司（BEIJING GONG FU INFORMATION TECHNOLOGY LIMITED），在中国北京市注册成立，统一社会信用代码 911101053483482356，住所：北京市朝阳区东三环中路1号1幢1单元15层1501内15单元。联系邮箱：hi@aiworkdeck.com。"
+ },
+ "miniprogram/utils/contract/brand.ts": {
+  "0e2c7cf97708": "AI WorkDeck'i",
+  "314dd5bda4d4": "BEIJING GONG FU INFORMATION TECHNOLOGY LIMITED",
+  "3a42c2049504": "AI WorkDeck이",
+  "4504e8443e36": "北京公富信息技术有限公司",
+  "49e9760d86e7": "AI WorkDeck'e",
+  "61a6849afcbf": "公富",
+  "6624f7cc695a": "AI WorkDeck'teki",
+  "850111e92c17": "AI WorkDeck을",
+  "89c60a23437b": "AI WorkDeck은",
+  "94923b6f934d": "AI WorkDeck과",
+  "b0f575d36cfa": "AI WorkDeck'te",
+  "c432d0474907": "AI WorkDeck으로",
+  "c9a53224a76d": "Gong Fu",
+  "e3f3a917aa40": "AI WorkDeck'in",
+  "fafb5fe48a82": "AI WorkDeck",
+  "fb20e73c4a34": "AI WorkDeck'ten",
+  "fe8338f5b087": "hi@aiworkdeck.com"
  }
 }

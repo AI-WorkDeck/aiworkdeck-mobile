@@ -15,7 +15,6 @@
   "login.accountHelp.register": "يُنشأ الحساب برقم هاتفك في AI WorkDeck على حاسوبك أو على الموقع الإلكتروني، وهناك تعيّن كلمة المرور. ثم عُد إلى هذا البرنامج المصغّر وسجّل الدخول برقمك وكلمة المرور. يمكنك مواصلة التقاط الصور والفيديو والصوت دون تسجيل الدخول.",
   "login.accountHelp.reset": "نسيت كلمة المرور؟ أعد تعيينها برقم هاتفك في AI WorkDeck على حاسوبك أو على الموقع الإلكتروني، ثم عُد إلى هذا البرنامج المصغّر وسجّل الدخول بكلمة المرور الجديدة. يمكنك مواصلة الالتقاط دون تسجيل الدخول.",
   "login.help": "لم يصلك الرمز؟ راسلنا عبر hi@aiworkdeck.com",
-  "login.region.intlHint": "سجّل الدخول باستخدام حسابك وكلمة المرور في workdeck.ai.",
   "privacy.summary": "يسجل AI WorkDeck الصور والفيديو والصوت وينظم ملفات المشاريع. \n\nتُحفظ التسجيلات أولاً على هاتفك، وعند الأرشفة والمعاينة يُنقل المحتوى المحدد ومعلومات الملفات عبر اتصالات مشفرة. \n\nيُستخدم الموقع للسجلات المحلية فقط وهو اختياري. \n\nتُطلب أذونات الكاميرا والميكروفون والموقع والإشعارات للوظائف المعنية؛ ويتطلب النسخ الاحتياطي السحابي موافقة منفصلة. \n\nاقرأ السياسة لمعرفة كيفية التعامل مع الحسابات والبيانات وحذفها.",
   "settings.album.denied": "لا يوجد إذن للحفظ في الصور. فعّله من الإعدادات ← AI WorkDeck ← الصور، وإلا فلن يكون لهذا المفتاح أي تأثير.",
   "subscription.store.renewal": "يتجدد تلقائيًا كل شهر حتى إلغائه من حساب Apple. تتشارك الأجهزة المسجلة بحساب AI WorkDeck نفسه مزايا الاشتراك."
@@ -56,7 +55,6 @@
   "login.accountHelp.register": "Ο λογαριασμός δημιουργείται με τον αριθμό τηλεφώνου σας στο AI WorkDeck στον υπολογιστή ή στον ιστότοπο, όπου ορίζετε και κωδικό. Μετά επιστρέψτε σε αυτό το μίνι πρόγραμμα και συνδεθείτε με αριθμό και κωδικό. Μπορείτε να συνεχίσετε να τραβάτε φωτογραφίες, βίντεο και ήχο χωρίς σύνδεση.",
   "login.accountHelp.reset": "Ξεχάσατε τον κωδικό; Επαναφέρετέ τον με τον αριθμό τηλεφώνου σας στο AI WorkDeck στον υπολογιστή ή στον ιστότοπο, μετά επιστρέψτε σε αυτό το μίνι πρόγραμμα και συνδεθείτε με τον νέο κωδικό. Μπορείτε να συνεχίσετε τη λήψη χωρίς σύνδεση.",
   "login.help": "Δεν λάβατε κωδικό; Στείλτε email στο hi@aiworkdeck.com",
-  "login.region.intlHint": "Σύνδεση με τον λογαριασμό και τον κωδικό πρόσβασής σας στο workdeck.ai.",
   "privacy.summary": "Το AI WorkDeck καταγράφει φωτογραφίες, βίντεο και ήχο και οργανώνει αρχεία έργων. \n\nΟι λήψεις αποθηκεύονται πρώτα στο τηλέφωνο. \n\nΗ αρχειοθέτηση και η προεπισκόπηση μεταφέρουν το επιλεγμένο περιεχόμενο και στοιχεία αρχείων μέσω κρυπτογραφημένης σύνδεσης. \n\nΗ τοποθεσία χρησιμοποιείται μόνο τοπικά και είναι προαιρετική. \n\nΟι άδειες κάμερας, μικροφώνου, τοποθεσίας και ειδοποιήσεων ζητούνται ανά λειτουργία· τα αντίγραφα στο cloud απαιτούν χωριστή συγκατάθεση. \n\nΗ πολιτική εξηγεί λογαριασμούς, δεδομένα και διαγραφή.",
   "settings.album.denied": "Δεν υπάρχει άδεια αποθήκευσης στις Φωτογραφίες. Ενεργοποιήστε τη στις Ρυθμίσεις → AI WorkDeck → Φωτογραφίες, διαφορετικά αυτός ο διακόπτης δεν έχει αποτέλεσμα.",
   "subscription.store.renewal": "Ανανεώνεται αυτόματα κάθε μήνα μέχρι να ακυρωθεί στον λογαριασμό Apple. Τα προνόμια ισχύουν σε συσκευές με τον ίδιο λογαριασμό AI WorkDeck."
@@ -77,7 +75,6 @@
   "login.accountHelp.register": "Accounts are set up with your phone number in AI WorkDeck on your computer or on the website, where you also set a password. Then come back to this mini program and sign in with your phone number and password. You can keep taking photos, videos and audio without signing in.",
   "login.accountHelp.reset": "If you forgot your password, reset it with your phone number in AI WorkDeck on your computer or on the website, then come back to this mini program and sign in with the new password. You can keep capturing without signing in.",
   "login.help": "No code? Email hi@aiworkdeck.com",
-  "login.region.intlHint": "Sign in with your workdeck.ai account and password.",
   "privacy.summary": "AI WorkDeck captures photos, video and audio and helps organize project files. \n\nCaptures are stored on your phone first; archiving and previewing transfer selected content and file information over encrypted connections. \n\nLocation is used for local capture records and is optional. \n\nCamera, microphone, location and notification permissions are requested for the relevant features; cloud backup requires separate consent. \n\nRead the policy to learn how accounts, data and deletion work.",
   "settings.album.denied": "No permission to save to Photos. Turn it on in Settings → AI WorkDeck → Photos, or this switch has no effect.",
   "subscription.store.renewal": "Renews automatically each month until cancelled in your Apple account. Benefits are shared across devices signed in to the same AI WorkDeck account."
@@ -98,7 +95,6 @@
   "login.accountHelp.register": "Las cuentas se crean con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, donde también defines una contraseña. Después vuelve a este miniprograma e inicia sesión con tu número y contraseña. Puedes seguir tomando fotos, vídeos y audio sin iniciar sesión.",
   "login.accountHelp.reset": "¿Olvidaste la contraseña? Restablécela con tu número de teléfono en AI WorkDeck en tu ordenador o en el sitio web, vuelve a este miniprograma e inicia sesión con la nueva contraseña. Puedes seguir capturando sin iniciar sesión.",
   "login.help": "¿No recibiste el código? Escribe a hi@aiworkdeck.com",
-  "login.region.intlHint": "Inicia sesión con tu cuenta y contraseña de workdeck.ai.",
   "privacy.summary": "AI WorkDeck captura fotos, vídeo y audio y organiza archivos de proyecto. \n\nLas capturas se guardan primero en el teléfono; al archivar o previsualizar se transfieren el contenido elegido y la información de los archivos mediante conexiones cifradas. \n\nLa ubicación solo se usa en registros locales y es opcional. \n\nLos permisos de cámara, micrófono, ubicación y notificaciones se solicitan para cada función; la copia en la nube requiere un consentimiento aparte. \n\nConsulta la política sobre cuentas, datos y eliminación.",
   "settings.album.denied": "Sin permiso para guardar en Fotos. Actívalo en Ajustes → AI WorkDeck → Fotos, o este interruptor no tendrá efecto.",
   "subscription.store.renewal": "Se renueva automáticamente cada mes hasta que se cancele en la cuenta de Apple. Las ventajas se comparten entre dispositivos con la misma cuenta de AI WorkDeck."
@@ -119,7 +115,6 @@
   "login.accountHelp.register": "Les comptes se créent avec votre numéro de téléphone dans AI WorkDeck sur votre ordinateur ou sur le site web, où vous définissez aussi un mot de passe. Revenez ensuite dans ce mini-programme et connectez-vous avec votre numéro et votre mot de passe. Vous pouvez continuer à prendre photos, vidéos et audio sans vous connecter.",
   "login.accountHelp.reset": "Mot de passe oublié ? Réinitialisez-le avec votre numéro de téléphone dans AI WorkDeck sur votre ordinateur ou sur le site web, puis revenez dans ce mini-programme et connectez-vous avec le nouveau mot de passe. Vous pouvez continuer à capturer sans vous connecter.",
   "login.help": "Pas de code ? Écrivez à hi@aiworkdeck.com",
-  "login.region.intlHint": "Connectez-vous avec votre compte et mot de passe workdeck.ai.",
   "privacy.summary": "AI WorkDeck permet de prendre des photos, des vidéos et des enregistrements audio et d’organiser les fichiers de projet. \n\nLes captures restent d’abord sur votre téléphone ; l’archivage et l’aperçu transmettent le contenu sélectionné et les informations des fichiers via une connexion chiffrée. \n\nLa localisation sert aux enregistrements locaux et reste facultative. \n\nLes autorisations sont demandées pour les fonctions concernées ; la sauvegarde dans le cloud nécessite un consentement distinct. \n\nConsultez la politique pour les comptes, les données et leur suppression.",
   "settings.album.denied": "Aucune autorisation d'enregistrer dans Photos. Activez-la dans Réglages → AI WorkDeck → Photos, sinon ce commutateur n'a aucun effet.",
   "subscription.store.renewal": "Renouvellement automatique mensuel jusqu’à résiliation dans votre compte Apple. Les avantages sont partagés entre les appareils utilisant le même compte AI WorkDeck."
@@ -140,7 +135,6 @@
   "login.accountHelp.register": "खाता आपके फ़ोन नंबर से कंप्यूटर पर AI WorkDeck या वेबसाइट पर बनाया जाता है, जहाँ आप पासवर्ड भी सेट करते हैं। फिर इस मिनी प्रोग्राम पर लौटकर नंबर और पासवर्ड से साइन इन करें। साइन इन किए बिना भी आप फ़ोटो, वीडियो और ऑडियो लेते रह सकते हैं।",
   "login.accountHelp.reset": "पासवर्ड भूल गए? कंप्यूटर पर AI WorkDeck या वेबसाइट पर अपने फ़ोन नंबर से उसे रीसेट करें, फिर इस मिनी प्रोग्राम पर लौटकर नए पासवर्ड से साइन इन करें। साइन इन किए बिना भी कैप्चर जारी रख सकते हैं।",
   "login.help": "कोड नहीं मिला? hi@aiworkdeck.com पर ईमेल करें",
-  "login.region.intlHint": "अपने workdeck.ai खाते और पासवर्ड से साइन इन करें।",
   "privacy.summary": "AI WorkDeck फ़ोटो, वीडियो और ऑडियो रिकॉर्ड करता है और परियोजना फ़ाइलें व्यवस्थित करता है। \n\nरिकॉर्डिंग पहले आपके फ़ोन पर रहती है; संग्रह और पूर्वावलोकन के लिए चुनी गई सामग्री और फ़ाइल की जानकारी एन्क्रिप्टेड कनेक्शन से भेजी जाती है। \n\nस्थान केवल स्थानीय रिकॉर्ड के लिए है और वैकल्पिक है। \n\nकैमरा, माइक्रोफ़ोन, स्थान और सूचनाओं की अनुमति संबंधित सुविधा के लिए मांगी जाती है; क्लाउड बैकअप के लिए अलग सहमति चाहिए। \n\nखाते, डेटा और मिटाने के बारे में नीति पढ़ें।",
   "settings.album.denied": "Photos में सहेजने की अनुमति नहीं है। सेटिंग्स → AI WorkDeck → Photos में इसे चालू करें, अन्यथा यह स्विच कोई असर नहीं करेगा।",
   "subscription.store.renewal": "Apple खाते में रद्द किए जाने तक हर महीने स्वतः नवीनीकृत होता है। एक ही AI WorkDeck खाते वाले उपकरणों पर लाभ साझा होते हैं।"
@@ -161,7 +155,6 @@
   "login.accountHelp.register": "Akun dibuat dengan nomor ponsel Anda di AI WorkDeck pada komputer atau di situs web, tempat Anda juga mengatur kata sandi. Lalu kembali ke program mini ini dan masuk dengan nomor dan kata sandi. Anda tetap bisa mengambil foto, video, dan audio tanpa masuk.",
   "login.accountHelp.reset": "Lupa kata sandi? Atur ulang dengan nomor ponsel Anda di AI WorkDeck pada komputer atau di situs web, lalu kembali ke program mini ini dan masuk dengan kata sandi baru. Anda tetap bisa merekam tanpa masuk.",
   "login.help": "Tidak menerima kode? Email hi@aiworkdeck.com",
-  "login.region.intlHint": "Masuk dengan akun dan kata sandi workdeck.ai Anda.",
   "privacy.summary": "AI WorkDeck merekam foto, video dan audio serta mengatur berkas proyek. \n\nRekaman disimpan di ponsel terlebih dahulu; pengarsipan dan pratinjau mengirim konten terpilih serta informasi berkas melalui koneksi terenkripsi. \n\nLokasi hanya dipakai untuk catatan lokal dan bersifat opsional. \n\nIzin kamera, mikrofon, lokasi dan notifikasi diminta sesuai fitur; cadangan cloud memerlukan persetujuan terpisah. \n\nBaca kebijakan tentang akun, data dan penghapusan.",
   "settings.album.denied": "Tidak ada izin untuk menyimpan ke Foto. Aktifkan di Pengaturan → AI WorkDeck → Foto, atau sakelar ini tidak berfungsi.",
   "subscription.store.renewal": "Diperpanjang otomatis setiap bulan hingga dibatalkan di akun Apple. Manfaat dibagikan antarperangkat dengan akun AI WorkDeck yang sama."
@@ -182,7 +175,6 @@
   "login.accountHelp.register": "Gli account si creano con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, dove imposti anche una password. Poi torna a questo mini programma e accedi con numero e password. Puoi continuare a scattare foto, video e audio senza accedere.",
   "login.accountHelp.reset": "Password dimenticata? Reimpostala con il tuo numero di telefono in AI WorkDeck sul computer o sul sito web, poi torna a questo mini programma e accedi con la nuova password. Puoi continuare ad acquisire senza accedere.",
   "login.help": "Nessun codice? Scrivi a hi@aiworkdeck.com",
-  "login.region.intlHint": "Accedi con il tuo account e la tua password di workdeck.ai.",
   "privacy.summary": "AI WorkDeck acquisisce foto, video e audio e organizza i file di progetto. \n\nLe acquisizioni vengono prima salvate sul telefono; l’archiviazione e l’anteprima trasferiscono i contenuti selezionati e le informazioni sui file tramite connessioni cifrate. \n\nLa posizione serve solo ai registri locali ed è facoltativa. \n\nLe autorizzazioni per fotocamera, microfono, posizione e notifiche vengono richieste per le relative funzioni; il backup nel cloud richiede un consenso separato. \n\nConsulta l’informativa su account, dati ed eliminazione.",
   "settings.album.denied": "Nessun permesso per salvare in Foto. Attivalo in Impostazioni → AI WorkDeck → Foto, altrimenti questo interruttore non ha effetto.",
   "subscription.store.renewal": "Si rinnova automaticamente ogni mese fino alla cancellazione nel tuo account Apple. I vantaggi sono condivisi tra i dispositivi con lo stesso account AI WorkDeck."
@@ -203,7 +195,6 @@
   "login.accountHelp.register": "アカウントは、パソコンの AI WorkDeck またはウェブサイトで電話番号を使って開設し、そこでパスワードを設定します。その後このミニプログラムに戻り、電話番号とパスワードでログインしてください。ログインしなくても写真・動画・音声の撮影は続けられます。",
   "login.accountHelp.reset": "パスワードを忘れた場合は、パソコンの AI WorkDeck またはウェブサイトで電話番号を使って再設定し、このミニプログラムに戻って新しいパスワードでログインしてください。ログインしなくても撮影は続けられます。",
   "login.help": "コードが届かない場合は hi@aiworkdeck.com までメールしてください",
-  "login.region.intlHint": "workdeck.aiのアカウントとパスワードでサインインしてください。",
   "privacy.summary": "AI WorkDeck は写真・動画・音声の記録とプロジェクトファイルの整理に使用します。\n\n記録はまず端末に保存され、アーカイブやプレビュー時に選択した内容とファイル情報を暗号化して転送します。\n\n位置情報は端末内の記録にのみ使用し、拒否できます。\n\nカメラ、マイク、位置情報、通知の権限は機能に応じて要求し、クラウドバックアップには別途同意が必要です。\n\nアカウント、データ、削除についてはポリシーをご確認ください。",
   "settings.album.denied": "写真への保存権限がありません。設定 → AI WorkDeck → 写真 で有効にしてください。有効にしない場合、このスイッチは機能しません。",
   "subscription.store.renewal": "Appleアカウントで解約するまで毎月自動更新されます。同じAI WorkDeckアカウントの端末で特典を共有できます。"
@@ -224,7 +215,6 @@
   "login.accountHelp.register": "계정은 컴퓨터의 AI WorkDeck 또는 웹사이트에서 휴대폰 번호로 개설하고 그곳에서 비밀번호를 설정합니다. 그런 다음 이 미니 프로그램으로 돌아와 휴대폰 번호와 비밀번호로 로그인하세요. 로그인하지 않아도 사진, 동영상, 음성 촬영은 계속할 수 있습니다.",
   "login.accountHelp.reset": "비밀번호를 잊은 경우 컴퓨터의 AI WorkDeck 또는 웹사이트에서 휴대폰 번호로 재설정한 뒤, 이 미니 프로그램으로 돌아와 새 비밀번호로 로그인하세요. 로그인하지 않아도 촬영은 계속할 수 있습니다.",
   "login.help": "코드를 받지 못하셨나요? hi@aiworkdeck.com으로 문의하세요",
-  "login.region.intlHint": "workdeck.ai 계정과 비밀번호로 로그인하세요.",
   "privacy.summary": "AI WorkDeck은 사진·영상·음성 기록과 프로젝트 파일 정리를 지원합니다. \n\n기록은 먼저 휴대전화에 저장되며, 보관 또는 미리보기 시 선택한 콘텐츠와 파일 정보를 암호화하여 전송합니다. \n\n위치는 기기 내 기록에만 사용하며 거부할 수 있습니다. \n\n카메라, 마이크, 위치, 알림 권한은 해당 기능을 사용할 때 요청하고 클라우드 백업은 별도 동의가 필요합니다. \n\n계정, 데이터 및 삭제에 관한 내용은 처리방침을 확인하세요.",
   "settings.album.denied": "사진 앱 저장 권한이 없습니다. 설정 → AI WorkDeck → 사진에서 허용하지 않으면 이 스위치는 효과가 없습니다.",
   "subscription.store.renewal": "Apple 계정에서 취소할 때까지 매월 자동 갱신됩니다. 동일한 AI WorkDeck 계정의 기기에서 혜택을 공유합니다."
@@ -245,7 +235,6 @@
   "login.accountHelp.register": "Akaun dibuka dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, di mana anda juga menetapkan kata laluan. Kemudian kembali ke program mini ini dan log masuk dengan nombor dan kata laluan. Anda masih boleh mengambil foto, video dan audio tanpa log masuk.",
   "login.accountHelp.reset": "Lupa kata laluan? Tetapkan semula dengan nombor telefon anda dalam AI WorkDeck di komputer atau di laman web, kemudian kembali ke program mini ini dan log masuk dengan kata laluan baharu. Anda masih boleh merakam tanpa log masuk.",
   "login.help": "Tiada kod? E-mel hi@aiworkdeck.com",
-  "login.region.intlHint": "Daftar masuk dengan akaun dan kata laluan workdeck.ai anda.",
   "privacy.summary": "AI WorkDeck merakam foto, video dan audio serta menyusun fail projek. \n\nRakaman disimpan pada telefon dahulu; pengarkiban dan pratonton menghantar kandungan terpilih serta maklumat fail melalui sambungan disulitkan. \n\nLokasi hanya digunakan untuk rekod setempat dan adalah pilihan. \n\nKebenaran kamera, mikrofon, lokasi dan pemberitahuan diminta mengikut fungsi; sandaran awan memerlukan persetujuan berasingan. \n\nBaca dasar tentang akaun, data dan pemadaman.",
   "settings.album.denied": "Tiada kebenaran untuk simpan ke Foto. Aktifkan dalam Tetapan → AI WorkDeck → Foto, jika tidak suis ini tiada kesan.",
   "subscription.store.renewal": "Diperbaharui secara automatik setiap bulan sehingga dibatalkan dalam akaun Apple. Manfaat dikongsi antara peranti dengan akaun AI WorkDeck yang sama."
@@ -286,7 +275,6 @@
   "login.accountHelp.register": "As contas são criadas com seu número de celular no AI WorkDeck do computador ou no site, onde você também define uma senha. Depois volte a este miniprograma e entre com seu número e senha. Você pode continuar tirando fotos, vídeos e áudios sem entrar.",
   "login.accountHelp.reset": "Esqueceu a senha? Redefina-a com seu número de celular no AI WorkDeck do computador ou no site, volte a este miniprograma e entre com a nova senha. Você pode continuar capturando sem entrar.",
   "login.help": "Não recebeu o código? Envie um e-mail para hi@aiworkdeck.com",
-  "login.region.intlHint": "Entre com sua conta e senha do workdeck.ai.",
   "privacy.summary": "O AI WorkDeck captura fotos, vídeos e áudio e organiza arquivos de projetos. \n\nAs capturas ficam primeiro no celular; ao arquivar ou visualizar, o conteúdo escolhido e as informações dos arquivos são transmitidos por conexões criptografadas. \n\nA localização serve apenas aos registros locais e é opcional. \n\nAs permissões de câmera, microfone, localização e notificações são solicitadas conforme a função; o backup na nuvem exige consentimento separado. \n\nConsulte a política sobre contas, dados e exclusão.",
   "settings.album.denied": "Sem permissão para salvar nas Fotos. Ative em Ajustes → AI WorkDeck → Fotos, ou este interruptor não terá efeito.",
   "subscription.store.renewal": "Renovação mensal automática até o cancelamento na conta Apple. Os benefícios são compartilhados entre dispositivos com a mesma conta AI WorkDeck."
@@ -307,7 +295,6 @@
   "login.accountHelp.register": "Аккаунт создаётся по номеру телефона в AI WorkDeck на компьютере или на сайте, там же задаётся пароль. Затем вернитесь в эту мини-программу и войдите по номеру и паролю. Снимать фото, видео и аудио можно и без входа.",
   "login.accountHelp.reset": "Забыли пароль? Сбросьте его по номеру телефона в AI WorkDeck на компьютере или на сайте, затем вернитесь в эту мини-программу и войдите с новым паролем. Снимать можно и без входа.",
   "login.help": "Нет кода? Напишите на hi@aiworkdeck.com",
-  "login.region.intlHint": "Войдите с помощью аккаунта и пароля workdeck.ai.",
   "privacy.summary": "AI WorkDeck записывает фото, видео и звук и помогает организовать файлы проектов. \n\nЗаписи сначала сохраняются на телефоне; при архивировании и просмотре выбранные материалы и сведения о файлах передаются по зашифрованному соединению. \n\nМестоположение используется только для локальных записей и не обязательно. \n\nРазрешения на камеру, микрофон, местоположение и уведомления запрашиваются для соответствующих функций; облачное резервирование требует отдельного согласия. \n\nПравила обработки и удаления учётных записей и данных изложены в политике.",
   "settings.album.denied": "Нет разрешения на сохранение в Фото. Включите его в Настройки → AI WorkDeck → Фото, иначе этот переключатель не будет действовать.",
   "subscription.store.renewal": "Автоматически продлевается каждый месяц до отмены в учётной записи Apple. Преимущества доступны на устройствах с одной учётной записью AI WorkDeck."
@@ -328,7 +315,6 @@
   "login.accountHelp.register": "บัญชีจะเปิดด้วยหมายเลขโทรศัพท์ของคุณใน AI WorkDeck บนคอมพิวเตอร์หรือบนเว็บไซต์ และตั้งรหัสผ่านที่นั่น จากนั้นกลับมาที่มินิโปรแกรมนี้แล้วลงชื่อเข้าใช้ด้วยหมายเลขและรหัสผ่าน คุณถ่ายภาพ วิดีโอ และเสียงต่อได้โดยไม่ต้องลงชื่อเข้าใช้",
   "login.accountHelp.reset": "ลืมรหัสผ่าน? รีเซ็ตด้วยหมายเลขโทรศัพท์ใน AI WorkDeck บนคอมพิวเตอร์หรือบนเว็บไซต์ แล้วกลับมาที่มินิโปรแกรมนี้เพื่อลงชื่อเข้าใช้ด้วยรหัสผ่านใหม่ คุณถ่ายต่อได้โดยไม่ต้องลงชื่อเข้าใช้",
   "login.help": "ยังไม่ได้รับรหัส? อีเมล hi@aiworkdeck.com",
-  "login.region.intlHint": "ลงชื่อเข้าใช้ด้วยบัญชีและรหัสผ่าน workdeck.ai ของคุณ",
   "privacy.summary": "AI WorkDeck ใช้ถ่ายภาพ บันทึกวิดีโอและเสียง และจัดระเบียบไฟล์โครงการ \n\nข้อมูลจะเก็บในโทรศัพท์ก่อน \n\nการจัดเก็บเข้าคลังและดูตัวอย่างจะส่งเนื้อหาที่เลือกและข้อมูลไฟล์ผ่านการเชื่อมต่อที่เข้ารหัส \n\nตำแหน่งใช้กับบันทึกในเครื่องเท่านั้นและปฏิเสธได้ \n\nระบบขอสิทธิ์กล้อง ไมโครโฟน ตำแหน่ง และการแจ้งเตือนเมื่อใช้ฟังก์ชันที่เกี่ยวข้อง \n\nการสำรองข้อมูลบนคลาวด์ต้องได้รับความยินยอมแยกต่างหาก \n\nอ่านนโยบายเพื่อทราบเรื่องบัญชี ข้อมูล และการลบ",
   "settings.album.denied": "ไม่มีสิทธิ์บันทึกลงแอปรูปภาพ เปิดสิทธิ์ใน การตั้งค่า → AI WorkDeck → รูปภาพ ไม่เช่นนั้นสวิตช์นี้จะไม่มีผล",
   "subscription.store.renewal": "ต่ออายุอัตโนมัติทุกเดือนจนกว่าจะยกเลิกในบัญชี Apple ใช้สิทธิประโยชน์ร่วมกันในอุปกรณ์ที่ลงชื่อเข้าใช้บัญชี AI WorkDeck เดียวกัน"
@@ -336,20 +322,19 @@
  "tr": {
   "album.denied": "Fotoğraflar'a kaydetme izni yok. Ayarlar → AI WorkDeck → Fotoğraflar'dan açın.",
   "assistants.cost.notBilled": "AI WorkDeck üzerinden faturalanmadı",
-  "assistants.noDesktop": "Devam etmek için bilgisayarınızdaki AI WorkDeck’te bu hesapla oturum açın.",
-  "assistants.offline": "Bilgisayarınız çevrimdışı. Devam etmek için bilgisayarda AI WorkDeck’i açın.",
-  "assistants.updateDesktop": "Lütfen bilgisayarınızdaki AI WorkDeck’i en son sürüme güncelleyin.",
+  "assistants.noDesktop": "Devam etmek için bilgisayarınızdaki AI WorkDeck'te bu hesapla oturum açın.",
+  "assistants.offline": "Bilgisayarınız çevrimdışı. Devam etmek için bilgisayarda AI WorkDeck'i açın.",
+  "assistants.updateDesktop": "Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.",
   "cap.noIntlAccount": "Mini program yalnızca Çin hesaplarını destekler. Global bir hesapla giriş yapmak için AI WorkDeck uygulamasını indirin.",
   "download.ios.hint": "App Store'da \"AI WorkDeck\" arayın veya bağlantıyı kopyalayıp bir tarayıcıda açın",
   "download.title": "AI WorkDeck uygulamasını edinin",
-  "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck’ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
+  "guest.projects": "Giriş yaptıktan sonra bilgisayarınızdaki AI WorkDeck'ten eşitlenen projeleri görür ve dosyalarını telefonda açabilirsiniz.",
   "home.permission.cameraHint": "Ayarlar → AI WorkDeck → Kamera'dan açın, sonra geri dönün.",
   "home.permission.micHint": "Ayarlar → AI WorkDeck → Mikrofon'dan açın, sonra geri dönün.",
   "intro.title": "AI WorkDeck · Genel bakış",
-  "login.accountHelp.register": "Hesaplar, bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla açılır ve parola orada belirlenir. Ardından bu mini programa dönüp numaranız ve parolanızla oturum açın. Oturum açmadan fotoğraf, video ve ses çekmeye devam edebilirsiniz.",
-  "login.accountHelp.reset": "Parolanızı mı unuttunuz? Bilgisayarınızdaki AI WorkDeck’te veya web sitesinde telefon numaranızla sıfırlayın, sonra bu mini programa dönüp yeni parolayla oturum açın. Oturum açmadan çekime devam edebilirsiniz.",
+  "login.accountHelp.register": "Hesaplar, bilgisayarınızdaki AI WorkDeck'te veya web sitesinde telefon numaranızla açılır ve parola orada belirlenir. Ardından bu mini programa dönüp numaranız ve parolanızla oturum açın. Oturum açmadan fotoğraf, video ve ses çekmeye devam edebilirsiniz.",
+  "login.accountHelp.reset": "Parolanızı mı unuttunuz? Bilgisayarınızdaki AI WorkDeck'te veya web sitesinde telefon numaranızla sıfırlayın, sonra bu mini programa dönüp yeni parolayla oturum açın. Oturum açmadan çekime devam edebilirsiniz.",
   "login.help": "Kod almadınız mı? hi@aiworkdeck.com adresine e-posta gönderin",
-  "login.region.intlHint": "workdeck.ai hesabınız ve şifrenizle giriş yapın.",
   "privacy.summary": "AI WorkDeck fotoğraf, video ve ses kaydeder ve proje dosyalarını düzenler. \n\nKayıtlar önce telefonunuzda saklanır; arşivleme ve önizleme sırasında seçilen içerik ve dosya bilgileri şifreli bağlantılarla aktarılır. \n\nKonum yalnızca yerel kayıtlarda kullanılır ve isteğe bağlıdır. \n\nKamera, mikrofon, konum ve bildirim izinleri ilgili özellik için istenir; bulut yedeklemesi ayrıca onay gerektirir. \n\nHesaplar, veriler ve silme hakkında politikayı okuyun.",
   "settings.album.denied": "Fotoğraflar'a kaydetme izni yok. Ayarlar → AI WorkDeck → Fotoğraflar'dan açın, yoksa bu anahtar etkisiz kalır.",
   "subscription.store.renewal": "Apple hesabınızdan iptal edene kadar her ay otomatik yenilenir. Avantajlar aynı AI WorkDeck hesabını kullanan cihazlar arasında paylaşılır."
@@ -370,7 +355,6 @@
   "login.accountHelp.register": "Tài khoản được tạo bằng số điện thoại của bạn trong AI WorkDeck trên máy tính hoặc trên trang web, nơi bạn cũng đặt mật khẩu. Sau đó quay lại chương trình mini này và đăng nhập bằng số điện thoại và mật khẩu. Bạn vẫn có thể chụp ảnh, quay video và ghi âm mà không cần đăng nhập.",
   "login.accountHelp.reset": "Quên mật khẩu? Đặt lại bằng số điện thoại trong AI WorkDeck trên máy tính hoặc trên trang web, rồi quay lại chương trình mini này và đăng nhập bằng mật khẩu mới. Bạn vẫn có thể ghi mà không cần đăng nhập.",
   "login.help": "Chưa nhận được mã? Email hi@aiworkdeck.com",
-  "login.region.intlHint": "Đăng nhập bằng tài khoản và mật khẩu workdeck.ai của bạn.",
   "privacy.summary": "AI WorkDeck chụp ảnh, quay video, ghi âm và sắp xếp tệp dự án. \n\nBản ghi được lưu trên điện thoại trước; khi lưu trữ hoặc xem trước, nội dung đã chọn và thông tin tệp được truyền qua kết nối mã hóa. \n\nVị trí chỉ dùng cho bản ghi cục bộ và là tùy chọn. \n\nQuyền máy ảnh, micrô, vị trí và thông báo được yêu cầu theo tính năng; sao lưu đám mây cần đồng ý riêng. \n\nĐọc chính sách về tài khoản, dữ liệu và việc xóa.",
   "settings.album.denied": "Không có quyền lưu vào Ảnh. Bật trong Cài đặt → AI WorkDeck → Ảnh, nếu không công tắc này sẽ không có tác dụng.",
   "subscription.store.renewal": "Tự động gia hạn hàng tháng cho đến khi hủy trong tài khoản Apple. Quyền lợi được chia sẻ giữa các thiết bị dùng cùng tài khoản AI WorkDeck."
@@ -391,7 +375,6 @@
   "login.accountHelp.register": "账号用手机号在电脑端 AI WorkDeck 或官网开通，并在那里设置密码；完成后回到小程序，用手机号和密码登录。不登录也可以继续拍照、录像和录音。",
   "login.accountHelp.reset": "忘记密码时，可在电脑端 AI WorkDeck 或官网用手机号重设密码；完成后回到小程序，用新密码登录。不登录也可以继续拍照、录像和录音。",
   "login.help": "收不到验证码？发邮件到 hi@aiworkdeck.com",
-  "login.region.intlHint": "海外版使用 workdeck.ai 账号和密码登录",
   "privacy.summary": "AI WorkDeck 用于拍摄、录音和项目文件归档。\n\n照片、视频和录音先保存在本机；归档或预览时，所选内容及文件信息通过加密连接传输。\n\n定位用于本地采集记录，可拒绝授权。\n\n我们按功能需要申请相机、麦克风、定位及通知权限；云备份另行征求同意。\n\n请阅读隐私政策，了解账号、数据处理和删除方式。",
   "recharge.external.body": "请先在微信小程序「AI WorkDeck」的「我的 → 充值」里充值，余额四端通用",
   "settings.album.denied": "没有相册写入权限。去「设置 → AI WorkDeck → 照片」打开，否则这个开关不会生效。",
@@ -413,7 +396,6 @@
   "login.accountHelp.register": "帳號用手機號在電腦端 AI WorkDeck 或官網開通，並在那裡設定密碼；完成後回到小程式，用手機號和密碼登入。不登入也可以繼續拍照、錄影和錄音。",
   "login.accountHelp.reset": "忘記密碼時，可在電腦端 AI WorkDeck 或官網用手機號重設密碼；完成後回到小程式，用新密碼登入。不登入也可以繼續拍照、錄影和錄音。",
   "login.help": "收不到驗證碼？寄信到 hi@aiworkdeck.com",
-  "login.region.intlHint": "海外版使用 workdeck.ai 帳號和密碼登入",
   "privacy.summary": "AI WorkDeck 用於拍攝、錄音和專案檔案歸檔。\n\n照片、影片和錄音先儲存在本機；歸檔或預覽時，所選內容及檔案資訊透過加密連線傳輸。\n\n定位用於本地採集記錄，可拒絕授權。\n\n我們按功能需要申請相機、麥克風、定位及通知權限；雲備份另行徵求同意。\n\n請閱讀隱私政策，了解帳號、資料處理和刪除方式。",
   "recharge.external.body": "請先在微信小程式「AI WorkDeck」的「我的 → 儲值」裡儲值，餘額四端通用",
   "settings.album.denied": "沒有相簿寫入權限。請到「設定 → AI WorkDeck → 照片」開啟，否則這個開關不會生效。",
