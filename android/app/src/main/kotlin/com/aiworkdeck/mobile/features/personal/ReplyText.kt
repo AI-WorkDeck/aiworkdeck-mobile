@@ -17,7 +17,7 @@ internal object IcuEmojiProps : EmojiProps {
 }
 
 /**
- * Display-side backstop: strip emoji from assistant replies (same rule as desktop aiworkdeck#1539 stripEmoji.js).
+ * Display-side backstop: strip emoji from assistant replies (same rule as desktop, main repo #1539 stripEmoji.js).
  * Strips Emoji_Presentation chars, FE0F-qualified pictographs and the four dingbats, with skin tones, ZWJ
  * sequences and trailing spaces/tabs; keycaps keep their digit.
  */

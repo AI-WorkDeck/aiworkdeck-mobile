@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
             if (accepted) {
                 Root(model, calendarEventId)
             } else {
-                val consentLightBars = !androidx.compose.foundation.isSystemInDarkTheme()
+                val consentLightBars = !com.aiworkdeck.mobile.design.systemDark()
                 val consentView = androidx.compose.ui.platform.LocalView.current
                 androidx.compose.runtime.SideEffect {
                     val w = (consentView.context as? android.app.Activity)?.window ?: return@SideEffect
@@ -325,7 +325,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
         }
     }
 
-    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val systemDark = com.aiworkdeck.mobile.design.systemDark()
     // 系统栏图标颜色跟着当前屏走：采集工作台（照片/录像/录音统一深色）与全屏查看器要白图标，其余浅色屏（含浅色资料库）要深图标；系统深色模式始终白图标
     val darkChrome = didRestore && isSignedIn && tab == MainTab.capture && overlay == Overlay.None
     val darkBars = darkChrome || (didRestore && isSignedIn && overlay == Overlay.Library && viewer != null)

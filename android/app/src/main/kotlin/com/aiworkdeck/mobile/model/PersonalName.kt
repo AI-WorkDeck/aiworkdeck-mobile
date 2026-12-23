@@ -6,7 +6,7 @@ import com.aiworkdeck.contract.ContractStrings
 
 /**
  * dev-board#2256: what may be shown as a person's name. From desktop personalName() (digits wider here: dev-board#2267)
- * (aiworkdeck #2206) and miniprogram/utils/identity.ts: emails, phone numbers (masked or not)
+ * (main repo #2206) and miniprogram/utils/identity.ts: emails, phone numbers (masked or not)
  * and the desktop sign-in placeholder are not names. Cases: contract/fixtures/personal-name.json.
  */
 object PersonalName {

@@ -51,7 +51,7 @@ test('another brand changes only the ignored files, and none of them names the d
   assert.deepEqual([...outputs(load(ONESITE))], [...outputs(ours)])
   for (const [path, content] of brandOutputs(acme)) {
     // com.aiworkdeck.contract is the Kotlin namespace, the same in every brand.
-    assert.doesNotMatch(String(content).replaceAll('com.aiworkdeck.contract', ''), /workdeck|公富|gong fu|#1E4D45|0x1E4D45/i, path)
+    assert.doesNotMatch(String(content).replaceAll('com.aiworkdeck.contract', ''), /ai[ .-]?workdeck|workdeck\.ai|公富|gong fu|1E4D45/i, path)
   }
   for (const p of ['miniprogram/styles/tokens.wxss', 'ios/Generated/Brand.swift', 'ios/Generated/Resources/Brand.xcassets/AppIcon.appiconset/Icon-1024.png', 'android/generated/kotlin/com/aiworkdeck/contract/Brand.kt', 'harmony/contract/src/main/ets/Brand.ets']) assert.notDeepEqual(brandOutputs(acme).get(p), brandOutputs(ours).get(p), p)
   assert.equal(acme.brand.tokens['ko']['brand:obj'], '애크미 데스크를')

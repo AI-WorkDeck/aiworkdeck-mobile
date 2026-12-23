@@ -195,6 +195,13 @@ class AccountRegionTest {
         assertEquals("https://www.aiworkdeck.com/zh/legal/terms?site=cn", mobileTermsUrl("cn"))
     }
 
+    /** An update installs over the store build only while the application ids stay the same. */
+    @Test fun applicationIdNeverChanges() {
+        val id = if (BuildConfig.FLAVOR == "intl") "com.aiworkdeck.mobile" else "com.aiworkdeck.mobile.cn"
+        assertEquals(id, BuildConfig.APPLICATION_ID.removeSuffix(".dev"))
+        assertEquals(listOf(AccountRegion.cn, AccountRegion.intl), AccountRegion.offered)
+    }
+
     @Test fun labelKeysExistInContract() {
         for (r in AccountRegion.entries) assertTrue(r.labelKey, ContractStrings.table.containsKey(r.labelKey))
     }

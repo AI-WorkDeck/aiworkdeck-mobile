@@ -1,4 +1,4 @@
-package com.aiworkdeck.mobile.cn.wxapi
+package com.aiworkdeck.mobile.wxapi
 
 import android.app.Activity
 import android.content.Intent
@@ -14,7 +14,7 @@ import com.tencent.mm.opensdk.openapi.IWXAPIEventHandler
 import com.tencent.mm.opensdk.openapi.WXAPIFactory
 
 /**
- * 微信支付回调入口。类名与包名（applicationId + ".wxapi.WXPayEntryActivity"）是微信写死的约定，不能改。
+ * 微信支付回调入口。微信按 applicationId + ".wxapi.WXPayEntryActivity" 找它，那个名字是 cn/AndroidManifest.xml 里的别名。
  * 只把 errCode 转成 WxPayOutcome 投给充值页，然后立刻关掉；**这个结果不是到账凭据**——
  * 充值页拿到后一律去查单（外部伪造一个「成功」也只会触发一次查单）。
  */
