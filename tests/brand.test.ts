@@ -203,8 +203,10 @@ test('the palette check reads the files the builds compile', (ctx) => {
   const file = join(ROOT, 'ios/Generated/Tokens.swift')
   const before = readFileSync(file)
   ctx.after(() => writeFileSync(file, before))
-  const check = () => spawnSync(process.execPath, ['scripts/check-palette.mjs'], { cwd: ROOT, encoding: 'utf8' })
-  assert.equal(check().status, 0)
+  const check = (dir: string) => spawnSync(process.execPath, ['scripts/check-palette.mjs'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, AWD_BRAND_DIR: dir } }).status === 0
+  // The files are there for one brand; the check has to accept that one and no other.
+  const generated = ['', ACME, ONESITE].filter(check)
+  assert.equal(generated.length, 1)
   writeFileSync(file, '// not colours')
-  assert.notEqual(check().status, 0)
+  assert.equal(check(generated[0]!), false)
 })
