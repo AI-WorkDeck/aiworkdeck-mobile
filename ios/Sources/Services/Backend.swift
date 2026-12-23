@@ -769,6 +769,9 @@ actor API: ArchiveMoveServing {
     func setCloudConsent(_ agree: Bool) async throws -> CloudConsent { try await cloudConsent(method: agree ? "POST" : "DELETE") }
 
     private func cloudConsent(method: String) async throws -> CloudConsent {
+#if DEBUG
+        if CloudConsentUITestSeed.isOn { return await CloudConsentUITestSeed.reply(to: method) }
+#endif
         var req = Self.request(Backend.baseURL.appendingPathComponent("/api/mobile/ai-consent"))
         req.httpMethod = method
         let (data, resp) = try await send(req)

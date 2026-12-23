@@ -1,5 +1,5 @@
 import { promptBackupOnFirstUse } from '../../utils/backup-consent'
-import { askCloudConsentBeforeCapture } from '../../utils/cloud-consent'
+import { askCloudConsentAfterCapture } from '../../utils/cloud-consent'
 /**
  * 主界面 —— 取景器优先（与 iOS 端同期重构对齐，取证拍摄流程两端逐像素一致）。
  *
@@ -14,7 +14,7 @@ import { askCloudConsentBeforeCapture } from '../../utils/cloud-consent'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSession, getSelectedProject, type RelayProject } from '../../utils/api'
-import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, type QueueItem } from '../../utils/queue'
+import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, onCaptured, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
 import { reportDiag } from '../../utils/diag'
@@ -191,7 +191,9 @@ Page({
     // WeChat review (1.12.3 rejected as pure diversion): capture works signed out. Photos, videos and audio stay on
     // the phone (the queue uploads only with a session and the project chosen at capture); no request is sent.
     const guest = !getSession()
-    if (!guest) void promptBackupOnFirstUse().then(() => askCloudConsentBeforeCapture(() => this.visible && !this.data.recording))
+    if (!guest) void promptBackupOnFirstUse()
+    // 这一件拍完再问（dev-board#2650）；稍等一下，让录制状态先落定
+    onCaptured(() => setTimeout(() => { void askCloudConsentAfterCapture(() => this.visible && !this.data.recording) }, 600))
     const project = getSelectedProject()
     this.setData({
       personalTitle: t('personal.assistant'),

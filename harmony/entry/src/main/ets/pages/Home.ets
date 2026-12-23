@@ -125,9 +125,7 @@ export struct Home {
     this.tick()
     this.tickId = setInterval((): void => this.tick(), TICK_MS)
     this.askPermissions()
-    BackupConsentService.promptFirstUse(this.getUIContext(), (): boolean => this.alive).then((): Promise<void> =>
-      CloudConsentService.askBeforeCapture(this.getUIContext(), (): boolean => this.alive && !this.recordingVideo && !this.recordingAudio))
-      .catch((): void => {})
+    BackupConsentService.promptFirstUse(this.getUIContext(), (): boolean => this.alive)
   }
 
   onLocaleChanged(): void {
@@ -671,7 +669,7 @@ export struct Home {
     }, FLASH_MS)
     this.camera.takePhoto().then((path: string): Promise<CaptureItem> =>
       AppModel.shared.store(MediaKind.photo, path, at, loc, target)
-    ).catch((e: Object): void => {
+    ).then((): void => this.captureFinished()).catch((e: Object): void => {
       // 相机被拆（退后台、切档位）导致的失败是用户自己的动作，记一句就够，不打扰
       if (isCameraClosed(e)) {
         hilog.info(DOMAIN, TAG, '%{public}s', 'capture dropped: camera closed')
@@ -713,9 +711,16 @@ export struct Home {
     if (this.alive) { this.recordingVideo = false; this.recordingPaused = false }
     this.camera.stopVideo().then((path: string): Promise<CaptureItem> =>
       AppModel.shared.store(MediaKind.video, path, at, loc, target)
-    ).catch((e: Object): void => {
+    ).then((): void => this.captureFinished()).catch((e: Object): void => {
       hilog.error(DOMAIN, TAG, 'stopVideo failed: %{public}s', `${e}`)
     })
+  }
+
+  /** A photo, video or recording is done: the place to ask for the consent before it is sorted (dev-board#2650). */
+  private captureFinished(): void {
+    if (!this.alive) return
+    CloudConsentService.askAfterCapture(this.getUIContext(),
+      (): boolean => this.alive && !this.recordingVideo && !RecorderService.shared.state.isRecording).catch((): void => {})
   }
 
   private toggleAudio(): void {
@@ -849,6 +854,7 @@ export struct Home {
   private syncRecording(): void {
     const st: RecordingState = RecorderService.shared.state
     this.recordingMessage = st.message
+    if (this.recordingAudio && !st.isRecording) this.captureFinished()
     this.recordingAudio = st.isRecording
     this.voiceUnavailable = st.voiceUnavailable
     this.backgroundReminderAvailable = st.backgroundReminderAvailable

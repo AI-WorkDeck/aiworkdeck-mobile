@@ -32,6 +32,7 @@ struct HomeView: View {
     /// 求值一次，等于每次 RootView body 都在主线程上白建一个 AVCaptureSession /
     /// CLLocationManager 再丢掉（dev-board#418）。
     private let camera = CameraService.shared
+    @State private var finishedCaptures = 0
     /// 锁屏卡片 / 灵动岛的停止意图要找到正在录的这一个
     var recorder = AudioRecorderService.shared
 #if DEBUG
@@ -139,7 +140,8 @@ struct HomeView: View {
         .onChange(of: audioMode, initial: true) { _, value in model.captureAudioMode = value }
         // Set again on appear: after a tab round trip audioMode has not changed, so onChange would not fire (#239 review L5).
         .onAppear { model.captureAudioMode = audioMode }
-        .asksCloudConsentBeforeCapture()
+        .onChange(of: capturing) { was, now in if was && !now { finishedCaptures += 1 } }
+        .asksCloudConsent(afterCapture: finishedCaptures)
         .onDisappear { model.captureAudioMode = false }
         .fullScreenCover(item: $recentViewer) { target in
             ViewerView(items: target.items, index: target.index, onClose: { recentViewer = nil })
@@ -610,7 +612,10 @@ struct HomeView: View {
         let captureProject = model.selectedProject
         camera.onCaptured = { data, kind, at in
             let loc = stamper.last
-            Task { await model.store(data: data, kind: kind, at: at, location: loc, project: captureProject) }
+            Task {
+                await model.store(data: data, kind: kind, at: at, location: loc, project: captureProject)
+                if kind == .photo { finishedCaptures += 1 }
+            }
         }
     }
 

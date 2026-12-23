@@ -117,7 +117,7 @@ private enum class CapMode { photo, video, audio }
  * 但这一屏留在组合里——模式、录制计时等状态切回来还在。
  * [onBusy]：正在录像或拍照时为 true，外壳据此锁住底部栏，免得切走把录像切断。
  */
-fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.mobile.services.AccountUser? = null, onBusy: (Boolean) -> Unit = {}, onAudioMode: (Boolean) -> Unit = {}, onOpen: (Overlay) -> Unit) {
+fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.mobile.services.AccountUser? = null, onBusy: (Boolean) -> Unit = {}, onCaptured: () -> Unit = {}, onAudioMode: (Boolean) -> Unit = {}, onOpen: (Overlay) -> Unit) {
     val context = LocalContext.current
     val configuration = androidx.compose.ui.platform.LocalConfiguration.current
     val landscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -229,6 +229,10 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(camera.isRecording) { onBusy(camera.isRecording) }
+    // A video or an audio recording has ended.
+    val recordingNow = camera.isRecording || RecordingState.isRecording
+    var wasRecording by remember { mutableStateOf(false) }
+    LaunchedEffect(recordingNow) { if (wasRecording && !recordingNow) onCaptured(); wasRecording = recordingNow }
     LaunchedEffect(mode, hasCamera, cameraRetry, active) {
         // 截图模式下取景区贴的是静态照，PreviewView 根本没挂进树，绑相机只会白烧一次会话
         if (ScreenshotMode.stage != null) return@LaunchedEffect
@@ -292,7 +296,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                 flash = true
                 storeScope.launch {
                     val photo = try { camera.takePhoto() } catch (e: CancellationException) { throw e } catch (_: Exception) { captureError = tr("capture.photoFailed"); return@launch }
-                    try { model.store(MediaKind.photo, photo, at, loc, target) } catch (e: CancellationException) { throw e } catch (e: Exception) { captureError = tr("error.saveFailed", mapOf("reason" to userFacingMessage(e))) }
+                    try { model.store(MediaKind.photo, photo, at, loc, target); onCaptured() } catch (e: CancellationException) { throw e } catch (e: Exception) { captureError = tr("error.saveFailed", mapOf("reason" to userFacingMessage(e))) }
                 }
                 scope.launch { delay(120); flash = false }
             }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, setSession, uploadMedia, captureOrganizationCaption, captureOrganizationNotice } from '../miniprogram/utils/api.ts'
 // @ts-ignore ArkTS decoder is loaded by the project test loader.
 import { decodeUploadResult, organizationNotice, organizationCaptionKey } from '../harmony/entry/src/main/ets/services/ApiTypes.ets'
@@ -152,36 +153,37 @@ test('a queued capture is not sent for the next account with the consent of the 
   assert.equal(requests.length, 0)
 })
 
-test('opening Capture asks until there is an answer, never over a recording, and not again right after going back', async () => {
-  const { askCloudConsentBeforeCapture, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
+test('a finished capture asks once per run: not with sorting off, not over the next recording, again after a new sign-in', async () => {
+  const { askCloudConsentAfterCapture, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
   const { storage } = fixture()
   const opened: string[] = []
-  let recording = false, shownAgain: Promise<void> | undefined
-  const open = () => askCloudConsentBeforeCapture(() => !recording)
-  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); const finish = claimCloudConsent(idOf(o.url)); if (opened.length !== 2) shownAgain = open(); queueMicrotask(() => finish(false)) }
+  let recording = false
+  const finished = () => askCloudConsentAfterCapture(() => !recording)
+  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); const finish = claimCloudConsent(idOf(o.url)); queueMicrotask(() => finish(false)) }
   consentReply = () => consent('ask', '')
-  await open()
+  await finished()
   assert.equal(opened.length, 0, 'sorting is off')
   setCaptureOrganizationEnabled(true)
   consentReply = () => { recording = true; return consent('ask', '') }
-  await open()
-  assert.equal(opened.length, 0, 'a recording started while the server was asked')
+  await finished()
+  assert.equal(opened.length, 0, 'the next recording started while the server was asked')
   recording = false
   consentReply = () => consent('ask', '')
-  await open()
+  await Promise.all([finished(), finished()])
+  assert.equal(opened.length, 1, 'two photos in a row, one question')
   assert.match(opened[0], /mode=ask/)
-  await shownAgain
-  assert.equal(opened.length, 1, 'Capture shows again while the question is still closing: no loop')
-  await open()
-  assert.equal(opened.length, 2, 'the next time Capture opens')
-  storage.set('awd.session', 'synthetic-session-d') // signed out on the question page, then in again
+  await finished()
+  assert.equal(opened.length, 1, 'closed without an answer: not again in this run')
+  storage.set('awd.session', 'synthetic-session-d')
   setCaptureOrganizationEnabled(true)
-  await open()
-  assert.equal(opened.length, 3, 'a new sign-in is asked at once')
-  await shownAgain
-  consentReply = () => consent('ok', 'yes')
-  await open(); await open()
-  assert.equal(opened.length, 3)
+  await finished()
+  assert.equal(opened.length, 2)
+})
+
+test('the question comes with a finished capture, not with opening the app', () => {
+  const page = readFileSync(new URL('../miniprogram/pages/index/index.ts', import.meta.url), 'utf8')
+  assert.match(page, /onCaptured\(\(\) => setTimeout\(\(\) => \{ void askCloudConsentAfterCapture/)
+  assert.equal(page.match(/askCloudConsentAfterCapture\(/g)!.length, 1)
 })
 
 test('a late save on a page that was left answers only its own question', async () => {

@@ -51,11 +51,13 @@ private struct CloudConsentAlert: ViewModifier {
     }
 }
 
-/// Opening Capture with sorting switched on asks before the first capture is sorted, until there is an answer. Never during
-/// a recording: the check looks again right before the question, because one can start while the server is asked.
-private struct CloudConsentBeforeCapture: ViewModifier {
+/// With sorting switched on, asks right after a capture is finished and before it is sorted: not when the app starts (it opens
+/// on Capture) and not during a recording. Once per app run; without an answer captures stay unsorted.
+private struct CloudConsentAfterCapture: ViewModifier {
+    /// Grows with every finished capture.
+    let finished: Int
     @State private var question: CloudConsentQuestion?
-    /// The session that needs no question any more.
+    /// The account (session and site) that was asked or needs no question.
     @MainActor private static var settledFor: String?
 
     @MainActor private static var free: Bool {
@@ -66,11 +68,14 @@ private struct CloudConsentBeforeCapture: ViewModifier {
     func body(content: Content) -> some View {
         content
             .cloudConsentAlert($question)
-            .task {
-                guard let session = SessionStore.current, Self.settledFor != session, CaptureOrganizationStore.enabled(), Self.free,
-                      let consent = try? await API.shared.cloudConsent(), session == SessionStore.current, !Task.isCancelled else { return }
-                guard consent.state == .ask else { Self.settledFor = session; return }
-                if Self.free { question = .first }
+            .task(id: finished) {
+                guard finished > 0, let account = CaptureOrganizationStore.scope(), Self.settledFor != account,
+                      CaptureOrganizationStore.enabled(),
+                      let consent = try? await API.shared.cloudConsent(), account == CaptureOrganizationStore.scope(), !Task.isCancelled else { return }
+                // The next recording may have started meanwhile: then after that one.
+                guard consent.state != .ask || Self.free else { return }
+                Self.settledFor = account
+                if consent.state == .ask { question = .first }
             }
     }
 }
@@ -79,5 +84,5 @@ extension View {
     func cloudConsentAlert(_ question: Binding<CloudConsentQuestion?>, answered: @escaping (Bool) -> Void = { _ in }) -> some View {
         modifier(CloudConsentAlert(question: question, answered: answered))
     }
-    func asksCloudConsentBeforeCapture() -> some View { modifier(CloudConsentBeforeCapture()) }
+    func asksCloudConsent(afterCapture finished: Int) -> some View { modifier(CloudConsentAfterCapture(finished: finished)) }
 }

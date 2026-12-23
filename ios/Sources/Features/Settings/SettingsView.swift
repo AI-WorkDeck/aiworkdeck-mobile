@@ -95,7 +95,7 @@ struct SettingsView: View {
 
     private func loadCloudConsent() async {
 #if DEBUG
-        if Shot.isOn || WorkspaceUITestSeed.isOn { return }
+        if Shot.isOn || (WorkspaceUITestSeed.isOn && !CloudConsentUITestSeed.isOn) { return }
 #endif
         guard let consent = try? await API.shared.cloudConsent(), organizationScope == CaptureOrganizationStore.scope() else { return }
         cloudConsent = consent

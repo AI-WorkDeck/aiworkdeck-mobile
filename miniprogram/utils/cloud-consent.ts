@@ -5,8 +5,6 @@ import { captureOrganizationEnabled, cloudConsent, getSession } from './api'
 
 let settled: string | null = null
 let busy = false
-/** 从询问页退回采集页的那一次不问；只对打开它的那次登录有效，中途退出登录就作废。 */
-let returning: string | null = null
 let nextId = 0
 const waiting = new Map<string, (agreed: boolean) => void>()
 
@@ -17,7 +15,7 @@ export function openCloudConsent(mode: 'ask' | 'blocked' | 'yes'): Promise<boole
     waiting.set(id, resolve)
     wx.navigateTo({
       url: `/pages/cloud-consent/cloud-consent?mode=${mode}&id=${id}`,
-      fail: () => { waiting.delete(id); returning = null; resolve(false) },
+      fail: () => { waiting.delete(id); resolve(false) },
     })
   })
 }
@@ -29,25 +27,20 @@ export function claimCloudConsent(id: string | undefined): (agreed: boolean) => 
 }
 
 /**
- * 打开采集页时调：开着自动整理、又还没有回答过的人先问一次，免得第一件采集件没整理。
- * free：此刻采集页还开着、也没在录——查的时候用户可能已经开始录了，录像会被询问页打断。
+ * 一件采集件拍完、录完时调：开着自动整理、又还没有回答过的人，在它被整理之前问一次。
+ * 不在打开小程序时问，也不在录制中问；每次运行只问一次，没回答就先不整理。
+ * free：采集页还开着、也没在录——查的时候用户可能已经开始录下一段了。
  */
-export async function askCloudConsentBeforeCapture(free: () => boolean): Promise<void> {
+export async function askCloudConsentAfterCapture(free: () => boolean): Promise<void> {
   const session = getSession()
-  // 从询问页退回来也会走到这里：这一次不问，等下次再打开采集页
-  const back = returning !== null && returning === session
-  returning = null
-  if (back) return
   if (!session || busy || settled === session || !captureOrganizationEnabled() || !free()) return
   busy = true
   try {
     const { state } = await cloudConsent()
-    if (session !== getSession()) return
-    if (state !== 'ask') { settled = session; return }
-    if (!free()) return
-    returning = session
-    await openCloudConsent('ask')
+    if (session !== getSession() || (state === 'ask' && !free())) return
+    settled = session
+    if (state === 'ask') await openCloudConsent('ask')
   } catch {
-    // 没查到：下次打开采集页再查；期间不整理
+    // 没查到：下一件拍完再查；期间不整理
   } finally { busy = false }
 }

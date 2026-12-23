@@ -164,6 +164,10 @@ function fileNameFor(mediaType: 'image' | 'video' | 'audio', at: Date, segmentIn
 
 // ---------- 入队 ----------
 
+let captured: (() => void) | null = null
+/** 采集页装上：每入队一件叫一次。 */
+export function onCaptured(listener: (() => void) | null): void { captured = listener }
+
 /**
  * 尝试用 FileSystemManager.saveFile 把临时文件留底到沙盒（不进相册，D4）；
  * 拍摄用的 tempFilePath 在当次运行结束后可能被系统回收，留底失败就继续用
@@ -198,6 +202,7 @@ export function enqueueCapture(
   const items = readItems()
   items.push(item)
   writeItems(items)
+  captured?.()
 
   let reported = false
   const report = (saved: boolean) => {

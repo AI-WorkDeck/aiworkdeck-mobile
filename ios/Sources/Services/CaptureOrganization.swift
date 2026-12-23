@@ -21,7 +21,7 @@ struct CaptureOrganization: Codable, Sendable {
 enum CaptureOrganizationStore {
     static func scope(baseURL: URL = Backend.baseURL, sessionID: String? = SessionStore.current) -> String? {
 #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { return "synthetic-ui-capture-organization" }
+        if CloudConsentUITestSeed.isOn || ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { return "synthetic-ui-capture-organization" }
 #endif
         guard let sessionID, !sessionID.isEmpty else { return nil }
         return SHA256.hash(data: Data((baseURL.absoluteString + ":" + sessionID).utf8)).map { String(format: "%02x", $0) }.joined()

@@ -12,19 +12,24 @@ export type CloudConsentQuestion = 'first' | 'afterNo' | 'agreed'
 
 /** The separate consent for AI in the cloud (dev-board#2650). Both answers look the same: the choice must be free. */
 export class CloudConsentService {
-  /** The session that needs no question any more. */
+  /** The session that was asked in this run of the app, or needs no question. */
   private static settledFor: string = ''
 
-  /** Opening Capture with sorting switched on asks before the first capture is sorted, until there is an answer. free: nothing is being recorded. */
-  static async askBeforeCapture(ui: UIContext, free: () => boolean): Promise<void> {
+  /**
+   * With sorting switched on, asks right after a capture is finished and before it is sorted: not when the app starts and not
+   * during a recording. free: nothing is being recorded and Capture is still open.
+   */
+  static async askAfterCapture(ui: UIContext, free: () => boolean): Promise<void> {
     const session: string | null = await ServiceLocator.session.current()
     if (ScreenshotMode.enabled || session === null || CloudConsentService.settledFor === session || !free()) return
     if (!ServiceLocator.prefs.organizeCaptures(Prefs.organizationScope(ServiceLocator.baseUrl(), session))) return
     try {
       const consent: CloudConsent = await ServiceLocator.backend.cloudConsent(session)
-      if (consent.state !== 'ask') CloudConsentService.settledFor = session
-      else if (free()) await CloudConsentService.ask(ui, 'first', session)
-    } catch (_) { /* asked again when Capture opens next time */ }
+      // The next recording may have started meanwhile: then after that one.
+      if (consent.state === 'ask' && !free()) return
+      CloudConsentService.settledFor = session
+      if (consent.state === 'ask') await CloudConsentService.ask(ui, 'first', session)
+    } catch (_) { /* asked after the next capture */ }
   }
 
   /** true: agreed and saved. Closing the dialog is no answer. */
