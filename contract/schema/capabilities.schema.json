@@ -29,7 +29,7 @@
         "deviceAttestation": { "$ref": "#/$defs/boolRow" },
         "backgroundRecording": { "$ref": "#/$defs/boolRow" },
         "recharge": { "$ref": "#/$defs/rechargeRow" },
-        "intlAccount": { "$comment": "能否登录国际站（workdeck.ai）账号。小程序 false：微信请求域名必须 ICP 备案，.ai 域名备不了（dev-board#837）", "$ref": "#/$defs/boolRow" }
+        "intlAccount": { "$comment": "能否登录国际站账号。小程序 false：微信请求域名必须 ICP 备案，.ai 域名备不了（dev-board#837）", "$ref": "#/$defs/boolRow" }
       }
     }
   },

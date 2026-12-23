@@ -48,8 +48,13 @@ import jwt
 BASE = "https://api.appstoreconnect.apple.com/v1"
 BASE_V2 = "https://api.appstoreconnect.apple.com/v2"
 
-# 北京京微资易（Team 8WKHZVR2W8）。全球上架，iOS 唯一的一条 App 记录。
-APP_ID = "6803309103"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brand  # noqa: E402  也会按品牌写好 fastlane/metadata
+
+# 默认品牌在 App Store Connect 的 App 记录，全球上架，iOS 只有这一条。其他品牌用 ASC_APP_ID 给自己的。
+APP_ID = os.environ.get("ASC_APP_ID") or ("" if os.environ.get("AWD_BRAND_DIR") else "6803309103")
+if not APP_ID:
+    sys.exit("AWD_BRAND_DIR is set: put your App Store Connect app id into ASC_APP_ID")
 ENV_KEYS = ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH")
 
 # 年龄分级问卷。这个 App 没有任何一项受限内容，全答「无」。
@@ -738,7 +743,7 @@ def cmd_status(tok, app_id):
     rd = rdata.get("attributes") if rdata else None
     print(f"审核联系信息    {'已填' if rd and rd.get('contactEmail') else '未填'}")
     print(f"演示账号        {'已填' if rd and rd.get('demoAccountName') else '未填'}")
-    print("ICP 备案号      API 不开放，去网页「App 信息」核对（京ICP备2024096997号-13A）")
+    print("ICP 备案号      API 不开放，去网页「App 信息」核对（品牌文件夹 sites.<站>.filing.appIcp）")
     print("隐私营养标签    API 未在本脚本覆盖，去网页「App 隐私」核对")
 
 

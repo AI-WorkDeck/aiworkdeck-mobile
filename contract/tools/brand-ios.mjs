@@ -7,7 +7,7 @@ import { BRAND_HEADER } from './brand.mjs'
 
 export function iosIds(brand) {
   const { ios } = brand.loaded.brand.ids
-  if (!ios) throw new Error('brand.json lacks ids.ios')
+  if (!ios) return null // this brand has no iPhone app
   const keychainService = ios.keychainService ?? `${ios.bundleId}.session`
   return { ...ios, keychainService, prefix: keychainService.replace(/\.session$/, '') }
 }
@@ -48,6 +48,7 @@ function infoPlistStrings(c, app, folder) {
 export function iosBuildFiles(c) {
   const { brand } = c
   const ids = iosIds(brand)
+  if (!ids) return []
   const names = profiles(brand)
   const { logo } = brand.loaded.palette
   // The launch screen of the default brand still has the paper colour of the palette before last; kept because the

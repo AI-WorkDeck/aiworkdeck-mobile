@@ -34,7 +34,7 @@ async function main() {
     type: 'miniProgram',
     projectPath: root,
     privateKeyPath: keyPath,
-    ignores: ['node_modules/**/*', 'ios/**/*', 'docs/**/*', 'scripts/**/*', 'fastlane/**/*'],
+    ignores: ['node_modules/**/*', '.brand-kit/**/*', 'ios/**/*', 'docs/**/*', 'scripts/**/*', 'fastlane/**/*'],
   })
   const result = await ci.upload({
     project,

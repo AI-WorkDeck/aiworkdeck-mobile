@@ -121,3 +121,31 @@ test('legal Markdown becomes the blocks of the legal page', () => {
     { kind: 'item', text: 'a' }, { kind: 'item', text: 'b' }, { kind: 'item', text: 'x · y' }, { kind: 'item', text: '1 · 2' },
   ])
 })
+
+test('store texts and HarmonyOS: another brand brings its own; nothing of ours is used when it has none', () => {
+  const ours = brandOutputs(load())
+  assert.equal(ours.get('fastlane/metadata/copyright.txt'), '2026 北京公富信息技术有限公司\n')
+  assert.equal(String(ours.get('fastlane/metadata/zh-Hant/support_url.txt')).trim(), 'https://www.aiworkdeck.com/zh-hant/faq')
+  assert.match(String(ours.get('harmony/AppScope/app.json5')), /"bundleName": "com\.aiworkdeck\.mobile\.huawei"/)
+
+  const acme = brandOutputs(load(ACME))
+  assert.equal(String(acme.get('fastlane/metadata/en-US/name.txt')).trim(), 'Acme Desk')
+  assert.equal(acme.has('fastlane/metadata/en-US/release_notes.txt'), false, 'our release notes are not used')
+  assert.equal(String(acme.get('fastlane/metadata/en-US/marketing_url.txt')).trim(), 'https://www.acmedesk.example/en')
+  assert.equal(brandOutputs(load(ONESITE)).has('harmony/AppScope/app.json5'), false)
+})
+
+test('the 包晴天 recharge hint is a switch, on only in the default brand', () => {
+  assert.match(String(brandOutputs(load()).get('ios/Generated/Brand.swift')), /bqtRechargeHint = true/)
+  for (const dir of [ACME, ONESITE]) assert.match(String(brandOutputs(load(dir)).get('ios/Generated/Brand.swift')), /bqtRechargeHint = false/)
+})
+
+test('a light-only brand gets nothing that follows the dark setting of the phone', (ctx) => {
+  const light = brandOutputs(load(brandWith(ctx, 'brand.json', (b) => { b.features.darkMode = false })))
+  assert.match(String(light.get('ios/Generated/Brand.xcconfig')), /BRAND_INTERFACE_STYLE = Light/)
+  assert.match(String(light.get('ios/Generated/Brand.swift')), /darkMode = false/)
+  assert.match(String(light.get('android/generated/kotlin/com/aiworkdeck/contract/Brand.kt')), /darkMode: Boolean = false/)
+  for (const path of light.keys()) assert.doesNotMatch(path, /values-night|resources\/dark/)
+  const colours = JSON.parse(String(light.get('ios/Generated/Resources/Brand.xcassets/LaunchBackground.colorset/Contents.json'))).colors
+  assert.deepEqual(colours[0].color, colours[1].color, 'the launch screen is the same in light and dark')
+})

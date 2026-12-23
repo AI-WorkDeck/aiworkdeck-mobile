@@ -7,13 +7,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
 
 /**
- * Debug builds only: run the firm review journeys against a LOCAL copy of the portal server (AIWorkDeckAdmin/ai-firm
+ * Debug builds only: run the firm review journeys against a LOCAL copy of the portal server (ai-firm
  * server/ with synthetic matters), like the iOS FirmUITestSeed. Combined with screenshot mode (seeded sign-in):
  *
  *   adb shell am start -n com.aiworkdeck.mobile/com.aiworkdeck.mobile.MainActivity \
  *     --ez awdScreenshot true --es awdFirmPortalBase http://10.0.2.2:8787 [--es awdScreen firm]
  *
- * Then join with an allowlisted link (e.g. aifirm.aiworkdeck.com/all) and the local server's trial code: requests
+ * Then join with an allowlisted link (one of ContractBrand.firmPortals) and the local server's trial code: requests
  * keep the portal path but go to the local base, with a synthetic session; nothing reaches production.
  */
 object FirmSeed {

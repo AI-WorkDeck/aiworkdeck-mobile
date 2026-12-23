@@ -32,3 +32,9 @@ jobs:
         run: |
           set -o pipefail
           out=$(./gradlew :app:dependencies --configuration cnReleaseRuntimeClasspath --console=plain) && ! grep -q "com.google.android.gms" <<<"$out"
+      - name: A build of another brand holds nothing of the default brand
+        run: |
+          export AWD_BRAND_DIR="$GITHUB_WORKSPACE/.brand-kit/brand/fixtures/acme"
+          ./gradlew :app:assembleCnRelease :app:assembleIntlRelease --console=plain
+          node ../.brand-kit/brand/tools/check-output.mjs $(find app/build/outputs/apk -path '*release*' -name '*.apk')
+          test -z "$(git status --porcelain)"

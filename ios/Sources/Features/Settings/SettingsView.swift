@@ -507,7 +507,7 @@ struct SettingsView: View {
     }
 
     private var isBqt: Bool {
-        if case .ok(let b) = balanceState { return b.billingLine == "bqt" }
+        if case .ok(let b) = balanceState { return ContractBrand.bqtRechargeHint && b.billingLine == "bqt" }
         return false
     }
 

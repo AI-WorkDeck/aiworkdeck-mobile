@@ -3,25 +3,13 @@
 // contract/tools/brand-miniprogram.mjs — the JSON files WeChat reads as they are, and the legal texts of the mini program.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { BRAND_HEADER } from './brand.mjs'
+import { BRAND_HEADER, fillTemplate } from './brand.mjs'
 
 const TEMPLATES = {
   'project.config.json': 'project.config.json',
   'app.json': 'miniprogram/app.json',
   'pages/index/index.json': 'miniprogram/pages/index/index.json',
   'pages/legal/legal.json': 'miniprogram/pages/legal/legal.json',
-}
-
-/** Fills {{name}}, {{L.sunken}} and the like. JSON has no comments, so these files carry no GENERATED line. */
-function template(c, file) {
-  const { ids, name } = c.brand.loaded.brand
-  const values = { name: name.locales['zh-CN']?.full ?? name.full, appId: ids.miniprogram?.appId, projectName: ids.miniprogram?.projectName ?? name.full }
-  return readFileSync(join(c.root, 'miniprogram-templates', file), 'utf8').replace(/\{\{([\w.]+)\}\}/g, (all, key) => {
-    const [group, colour] = key.split('.')
-    const value = colour ? c.tokens[group]?.[colour] : values[key]
-    if (value === undefined) throw new Error(`miniprogram-templates/${file}: ${all} has no value`)
-    return JSON.stringify(value).slice(1, -1)
-  })
 }
 
 const plain = (s) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|`)(.+?)\1/g, '$2').replace(/\s+/g, ' ').trim()
@@ -71,7 +59,7 @@ function legalTexts(c) {
 export function miniprogramFiles(c) {
   const hasApp = Boolean(c.brand.loaded.brand.ids.miniprogram?.appId)
   return [
-    ...Object.entries(TEMPLATES).filter(([file]) => hasApp || file !== 'project.config.json').map(([file, out]) => [out, template(c, file)]),
+    ...Object.entries(TEMPLATES).filter(([file]) => hasApp || file !== 'project.config.json').map(([file, out]) => [out, fillTemplate(c, `miniprogram-templates/${file}`)]),
     ['miniprogram/legal/text.ts', `// ${BRAND_HEADER}
 export interface LegalBlock { kind: 'title' | 'heading' | 'text' | 'item'; text: string }
 export const LEGAL_TEXT: Record<'cn' | 'intl', Record<'terms' | 'privacy', LegalBlock[]>> = ${JSON.stringify(legalTexts(c), null, 1)}

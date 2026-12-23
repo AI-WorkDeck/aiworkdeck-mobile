@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // contract/tools/brand.mjs — reads the brand folder (AWD_BRAND_DIR, else the default brand of the pinned kit) for the four apps.
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureBrandKit } from '../../scripts/fetch-brand-kit.mjs'
 
@@ -34,6 +35,9 @@ export function loadMobileBrand(env = process.env) {
     supportEmail: site.contactEmail ?? loaded.brand.contact.supportEmail,
     defaultSite: loaded.brand.sites.default,
     sites: Object.fromEntries(kit.enabledSites(loaded).map((id) => [id, siteAddresses(id, loaded.brand.sites[id])])),
+    // 包晴天 accounts are sent to the 包晴天 app to recharge; off: they are treated like every other account.
+    bqtRechargeHint: loaded.brand.features.baoqingtianRechargeHint === true,
+    websiteCode: (mobile) => kit.LOCALES.find((l) => l.mobile === mobile)?.website,
     darkMode: loaded.brand.features.darkMode === true,
     recharge: loaded.brand.features.mobileAssistantUpsell === true,
     names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
@@ -61,4 +65,26 @@ function mobileDesign({ palette, theme, draft }, defaultBrand) {
   }
   const fonts = theme.fonts.mobile ?? theme.fonts
   return { ...out, ...(theme.radius.mobile ? { R: theme.radius.mobile } : {}), font: { sans: fonts.sans, mono: fonts.mono } }
+}
+
+/** Fills {{name}}, {{L.sunken}} and the like in a JSON file. JSON has no comments, so the result carries no GENERATED line. */
+export function fillTemplate(c, file) {
+  const { ids, name } = c.brand.loaded.brand
+  const own = (code) => name.locales[code] ?? {}
+  const values = {
+    nameZh: own('zh-CN').full ?? name.full,
+    nameEn: own('en-US').full ?? name.full,
+    shortName: name.short,
+    shortNameEn: own('en-US').short ?? name.short,
+    appId: ids.miniprogram?.appId,
+    projectName: ids.miniprogram?.projectName ?? name.full,
+    harmonyBundle: ids.harmony?.bundleName,
+    vendor: c.brand.loaded.brand.id,
+  }
+  return readFileSync(join(c.root, file), 'utf8').replace(/\{\{([\w.]+)\}\}/g, (all, key) => {
+    const [group, colour] = key.split('.')
+    const value = colour ? c.tokens[group]?.[colour] : values[key]
+    if (value === undefined) throw new Error(`${file}: ${all} has no value`)
+    return JSON.stringify(value).slice(1, -1)
+  })
 }

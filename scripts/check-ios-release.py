@@ -6,7 +6,11 @@ from pathlib import Path
 import plistlib
 import re
 import subprocess
+import sys
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brand  # noqa: E402
 
 # Toolchain verified on 2026-10-24; new builds require an explicit review of Apple releases
 # and the runner image before adding them here. Build-number shape is not proof:
@@ -53,15 +57,8 @@ def check_environment(os_build, xcode_output, sdk_version, sdk_build):
             "sdk": sdk_version, "sdkBuild": sdk_build}
 
 
-def brand_bundle_id():
-    """The bundle id of the brand (AWD_BRAND_DIR, else the default brand)."""
-    root = Path(__file__).resolve().parents[1]
-    subprocess.run(["node", str(root / "contract/tools/gen.mjs"), "--brand"], check=True, stdout=subprocess.DEVNULL)
-    return json.loads((root / "ios/Generated/ios.json").read_text())["bundleId"]
-
-
 def check_metadata(info):
-    if info.get("CFBundleIdentifier") != brand_bundle_id():
+    if info.get("CFBundleIdentifier") != brand.need("ios", "bundleId"):
         raise ValueError("IPA does not contain this brand's main app")
     if info.get("DTPlatformName") != "iphoneos":
         raise ValueError("IPA must target iPhoneOS, not a simulator")

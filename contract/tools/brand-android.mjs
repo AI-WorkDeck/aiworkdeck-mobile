@@ -36,6 +36,7 @@ ${monochrome ? '    <monochrome android:drawable="@mipmap/ic_launcher_monochrome
       wxpayAppId: ids.android.wxpayAppId ?? '',
       signingKeyAlias: ids.android.signingKeyAlias ?? '',
       appLabel: name.short.replace(/['"\\]/g, '\\$&'),
+      appName: name.full,
       keyFolder: `${ids.dataDirName}/android`,
     })],
     ...['ic_launcher', 'ic_launcher_round'].map((n) => [`${RES}/mipmap-anydpi-v26/${n}.xml`, icon]),
