@@ -29,6 +29,9 @@ interface AppGlobal {
 /** 队列轮询节奏：5 秒一次，见实施契约 §3 */
 const POLL_INTERVAL = 5000
 
+/** 这次录制从什么时候开始。不放在页面里：录音中页面重建，录音还是那一次。 */
+let recordingSince = 0
+
 /** 「拍摄件同时存入系统相册」开关（dev-board#311，对齐 iOS 端 Prefs.saveToAlbum）。
  *  默认关：尽调影像进相册是要用户知情选择的事，与 iOS 端同一权衡。 */
 const KEY_SAVE_ALBUM = 'awd.saveToAlbum'
@@ -174,7 +177,6 @@ Page({
   videoElapsedMs: 0,
   videoResumedAt: 0,
   videoGeneration: 0,
-  recordingSince: 0,
   silencePromptVisible: false,
 
   onLoad() {
@@ -526,7 +528,7 @@ Page({
   // ---------- 录像：30 秒到顶自动续下一段（连续分段，D6 界面明示） ----------
 
   startVideo() {
-    this.recordingSince = Date.now()
+    recordingSince = Date.now()
     this.videoProject = getSelectedProject()
     this.videoElapsedMs = 0
     this.videoResumedAt = Date.now()
@@ -690,7 +692,7 @@ Page({
   },
 
   async onStartAudio(project: RelayProject | null) {
-    this.recordingSince = Date.now()
+    recordingSince = Date.now()
     const started = await startRecording(project, this.audioCallbacks())
     if (!started) return
 
@@ -712,7 +714,7 @@ Page({
 
   stopRecordUi() {
     // 没录起来、没录到东西的不算一件
-    const finished = this.data.recording && lastEnqueuedAt() >= this.recordingSince
+    const finished = this.data.recording && lastEnqueuedAt() >= recordingSince
     this.videoGeneration += 1
     this.stopRecordTimer()
     this.setData({ recordPaused: false, pausePending: false, silenceUnavailable: false, recording: false, recordElapsed: '00:00', recordSegment: 1, recordSegmentText: segmentText(1), recordInterrupted: false })
