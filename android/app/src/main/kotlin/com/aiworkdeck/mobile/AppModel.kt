@@ -186,7 +186,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun replayPendingPlayPurchases() {
         if (ScreenshotMode.enabled) return
-        if (!com.aiworkdeck.mobile.services.showsPlayRecharge(BuildConfig.FLAVOR, prefs.accountRegion)) return
+        if (!com.aiworkdeck.mobile.services.recoversPlayPurchases(BuildConfig.FLAVOR, prefs.accountRegion)) return
         viewModelScope.launch {
             try {
                 ServiceLocator.playRecharge.replayUnconsumed(backend.personalAccountScope())

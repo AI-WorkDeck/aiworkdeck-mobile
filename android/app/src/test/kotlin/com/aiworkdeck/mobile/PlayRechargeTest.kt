@@ -140,6 +140,26 @@ class PlayRechargeTest {
         }
     }
 
+    /** Paid, then the app was updated and no longer sells the product: the purchase still goes to the server. */
+    @Test fun replaySendsAPurchaseOfAProductNoLongerSold() = runTest {
+        val server = MockWebServer().apply { start() }
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().apply { save("sid-1") })
+            val gateway = FakePlayGateway(unconsumed = listOf(
+                UnconsumedPlayPurchase("credits.usd.retired", "tok-old", "acct-tok", "OT-old"),
+                UnconsumedPlayPurchase("credits.usd.refused", "tok-refused", "acct-tok", "OT-refused"),
+            ))
+            server.enqueue(MockResponse().setBody("""{"status":"paid","paid":true,"amountCents":700}"""))
+            server.enqueue(MockResponse().setBody("""{"code":1,"kind":"REJECTED","message":"no such order"}"""))
+
+            assertEquals(1, PlayRechargeCoordinator(backend, gateway, MemoryPlayIdempotencyStore(), emptyList()).replayUnconsumed("scope-a"))
+            assertTrue(server.takeRequest().body.readUtf8().contains("credits.usd.retired"))
+            assertEquals("what the server does not credit is not consumed", listOf("tok-old"), gateway.consumedTokens)
+        } finally {
+            server.shutdown()
+        }
+    }
+
     @Test fun replayUnconsumedRetriesWithoutOutTradeNoOnNotFound() = runTest {
         val server = MockWebServer().apply { start() }
         try {

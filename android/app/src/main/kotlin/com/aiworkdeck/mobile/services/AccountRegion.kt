@@ -94,6 +94,9 @@ fun showsPlayRecharge(
     playEnabled: Boolean = ContractCapabilities.androidPlayRecharge,
 ): Boolean = flavor == "intl" && region == AccountRegion.intl && playEnabled
 
+/** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
+fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
+
 fun mobilePrivacyUrl(flavor: String): String = if (flavor == "intl")
     "https://workdeck.ai/mobile-account/en/privacy?site=intl"
 else "https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn"
