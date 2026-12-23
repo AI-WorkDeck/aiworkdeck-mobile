@@ -210,3 +210,16 @@ test('the palette check reads the files the builds compile', (ctx) => {
   writeFileSync(file, '// not colours')
   assert.equal(check(generated[0]!), false)
 })
+
+test('a missing app icon stops the build and is named', (ctx) => {
+  const without = (change: (b: any) => void) => () => brandOutputs(load(brandWith(ctx, 'brand.json', change)))
+  assert.throws(without((b) => { delete b.assets.appIcon.mobile }), /assets\.appIcon\.mobile: the iPhone app/)
+  assert.throws(without((b) => { delete b.assets.appIcon.mobile; delete b.ids.ios }), /assets\.appIcon\.mobile: the HarmonyOS app/)
+  assert.throws(without((b) => { delete b.assets.appIcon.androidForeground }), /androidForeground/)
+})
+
+test('a brand with only an international site gets no address of a mainland site', (ctx) => {
+  const files = brandOutputs(load(brandWith(ctx, 'brand.json', (b) => { b.sites.default = 'intl'; b.sites.cn.enabled = false })))
+  for (const [path, content] of files) assert.doesNotMatch(String(content), /acmedesk\.example\b/, path)
+  assert.match(String(files.get('ios/Generated/Brand.swift')), /defaultSite = "intl"/)
+})

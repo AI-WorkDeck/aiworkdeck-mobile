@@ -54,7 +54,7 @@ export function iosBuildFiles(c) {
   // The launch screen of the default brand still has the paper colour of the palette before last; kept because the
   // default brand must not change. Other brands start on their own page colour.
   const launch = brand.isDefault ? ['#F1EFE7', '#191713'] : [c.tokens.L.bg, brand.darkMode ? c.tokens.D.bg : c.tokens.L.bg]
-  const icon = readFileSync(brand.asset('appIcon.mobile'))
+  const icon = readFileSync(brand.neededAsset('appIcon.mobile', 'iPhone'))
   const iconset = (platform) => json({ images: [{ filename: 'Icon-1024.png', idiom: 'universal', platform, size: '1024x1024' }] })
   const phone = 'ios/Generated/Resources', watch = 'ios/Generated/WatchResources'
   return [

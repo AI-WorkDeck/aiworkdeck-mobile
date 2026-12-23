@@ -26,7 +26,8 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
     locales: offered.map(mobileCode),
     defaultLocale: offered.includes('en-US') ? 'en' : 'zh-Hans',
     // One table per language, from the default site: no phone text names the other site's address.
-    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)])),
+    // Only what the phone texts use; the kit knows more. check.mjs reports a text with any other token.
+    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), Object.fromEntries(Object.entries(kit.tokenValues(loaded, code)).filter(([token]) => /^(brand|brand\.short|brand:.+|support\.email)$/.test(token)))])),
     // Case library portal opened from the project page; empty when the brand has no case library.
     ddClientPortalUrl: site.hosts.caseLibrary ? site.hosts.caseLibrary + '/client/' : '',
     // The only firm review portals (host/office) that may receive the account session. None when the brand names none.
@@ -42,6 +43,12 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
     recharge: loaded.brand.features.mobileAssistantUpsell === true,
     names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
     asset: (key) => kit.assetPath(loaded, key),
+    /** The same, for a picture an app cannot be built without. */
+    neededAsset: (key, app) => {
+      const file = kit.assetPath(loaded, key)
+      if (!file) throw new Error(`brand.json lacks assets.${key}: the ${app} app needs it`)
+      return file
+    },
     /** site: whose addresses the text names; default: the brand's default site. */
     resolve: (text, code, site) => kit.resolveTokens(text, kit.tokenValues(loaded, code, site)),
     design: mobileDesign(loaded, neutralTokens, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),

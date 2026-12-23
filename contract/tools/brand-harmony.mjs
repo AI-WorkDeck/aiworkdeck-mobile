@@ -34,7 +34,7 @@ function icons(c) {
   const { brand, root } = c
   if (brand.isDefault) return Object.fromEntries(['app_icon', 'background', 'foreground', 'startIcon'].map((n) => [n, readFileSync(join(root, 'design/harmony-icon', `${n}.png`))]))
   const background = brand.loaded.brand.assets.appIcon.androidBackground ?? '#FFFFFF'
-  const whole = readFileSync(brand.asset('appIcon.mobile'))
+  const whole = readFileSync(brand.neededAsset('appIcon.mobile', 'HarmonyOS'))
   const foreground = brand.asset('appIcon.androidForeground')
   return {
     app_icon: whole,
