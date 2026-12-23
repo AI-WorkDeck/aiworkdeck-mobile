@@ -12,6 +12,7 @@
 //
 // 不依赖任何构建产物，node 直接跑。
 
+import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadContract, brandOutputs } from '../contract/tools/lib.mjs'
@@ -255,9 +256,13 @@ for (const [grp, map] of Object.entries(ROLE_MAP)) {
 
 // ② 小程序与 iOS 逐值对应
 console.log('② tokens.wxss 与 Tokens.swift 逐值对应')
-const generated = brandOutputs(c)
-const wxssText = generated.get('miniprogram/styles/tokens.wxss')
-const swiftText = generated.get('ios/Generated/Tokens.swift')
+// Read what the builds compile, not a second copy made in memory.
+const onDisk = (rel) => (existsSync(join(ROOT, rel)) ? readFileSync(join(ROOT, rel), 'utf8') : '')
+for (const [rel, content] of brandOutputs(c)) {
+  if (/(^|\/)tokens\./i.test(rel) && onDisk(rel) !== content) problems.push(`${rel} 缺失或与当前品牌不符：先跑 npm run brand:gen（要用同一个 AWD_BRAND_DIR）`)
+}
+const wxssText = onDisk('miniprogram/styles/tokens.wxss')
+const swiftText = onDisk('ios/Generated/Tokens.swift')
 
 const wxssVars = new Map()
 for (const m of wxssText.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gim)) wxssVars.set(m[1], m[2].trim())

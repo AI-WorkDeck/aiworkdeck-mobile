@@ -18,7 +18,7 @@
     "test": "node --import ./scripts/node-ts-resolve.mjs --test \"tests/**/*.test.ts\"",
     "contract:gen": "node contract/tools/gen.mjs",
     "contract:check": "node contract/tools/check.mjs",
-    "palette:check": "node scripts/check-palette.mjs",
+    "palette:check": "npm run -s brand:gen && node scripts/check-palette.mjs",
     "security:dependencies": "node scripts/check-security-dependencies.cjs"
   },
   "devDependencies": {

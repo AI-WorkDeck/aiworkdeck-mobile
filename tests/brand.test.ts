@@ -3,6 +3,7 @@
 // The brand folder reaches the four apps, and a brand build leaves every tracked file alone.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -196,4 +197,14 @@ test('Android release workflow leaves the key alias to the brand', () => {
   assert.doesNotMatch(readFileSync(join(ROOT, '.github/workflows/android-release.yml'), 'utf8'), /keyAlias=/)
   assert.match(String(brandOutputs(load()).get('android/generated/brand.properties')), /^signingKeyAlias=aiworkdeck$/m)
   assert.match(String(brandOutputs(load(ACME)).get('android/generated/brand.properties')), /^signingKeyAlias=acmedesk$/m)
+})
+
+test('the palette check reads the files the builds compile', (ctx) => {
+  const file = join(ROOT, 'ios/Generated/Tokens.swift')
+  const before = readFileSync(file)
+  ctx.after(() => writeFileSync(file, before))
+  const check = () => spawnSync(process.execPath, ['scripts/check-palette.mjs'], { cwd: ROOT, encoding: 'utf8' })
+  assert.equal(check().status, 0)
+  writeFileSync(file, '// not colours')
+  assert.notEqual(check().status, 0)
 })
