@@ -131,14 +131,16 @@ PRICES_HARNESS = '''
                 print(region.rawValue, key, tr(key, locale: "zh-Hans"), separator: "\\t")
             }
         }
-        for product in ContractProducts.appstoreSubscriptions + ContractProducts.appstore { print("product", product.productId, product.amountCents, separator: "\\t") }
+        for product in ContractProducts.appstoreSubscriptions { print("subscription", product.productId, product.amountCents, separator: "\\t") }
+        for product in ContractProducts.appstore { print("consumable", product.productId, product.amountCents, separator: "\\t") }
     }
 }
 '''
 
 
-def check_ios_prices(root):
-    """Compiles AccountRegion and the texts as the app has them and compares their answers with the price file."""
+def check_ios_prices(root, swap=False):
+    """Compiles AccountRegion and the texts as the app has them and compares their answers with the price file.
+    swap: with the two product lists exchanged, which has to be noticed."""
     source = (root / "ios/Sources/Services/Backend.swift").read_text(encoding="utf-8")
     parts = [re.search(pattern, source, re.S | re.M) for pattern in (r"^enum AccountRegion.*?^\}", r"^extension L10n \{.*?^\}")]
     if not all(parts):
@@ -154,13 +156,22 @@ def check_ios_prices(root):
         stubs = "struct ContractLocale { let code: String, wireCode: String, nativeName: String, englishName: String, dir: String }\n" \
                 f"extension ContractLocale: Identifiable {{ var id: String {{ code }} }}\nenum ContractStrings {{ static let table: [String: [String: String]] = [\n{table}] }}\n"
         main.write_text("import Foundation\n" + stubs + "\n".join(p[0] for p in parts) + PRICES_HARNESS, encoding="utf-8")
-        files = [root / "ios" / f for f in ("Sources/Design/L10n.swift", "Generated/Brand.swift", "Generated/Products.swift")]
+        products = (root / "ios/Generated/Products.swift").read_text(encoding="utf-8")
+        if swap:
+            names = {"appstore": "appstoreSubscriptions", "appstoreSubscriptions": "appstore"}
+            products = re.sub(r"(static let )(appstoreSubscriptions|appstore)\b", lambda m: m[1] + names[m[2]], products)
+        (Path(folder) / "Products.swift").write_text(products, encoding="utf-8")
+        files = [root / "ios/Sources/Design/L10n.swift", root / "ios/Generated/Brand.swift", Path(folder) / "Products.swift"]
         subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-Onone", "-parse-as-library", "-target", f"{os.uname().machine}-apple-macos14", "-o", f"{folder}/harness", str(main), *map(str, files)], check=True)
         lines = [line.split("\t") for line in subprocess.check_output([f"{folder}/harness"], text=True).splitlines()]
     found = {tuple(line[:2]): line[2] for line in lines}
     cn, intl = prices.get("cn", {}), prices.get("intl", {})
     plan_id, top_up = cn.get("pro", {}).get("products", {}).get("appstore"), cn.get("topUp", {}).get("products", {}).get("appstore", {})
-    expected = {("product", k): str(v) for k, v in {**({plan_id: cn["pro"]["monthly"]} if plan_id else {}), **top_up}.items()}
+    expected = {("consumable", k): str(v) for k, v in top_up.items()}
+    if plan_id:
+        expected["subscription", plan_id] = str(cn["pro"]["monthly"])
+    if swap and not expected:
+        return ["nothing is sold, nothing to exchange"]
     for site in (s for s in ("cn", "intl") if sites.get(s, {}).get("enabled")):
         home, own = site == "cn", prices.get(site, {})
         flags = {"plan": home and bool(plan_id), "topUp": home and bool(top_up), "billing": home and bool(plan_id or top_up),
@@ -218,7 +229,7 @@ def main():
     elif args.command == "ios-session":
         problems = check_ios_session(ROOT)
     elif args.command == "ios-prices":
-        problems = check_ios_prices(ROOT)
+        problems = check_ios_prices(ROOT) or ([] if check_ios_prices(ROOT, swap=True) else ["exchanged product lists were not noticed"])
     else:
         problems = ios_must_fail()
     for problem in problems:
