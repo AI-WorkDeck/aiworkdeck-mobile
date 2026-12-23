@@ -47,7 +47,7 @@ function legalTexts(c) {
       if (brand.loaded.draft) return [{ kind: 'text', text: 'TODO' }]
       throw new Error(`the brand folder has no ${textsDir}/${lang}/${names.at(-1)}.md: the mini program shows this text`)
     }
-    return legalBlocks(brand.resolve(readFileSync(file, 'utf8'), lang))
+    return legalBlocks(brand.resolve(readFileSync(file, 'utf8'), lang, site))
   }
   const site = (id) => {
     const lang = id === 'cn' ? 'zh-CN' : 'en-US'

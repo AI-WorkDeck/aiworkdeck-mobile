@@ -42,7 +42,8 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
     recharge: loaded.brand.features.mobileAssistantUpsell === true,
     names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
     asset: (key) => kit.assetPath(loaded, key),
-    resolve: (text, code) => kit.resolveTokens(text, kit.tokenValues(loaded, code)),
+    /** site: whose addresses the text names; default: the brand's default site. */
+    resolve: (text, code, site) => kit.resolveTokens(text, kit.tokenValues(loaded, code, site)),
     design: mobileDesign(loaded, neutralTokens, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
   }
 }
