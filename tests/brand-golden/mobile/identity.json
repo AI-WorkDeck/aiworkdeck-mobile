@@ -1,8 +1,17 @@
 {
  "android": {
-  "applicationIds": [],
-  "labels": [],
-  "wxpayAppId": []
+  "applicationIds": [
+   "com.aiworkdeck.mobile",
+   "com.aiworkdeck.mobile.cn"
+  ],
+  "labels": [
+   "AI WorkDeck",
+   "AI WorkDeck Dev",
+   "AWD Dev"
+  ],
+  "wxpayAppId": [
+   "wx1dcd3c3bc2db3fe1"
+  ]
  },
  "harmony": {
   "bundleName": [
@@ -11,17 +20,20 @@
  },
  "ios": {
   "bundleIds": [
-   "$(BRAND_BUNDLE_ID)",
-   "$(BRAND_BUNDLE_ID).LiveActivity",
-   "$(BRAND_BUNDLE_ID).watchkitapp"
+   "com.aiworkdeck.mobile.cn",
+   "com.aiworkdeck.mobile.cn.LiveActivity",
+   "com.aiworkdeck.mobile.cn.watchkitapp"
+  ],
+  "companionBundleIds": [
+   "com.aiworkdeck.mobile.cn"
   ],
   "displayNames": [
-   "$(BRAND_DISPLAY_NAME)",
-   "$(BRAND_DISPLAY_NAME)",
-   "$(BRAND_DISPLAY_NAME)"
+   "AI WorkDeck",
+   "AI WorkDeck",
+   "AI WorkDeck"
   ],
   "team": [
-   "$(BRAND_TEAM_ID)"
+   "8WKHZVR2W8"
   ]
  },
  "project.config.json": {
