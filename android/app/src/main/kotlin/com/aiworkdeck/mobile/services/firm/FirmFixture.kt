@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile.services.firm
 
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.mobile.BuildConfig
 import okhttp3.Request
 
@@ -15,7 +15,7 @@ import okhttp3.Request
 object FirmFixture {
     private const val BASE = "https://firm-fixture.invalid"
     private const val USER_ID = 1L
-    val portalID: String = ContractCapabilities.firmPortals.first()
+    val portalID: String = ContractBrand.firmPortals.firstOrNull().orEmpty()
 
     fun portal(debug: Boolean = BuildConfig.DEBUG): FirmPortal? {
         if (!debug) return null

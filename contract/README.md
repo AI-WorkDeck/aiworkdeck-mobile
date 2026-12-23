@@ -6,7 +6,7 @@
 |---|---|
 | `transfer-state.json` | 五态、别名、三桶、迁移表、重试、删除警告等级 |
 | `strings.json` | 文案 key → {zh-Hans, en} |
-| `tokens.json` | 设计令牌（基准 pt；wxss ×2 rpx；字号 px） |
+| `tokens.json` | 间距、字号、动效令牌（基准 pt；wxss ×2 rpx；字号 px）。颜色、圆角、字体在品牌文件夹 |
 | `capabilities.json` | 四端能力声明与降级提示键 |
 | `api/mobile-v1.yaml` + `PINNED.json` | 服务端 OpenAPI 的钉版副本 |
 | `fixtures/` | 黄金向量，四端各自适配跑 |
@@ -20,8 +20,20 @@
 
 ## 生成物
 
-`miniprogram/styles/tokens.wxss`、`miniprogram/utils/contract/`、`ios/Sources/Contract/`、
-`android/contract/`、`harmony/contract/`。文件头带 GENERATED，不要手改。
+`miniprogram/utils/contract/`、`ios/Sources/Contract/`、`android/contract/`、`harmony/contract/`。
+文件头带 GENERATED，不要手改。这些入库，与品牌无关。
+
+## 品牌
+
+产品名、公司、域名、颜色、圆角、字体来自品牌文件夹（主仓 `brand/`，说明见那里的 README）。
+`brand-kit.lock` 钉住主仓的一个提交，首次用到时自动取到 `.brand-kit/`（不入库）。
+`AWD_BRAND_DIR=/绝对路径` 换品牌，不设就是默认品牌。
+
+- 文案里写 `[[brand]]`，不写产品名；土耳其语、韩语带词尾时写 `[[brand:acc]]` 这类形式，可用的形式见主仓 `brand/forms.json`。
+  邮箱写 `[[support.email]]`。`tr()` / `t()` 在显示时替换，先替换品牌再填 `{x}`，用户输入的内容不会被动到。
+- 随品牌变的生成物不入库：`miniprogram/styles/tokens.wxss`、`miniprogram/utils/contract/brand.ts`、`ios/Generated/`、
+  `android/generated/`、`harmony/contract/src/main/ets/{Tokens,Brand}.ets`。xcodegen、Gradle、hvigor、`npm test`、
+  `npm run typecheck` 与小程序上传都会先跑 `node contract/tools/gen.mjs --brand`；只有用微信开发者工具打开前要自己跑一次 `npm run brand:gen`。
 
 ## Personal workspace (2026-10-27)
 

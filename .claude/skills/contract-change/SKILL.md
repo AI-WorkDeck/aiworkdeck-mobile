@@ -11,7 +11,7 @@ description: 改动界面文案、设计令牌、传输状态、能力开关或 
 
 1. 定位要改的东西属于哪个文件：
    - 文案 → `contract/strings/<locale>.json`（全部已支持语言）；`contract/strings.json` 是聚合生成物，直接修改会被 `gen` 覆盖
-   - 颜色 / 间距 / 字号 → `contract/tokens.json`
+   - 间距 / 字号 / 动效 → `contract/tokens.json`；颜色 / 圆角 / 字体 / 产品名 / 域名 → 主仓的品牌文件夹（`contract/README.md`「品牌」）
    - 状态名 / 桶 / 迁移 / 重试 → `contract/transfer-state.json`，同时改 `contract/fixtures/` 里相关期望
    - 能力 → `contract/capabilities.json`
    - 接口 → 服务端仓 `openapi/mobile-v1.yaml`（先过服务端 `MobileApiContractTest`），再 `node contract/tools/pull-api.mjs`

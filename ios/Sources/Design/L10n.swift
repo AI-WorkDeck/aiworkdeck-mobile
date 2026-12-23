@@ -16,7 +16,7 @@ enum L10n {
     static let state = L10nState()
 
     static var supportedLocales: [ContractLocale] {
-        ContractStrings.supportedLocales
+        ContractBrand.supportedLocales
     }
 
     static var locale: String {
@@ -160,7 +160,14 @@ func tr(_ key: String, _ vars: [String: String] = [:], locale: String? = nil) ->
     } else if let v = entry?["zh-Hans"], !v.isEmpty {
         s = v
     }
-    var out = s ?? key
+    var out = withBrand(s ?? key, target)
     for (k, v) in vars { out = out.replacingOccurrences(of: "{\(k)}", with: v) }
     return out
+}
+
+/// Puts the brand's name and addresses in place of `[[brand]]` and the other tokens. Runs before the `{x}` values go in,
+/// so text a user typed is never touched.
+private func withBrand(_ text: String, _ locale: String) -> String {
+    guard text.contains("[["), let tokens = ContractBrand.tokens[locale] ?? ContractBrand.tokens[ContractBrand.defaultLocale] else { return text }
+    return tokens.reduce(text) { $0.replacingOccurrences(of: "[[\($1.key)]]", with: $1.value) }
 }

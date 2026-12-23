@@ -323,6 +323,15 @@ function checkStrings(c, problems) {
     }
   }
 
+  // Brand tokens: every [[...]] must have a value in each language the brand offers (a misspelt or missing form would show on screen).
+  for (const [code, tokens] of Object.entries(c.brand.tokens)) {
+    for (const [k, text] of Object.entries(c.localeFiles?.[code] ?? {})) {
+      for (const [, token] of String(text).matchAll(/\[\[([^\]]*)\]\]/g)) {
+        if (typeof tokens[token] !== 'string') problems.push(`strings/${code}.json 的 ${k} 用了没有值的品牌令牌 [[${token}]]`)
+      }
+    }
+  }
+
   for (const [k, v] of Object.entries(c.strings ?? {})) {
     const zh = v?.['zh-Hans']
     const en = v?.en

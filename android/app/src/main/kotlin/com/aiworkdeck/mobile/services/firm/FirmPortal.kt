@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile.services.firm
 
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -57,7 +57,7 @@ class FirmPortalClient(
     private val transport: FirmTransport = OkHttpFirmTransport(),
     /** Tests only: send to this base (scheme/host/port) instead of the portal host. */
     private val baseOverride: HttpUrl? = null,
-    private val allowed: List<String> = ContractCapabilities.firmPortals,
+    private val allowed: List<String> = ContractBrand.firmPortals,
 ) {
     private suspend inline fun <reified T> request(path: String, query: Map<String, String> = emptyMap(), body: JsonObject? = null): T {
         if (portal !in allowed) throw FirmPortalError("host_not_allowed", 0)
@@ -226,7 +226,7 @@ class FirmPortal(
     private val verifiedUserId: suspend () -> Long,
     private val transport: FirmTransport = OkHttpFirmTransport(),
     private val baseOverride: HttpUrl? = null,
-    private val allowed: List<String> = ContractCapabilities.firmPortals,
+    private val allowed: List<String> = ContractBrand.firmPortals,
 ) {
     private val _links = MutableStateFlow<List<FirmLink>>(emptyList())
     val links: StateFlow<List<FirmLink>> = _links.asStateFlow()

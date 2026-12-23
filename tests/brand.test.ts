@@ -1,0 +1,72 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The brand folder reaches the four apps, and a brand build leaves every tracked file alone.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadContract, outputs, brandOutputs } from '../contract/tools/lib.mjs'
+import { ensureBrandKit } from '../scripts/fetch-brand-kit.mjs'
+import { STRINGS } from '../miniprogram/utils/contract/strings'
+import { SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
+import { getLocale, setLocale, t, type Locale } from '../miniprogram/utils/i18n'
+import { trIn } from '../harmony/entry/src/main/ets/design/L10n.ets'
+
+const ROOT = join(import.meta.dirname, '..')
+const ACME = join(ensureBrandKit(), 'fixtures', 'acme')
+const load = (dir?: string) => loadContract(ROOT, { env: dir ? { AWD_BRAND_DIR: dir } : {} })
+
+/** A copy of the test brand with one file changed. */
+function brandWith(t: { after(fn: () => void): void }, file: string, change: (json: any) => void): string {
+  const dir = mkdtempSync(join(tmpdir(), 'awd-brand-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  cpSync(ACME, dir, { recursive: true })
+  const json = JSON.parse(readFileSync(join(dir, file), 'utf8'))
+  change(json)
+  writeFileSync(join(dir, file), JSON.stringify(json))
+  return dir
+}
+
+test('mini program and HarmonyOS: every text in every language comes out without a token', () => {
+  const before = getLocale()
+  for (const { code } of SUPPORTED_LOCALES) {
+    setLocale(code as Locale)
+    for (const key of Object.keys(STRINGS)) {
+      assert.ok(!t(key).includes('[['), `${code} ${key}`)
+      assert.equal(trIn(code, key), t(key), `${code} ${key}`)
+    }
+  }
+  setLocale('tr')
+  assert.equal(t('assistants.updateDesktop'), "Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.")
+  setLocale('zh-Hans')
+  assert.equal(t('delete.title', { n: '[[brand]]' }), '删除 [[brand]] 件', 'a value is never touched')
+  setLocale(before)
+})
+
+test('another brand changes only the ignored files, and none of them names the default brand', () => {
+  const ours = load(), acme = load(ACME)
+  assert.deepEqual([...outputs(acme)], [...outputs(ours)])
+  for (const [path, content] of brandOutputs(acme)) {
+    assert.notEqual(content, brandOutputs(ours).get(path), path)
+    // com.aiworkdeck.contract is the Kotlin namespace, the same in every brand.
+    assert.doesNotMatch(content.replaceAll('com.aiworkdeck.contract', ''), /workdeck|公富|gong fu|#1E4D45|0x1E4D45/i, path)
+  }
+  assert.equal(acme.brand.tokens['ko']['brand:obj'], '애크미 데스크를')
+})
+
+test('firm portals: a brand that names none accepts none', (ctx) => {
+  assert.equal(load().brand.firmPortals.length, 7)
+  const none = load(brandWith(ctx, 'brand.json', (b) => { for (const s of ['cn', 'intl']) delete b.sites[s].hosts.firmPortals }))
+  assert.deepEqual(none.brand.firmPortals, [])
+  assert.match(brandOutputs(none).get('ios/Generated/Brand.swift')!, /firmPortals: \[String\] = \[\]/)
+  assert.match(brandOutputs(none).get('android/generated/kotlin/com/aiworkdeck/contract/Brand.kt')!, /firmPortals: List<String> = listOf\(\)/)
+})
+
+test('a brand offers only its own languages, and a missing phone colour group stops the build', (ctx) => {
+  const zh = load(brandWith(ctx, 'brand.json', (b) => { b.features.locales = ['zh-CN'] }))
+  assert.deepEqual(Object.keys(zh.brand.tokens), ['zh-Hans'])
+  assert.equal(zh.brand.defaultLocale, 'zh-Hans')
+  const dir = brandWith(ctx, 'palette.json', (p) => { delete p.mobile.D })
+  assert.throws(() => load(dir), /mobile\.D/)
+})

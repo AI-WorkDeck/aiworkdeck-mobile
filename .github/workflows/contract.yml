@@ -25,3 +25,8 @@ jobs:
       - run: node scripts/check-palette.mjs
       - run: npm run typecheck
       - run: npm test
+      - name: Another brand must not change a tracked file
+        run: |
+          AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/acme" node contract/tools/gen.mjs
+          git status --porcelain
+          test -z "$(git status --porcelain)"

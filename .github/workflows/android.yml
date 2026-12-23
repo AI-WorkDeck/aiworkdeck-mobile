@@ -2,9 +2,9 @@ name: android
 on:
   push:
     branches: [main]
-    paths: ["android/**", "third_party/libfvad/**", "contract/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "third_party/libfvad/**", "contract/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", ".github/workflows/android.yml"]
 permissions:
   contents: read
 # Org runners are shared: a newer push to the same PR cancels the older run; on main a burst of pending

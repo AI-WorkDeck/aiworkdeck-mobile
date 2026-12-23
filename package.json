@@ -8,9 +8,12 @@
   },
   "scripts": {
     "prepare": "node scripts/patch-security-toolchain.cjs && node scripts/install-hooks.mjs",
+    "brand:gen": "node contract/tools/gen.mjs --brand",
+    "pretypecheck": "npm run -s brand:gen",
     "typecheck": "tsc --noEmit",
     "mp:package:check": "node scripts/check-mp-package.cjs",
     "shot": "node scripts/screenshot.js",
+    "pretest": "npm run -s brand:gen",
     "test": "node --import ./scripts/node-ts-resolve.mjs --test \"tests/**/*.test.ts\"",
     "contract:gen": "node contract/tools/gen.mjs",
     "contract:check": "node contract/tools/check.mjs",

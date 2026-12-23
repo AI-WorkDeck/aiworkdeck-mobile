@@ -660,7 +660,7 @@ private struct FileQuickLook: UIViewControllerRepresentable {
 /// An invitation opens within the full app and cannot overwrite SessionStore or the selected capture project.
 private struct DdClientPortalView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> SFSafariViewController {
-        SFSafariViewController(url: URL(string: ContractCapabilities.ddClientPortalURL)!)
+        SFSafariViewController(url: URL(string: ContractBrand.ddClientPortalURL)!)
     }
     func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
 }

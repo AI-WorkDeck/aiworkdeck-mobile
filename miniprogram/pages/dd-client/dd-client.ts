@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { DD_CLIENT_PORTAL_URL } from '../../utils/contract/capabilities'
+import { DD_CLIENT_PORTAL_URL } from '../../utils/contract/brand'
 import { t } from '../../utils/i18n'
 Page({
   data: { portalUrl: DD_CLIENT_PORTAL_URL },
