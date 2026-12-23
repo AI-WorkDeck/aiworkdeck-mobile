@@ -29,9 +29,14 @@ enum L10n {
         set { state.preference = newValue }
     }
 
+    /// A language this brand offers: the wanted one, else the fallback, else the brand's default.
+    static func offered(_ wanted: String, _ fallback: String, codes: [String] = supportedLocales.map(\.code)) -> String {
+        [wanted, fallback].first { codes.contains($0) } ?? ContractBrand.defaultLocale
+    }
+
     static func normalize(_ raw: String?, fallback: String = "zh-Hans") -> String {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
-            return fallback
+            return offered(fallback, fallback)
         }
         if supportedLocales.contains(where: { $0.code == raw }) {
             return raw
@@ -41,20 +46,20 @@ enum L10n {
             return exact.code
         }
         if norm.hasPrefix("zh-hant") || norm == "zh-tw" || norm == "zh-hk" || norm == "zh-mo" {
-            return "zh-Hant"
+            return offered("zh-Hant", fallback)
         }
         if norm.hasPrefix("zh") {
-            return "zh-Hans"
+            return offered("zh-Hans", fallback)
         }
         if norm.hasPrefix("pt") {
-            return "pt-BR"
+            return offered("pt-BR", fallback)
         }
         let primary = String(norm.split(separator: "-").first ?? "")
-        if primary == "in" { return "id" }
+        if primary == "in" { return offered("id", fallback) }
         if let byPrimary = supportedLocales.first(where: { $0.code.lowercased() == primary }) {
             return byPrimary.code
         }
-        return fallback
+        return offered(fallback, fallback)
     }
 
     /// The phone's preferred languages; tests replace it.
@@ -65,7 +70,7 @@ enum L10n {
         if let preferred = systemLanguages().first {
             return normalize(preferred, fallback: fallback)
         }
-        return fallback
+        return offered(fallback, fallback)
     }
 
     static let countryToLocale: [String: String] = [

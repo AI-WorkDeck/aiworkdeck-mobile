@@ -106,6 +106,13 @@ final class AccountRegionTests: XCTestCase {
         XCTAssertEqual(AccountRegion.offered, [.cn, .intl])
     }
 
+    /// A phone language the brand does not offer ends in the region's language or the brand's default, never in a text without a picker entry.
+    func testOnlyOfferedLanguagesAreChosen() {
+        XCTAssertEqual(L10n.offered("pt-BR", "zh-Hans", codes: ["zh-Hans", "en"]), "zh-Hans")
+        XCTAssertEqual(L10n.offered("pt-BR", "zh-Hans", codes: ["fr"]), ContractBrand.defaultLocale)
+        XCTAssertEqual(L10n.normalize("pt_PT"), "pt-BR")
+    }
+
     /// 标签键必须在契约词典里，否则界面上会露出键名。
     func testLabelKeysExistInContract() {
         for r in AccountRegion.allCases {

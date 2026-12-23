@@ -93,13 +93,17 @@ export function matchCountryToLocale(countryCode: string | null | undefined): Lo
   return COUNTRY_TO_LOCALE[code] ?? null
 }
 
+/** A language this brand offers: the wanted one, else the fallback, else the brand's default. */
+function offered(wanted: string, fallback: string): Locale {
+  return [wanted, fallback, BRAND_DEFAULT_LOCALE].find((code) => KNOWN_CODES.has(code)) as Locale
+}
 
-let locale: Locale = 'zh-Hans'
+let locale: Locale = offered('zh-Hans', 'zh-Hans')
 
 export function normalizeLocale(raw: string | null | undefined, fallback: Locale = 'zh-Hans'): Locale {
-  if (!raw || typeof raw !== 'string') return fallback
+  if (!raw || typeof raw !== 'string') return offered(fallback, fallback)
   const trimmed = raw.trim()
-  if (!trimmed) return fallback
+  if (!trimmed) return offered(fallback, fallback)
   if (KNOWN_CODES.has(trimmed)) return trimmed as Locale
   const norm = trimmed.replace(/_/g, '-').toLowerCase()
   for (const loc of SUPPORTED_LOCALES) {
@@ -108,22 +112,22 @@ export function normalizeLocale(raw: string | null | undefined, fallback: Locale
     }
   }
   if (norm.startsWith('zh-hant') || norm === 'zh-tw' || norm === 'zh-hk' || norm === 'zh-mo') {
-    return 'zh-Hant'
+    return offered('zh-Hant', fallback)
   }
   if (norm.startsWith('zh')) {
-    return 'zh-Hans'
+    return offered('zh-Hans', fallback)
   }
   if (norm.startsWith('pt')) {
-    return 'pt-BR'
+    return offered('pt-BR', fallback)
   }
   const primary = norm.split('-')[0]
-  if (primary === 'in') return 'id'
+  if (primary === 'in') return offered('id', fallback)
   for (const loc of SUPPORTED_LOCALES) {
     if (loc.code.toLowerCase() === primary) {
       return loc.code as Locale
     }
   }
-  return fallback
+  return offered(fallback, fallback)
 }
 
 export function getLocalePreference(): LocalePreference {
@@ -152,7 +156,7 @@ export function resolveSystemLocale(regionFallback: Locale = 'zh-Hans'): Locale 
   } catch {
     // Ignore system info errors in test environments
   }
-  return regionFallback
+  return offered(regionFallback, regionFallback)
 }
 
 export function setLocale(next: Locale): void {
@@ -183,7 +187,7 @@ export function setLocalePreference(pref: LocalePreference, regionFallback: Loca
 export function applyRegionLocale(regionFallback: Locale): Locale {
   const pref = getLocalePreference()
   if (pref === 'system') {
-    locale = regionFallback
+    locale = offered(regionFallback, regionFallback)
   } else {
     locale = pref
   }

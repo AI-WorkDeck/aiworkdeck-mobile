@@ -14,7 +14,7 @@ import com.aiworkdeck.mobile.services.AccountRegion
  */
 object L10n {
     const val SYSTEM_PREFERENCE = "system"
-    private val state = mutableStateOf("zh-Hans")
+    private val state = mutableStateOf(offered("zh-Hans", "zh-Hans"))
     private val prefState = mutableStateOf(SYSTEM_PREFERENCE)
 
     val supportedLocales: List<ContractLocale>
@@ -45,23 +45,27 @@ object L10n {
             supportedLocales.firstOrNull { it.code == preference }?.nativeName ?: preference
         }
 
+    /** A language this brand offers: the wanted one, else the fallback, else the brand's default. */
+    fun offered(wanted: String, fallback: String, codes: List<String> = supportedLocales.map { it.code }): String =
+        listOf(wanted, fallback).firstOrNull { it in codes } ?: ContractBrand.defaultLocale
+
     fun normalize(raw: String?, fallback: String = "zh-Hans"): String {
         val trimmed = raw?.trim().orEmpty()
-        if (trimmed.isEmpty()) return fallback
+        if (trimmed.isEmpty()) return offered(fallback, fallback)
         if (supportedLocales.any { it.code == trimmed }) return trimmed
         val norm = trimmed.replace('_', '-').lowercase()
         supportedLocales.firstOrNull {
             it.code.lowercase() == norm || it.wireCode.lowercase() == norm
         }?.let { return it.code }
         if (norm.startsWith("zh-hant") || norm == "zh-tw" || norm == "zh-hk" || norm == "zh-mo") {
-            return "zh-Hant"
+            return offered("zh-Hant", fallback)
         }
-        if (norm.startsWith("zh")) return "zh-Hans"
-        if (norm.startsWith("pt")) return "pt-BR"
+        if (norm.startsWith("zh")) return offered("zh-Hans", fallback)
+        if (norm.startsWith("pt")) return offered("pt-BR", fallback)
         val primary = norm.substringBefore('-')
-        if (primary == "in") return "id"
+        if (primary == "in") return offered("id", fallback)
         supportedLocales.firstOrNull { it.code.lowercase() == primary }?.let { return it.code }
-        return fallback
+        return offered(fallback, fallback)
     }
 
     /** The phone's language tag; tests replace it. */
