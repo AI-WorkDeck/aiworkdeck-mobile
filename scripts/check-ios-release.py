@@ -2,6 +2,7 @@
 """Reject release environments and IPAs that cannot provide native Duo layouts."""
 import argparse
 import json
+from pathlib import Path
 import plistlib
 import re
 import subprocess
@@ -52,9 +53,16 @@ def check_environment(os_build, xcode_output, sdk_version, sdk_build):
             "sdk": sdk_version, "sdkBuild": sdk_build}
 
 
+def brand_bundle_id():
+    """The bundle id of the brand (AWD_BRAND_DIR, else the default brand)."""
+    root = Path(__file__).resolve().parents[1]
+    subprocess.run(["node", str(root / "contract/tools/gen.mjs"), "--brand"], check=True, stdout=subprocess.DEVNULL)
+    return json.loads((root / "ios/Generated/ios.json").read_text())["bundleId"]
+
+
 def check_metadata(info):
-    if info.get("CFBundleIdentifier") != "com.aiworkdeck.mobile.cn":
-        raise ValueError("IPA does not contain the AI WorkDeck main app")
+    if info.get("CFBundleIdentifier") != brand_bundle_id():
+        raise ValueError("IPA does not contain this brand's main app")
     if info.get("DTPlatformName") != "iphoneos":
         raise ValueError("IPA must target iPhoneOS, not a simulator")
     check_macos_build(info.get("BuildMachineOSBuild"))

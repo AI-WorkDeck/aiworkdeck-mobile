@@ -3,7 +3,7 @@ import os
 
 /// 相机相关的运行日志。取证 App 的采集失败必须留痕：现场不可复现，
 /// 事后只能靠日志回答「那一下到底为什么没拍上」。
-let cameraLog = Logger(subsystem: "com.aiworkdeck.mobile", category: "camera")
+let cameraLog = Logger(subsystem: ContractBrand.logSubsystem, category: "camera")
 
 /// 捕获会话在恢复 / 让渡麦克风时要做的动作。抽成协议只为一件事：
 /// 真机上的黑屏在 CI 里复现不了（模拟器没有摄像头、也不会有系统中断），

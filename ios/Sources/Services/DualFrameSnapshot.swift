@@ -59,7 +59,7 @@ enum DualFrameSnapshot {
                      wallClock: Date, context: CIContext,
                      encodeFrame: (CVPixelBuffer, CIContext) throws -> Data = { try jpeg($0, context: $1) }) throws -> URL {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("aiworkdeck-dual-prototype", isDirectory: true)
+            .appendingPathComponent("workdeck-dual-prototype", isDirectory: true)
             .appendingPathComponent(pair.generation.uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let pending = root.appendingPathComponent(pair.requestID.uuidString + ".partial", isDirectory: true)

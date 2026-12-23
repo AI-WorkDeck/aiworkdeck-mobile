@@ -7,7 +7,7 @@ final class RecordingReminderNotification {
     private var requestingPermission = false
     // These nominally fire-and-forget APIs perform synchronous XPC internally.
     // Keep their ordering without making app startup or the stop button wait.
-    private let queue = DispatchQueue(label: "com.aiworkdeck.recording-reminder")
+    private let queue = DispatchQueue(label: "workdeck.recording-reminder")
 
     func requestPermission() async {
         guard !requestingPermission else { return }

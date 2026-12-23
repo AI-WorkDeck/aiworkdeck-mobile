@@ -90,7 +90,7 @@ private struct SystemAppearance: ViewModifier {
     @State private var registration: (any UITraitChangeRegistration)?
 
     private static var scene: UIWindowScene? { UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first }
-    private static var system: ColorScheme { scene?.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light }
+    private static var system: ColorScheme { ContractBrand.darkMode && scene?.screen.traitCollection.userInterfaceStyle == .dark ? .dark : .light }
 
     func body(content: Content) -> some View {
         content
