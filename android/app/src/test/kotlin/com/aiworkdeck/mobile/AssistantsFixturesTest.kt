@@ -183,7 +183,9 @@ class AssistantsFixturesTest {
             val zone = ZoneId.of(c.str("phoneZone")!!)
             val at = IsoTime.parse(c.str("raw")!!, zone)?.atZone(zone)?.toLocalDateTime()?.truncatedTo(ChronoUnit.MINUTES)
             assertEquals(c.str("name"), c.str("expect"), at?.toString())
-            if (at == null) assertEquals(c.str("raw"), finishedText(c.str("raw"), Locale.US, zone))
+            // What is drawn is that same clock time.
+            assertEquals(c.str("name"), if (at == null) c.str("raw") else finishedText(c.str("expect") + "Z", Locale.US, ZoneId.of("UTC")),
+                finishedText(c.str("raw"), Locale.US, zone))
         }
     }
 

@@ -270,7 +270,11 @@ iOS 与 Android 照本文件写界面。文案在 `contract/strings/`，色调�
 这些标记是电脑落库时写在末尾的（前面空一行，或者整条只有它），不显示出来。跟在一句话后面的是回答引用的文字，原样显示；`stopped=false` 时独占最后一行的 `[已中断]` 也原样显示：那是回答自己引用的文字。`stopped` 是待服务端补的字段，`d87920c3e` 的接口里还没有；补上之前靠标记认。
 
 ### 4.8 时间
-带偏移（`Z`、`+08:00`）的换成手机所在时区；不带的按原样显示。秒与小数可有可无。
+服务端发 UTC，以 `Z` 结尾（`2026-12-18T01:00:00Z`）；带偏移的（`Z`、`+08:00`）一律换成手机所在时区，日期也跟着换。旧桌面可能发本地无时区的写法（`2026-12-18T09:00:00` 或 `2026-12-18 09:00`），按原样显示。秒与小数可有可无。
+
+纯日期（`targetDate`，如 `2027-01-15`）不是时刻，不做时区换算。
+
+列表按服务端给的顺序显示，手机不按时间重排；以后若要排，按解析后的时刻比，不比字符串（三种写法混在一起时字典序会错）。
 
 ## 5. 头像色调
 
@@ -294,14 +298,14 @@ plum 与桌面不同：桌面取自图片文件类型的紫色，手机设计参
 |---|---|
 | `list` | `online-three`、`online-pending-unknown`、`minimal`、`offline-known`、`timeout-known`、`offline-unknown`、`no-desktop`、`desktop-outdated`、`desktop-outdated-known`、`disabled`、`route-missing`、`server-error`、`relay-busy` |
 | `tasks` | `three-groups`、`minimal`、`empty`、`offline` |
-| `inbox` | `pending`、`empty`、`offline` |
+| `inbox` | `pending`、`mixed-time-notations`、`empty`、`offline` |
 | `entry` | `success-draft`、`failed`、`failed-other-reason`、`revision-proposal`、`accepted`、`ignored`、`ignored-revision`、`ignored-failed` |
 | `decision` | `accept`、`ignore`、`undo-ignore`、`rejected`、`relay-busy`、`desktop-offline` |
 | `chat` | `empty`、`running-with-activity`、`running-no-activity`、`question-confirm`、`question-options`、`finished-multi-turn`、`incremental-after`、`truncated`、`earlier-left-out`、`offline`、`failed-no-balance`、`failed-not-signed-in`、`failed-other`、`failed-after-partial-answer`、`failed-no-message`、`assistant-gone`、`relay-busy`、`stopped-before-any-text`、`stopped-after-partial-answer`、`mark-quoted-in-the-last-sentence`、`broken-mark-quoted-in-the-last-sentence`、`stopped-said-by-the-server`、`stopped-said-by-the-server-with-marker`、`not-stopped-only-quoted`、`stopped-earlier-in-the-conversation`、`broken-off`、`broken-off-with-a-reason` |
 | `send` | `accepted`、`accepted-new-conversation`、`busy`、`rate-limited`、`relay-busy`、`no-balance`、`not-signed-in`、`request-reused`、`desktop-offline`、`refused`、`network-error` |
 | `answer` | `accepted`、`not-accepted` |
 | `stop` | `stopped`、`nothing-to-stop` |
-| `times` | 带与不带偏移的时间，`expect` 是手机所在时区 `phoneZone` 里显示的日期与时分 |
+| `times` | UTC、带偏移与不带时区的时间（含跨日、半小时时区、夏令时切换），`expect` 是手机所在时区 `phoneZone` 里显示的日期与时分 |
 
 - `chat.expect.ended`：断在半路的回答与它下面那一行的键；不写等于没有。
 - `chat.expect.composer`：`enabled` 可发；`busy` 正在回答，停用并可停止；`disabled` 电脑不在线。

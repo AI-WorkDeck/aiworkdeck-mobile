@@ -975,8 +975,36 @@ final class AssistantsTests: XCTestCase {
             let zone = try XCTUnwrap(TimeZone(identifier: item["phoneZone"] as! String)), shown = DateFormatter()
             shown.locale = Locale(identifier: "en_US_POSIX"); shown.timeZone = zone; shown.dateFormat = "yyyy-MM-dd'T'HH:mm"
             XCTAssertEqual(AssistantsText.instant(item["raw"] as? String, zone: zone).map(shown.string), item["expect"] as? String, name(item))
+            // What is drawn is that same clock time.
+            let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+            XCTAssertEqual(AssistantsText.moment(item["raw"] as? String, zone: zone), AssistantsText.moment((item["expect"] as? String).map { $0 + "Z" }, zone: utc), name(item))
         }
         XCTAssertNotEqual(AssistantsText.moment("2026-12-22T09:32:10+08:00"), AssistantsText.moment("2026-12-22T09:32:10-03:30"))
+    }
+
+    /// The day on the phone, not the day in UTC.
+    func testFinishedTimeIsDrawnInThePhonesZone() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        L10n.locale = "en"
+        for (zone, day, time) in [("Asia/Shanghai", "Dec 18", "9:00"), ("America/Los_Angeles", "Dec 17", "5:00"), ("Asia/Kolkata", "Dec 18", "6:30")] {
+            let drawn = AssistantsText.moment("2026-12-18T01:00:00Z", zone: try XCTUnwrap(TimeZone(identifier: zone))) ?? ""
+            XCTAssertTrue(drawn.contains(day) && drawn.contains(time), "\(zone): \(drawn)")
+        }
+    }
+
+    /// A date without a time is the same day everywhere, also where that day has no midnight (Cairo, 30 April 2027).
+    func testDatesDoNotMoveWithTheZone() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        L10n.locale = "en"
+        for id in ["Asia/Shanghai", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Africa/Cairo"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: id))
+            for (raw, day) in [("2027-01-15", "Jan 15"), ("2027-04-30", "Apr 30")] {
+                let drawn = AssistantsText.day(raw, zone: zone)
+                XCTAssertTrue(drawn.hasPrefix(day), "\(id): \(drawn)")
+            }
+        }
     }
 
     /// The parts of a sentence are put together in the interface language, with no placeholder left.

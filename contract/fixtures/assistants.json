@@ -33,8 +33,8 @@
                 "unknown": false
               },
               "recentMatterName": "宏达公司股权转让纠纷",
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             },
             {
               "id": 2,
@@ -55,8 +55,8 @@
                 "unknown": false
               },
               "recentMatterName": "星河置业租赁合同审查",
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             },
             {
               "id": 3,
@@ -77,8 +77,8 @@
                 "unknown": false
               },
               "recentMatterName": null,
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             }
           ],
           "pendingTotal": 3
@@ -160,8 +160,8 @@
                 "unknown": false
               },
               "recentMatterName": "宏达公司股权转让纠纷",
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             }
           ],
           "pendingTotal": null
@@ -215,8 +215,8 @@
               "activeAssignmentCount": 3,
               "monthSpent": null,
               "recentMatterName": null,
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             },
             {
               "id": 2,
@@ -231,8 +231,8 @@
               "activeAssignmentCount": 1,
               "monthSpent": null,
               "recentMatterName": null,
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             },
             {
               "id": 3,
@@ -247,8 +247,8 @@
               "activeAssignmentCount": 0,
               "monthSpent": null,
               "recentMatterName": null,
-              "createdAt": "2026-12-22T09:00:00",
-              "updatedAt": "2026-12-22T09:00:00"
+              "createdAt": "2026-12-22T01:00:00Z",
+              "updatedAt": "2026-12-22T01:00:00Z"
             }
           ],
           "pendingTotal": 3
@@ -607,8 +607,8 @@
                 "id": 101,
                 "status": "RUNNING",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
                 "finishedAt": null
               },
               "nextFireAt": null,
@@ -645,8 +645,8 @@
                 "id": 102,
                 "status": "QUEUED",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
                 "finishedAt": null
               },
               "nextFireAt": null,
@@ -683,11 +683,11 @@
                 "id": 103,
                 "status": "FAILED",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
-                "finishedAt": "2026-12-21T09:02:00"
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
+                "finishedAt": "2026-12-21T01:02:00Z"
               },
-              "nextFireAt": "2026-12-28T09:00:00",
+              "nextFireAt": "2026-12-28T01:00:00Z",
               "spentMonth": {
                 "cents": 0,
                 "currency": "CNY",
@@ -718,7 +718,7 @@
               "state": "ACTIVE",
               "pausedReason": null,
               "lastRun": null,
-              "nextFireAt": "2027-01-12T09:00:00",
+              "nextFireAt": "2027-01-12T01:00:00Z",
               "spentMonth": {
                 "cents": null,
                 "currency": "CNY",
@@ -749,7 +749,7 @@
               "state": "ACTIVE",
               "pausedReason": null,
               "lastRun": null,
-              "nextFireAt": "2027-01-31T09:00:00",
+              "nextFireAt": "2027-01-31T01:00:00Z",
               "spentMonth": null,
               "capCents": 2000,
               "capCurrency": "CNY",
@@ -870,9 +870,9 @@
                 "id": 104,
                 "status": "SUCCEEDED",
                 "decision": "ACCEPTED",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
-                "finishedAt": "2026-12-18T09:03:00"
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
+                "finishedAt": "2026-12-18T01:03:00Z"
               },
               "nextFireAt": null,
               "spentMonth": {
@@ -1069,8 +1069,8 @@
                 "id": 101,
                 "status": "RUNNING",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
                 "finishedAt": null
               },
               "nextFireAt": null,
@@ -1101,8 +1101,8 @@
                 "id": 102,
                 "status": "QUEUED",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
                 "finishedAt": null
               },
               "nextFireAt": null,
@@ -1133,11 +1133,11 @@
                 "id": 103,
                 "status": "FAILED",
                 "decision": "PENDING",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
-                "finishedAt": "2026-12-21T09:02:00"
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
+                "finishedAt": "2026-12-21T01:02:00Z"
               },
-              "nextFireAt": "2026-12-28T09:00:00",
+              "nextFireAt": "2026-12-28T01:00:00Z",
               "spentMonth": null,
               "capCents": null,
               "capCurrency": "CNY",
@@ -1162,7 +1162,7 @@
               "state": "ACTIVE",
               "pausedReason": null,
               "lastRun": null,
-              "nextFireAt": "2027-01-12T09:00:00",
+              "nextFireAt": "2027-01-12T01:00:00Z",
               "spentMonth": null,
               "capCents": null,
               "capCurrency": "CNY",
@@ -1187,7 +1187,7 @@
               "state": "ACTIVE",
               "pausedReason": null,
               "lastRun": null,
-              "nextFireAt": "2027-01-31T09:00:00",
+              "nextFireAt": "2027-01-31T01:00:00Z",
               "spentMonth": null,
               "capCents": null,
               "capCurrency": "CNY",
@@ -1290,9 +1290,9 @@
                 "id": 104,
                 "status": "SUCCEEDED",
                 "decision": "ACCEPTED",
-                "queuedAt": "2026-12-22T09:30:00",
-                "startedAt": "2026-12-22T09:30:03",
-                "finishedAt": "2026-12-18T09:03:00"
+                "queuedAt": "2026-12-22T01:30:00Z",
+                "startedAt": "2026-12-22T01:30:03Z",
+                "finishedAt": "2026-12-18T01:03:00Z"
               },
               "nextFireAt": null,
               "spentMonth": null,
@@ -1543,8 +1543,8 @@
               "revisionProposal": null,
               "nonDestructive": true,
               "canRetry": false,
-              "createdAt": "2026-12-22T09:30:00.118402",
-              "finishedAt": "2026-12-22T09:32:10.482913"
+              "createdAt": "2026-12-22T01:30:00.118402Z",
+              "finishedAt": "2026-12-22T01:32:10.482913Z"
             },
             {
               "id": 202,
@@ -1595,8 +1595,8 @@
               "revisionProposal": null,
               "nonDestructive": true,
               "canRetry": true,
-              "createdAt": "2026-12-22T09:30:00",
-              "finishedAt": "2026-12-22T09:32:10"
+              "createdAt": "2026-12-22T01:30:00Z",
+              "finishedAt": "2026-12-22T01:32:10Z"
             },
             {
               "id": 203,
@@ -1647,8 +1647,8 @@
               },
               "nonDestructive": false,
               "canRetry": false,
-              "createdAt": "2026-12-22T09:30:00",
-              "finishedAt": "2026-12-22T09:32:10"
+              "createdAt": "2026-12-22T01:30:00Z",
+              "finishedAt": "2026-12-22T01:32:10Z"
             },
             {
               "id": 204,
@@ -1696,8 +1696,8 @@
               "revisionProposal": null,
               "nonDestructive": true,
               "canRetry": false,
-              "createdAt": "2026-12-22T09:30:00",
-              "finishedAt": "2026-12-22T09:32:10"
+              "createdAt": "2026-12-22T01:30:00Z",
+              "finishedAt": "2026-12-22T01:32:10Z"
             }
           ]
         }
@@ -1730,6 +1730,235 @@
             "openOnDesktop": false,
             "failureMessage": null,
             "heading": "没能读取“付款凭证.pdf”，这份文件没有处理。"
+          },
+          {
+            "id": 203,
+            "actions": [
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": "assistants.cost.about",
+              "amount": "¥0.48"
+            },
+            "openOnDesktop": true,
+            "failureMessage": null,
+            "heading": "股权转让协议：修订建议"
+          },
+          {
+            "id": 204,
+            "actions": [
+              "accept",
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": "assistants.cost.settling",
+              "amount": null
+            },
+            "openOnDesktop": false,
+            "failureMessage": null,
+            "heading": "本周期限"
+          }
+        ],
+        "notice": null,
+        "empty": null
+      }
+    },
+    {
+      "name": "mixed-time-notations",
+      "json": {
+        "code": 0,
+        "data": {
+          "desktopOnline": true,
+          "desktopStatus": "ONLINE",
+          "deviceId": "desktop-a",
+          "deviceName": "办公室的电脑",
+          "lastSeenAt": "2026-12-22T09:58:00Z",
+          "pendingCount": 3,
+          "unreadCount": 3,
+          "totalCount": 3,
+          "projects": [
+            {
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "pendingCount": 3
+            }
+          ],
+          "entries": [
+            {
+              "id": 201,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "补充协议：摘要与风险清单",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "读完补充协议，写了一份摘要和 4 条风险。",
+              "needs": "第 6 条的违约金比例是否接受，需要你定。",
+              "remarks": "附件二没有签字页，未纳入核查。",
+              "outputFile": {
+                "id": 401,
+                "name": "补充协议-摘要与风险清单（草稿）.docx"
+              },
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "SETTLED",
+                "cents": 21,
+                "currency": "CNY"
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "NEW_DRAFT",
+              "revisionProposal": null,
+              "nonDestructive": true,
+              "canRetry": false,
+              "createdAt": "2026-12-18T01:00:00Z",
+              "finishedAt": "2026-12-18T01:00:00Z"
+            },
+            {
+              "id": 203,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "股权转让协议：修订建议",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "对照补充协议，提出 3 处修订建议。",
+              "needs": "逐条确认是否采纳。",
+              "remarks": null,
+              "outputFile": null,
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "ESTIMATE",
+                "cents": 48,
+                "currency": "CNY"
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "PROPOSE_REVISION",
+              "revisionProposal": {
+                "editCount": 3,
+                "fileName": "股权转让协议.docx"
+              },
+              "nonDestructive": false,
+              "canRetry": false,
+              "createdAt": "2026-12-18T08:30:00+08:00",
+              "finishedAt": "2026-12-18T08:30:00+08:00"
+            },
+            {
+              "id": 204,
+              "assignmentId": 11,
+              "assignmentTitle": "新文件先出摘要和风险清单",
+              "assistantId": 1,
+              "assistantName": "我的助理",
+              "projectId": 7,
+              "projectName": "宏达公司股权转让纠纷",
+              "title": "本周期限",
+              "status": "SUCCEEDED",
+              "decision": "PENDING",
+              "read": false,
+              "did": "列出本周 2 个期限。",
+              "needs": null,
+              "remarks": null,
+              "outputFile": null,
+              "triggerLabel": "补充协议.docx",
+              "trigger": {
+                "type": "NEW_FILE",
+                "files": [
+                  {
+                    "id": 301,
+                    "name": "补充协议.docx"
+                  }
+                ],
+                "scheduledFor": null,
+                "targetDate": null,
+                "leadDays": null,
+                "targetLabel": null,
+                "waiting": 0
+              },
+              "cost": {
+                "state": "PENDING",
+                "cents": null,
+                "currency": null
+              },
+              "failure": null,
+              "pausedAssignment": false,
+              "stoppedReadingAtLimit": false,
+              "stoppedReadingReason": null,
+              "waitingFiles": 0,
+              "unreadableFiles": 0,
+              "outputMode": "NEW_DRAFT",
+              "revisionProposal": null,
+              "nonDestructive": true,
+              "canRetry": false,
+              "createdAt": "2026-12-18T08:00:00",
+              "finishedAt": "2026-12-18T08:00:00"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "pending": 3,
+        "entries": [
+          {
+            "id": 201,
+            "actions": [
+              "accept",
+              "ignore"
+            ],
+            "status": null,
+            "cost": {
+              "key": null,
+              "amount": "¥0.21"
+            },
+            "openOnDesktop": false,
+            "failureMessage": null,
+            "heading": "补充协议：摘要与风险清单"
           },
           {
             "id": 203,
@@ -1880,8 +2109,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           }
         }
       },
@@ -1960,8 +2189,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": true,
-            "createdAt": "2026-12-22T09:30:00",
-            "finishedAt": "2026-12-22T09:32:10"
+            "createdAt": "2026-12-22T01:30:00Z",
+            "finishedAt": "2026-12-22T01:32:10Z"
           }
         }
       },
@@ -2036,8 +2265,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": true,
-            "createdAt": "2026-12-22T09:30:00",
-            "finishedAt": "2026-12-22T09:32:10"
+            "createdAt": "2026-12-22T01:30:00Z",
+            "finishedAt": "2026-12-22T01:32:10Z"
           }
         }
       },
@@ -2112,8 +2341,8 @@
             },
             "nonDestructive": false,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00",
-            "finishedAt": "2026-12-22T09:32:10"
+            "createdAt": "2026-12-22T01:30:00Z",
+            "finishedAt": "2026-12-22T01:32:10Z"
           }
         }
       },
@@ -2191,8 +2420,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           }
         }
       },
@@ -2268,8 +2497,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           }
         }
       },
@@ -2347,8 +2576,8 @@
             },
             "nonDestructive": false,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00",
-            "finishedAt": "2026-12-22T09:32:10"
+            "createdAt": "2026-12-22T01:30:00Z",
+            "finishedAt": "2026-12-22T01:32:10Z"
           }
         }
       },
@@ -2424,8 +2653,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": true,
-            "createdAt": "2026-12-22T09:30:00",
-            "finishedAt": "2026-12-22T09:32:10"
+            "createdAt": "2026-12-22T01:30:00Z",
+            "finishedAt": "2026-12-22T01:32:10Z"
           }
         }
       },
@@ -2504,8 +2733,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           },
           "pendingCount": 3
         }
@@ -2581,8 +2810,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           },
           "pendingCount": 3
         }
@@ -2658,8 +2887,8 @@
             "revisionProposal": null,
             "nonDestructive": true,
             "canRetry": false,
-            "createdAt": "2026-12-22T09:30:00.118402",
-            "finishedAt": "2026-12-22T09:32:10.482913"
+            "createdAt": "2026-12-22T01:30:00.118402Z",
+            "finishedAt": "2026-12-22T01:32:10.482913Z"
           },
           "pendingCount": 4
         }
@@ -2788,21 +3017,21 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             }
           ],
@@ -2850,7 +3079,7 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             }
           ],
@@ -2896,7 +3125,7 @@
               "id": "1005",
               "role": "user",
               "text": "以后对方每发来材料，先帮我列要点",
-              "createdAt": "2026-12-22T10:02:00",
+              "createdAt": "2026-12-22T02:02:00Z",
               "truncated": false
             }
           ],
@@ -2958,14 +3187,14 @@
               "id": "1008",
               "role": "user",
               "text": "把两份协议的差异列出来",
-              "createdAt": "2026-12-22T10:07:00",
+              "createdAt": "2026-12-22T02:07:00Z",
               "truncated": false
             },
             {
               "id": "1009",
               "role": "assistant",
               "text": "案件里有三份协议。",
-              "createdAt": "2026-12-22T10:07:06",
+              "createdAt": "2026-12-22T02:07:06Z",
               "truncated": false
             }
           ],
@@ -3028,28 +3257,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件和两份催告函的签收记录。",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3095,7 +3324,7 @@
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件和两份催告函的签收记录。",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3138,14 +3367,14 @@
               "id": "1006",
               "role": "user",
               "text": "把协议全文整理给我",
-              "createdAt": "2026-12-22T10:05:00",
+              "createdAt": "2026-12-22T02:05:00Z",
               "truncated": false
             },
             {
               "id": "1007",
               "role": "assistant",
               "text": "第一条 定义与解释……（夹具只留开头，真实正文最长 2 万字）",
-              "createdAt": "2026-12-22T10:05:40",
+              "createdAt": "2026-12-22T02:05:40Z",
               "truncated": true
             }
           ],
@@ -3191,28 +3420,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件和两份催告函的签收记录。",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3292,28 +3521,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "AI 额度已用完，已在此停止。",
-              "createdAt": "2026-12-22T10:01:05",
+              "createdAt": "2026-12-22T02:01:05Z",
               "truncated": false
             }
           ],
@@ -3364,28 +3593,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "请先在电脑上登录账户。",
-              "createdAt": "2026-12-22T10:01:05",
+              "createdAt": "2026-12-22T02:01:05Z",
               "truncated": false
             }
           ],
@@ -3436,28 +3665,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "模型服务暂时不可用，请稍后再试。",
-              "createdAt": "2026-12-22T10:01:05",
+              "createdAt": "2026-12-22T02:01:05Z",
               "truncated": false
             }
           ],
@@ -3508,28 +3737,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。",
-              "createdAt": "2026-12-22T10:01:05",
+              "createdAt": "2026-12-22T02:01:05Z",
               "truncated": false
             }
           ],
@@ -3582,21 +3811,21 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             }
           ],
@@ -3689,28 +3918,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "[已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3763,28 +3992,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3837,28 +4066,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "被停止的回答，末尾会写着 [已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3905,28 +4134,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "- 没写完的回答，末尾会写着 [生成出错，已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -3973,28 +4202,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "我来查看\"星河科技股权收购\"案件的最新材料。",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false,
               "stopped": true
             }
@@ -4048,28 +4277,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "我来查看\"星河科技股权收购\"案件的最新材料。\n\n[Interrupted]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false,
               "stopped": true
             }
@@ -4123,28 +4352,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "中断的回答末尾会写：\n\n[已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false,
               "stopped": false
             }
@@ -4193,28 +4422,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "這週有兩個。\n\n[已中斷]",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件。",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -4267,28 +4496,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件。\n\n[生成出错，已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -4341,28 +4570,28 @@
               "id": "1001",
               "role": "user",
               "text": "这周我有哪些要盯的日期？",
-              "createdAt": "2026-12-22T10:00:00",
+              "createdAt": "2026-12-22T02:00:00Z",
               "truncated": false
             },
             {
               "id": "1002",
               "role": "assistant",
               "text": "这周有两个：\n\n- 12 月 24 日，宏达案举证期限\n- 12 月 25 日，星河租约回函",
-              "createdAt": "2026-12-22T10:00:09",
+              "createdAt": "2026-12-22T02:00:09Z",
               "truncated": false
             },
             {
               "id": "1003",
               "role": "user",
               "text": "举证还缺什么？",
-              "createdAt": "2026-12-22T10:01:00",
+              "createdAt": "2026-12-22T02:01:00Z",
               "truncated": false
             },
             {
               "id": "1004",
               "role": "assistant",
               "text": "还缺付款凭证原件。\n\n模型服务暂时不可用，请稍后再试。\n\n[生成出错，已中断]",
-              "createdAt": "2026-12-22T10:01:12",
+              "createdAt": "2026-12-22T02:01:12Z",
               "truncated": false
             }
           ],
@@ -4807,6 +5036,66 @@
       "raw": "2026-12-22T01:32:10Z",
       "phoneZone": "Asia/Shanghai",
       "expect": "2026-12-22T09:32"
+    },
+    {
+      "name": "utc-is-the-phones-time-shanghai",
+      "raw": "2026-12-18T01:00:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-18T09:00"
+    },
+    {
+      "name": "utc-is-the-day-before-in-los-angeles",
+      "raw": "2026-12-18T01:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-17T17:00"
+    },
+    {
+      "name": "utc-half-hour-zone",
+      "raw": "2026-12-18T01:00:00Z",
+      "phoneZone": "Asia/Kolkata",
+      "expect": "2026-12-18T06:30"
+    },
+    {
+      "name": "utc-is-the-next-day-in-shanghai",
+      "raw": "2026-12-17T16:30:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-18T00:30"
+    },
+    {
+      "name": "utc-with-fraction",
+      "raw": "2026-12-18T01:00:00.482913Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-17T17:00"
+    },
+    {
+      "name": "utc-no-seconds",
+      "raw": "2026-12-18T01:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": "2026-12-18T09:00"
+    },
+    {
+      "name": "utc-before-the-clocks-go-forward",
+      "raw": "2026-03-08T09:30:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-03-08T01:30"
+    },
+    {
+      "name": "utc-after-the-clocks-go-forward",
+      "raw": "2026-03-08T10:30:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-03-08T03:30"
+    },
+    {
+      "name": "older-desktop-with-a-space",
+      "raw": "2026-12-18 09:00",
+      "phoneZone": "America/Los_Angeles",
+      "expect": "2026-12-18T09:00"
+    },
+    {
+      "name": "older-desktop-with-a-space-and-seconds",
+      "raw": "2026-12-18 09:00:00",
+      "phoneZone": "Asia/Kolkata",
+      "expect": "2026-12-18T09:00"
     },
     {
       "name": "not-a-time",

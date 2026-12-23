@@ -19,7 +19,9 @@ import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.ZoneId
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** The screens' behaviour over time: resend, polling, decisions and their way back. */
@@ -712,5 +714,24 @@ class AssistantsStateTest {
         // A report's date is written like a trigger's.
         assertEquals("Jan 15, 2027, 9:32 AM", finishedText("2027-01-15T09:32:10.482913", Locale.US)!!.replace('\u202f', ' '))
         assertEquals("2027年1月15日 09:32", finishedText("2027-01-15T09:32", Locale.SIMPLIFIED_CHINESE))
+    }
+
+    /** The day on the phone, not the day in UTC. */
+    @Test fun finishedTimeIsDrawnInThePhonesZone() {
+        for ((zone, want) in mapOf("Asia/Shanghai" to "Dec 18, 2026, 9:00 AM", "America/Los_Angeles" to "Dec 17, 2026, 5:00 PM", "Asia/Kolkata" to "Dec 18, 2026, 6:30 AM"))
+            assertEquals(zone, want, finishedText("2026-12-18T01:00:00Z", Locale.US, ZoneId.of(zone))!!.replace('\u202f', ' '))
+    }
+
+    /** A date without a time is the same day everywhere, also where that day has no midnight (Cairo, 30 April 2027). */
+    @Test fun datesDoNotMoveWithTheZone() {
+        val before = TimeZone.getDefault()
+        L10n.locale = "en"
+        try {
+            for (zone in listOf("Asia/Shanghai", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Africa/Cairo")) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone))
+                for ((raw, day) in mapOf("2027-01-15" to "Jan 15, 2027", "2027-04-30" to "Apr 30, 2027"))
+                    assertEquals(zone, "On $day", triggerLine(AssignmentTrigger("DATE_APPROACHING", targetDate = raw))!!.text(Locale.US))
+            }
+        } finally { TimeZone.setDefault(before) }
     }
 }
