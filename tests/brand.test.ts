@@ -7,6 +7,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadContract, outputs, brandOutputs } from '../contract/tools/lib.mjs'
+import { legalBlocks } from '../contract/tools/brand-miniprogram.mjs'
 import { ensureBrandKit } from '../scripts/fetch-brand-kit.mjs'
 import { STRINGS } from '../miniprogram/utils/contract/strings'
 import { SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
@@ -94,4 +95,29 @@ test('iPhone and Watch: ids, names and permission texts come from the brand; a b
   assert.match(acme.get('ios/Generated/Brand.xcconfig')!, /BRAND_INTERFACE_STYLE = Light/)
   assert.match(acme.get('ios/Generated/Resources/zh-Hans.lproj/InfoPlist.strings')!, /"CFBundleDisplayName" = "顶点";/)
   assert.match(acme.get('ios/Generated/WatchResources/en.lproj/InfoPlist.strings')!, /sync it to Acme Desk on your paired iPhone/)
+})
+
+test('mini program: today\'s project file; another brand brings its own id, page colours and legal texts', (ctx) => {
+  const ours = brandOutputs(load())
+  const project = JSON.parse(ours.get('project.config.json')!)
+  assert.equal(project.appid, 'wx67b9a7d0449be0b4')
+  assert.equal(project.projectname, 'AI Workdeck 移动端')
+  assert.equal(JSON.parse(ours.get('miniprogram/app.json')!).window.backgroundColor, '#E8EFEA')
+  assert.match(ours.get('miniprogram/utils/contract/brand.ts')!, /"backend":"https:\/\/addin\.aiworkdeck\.com"/)
+
+  const acme = brandOutputs(load(ACME))
+  assert.notEqual(JSON.parse(acme.get('project.config.json')!).appid, project.appid)
+  assert.match(acme.get('miniprogram/legal/text.ts')!, /顶点测试有限公司 不收集任何真实数据/)
+  assert.equal(brandOutputs(load(ONESITE)).get('project.config.json'), undefined, 'no mini program, no project file')
+
+  const dir = brandWith(ctx, 'brand.json', () => {})
+  rmSync(join(dir, 'legal/cn/zh-CN/terms.md'))
+  assert.throws(() => brandOutputs(load(dir)), /legal\/cn\/zh-CN\/terms\.md/)
+})
+
+test('legal Markdown becomes the blocks of the legal page', () => {
+  assert.deepEqual(legalBlocks('<!-- note -->\n# Terms\n\nOne\ntwo [link](https://a.example) **bold**.\n\n## Part\n- a\n1. b\n\n| x | y |\n|---|---|\n| 1 | 2 |\n'), [
+    { kind: 'title', text: 'Terms' }, { kind: 'text', text: 'One two link bold.' }, { kind: 'heading', text: 'Part' },
+    { kind: 'item', text: 'a' }, { kind: 'item', text: 'b' }, { kind: 'item', text: 'x · y' }, { kind: 'item', text: '1 · 2' },
+  ])
 })

@@ -92,8 +92,8 @@ npm install
 npm run typecheck
 ```
 
-先跑一次 `npm run brand:gen`（生成颜色与品牌文件），再用微信开发者工具打开仓库根目录。当前用 `touristappid`（测试号），
-小程序注册完成后把 `project.config.json` 的 `appid` 换成正式 AppID。
+先跑一次 `npm run brand:gen`（生成颜色与品牌文件），再用微信开发者工具打开仓库根目录。`project.config.json`、`miniprogram/app.json` 由 `miniprogram-templates/` 生成，
+改页面列表等内容改那里。
 
 自动化走查（IDE 需开启「设置 → 安全设置 → 服务端口」）：
 

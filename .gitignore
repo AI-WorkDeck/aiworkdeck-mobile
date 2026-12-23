@@ -74,3 +74,9 @@ android/generated/
 harmony/contract/src/main/ets/Tokens.ets
 harmony/contract/src/main/ets/Brand.ets
 design/android-icon/mipmap-xxxhdpi/
+project.config.json
+!miniprogram-templates/project.config.json
+miniprogram/app.json
+miniprogram/pages/index/index.json
+miniprogram/pages/legal/legal.json
+miniprogram/legal/text.ts

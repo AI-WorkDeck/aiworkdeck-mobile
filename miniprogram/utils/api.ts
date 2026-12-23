@@ -10,12 +10,13 @@
 import { listItems, pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
+import { SITE } from './contract/brand'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
-export const BASE_URL = 'https://addin.aiworkdeck.com'
+export const BASE_URL = SITE.backend
 
 /** 官网（Next.js 站点）。引流页换号走这里，与插件云后端不是一个服务。 */
-export const WEB_BASE_URL = 'https://aiworkdeck.com'
+export const WEB_BASE_URL = SITE.shortWeb
 
 /** Envelope.kind：机器可读判别位，contract/schema/billing.schema.json 的 $defs.kind 同一套取值。
  *  各端一律按 kind 分支，禁止匹配 message 措辞——message 经 LangText 在英文部署下会整条变英文。 */

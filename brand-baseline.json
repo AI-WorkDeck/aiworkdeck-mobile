@@ -70,17 +70,11 @@
   "harmony/oh-package.json5": 1,
   "harmony/store/listing/zh-Hans/full_description.txt": 3,
   "harmony/store/listing/zh-Hans/name.txt": 1,
-  "miniprogram/legal/text.ts": 55,
-  "miniprogram/pages/legal/legal.json": 1,
-  "miniprogram/utils/api.ts": 2,
   "miniprogram/utils/identity.ts": 1,
   "miniprogram/utils/region.ts": 1,
   "miniprogram/utils/reply-text.ts": 1,
   "package.json": 1,
-  "project.config.json": 2,
   "scripts/asc-listing.py": 2,
-  "scripts/check-mp-package.cjs": 1,
-  "scripts/mp-upload.js": 2,
   "scripts/play-publish.py": 5,
   "scripts/store-shots/captions.json": 3,
   "scripts/store-shots/capture-android.sh": 3,
@@ -88,7 +82,6 @@
   "scripts/store-shots/capture-ios.sh": 1,
   "scripts/store-shots/templates/flow.html": 1,
   "scripts/store-status.py": 1,
-  "scripts/sync-mp-legal.mjs": 4,
   "scripts/watch-screenshots.py": 1
  }
 }

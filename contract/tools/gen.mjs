@@ -24,6 +24,8 @@ function write(files) {
 
 /** These folders hold nothing but brand files, so what the previous brand left there goes away. */
 function removeLeftovers(files) {
+  // A brand without a mini program must not upload with the id of the one before it.
+  if (!files.has('project.config.json')) rmSync(join(root, 'project.config.json'), { force: true })
   for (const dir of ['ios/Generated', 'android/generated']) {
     if (!existsSync(join(root, dir))) continue
     for (const e of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {

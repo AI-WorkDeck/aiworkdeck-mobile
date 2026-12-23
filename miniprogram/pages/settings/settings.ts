@@ -1,3 +1,4 @@
+import { COLOR, RECHARGE } from '../../utils/contract/brand'
 import { cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
@@ -36,7 +37,7 @@ interface AppGlobal {
 /** 本端有没有充值通道：contract/capabilities.json 的 recharge，**非 false 即有**
  *  （小程序当前是微信虚拟支付 virtual）。生成物把它收窄成了字面量类型，这里放宽一档再比——
  *  页面不该写死某一种通道名，将来多一种通道也不用改这一页。 */
-const CAN_RECHARGE: boolean = (CAPS.recharge as string | false) !== false
+const CAN_RECHARGE: boolean = RECHARGE && (CAPS.recharge as string | false) !== false
 
 /** 金额格式化按契约统一口径（contract/schema/billing.schema.json），不在这里重写。 */
 function credits(cents: number): string {
@@ -299,7 +300,7 @@ Page({
       title: t('common.signOut'),
       content: t('settings.signOut.confirm'),
       confirmText: t('settings.signOut.action'),
-      confirmColor: '#B5483C', // danger（dev-board#731 #732 #733；原生 API 参数无法用 CSS 变量）
+      confirmColor: COLOR.danger, // 原生 API 参数无法用 CSS 变量
       success: (res) => {
         if (res.confirm) {
           logout()
