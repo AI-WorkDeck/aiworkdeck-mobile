@@ -6,7 +6,7 @@ import XCTest
 /// With AWD_CONSENT_SHOTS set (a folder on the Mac) every step waits until the Mac has taken its picture.
 final class CloudConsentFlowTests: AWDUITestCase {
     private let texts = (agree: "同意", decline: "暂不同意", view: "查看告知", withdraw: "撤回同意", yes: "已同意", no: "未同意",
-                         title: "内容可能传到境外处理，是否同意？", needed: "此功能需要你同意云端使用 AI 后才能继续。")
+                         title: "内容可能离开中国内地，是否同意？", needed: "此功能需要你同意云端使用 AI 后才能继续。")
 
     @MainActor private func start(_ extra: [String] = []) -> XCUIApplication {
         continueAfterFailure = false

@@ -11350,8 +11350,8 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "ar": "لم يُطبّق التنظيم التلقائي؛ تم الاحتفاظ بالاسم الأصلي"
   },
   "cloudConsent.title": {
-    "zh-Hans": "内容可能传到境外处理，是否同意？",
-    "zh-Hant": "內容可能傳到境外處理，是否同意？",
+    "zh-Hans": "内容可能离开中国内地，是否同意？",
+    "zh-Hant": "內容可能離開中國內地，是否同意？",
     "en": "Content may be processed outside mainland China. Agree?",
     "ja": "内容が中国本土以外で処理されることがあります。同意しますか？",
     "ko": "내용이 중국 본토 밖에서 처리될 수 있습니다. 동의하시겠습니까?",
