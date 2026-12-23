@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Op {date}",
   "assistants.trigger.dayBefore": "1 dag vóór {date}",
   "assistants.trigger.daysBefore": "{days} dagen vóór {date}",
+  "assistants.trigger.computerTime": "{trigger} (tijd op je computer)",
   "assistants.month.spent": "Deze maand {spent} / {cap}",
   "assistants.month.about": "Deze maand ca. {spent} / {cap}",
   "assistants.month.settling": "Deze maand in berekening / {cap}",

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import CoreText
 import XCTest
 @testable import Workdeck
 
@@ -975,8 +976,94 @@ final class AssistantsTests: XCTestCase {
             let zone = try XCTUnwrap(TimeZone(identifier: item["phoneZone"] as! String)), shown = DateFormatter()
             shown.locale = Locale(identifier: "en_US_POSIX"); shown.timeZone = zone; shown.dateFormat = "yyyy-MM-dd'T'HH:mm"
             XCTAssertEqual(AssistantsText.instant(item["raw"] as? String, zone: zone).map(shown.string), item["expect"] as? String, name(item))
+            // What is drawn is that same clock time.
+            let utc = try XCTUnwrap(TimeZone(identifier: "UTC"))
+            XCTAssertEqual(AssistantsText.moment(item["raw"] as? String, zone: zone), AssistantsText.moment((item["expect"] as? String).map { $0 + "Z" }, zone: utc), name(item))
         }
         XCTAssertNotEqual(AssistantsText.moment("2026-12-22T09:32:10+08:00"), AssistantsText.moment("2026-12-22T09:32:10-03:30"))
+    }
+
+    /// The day on the phone, not the day in UTC.
+    func testFinishedTimeIsDrawnInThePhonesZone() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        L10n.locale = "en"
+        for (zone, day, time) in [("Asia/Shanghai", "Dec 18", "9:00"), ("America/Los_Angeles", "Dec 17", "5:00"), ("Asia/Kolkata", "Dec 18", "6:30")] {
+            let drawn = AssistantsText.moment("2026-12-18T01:00:00Z", zone: try XCTUnwrap(TimeZone(identifier: zone))) ?? ""
+            XCTAssertTrue(drawn.contains(day) && drawn.contains(time), "\(zone): \(drawn)")
+        }
+    }
+
+    /// A date without a time is the same day everywhere, also where that day has no midnight (Cairo, 30 April 2027).
+    func testDatesDoNotMoveWithTheZone() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        L10n.locale = "en"
+        for id in ["Asia/Shanghai", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago", "Africa/Cairo"] {
+            let zone = try XCTUnwrap(TimeZone(identifier: id))
+            for (raw, day) in [("2027-01-15", "Jan 15"), ("2027-04-30", "Apr 30")] {
+                let drawn = AssistantsText.day(raw, zone: zone)
+                XCTAssertTrue(drawn.hasPrefix(day), "\(id): \(drawn)")
+            }
+        }
+    }
+
+    /// The computer's clock is named only where the phone's will say something else.
+    func testTriggerClock() throws {
+        for item in try cases("triggerClock") {
+            let json: Object = ["id": 1, "title": "", "trigger": item["trigger"]!, "nextFireAt": item["nextFireAt"]!]
+            let task = try JSONDecoder().decode(AssistantTask.self, from: JSONSerialization.data(withJSONObject: json))
+            let zone = try XCTUnwrap(TimeZone(identifier: item["phoneZone"] as! String))
+            XCTAssertEqual(AssistantsText.isComputerTime(task, zone: zone), item["expect"] as? Bool, name(item))
+        }
+    }
+
+    /// The rule as set, then whose clock it is; no second time and no zone.
+    func testATriggerSaysWhenItsTimeIsTheComputers() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai")), tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let tasks = try reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments ?? []
+        for (locale, note) in [("zh-Hans", "（电脑上的时间）"), ("en", " (time on your computer)"), ("ar", " (الوقت على الكمبيوتر)")] {
+            L10n.locale = locale
+            for (id, says) in [(12, false), (13, true), (14, false), (16, false)] {
+                let task = try XCTUnwrap(tasks.first { $0.id == id }), plain = AssistantsText.text(try XCTUnwrap(AssistantsText.trigger(task.trigger)))
+                XCTAssertEqual(AssistantsText.trigger(of: task, zone: shanghai), plain, "\(locale) \(id)")
+                let said = AssistantsText.trigger(of: task, zone: tokyo)?.replacingOccurrences(of: "\u{2060}", with: "").replacingOccurrences(of: "\u{A0}", with: " ")
+                XCTAssertEqual(said, (says ? plain + note : plain).replacingOccurrences(of: "\u{A0}", with: " "), "\(locale) \(id)")
+            }
+        }
+    }
+
+    /// However narrow the row, a line ends before the note or after it, in every language.
+    func testTheNoteIsNotBrokenAcrossLines() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        let tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo")), font = CTFontCreateUIFontForLanguage(.system, 17, nil)!
+        let task = try XCTUnwrap(reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments?.first { $0.id == 13 })
+        func width(_ text: NSAttributedString) -> Double { CTLineGetTypographicBounds(CTLineCreateWithAttributedString(text), nil, nil, nil) }
+        for locale in L10n.supportedLocales {
+            L10n.locale = locale.code
+            let plain = AssistantsText.text(try XCTUnwrap(AssistantsText.trigger(task.trigger))), said = try XCTUnwrap(AssistantsText.trigger(of: task, zone: tokyo))
+            guard said != plain else { XCTFail(locale.code); continue }
+            let row = NSAttributedString(string: "星河置业租赁合同审查 · " + said, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+            var start = row.length - (said as NSString).length + (plain as NSString).length
+            if (row.string as NSString).character(at: start) == 32 { start += 1 }
+            // Without a space before it, the note may take the time along.
+            let from = (row.string as NSString).range(of: " ", options: .backwards, range: NSRange(location: 0, length: start)).upperBound
+            let note = width(row.attributedSubstring(from: NSRange(location: from, length: row.length - from)))
+            let setter = CTTypesetterCreateWithAttributedString(row)
+            var wrapped = false
+            for room in stride(from: note + 24, to: width(row), by: 3) {
+                var at = 0
+                while at < row.length {
+                    at += CTTypesetterSuggestLineBreak(setter, at, room)
+                    XCTAssertFalse(at > start && at < row.length, "\(locale.code) \(room): broken at \(at), the note starts at \(start)")
+                    wrapped = wrapped || at < row.length
+                }
+            }
+            XCTAssertTrue(wrapped, locale.code)
+        }
     }
 
     /// The parts of a sentence are put together in the interface language, with no placeholder left.

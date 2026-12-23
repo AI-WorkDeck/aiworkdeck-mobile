@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Pada {date}",
   "assistants.trigger.dayBefore": "1 hari sebelum {date}",
   "assistants.trigger.daysBefore": "{days} hari sebelum {date}",
+  "assistants.trigger.computerTime": "{trigger} (waktu di komputer Anda)",
   "assistants.month.spent": "Bulan ini {spent} / {cap}",
   "assistants.month.about": "Bulan ini sekitar {spent} / {cap}",
   "assistants.month.settling": "Bulan ini sedang dihitung / {cap}",

@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Il {date}",
   "assistants.trigger.dayBefore": "1 giorno prima del {date}",
   "assistants.trigger.daysBefore": "{days} giorni prima del {date}",
+  "assistants.trigger.computerTime": "{trigger} (ora del computer)",
   "assistants.month.spent": "Questo mese {spent} / {cap}",
   "assistants.month.about": "Questo mese circa {spent} / {cap}",
   "assistants.month.settling": "Questo mese in calcolo / {cap}",

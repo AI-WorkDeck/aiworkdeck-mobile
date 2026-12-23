@@ -16565,6 +16565,28 @@
     "hi": "{date} से {days} दिन पहले",
     "ar": "قبل {date}، عدد الأيام: {days}"
   },
+  "assistants.trigger.computerTime": {
+    "zh-Hans": "{trigger}（电脑上的时间）",
+    "zh-Hant": "{trigger}（電腦上的時間）",
+    "en": "{trigger} (time on your computer)",
+    "ja": "{trigger}（パソコンの時刻）",
+    "ko": "{trigger}(컴퓨터 시각)",
+    "th": "{trigger} (เวลาบนคอมพิวเตอร์)",
+    "ms": "{trigger} (waktu pada komputer anda)",
+    "id": "{trigger} (waktu di komputer Anda)",
+    "vi": "{trigger} (giờ trên máy tính)",
+    "fr": "{trigger} (heure de votre ordinateur)",
+    "de": "{trigger} (Uhrzeit auf Ihrem Computer)",
+    "es": "{trigger} (hora de tu ordenador)",
+    "pt-BR": "{trigger} (horário do seu computador)",
+    "it": "{trigger} (ora del computer)",
+    "ru": "{trigger} (время на компьютере)",
+    "el": "{trigger} (ώρα στον υπολογιστή σας)",
+    "tr": "{trigger} (bilgisayarınızdaki saat)",
+    "nl": "{trigger} (tijd op je computer)",
+    "hi": "{trigger} (आपके कंप्यूटर का समय)",
+    "ar": "{trigger} (الوقت على الكمبيوتر)"
+  },
   "assistants.month.spent": {
     "zh-Hans": "本月 {spent} / {cap}",
     "zh-Hant": "本月 {spent} / {cap}",

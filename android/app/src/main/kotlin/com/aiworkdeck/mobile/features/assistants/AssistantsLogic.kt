@@ -87,6 +87,27 @@ fun triggerLine(t: AssignmentTrigger?): Line? = when (t?.type) {
     else -> null
 }
 
+/** The rule is the computer's clock, as set there. Where the phone's clock will say something else at that moment, the sentence says whose it is. */
+fun triggerText(a: AssignmentItem, locale: Locale = Locale.forLanguageTag(L10n.locale), zone: ZoneId = ZoneId.systemDefault()): String? =
+    triggerLine(a.trigger)?.text(locale)?.let { if (isComputerTime(a, zone)) it + unbroken(tr("assistants.trigger.computerTime", mapOf("trigger" to ""))) else it }
+
+/** The note goes to the next line whole: a line may end before it, not inside it. Chinese, Japanese, Korean and Thai
+ *  could be broken between any letters or words, the others at the spaces. */
+private fun unbroken(note: String): String = note.take(1) + note.drop(1).map { c ->
+    when {
+        c == ' ' -> "\u00a0"
+        (c >= '\u2e80' || c in '\u0e00'..'\u0e7f') && Character.getType(c) != Character.NON_SPACING_MARK.toInt() -> "\u2060$c"
+        else -> "$c"
+    }
+}.joinToString("")
+
+/** Only a sentence that says a time. Nothing to compare with (paused, completed) means no. */
+fun isComputerTime(a: AssignmentItem, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    val time = triggerLine(a.trigger)?.params?.get("time") as? String ?: return false
+    val next = a.nextFireAt?.let { IsoTime.parse(it, zone) } ?: return false
+    return DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).format(next.atZone(zone)) != time.take(5)
+}
+
 /** A row's third line: what is wrong, or else the month's spending. A completed one has neither. */
 fun thirdLine(a: AssignmentItem): Line? = problemKey(a)?.let { Line(it) } ?: if (groupOf(a) == TaskGroup.done) null else monthLine(a)
 

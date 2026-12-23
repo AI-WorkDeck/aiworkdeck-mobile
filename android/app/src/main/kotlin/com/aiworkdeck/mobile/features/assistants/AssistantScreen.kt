@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.R
@@ -128,8 +130,9 @@ private fun TaskRow(a: AssignmentItem, dimmed: Boolean) {
     Column(Modifier.fillMaxWidth().heightIn(min = RowMin).semantics(mergeDescendants = true) {}.padding(vertical = Tk.Sp.s3).testTag("assistants.task.${a.id}"),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(a.title, style = Fonts.lead(), color = if (dimmed) Tk.L.fgFaint else Tk.L.fg)
-        listOfNotNull(a.projectName?.takeIf { it.isNotBlank() }, triggerLine(a.trigger)?.text()).takeIf { it.isNotEmpty() }
-            ?.let { Text(it.joinToString(" · "), style = Fonts.body(), color = quiet) }
+        listOfNotNull(a.projectName?.takeIf { it.isNotBlank() }, triggerText(a)).takeIf { it.isNotEmpty() }
+            ?.joinToString(" · ")?.let { Text(it, style = Fonts.body(), color = quiet,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(it.replace("\u2060", "")) }) }
         thirdLine(a)?.let { Text(it.text(), style = Fonts.tabular(Fonts.small()), color = if (problemKey(a) == null || dimmed) quiet else Tk.L.warning) }
     }
 }

@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "В день {date}",
   "assistants.trigger.dayBefore": "За 1 день до {date}",
   "assistants.trigger.daysBefore": "За {days} дн. до {date}",
+  "assistants.trigger.computerTime": "{trigger} (время на компьютере)",
   "assistants.month.spent": "За месяц {spent} / {cap}",
   "assistants.month.about": "За месяц около {spent} / {cap}",
   "assistants.month.settling": "За месяц идёт расчёт / {cap}",

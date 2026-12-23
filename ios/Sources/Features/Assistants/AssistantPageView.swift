@@ -135,8 +135,11 @@ private struct AssistantTaskRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: T.Sp.s1) {
             Text(task.title).font(T.F.lead()).foregroundStyle(dimmed ? T.LD.fgFaint : T.LD.fg)
-            let about = [task.projectName, AssistantsText.trigger(task.trigger).map(AssistantsText.text)].compactMap { $0 }.filter { !$0.isEmpty }
-            if !about.isEmpty { Text(about.joined(separator: " · ")).font(T.F.body()).foregroundStyle(quiet) }
+            let about = [task.projectName, AssistantsText.trigger(of: task)].compactMap { $0 }.filter { !$0.isEmpty }
+            if !about.isEmpty {
+                let line = about.joined(separator: " · ")
+                Text(line).font(T.F.body()).foregroundStyle(quiet).accessibilityLabel(line.replacingOccurrences(of: "\u{2060}", with: ""))
+            }
             if let third = AssistantsText.third(task) {
                 Text(AssistantsText.text(third)).font(T.F.small()).monospacedDigit()
                     .foregroundStyle(task.problemKey == nil || dimmed ? quiet : T.LD.warning)

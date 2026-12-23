@@ -91,8 +91,9 @@ object IsoTime {
     private val out = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX")
     fun format(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String = out.format(instant.atZone(zone))
 
-    /** 宽容解析：带偏移（含 Z、含小数秒）走 OffsetDateTime；无偏移按本地时区补齐。 */
-    fun parse(s: String, zone: ZoneId = ZoneId.systemDefault()): Instant? = try {
+    /** 宽容解析：带偏移（含 Z、含小数秒）走 OffsetDateTime；无偏移按本地时区补齐，日期与时间之间可以是空格。 */
+    fun parse(raw: String, zone: ZoneId = ZoneId.systemDefault()): Instant? = try {
+        val s = raw.replaceFirst(' ', 'T')
         runCatching { OffsetDateTime.parse(s).toInstant() }
             .getOrElse { LocalDateTime.parse(s).atZone(zone).toInstant() }
     } catch (_: Exception) { null }

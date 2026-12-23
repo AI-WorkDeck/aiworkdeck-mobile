@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "{date} tarihinde",
   "assistants.trigger.dayBefore": "{date} tarihinden 1 gün önce",
   "assistants.trigger.daysBefore": "{date} tarihinden {days} gün önce",
+  "assistants.trigger.computerTime": "{trigger} (bilgisayarınızdaki saat)",
   "assistants.month.spent": "Bu ay {spent} / {cap}",
   "assistants.month.about": "Bu ay yaklaşık {spent} / {cap}",
   "assistants.month.settling": "Bu ay hesaplanıyor / {cap}",

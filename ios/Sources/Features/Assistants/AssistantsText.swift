@@ -35,6 +35,31 @@ enum AssistantsText {
         }
     }
 
+    /// The rule is the computer's clock, as set there. Where the phone's clock will say something else at that moment, the sentence says whose it is.
+    static func trigger(of task: AssistantTask, zone: TimeZone = .current) -> String? {
+        guard let line = trigger(task.trigger) else { return nil }
+        return text(line) + (isComputerTime(task, zone: zone) ? unbroken(tr("assistants.trigger.computerTime", ["trigger": ""])) : "")
+    }
+
+    /// The note goes to the next line whole: a line may end before it, not inside it. Chinese, Japanese, Korean and Thai
+    /// could be broken between any letters or words, the others at the spaces.
+    private static func unbroken(_ note: String) -> String {
+        note.prefix(1) + note.dropFirst().map { letter in
+            let code = letter.unicodeScalars.first!.value
+            return letter == " " ? "\u{A0}" : code >= 0x2E80 || (0xE00...0xE7F).contains(code) ? "\u{2060}\(letter)" : String(letter)
+        }.joined()
+    }
+
+    /// Only a sentence that says a time. Nothing to compare with (paused, completed) means no.
+    static func isComputerTime(_ task: AssistantTask, zone: TimeZone = .current) -> Bool {
+        guard let time = trigger(task.trigger)?.params["time"], let next = instant(task.nextFireAt, zone: zone) else { return false }
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = zone
+        clock.dateFormat = "HH:mm"
+        return clock.string(from: next) != time.prefix(5)
+    }
+
     /// A row's third line: what is wrong, or else the month's spending. A completed one has neither.
     static func third(_ task: AssistantTask) -> Line? {
         if let key = task.problemKey { return Line(key: key) }
@@ -110,15 +135,16 @@ enum AssistantsText {
         SettingsView.formatAmount(cents: cents, currency: currency ?? "CNY")
     }
 
-    /// "2026-12-22T09:32:10" is the computer's own clock time, shown as it is; a value with a zone becomes the phone's.
-    static func moment(_ raw: String?) -> String? {
-        instant(raw)?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.formatLocale))
+    /// The server sends UTC ("…Z"), shown in the phone's zone. An older computer sends its own clock time without
+    /// a zone ("2026-12-22T09:32:10", "2026-12-22 09:32"), shown as it is.
+    static func moment(_ raw: String?, zone: TimeZone = .current) -> String? {
+        instant(raw, zone: zone)?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, timeZone: zone).locale(L10n.formatLocale))
     }
 
     /// To the minute: the seconds are left out when they are zero, and may have a fraction.
     static func instant(_ raw: String?, zone: TimeZone = .current) -> Date? {
         guard let raw else { return nil }
-        let minute = String(raw.prefix(16)), rest = raw.dropFirst(16)
+        let minute = raw.prefix(16).replacingOccurrences(of: " ", with: "T"), rest = raw.dropFirst(16)
         guard let at = rest.firstIndex(where: { "Z+-".contains($0) }) else { return parse(minute, "yyyy-MM-dd'T'HH:mm", zone) }
         return parse(minute + rest[at...], "yyyy-MM-dd'T'HH:mmXXXXX", zone)
     }
@@ -127,10 +153,12 @@ enum AssistantsText {
         parse(String(raw.prefix(5)), "HH:mm")?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.formatLocale)) ?? raw
     }
 
-    private static func day(_ raw: String) -> String {
-        guard let date = parse(raw, "yyyy-MM-dd") else { return raw }
-        let style = Date.FormatStyle.dateTime.month(.abbreviated).day()
-        let sameYear = Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+    /// A date is not a moment: the same day in every zone. Read at noon, because midnight is skipped where the clocks change then.
+    static func day(_ raw: String, zone: TimeZone = .current) -> String {
+        guard let date = parse(raw + " 12", "yyyy-MM-dd HH", zone) else { return raw }
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day(), calendar = Calendar.current
+        style.timeZone = zone; calendar.timeZone = zone
+        let sameYear = calendar.isDate(date, equalTo: Date(), toGranularity: .year)
         return date.formatted((sameYear ? style : style.year()).locale(L10n.formatLocale))
     }
 

@@ -30,7 +30,7 @@ import kotlinx.serialization.json.put
 @Serializable data class AssignmentSpend(val cents: Long? = null, val currency: String? = null, val pending: Boolean = false,
     val estimate: Boolean = false, val unknown: Boolean = false)
 @Serializable data class AssignmentItem(val id: Long, val title: String = "", val projectName: String? = null, val trigger: AssignmentTrigger? = null,
-    val state: String = "ACTIVE", val pausedReason: String? = null, val lastRun: AssignmentRun? = null, val spentMonth: AssignmentSpend? = null,
+    val state: String = "ACTIVE", val pausedReason: String? = null, val lastRun: AssignmentRun? = null, val nextFireAt: String? = null, val spentMonth: AssignmentSpend? = null,
     val capCents: Long? = null, val capCurrency: String? = null)
 @Serializable data class AssignmentsData(val assignments: List<AssignmentItem> = emptyList())
 
