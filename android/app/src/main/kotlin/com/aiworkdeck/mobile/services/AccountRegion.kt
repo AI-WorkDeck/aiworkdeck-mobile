@@ -119,6 +119,9 @@ fun showsPlayRecharge(
     playEnabled: Boolean = ContractCapabilities.androidPlayRecharge,
 ): Boolean = flavor == "intl" && sells(flavor).topUp && region == AccountRegion.intl && playEnabled
 
+/** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
+fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
+
 fun mobilePrivacyUrl(flavor: String): String = if (flavor == "intl")
     siteOf("intl").shortWeb + "/mobile-account/en/privacy?site=intl"
 else siteOf("cn").web + "/zh/legal/mobile-privacy?site=cn"

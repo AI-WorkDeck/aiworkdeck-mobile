@@ -33,7 +33,6 @@ struct WorkdeckApp: App {
                     // 两件事都放在这个 .task 里：起监听写进 App 的属性初始化式会被 SwiftUI 反复执行，
                     // 起出无数个监听把主线程拖死在启动屏（见 IAP.startObservingUpdates 的注释）。
                     .task {
-                        guard ContractBrand.sellsPlan || ContractBrand.sellsTopUp else { return }
                         IAP.startObservingUpdates()
                         await IAP.replayUnfinished()
                     }

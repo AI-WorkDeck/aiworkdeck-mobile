@@ -16,6 +16,7 @@ import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
 import com.aiworkdeck.mobile.services.subscriptionNoticeKey
 import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
+import com.aiworkdeck.mobile.services.recoversPlayPurchases
 import com.aiworkdeck.mobile.services.showsCaseLibrary
 import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
@@ -189,6 +190,10 @@ class AccountRegionTest {
         assertFalse(showsPlayRecharge("cn", AccountRegion.intl, true))
         assertFalse(showsPlayRecharge("cn", AccountRegion.cn, true))
         assertFalse(showsPlayRecharge("intl", AccountRegion.intl, false))
+        // Paid purchases are collected without looking at the switch.
+        assertTrue(recoversPlayPurchases("intl", AccountRegion.intl))
+        assertFalse(recoversPlayPurchases("intl", AccountRegion.cn))
+        assertFalse(recoversPlayPurchases("cn", AccountRegion.intl))
     }
 
     @Test fun privacyPolicyMatchesDistributionPublisher() {
