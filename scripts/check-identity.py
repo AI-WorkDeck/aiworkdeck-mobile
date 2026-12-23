@@ -7,7 +7,8 @@ It never reads the brand folder or the generated files: an update keeps the user
 
   check-identity.py ios [--root <checkout>] [--app <path to Workdeck.app>]   needs a generated project
   check-identity.py android <cn|intl> <file.apk>
-  check-identity.py ios-must-fail     changes the bundle id in a copy of project.yml; the check has to notice
+  check-identity.py ios-session       the keychain queries with which the app saves, reads and deletes the sign-in
+  check-identity.py ios-must-fail     changes the bundle id, then the keychain name, in a copy; both have to be noticed
 """
 import argparse
 import json
@@ -70,6 +71,52 @@ def read_apk(apk):
     }
 
 
+# Around the SessionStore of the app: what it needs from other files, and recorders in place of the keychain.
+HARNESS_BEFORE = """import Foundation
+import Security
+import os
+struct ContractLocale { let code: String, wireCode: String, nativeName: String, englishName: String, dir: String }
+enum AccountCarry { static func setSession(_ value: String?) {} }
+struct SessionSaveError: Error { let status: OSStatus }
+let sessionLog = Logger()
+"""
+HARNESS_AFTER = """
+@main enum Harness {
+    static func show(_ what: String, _ q: CFDictionary) {
+        let d = q as! [String: Any]
+        print(what, d[kSecAttrService as String] as? String ?? "-", d[kSecAttrAccount as String] as? String ?? "-", separator: "\\t")
+    }
+    static func main() throws {
+        SessionStore.addItem = { show("save", $0); return errSecSuccess }
+        SessionStore.copyItem = { q, out in show("read", q); out.pointee = Data("value".utf8) as CFData; return errSecSuccess }
+        SessionStore.deleteItem = { show("delete", $0); return errSecSuccess }
+        try SessionStore.save("value")
+        guard SessionStore.current == "value" else { fatalError("the saved session was not read") }
+    }
+}
+"""
+
+
+def check_ios_session(root):
+    """Compiles SessionStore as it stands in Backend.swift and looks at the queries it really sends."""
+    source = (root / "ios/Sources/Services/Backend.swift").read_text(encoding="utf-8")
+    store = re.search(r"^enum SessionStore \{.*?^\}", source, re.S | re.M)
+    if not store:
+        return ["Backend.swift has no SessionStore"]
+    with tempfile.TemporaryDirectory() as folder:
+        main = Path(folder) / "Harness.swift"
+        main.write_text(HARNESS_BEFORE + store[0] + HARNESS_AFTER, encoding="utf-8")
+        subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library", "-o", f"{folder}/harness", str(main), str(root / "ios/Generated/Brand.swift")], check=True)
+        lines = subprocess.check_output([f"{folder}/harness"], text=True).splitlines()
+    problems = []
+    for what in ("save", "read", "delete"):
+        seen = [line.split("\t")[1:] for line in lines if line.startswith(what + "\t")]
+        problems += [f"no {what} query"] if not seen else []
+        for service, account in seen:
+            problems += differences(f"sign-in, {what} query,", EXPECTED["iosSession"], {"service": service, "account": account})
+    return problems
+
+
 def ios_must_fail():
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / "copy"
@@ -83,7 +130,18 @@ def ios_must_fail():
         spec.write_text(changed, encoding="utf-8")
         subprocess.run(["xcodegen", "generate", "--quiet"], cwd=copy / "ios", check=True)
         noticed = check_ios(copy)
-    return [] if any("example.scratch.app" in p for p in noticed) else ["a changed bundle id was not noticed"]
+        missed = [] if any("example.scratch.app" in p for p in noticed) else ["a changed bundle id was not noticed"]
+
+        backend = copy / "ios/Sources/Services/Backend.swift"
+        text = backend.read_text(encoding="utf-8")
+        line = "    private static let service = ContractBrand.keychainService\n"
+        if text.count(line) != 1:
+            return missed + ["Backend.swift no longer has the line this test changes"]
+        backend.write_text(text.replace(line, line.rstrip("\n") + ' + ".v2"\n'), encoding="utf-8")
+        for what in ("save", "read", "delete"):
+            if not any(what in p and "session.v2" in p for p in check_ios_session(copy)):
+                missed.append(f"a changed keychain name in the {what} query was not noticed")
+    return missed
 
 
 def main():
@@ -95,17 +153,20 @@ def main():
     android = commands.add_parser("android")
     android.add_argument("edition", choices=["cn", "intl"])
     android.add_argument("apk")
+    commands.add_parser("ios-session")
     commands.add_parser("ios-must-fail")
     args = parser.parse_args()
     if args.command == "ios":
         problems = check_ios(args.root, args.app)
     elif args.command == "android":
         problems = differences(args.edition, EXPECTED["android"][args.edition], read_apk(args.apk))
+    elif args.command == "ios-session":
+        problems = check_ios_session(ROOT)
     else:
         problems = ios_must_fail()
     for problem in problems:
         print("✗", problem)
-    print(f"{args.command}: {'failed' if problems else 'the build matches the published apps' if args.command != 'ios-must-fail' else 'a changed bundle id is noticed'}")
+    print(f"{args.command}: {'failed' if problems else 'the build matches the published apps' if args.command != 'ios-must-fail' else 'a changed bundle id and a changed keychain name are noticed'}")
     sys.exit(1 if problems else 0)
 
 

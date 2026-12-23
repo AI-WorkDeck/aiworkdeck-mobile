@@ -10,6 +10,7 @@
     "PlugIns/WorkdeckLiveActivity.appex": { "CFBundleIdentifier": "com.aiworkdeck.mobile.cn.LiveActivity", "CFBundleDisplayName": "AI WorkDeck" },
     "Watch/WorkdeckWatch.app": { "CFBundleIdentifier": "com.aiworkdeck.mobile.cn.watchkitapp", "CFBundleDisplayName": "AI WorkDeck", "WKCompanionAppBundleIdentifier": "com.aiworkdeck.mobile.cn" }
   },
+  "iosSession": { "service": "com.aiworkdeck.mobile.session", "account": "sessionId" },
   "android": {
     "cn": { "package": "com.aiworkdeck.mobile.cn", "labels": ["AI WorkDeck"], "authorities": ["com.aiworkdeck.mobile.cn.androidx-startup", "com.aiworkdeck.mobile.cn.preview"], "wechatCallback": ["com.aiworkdeck.mobile.cn.wxapi.WXPayEntryActivity"], "launcher": "com.aiworkdeck.mobile.MainActivity" },
     "intl": { "package": "com.aiworkdeck.mobile", "labels": ["AI WorkDeck"], "authorities": ["com.aiworkdeck.mobile.androidx-startup", "com.aiworkdeck.mobile.preview"], "wechatCallback": [], "launcher": "com.aiworkdeck.mobile.MainActivity" }

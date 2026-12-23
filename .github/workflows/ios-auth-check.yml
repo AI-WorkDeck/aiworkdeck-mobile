@@ -37,6 +37,7 @@ jobs:
       - name: Ids, names and signing settings are those of the published apps
         run: |
           python3 scripts/check-identity.py ios
+          python3 scripts/check-identity.py ios-session
           python3 scripts/check-identity.py ios-must-fail
       - name: Unit tests on an isolated compatible simulator
         working-directory: ios

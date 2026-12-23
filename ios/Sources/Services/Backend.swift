@@ -123,6 +123,10 @@ enum SessionStore {
 
     /// 测试注入点：模拟 Keychain 写失败。
     nonisolated(unsafe) static var addItem: (CFDictionary) -> OSStatus = { SecItemAdd($0, nil) }
+    /// Injection points for the check of the queries themselves (scripts/check-identity.py ios-session, SessionStoreTests):
+    /// under another service or account name an update no longer finds the saved session and signs the user out.
+    nonisolated(unsafe) static var copyItem: (CFDictionary, UnsafeMutablePointer<CFTypeRef?>) -> OSStatus = { SecItemCopyMatching($0, $1) }
+    nonisolated(unsafe) static var deleteItem: (CFDictionary) -> OSStatus = { SecItemDelete($0) }
 
     static var current: String? {
 #if DEBUG
@@ -175,7 +179,7 @@ enum SessionStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(q as CFDictionary)
+        _ = deleteItem(q as CFDictionary)
         AccountCarry.setSession(nil)
     }
 
@@ -192,7 +196,7 @@ enum SessionStore {
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+        guard copyItem(q as CFDictionary, &out) == errSecSuccess,
               let data = out as? Data else {
 #if DEBUG && targetEnvironment(simulator)
             return UserDefaults.standard.string(forKey: debugFallbackKey)
