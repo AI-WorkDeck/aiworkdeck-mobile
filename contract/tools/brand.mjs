@@ -12,8 +12,8 @@ export const COLOUR_GROUPS = ['L', 'D', 'S', 'AvL', 'AvD']
 
 const isObject = (v) => v !== null && typeof v === 'object'
 
-/** The brand as the mobile generators need it. env is a parameter for tests. */
-export function loadMobileBrand(env = process.env) {
+/** The brand as the mobile generators need it. env and neutralTokens (contract/tokens.json) are parameters for tests. */
+export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(readFileSync(new URL('../tokens.json', import.meta.url), 'utf8'))) {
   const kitDir = ensureBrandKit()
   const kit = createRequire(import.meta.url)(join(kitDir, 'tools', 'lib', 'brand.cjs'))
   const loaded = kit.loadBrand({ env })
@@ -43,7 +43,7 @@ export function loadMobileBrand(env = process.env) {
     names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
     asset: (key) => kit.assetPath(loaded, key),
     resolve: (text, code) => kit.resolveTokens(text, kit.tokenValues(loaded, code)),
-    design: mobileDesign(loaded, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
+    design: mobileDesign(loaded, neutralTokens, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
   }
 }
 
@@ -53,8 +53,8 @@ function siteAddresses(id, site) {
   return { backend: site.hosts.cloudBackend, web: site.web.origin, shortWeb: site.web.aliases?.[0] ?? site.web.origin }
 }
 
-/** Colours, corner radii and fonts in the shape of contract/tokens.json. Radii are optional; tokens.json has neutral ones. */
-function mobileDesign({ palette, theme, draft }, defaultBrand) {
+/** Colours, corner radii and fonts in the shape of contract/tokens.json. Each radius is optional; tokens.json has neutral ones. */
+function mobileDesign({ palette, theme, draft }, neutral, defaultBrand) {
   const out = {}
   for (const group of COLOUR_GROUPS) {
     const own = palette.mobile?.[group]
@@ -62,9 +62,11 @@ function mobileDesign({ palette, theme, draft }, defaultBrand) {
     if (!isObject(own) && !draft) throw new Error(`palette.json lacks mobile.${group}: the phone apps need all of ${COLOUR_GROUPS.join(', ')}`)
     if (!isObject(own)) console.error(`draft brand: palette.json mobile.${group} is open, using the default colours`)
     out[group] = isObject(own) ? own : defaultBrand().palette.mobile[group]
+    const missing = Object.keys(neutral.wxssNames[group]).filter((key) => typeof out[group][key] !== 'string')
+    if (missing.length) throw new Error(`palette.json lacks ${missing.map((key) => `mobile.${group}.${key}`).join(', ')}`)
   }
   const fonts = theme.fonts.mobile ?? theme.fonts
-  return { ...out, ...(theme.radius.mobile ? { R: theme.radius.mobile } : {}), font: { sans: fonts.sans, mono: fonts.mono } }
+  return { ...out, R: { ...neutral.R, ...theme.radius.mobile }, font: { sans: fonts.sans, mono: fonts.mono } }
 }
 
 /** Fills {{name}}, {{L.sunken}} and the like in a JSON file. JSON has no comments, so the result carries no GENERATED line. */
