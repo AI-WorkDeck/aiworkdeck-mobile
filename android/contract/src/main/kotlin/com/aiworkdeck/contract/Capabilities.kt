@@ -7,15 +7,11 @@ object ContractCapabilities {
     const val voiceActivityReminder: Boolean = true
     const val audioPause: Boolean = true
     const val videoPause: String = "native"
-    const val ddClientPortalUrl: String = "https://case.aiworkdeck.com/client/"
-    /** Firm review portals (host or host/office) that may receive the account session. */
-    val firmPortals: List<String> = listOf("aifirm.aiworkdeck.com/all", "aifirm.aiworkdeck.com/sv", "aifirm.aiworkdeck.com/tw", "aifirm.aiworkdeck.com/jp", "aifirm.aiworkdeck.com/sg", "ai-firm.aiworkdeck.com/sv", "ai-firm.aiworkdeck.com/tw")
     const val backupConsentVersion: String = "2026-10-11"
     const val personalConsentVersion: String = "2026-10-27"
     const val privacyPolicyVersion: String = "2026-10-29"
     const val androidPlayRecharge: Boolean = true
     const val androidWxpayPro: Boolean = true
-    const val androidAppFiling: String = "京ICP备2024096997号-13A"
     val previewExtensions: List<String> = listOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff", "docx", "pptx", "xlsx", "pdf", "m4a", "mp3", "wav", "aac", "caf", "aif", "aiff", "mp4", "mov", "m4v")
     const val backgroundUpload: Boolean = true
     val maxVideoSeconds: Int? = null

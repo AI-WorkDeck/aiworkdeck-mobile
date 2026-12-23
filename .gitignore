@@ -63,3 +63,13 @@ scripts/store-shots/raw/
 ios/DerivedData-release/
 
 ios/Info-Watch.plist
+
+# Brand kit and everything generated from the brand folder (contract/tools/gen.mjs --brand)
+.brand-kit/
+.brand-kit-*/
+miniprogram/styles/tokens.wxss
+miniprogram/utils/contract/brand.ts
+ios/Generated/
+android/generated/
+harmony/contract/src/main/ets/Tokens.ets
+harmony/contract/src/main/ets/Brand.ets

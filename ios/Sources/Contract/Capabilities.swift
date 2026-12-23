@@ -4,8 +4,6 @@ enum ContractCapabilities {
     static let voiceActivityReminder: Bool = true
     static let audioPause: Bool = true
     static let videoPause: String = "runtime"
-    static let ddClientPortalURL = "https://case.aiworkdeck.com/client/"
-    static let firmPortals: [String] = ["aifirm.aiworkdeck.com/all","aifirm.aiworkdeck.com/sv","aifirm.aiworkdeck.com/tw","aifirm.aiworkdeck.com/jp","aifirm.aiworkdeck.com/sg","ai-firm.aiworkdeck.com/sv","ai-firm.aiworkdeck.com/tw"]
     static let backupConsentVersion = "2026-10-11"
     static let privacyPolicyVersion = "2026-10-29"
     static let personalConsentVersion = "2026-10-27"

@@ -87,12 +87,22 @@ final class AccountRegionTests: XCTestCase {
         XCTAssertEqual(AccountRegion.intl.baseURL.absoluteString, "https://addin.workdeck.ai")
     }
 
+    /// The contract texts carry [[brand]] tokens; every language must come out with the brand's own words and no token left.
+    func testBrandTokensAreReplacedInEveryLanguage() {
+        XCTAssertEqual(tr("login.help", locale: "en"), "No code? Email hi@aiworkdeck.com")
+        XCTAssertEqual(tr("assistants.updateDesktop", locale: "tr"), "Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.")
+        XCTAssertEqual(tr("assistants.updateDesktop", locale: "ko"), "컴퓨터의 AI WorkDeck을 최신 버전으로 업데이트해 주세요.")
+        for code in L10n.supportedLocales.map(\.code) {
+            for key in ContractStrings.table.keys { XCTAssertFalse(tr(key, locale: code).contains("[["), "\(code) \(key)") }
+        }
+        XCTAssertEqual(tr("delete.title", ["n": "[[brand]]"], locale: "zh-Hans"), "删除 [[brand]] 件", "a value is never touched")
+    }
+
     /// 标签键必须在契约词典里，否则界面上会露出键名。
     func testLabelKeysExistInContract() {
         for r in AccountRegion.allCases {
             XCTAssertNotNil(ContractStrings.table[r.labelKey], r.labelKey)
         }
-        XCTAssertNotNil(ContractStrings.table["login.region.intlHint"])
         XCTAssertNotNil(ContractStrings.table["settings.region"])
     }
 

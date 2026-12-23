@@ -1,4 +1,5 @@
-import { STRINGS, SUPPORTED_LOCALES, type LocaleMeta } from './contract/strings'
+import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, SUPPORTED_LOCALES } from './contract/brand'
+import { STRINGS, type LocaleMeta } from './contract/strings'
 
 export type Locale =
   | 'zh-Hans'
@@ -220,6 +221,16 @@ export function getLanguagePickerOptions(): { code: LocalePreference; label: str
 }
 
 /**
+ * Puts the brand's name and addresses in place of `[[brand]]` and the other tokens. Runs before the {x} values go in,
+ * so text a user typed is never touched.
+ */
+function withBrand(text: string): string {
+  if (!text.includes('[[')) return text
+  const tokens = BRAND_TOKENS[locale] ?? BRAND_TOKENS[BRAND_DEFAULT_LOCALE]
+  return Object.entries(tokens).reduce((out, [k, v]) => out.split(`[[${k}]]`).join(v), text)
+}
+
+/**
  * 按当前语言取词典。
  * 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。
  */
@@ -232,7 +243,7 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
     if (!s) s = entry.en
     if (!s) s = entry['zh-Hans']
   }
-  let out = s ?? key
+  let out = withBrand(s ?? key)
   for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v))
   return out
 }

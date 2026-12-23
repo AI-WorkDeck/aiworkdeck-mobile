@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { runChecks } from './check.mjs'
 
-const WATCH = ['contract/', 'miniprogram/utils/contract/', 'ios/Sources/Contract/', 'miniprogram/styles/tokens.wxss', 'android/contract/', 'harmony/contract/']
+const WATCH = ['contract/', 'miniprogram/utils/contract/', 'ios/Sources/Contract/', 'android/contract/', 'harmony/contract/']
 let payload = {}
 try { payload = JSON.parse(readFileSync(0, 'utf8')) } catch { process.exit(0) }
 const fp = String(payload?.tool_input?.file_path ?? '')

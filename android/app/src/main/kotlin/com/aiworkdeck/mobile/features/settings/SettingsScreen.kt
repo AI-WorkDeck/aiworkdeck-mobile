@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.BuildConfig
@@ -328,7 +329,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     row { ValueRow(tr("settings.help"), HELP_EMAIL, onClick = { uriHandler.openUri("mailto:$HELP_EMAIL") }, valueColor = Tk.L.accentText, chevron = false) }
                     row { ValueRow(tr("privacy.policy"), onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }) }
                     if (BuildConfig.FLAVOR == "cn") row {
-                        ValueRow(ContractCapabilities.androidAppFiling, onClick = { uriHandler.openUri("https://beian.miit.gov.cn/") })
+                        ValueRow(ContractBrand.appFiling, onClick = { uriHandler.openUri("https://beian.miit.gov.cn/") })
                     }
                 }
 

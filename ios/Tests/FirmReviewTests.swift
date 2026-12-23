@@ -145,11 +145,25 @@ final class FirmReviewTests: XCTestCase {
         XCTAssertNil(FirmPortalLink.portal(from: "https://aifirm.aiworkdeck.com@evil.example/sv/", allowed: allowed))
         XCTAssertNil(FirmPortalLink.portal(from: "", allowed: allowed))
         for office in ["all", "sv", "tw", "jp", "sg"] {
-            XCTAssertTrue(ContractCapabilities.firmPortals.contains("aifirm.aiworkdeck.com/" + office), office)
+            XCTAssertTrue(ContractBrand.firmPortals.contains("aifirm.aiworkdeck.com/" + office), office)
         }
         XCTAssertTrue(FirmPortalLink.isPortalURL(URL(string: "https://aifirm.aiworkdeck.com/tw/m/abc/1.pdf")!))
         XCTAssertFalse(FirmPortalLink.isPortalURL(URL(string: "http://aifirm.aiworkdeck.com/m/abc/1.pdf")!))
         XCTAssertFalse(FirmPortalLink.isPortalURL(URL(string: "https://evil.example/m/abc/1.pdf")!))
+    }
+
+    /// A brand without sites.<id>.hosts.firmPortals: no link resolves and no request leaves, so no host ever gets the session.
+    func testABrandWithoutPortalsNeverSendsTheSession() async {
+        let t = RecordingTransport()
+        for portal in ContractBrand.firmPortals + ["evil.example/all"] {
+            XCTAssertNil(FirmPortalLink.portal(from: "https://" + portal, allowed: []))
+            XCTAssertFalse(FirmPortalLink.isPortalURL(URL(string: "https://" + portal + "/1.pdf")!, allowed: []))
+            do {
+                _ = try await FirmPortalClient(portal: portal, credential: "session", transport: t, allowed: []).me()
+                XCTFail(portal)
+            } catch { XCTAssertEqual((error as? FirmPortalError)?.code, "host_not_allowed") }
+        }
+        XCTAssertTrue(t.requests.isEmpty)
     }
 
     func testOfficePortalUsesItsPathPrefix() async throws {

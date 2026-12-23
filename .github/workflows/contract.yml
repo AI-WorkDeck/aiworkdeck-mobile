@@ -25,3 +25,13 @@ jobs:
       - run: node scripts/check-palette.mjs
       - run: npm run typecheck
       - run: npm test
+      - name: No new brand value written into the source
+        run: node .brand-kit/brand/tools/check-source.mjs
+      - name: Another brand must not change a tracked file
+        run: |
+          for brand in acme onesite; do
+            AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node contract/tools/gen.mjs
+            AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node scripts/check-palette.mjs
+            git status --porcelain
+            test -z "$(git status --porcelain)"
+          done

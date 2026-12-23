@@ -92,7 +92,7 @@ npm install
 npm run typecheck
 ```
 
-用微信开发者工具打开仓库根目录。当前用 `touristappid`（测试号），
+先跑一次 `npm run brand:gen`（生成颜色与品牌文件），再用微信开发者工具打开仓库根目录。当前用 `touristappid`（测试号），
 小程序注册完成后把 `project.config.json` 的 `appid` 换成正式 AppID。
 
 自动化走查（IDE 需开启「设置 → 安全设置 → 服务端口」）：
@@ -107,7 +107,7 @@ npm run shot
 
 ```
 miniprogram/
-  styles/tokens.wxss     设计令牌，单一来源
+  styles/tokens.wxss     设计令牌，由 npm run brand:gen 生成，不入库
   styles/glass.wxss      毛玻璃与降级、浮现动效
   utils/layout.ts        顶部/底部安全区度量，全局算一次
   utils/capability.ts    毛玻璃能力探测

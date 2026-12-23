@@ -12,6 +12,7 @@
 const path = require('path')
 const os = require('os')
 const fs = require('fs')
+const { execFileSync } = require('child_process')
 const ci = require('miniprogram-ci')
 
 const root = path.resolve(__dirname, '..')
@@ -27,6 +28,9 @@ if (!fs.existsSync(keyPath)) {
   console.error(`找不到上传密钥：${keyPath}\n先在微信公众平台生成代码上传密钥并存到该路径（见本文件头部注释）。`)
   process.exit(1)
 }
+
+// Name, colours and the other brand values come from AWD_BRAND_DIR, else the default brand.
+execFileSync(process.execPath, [path.join(root, 'contract/tools/gen.mjs'), '--brand'], { stdio: 'inherit' })
 
 const appid = JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8')).appid
 

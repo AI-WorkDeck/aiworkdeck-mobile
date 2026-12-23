@@ -74,4 +74,20 @@ class L10nTest {
         assertEquals("zh-TW", L10n.wireCode)
         assertEquals("未歸類", tr("library.unknownProject"))
     }
+
+    /** The contract texts carry [[brand]] tokens; every language must come out with the brand's own words and no token left. */
+    @Test fun brandTokensAreReplacedInEveryLanguage() {
+        L10n.locale = "en"
+        assertEquals("No code? Email hi@aiworkdeck.com", tr("login.help"))
+        L10n.locale = "tr"
+        assertEquals("Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.", tr("assistants.updateDesktop"))
+        L10n.locale = "ko"
+        assertEquals("컴퓨터의 AI WorkDeck을 최신 버전으로 업데이트해 주세요.", tr("assistants.updateDesktop"))
+        for (code in L10n.supportedLocales.map { it.code }) {
+            L10n.locale = code
+            for (key in com.aiworkdeck.contract.ContractStrings.table.keys) assertFalse("$code $key", "[[" in tr(key))
+        }
+        L10n.locale = "zh-Hans"
+        assertEquals("a value is never touched", "删除 [[brand]] 件", tr("delete.title", mapOf("n" to "[[brand]]")))
+    }
 }

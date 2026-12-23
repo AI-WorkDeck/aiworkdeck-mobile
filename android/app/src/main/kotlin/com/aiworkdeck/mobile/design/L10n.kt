@@ -1,6 +1,7 @@
 package com.aiworkdeck.mobile.design
 
 import androidx.compose.runtime.mutableStateOf
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.contract.ContractLocale
 import com.aiworkdeck.contract.ContractStrings
 import com.aiworkdeck.mobile.services.AccountRegion
@@ -17,7 +18,7 @@ object L10n {
     private val prefState = mutableStateOf(SYSTEM_PREFERENCE)
 
     val supportedLocales: List<ContractLocale>
-        get() = ContractStrings.supportedLocales
+        get() = ContractBrand.supportedLocales
 
     var locale: String
         get() = state.value
@@ -124,7 +125,17 @@ fun tr(key: String, vars: Map<String, Any> = emptyMap()): String {
     if (s == null) {
         s = entry?.get("zh-Hans")?.takeIf { it.isNotEmpty() }
     }
-    var out = s ?: key
+    var out = withBrand(s ?: key, target)
     for ((k, v) in vars) out = out.replace("{$k}", v.toString())
     return out
+}
+
+/**
+ * Puts the brand's name and addresses in place of `[[brand]]` and the other tokens. Runs before the {x} values go in,
+ * so text a user typed is never touched.
+ */
+private fun withBrand(text: String, locale: String): String {
+    if ("[[" !in text) return text
+    val tokens = ContractBrand.tokens[locale] ?: ContractBrand.tokens[ContractBrand.defaultLocale] ?: return text
+    return tokens.entries.fold(text) { out, (key, value) -> out.replace("[[$key]]", value) }
 }

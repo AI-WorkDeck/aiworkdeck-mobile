@@ -4,34 +4,24 @@
 //
 // scripts/check-palette.mjs — 配色体系闸门。用法：node scripts/check-palette.mjs [--root DIR] [-v]
 //
-// 五道检查：
-//   ① 本仓 design/tokens/awd-palette.json 的 sha256 等于 EXPECTED_SHA256。
-//      三仓靠这个常量锁住「色源逐字节相同」；改配色时三仓同步更新这个常量。
-//   ② contract/tokens.json 的每个色值等于色源 roles 里对应的语义角色（下方 ROLE_MAP）。
-//      本仓的令牌真源是 contract/tokens.json（四端生成物由它派生），ROLE_MAP 是它与色源之间的那根线。
-//   ③ 跑一遍 contract/tools/lib.mjs 的 outputs()，与入库生成物逐字节比对，不一致就打 diff 并非零退出。
-//   ④ 小程序 tokens.wxss 与 iOS Tokens.swift 的颜色令牌逐值对应（解析两边的生成物，按令牌名对齐比色）。
-//   ⑤ 按 WCAG 2.1 相对亮度公式复算色源 contrast 块声明的每一项（容差 0.05），
+// 检查（色源 = 品牌文件夹的 palette.json，缺省为 brand-kit.lock 钉住的默认品牌；AWD_BRAND_DIR 可换品牌）：
+//   ① 默认品牌：手机色组（palette.json 的 mobile）的每个色值等于 roles 里对应的语义角色（下方 ROLE_MAP）。
+//   ② 小程序 tokens.wxss 与 iOS Tokens.swift 的颜色令牌逐值对应（解析两边的生成物，按令牌名对齐比色）。
+//   ③ 按 WCAG 2.1 相对亮度公式复算色源 contrast 块声明的每一项（容差 0.05），
 //      并对本仓令牌跑最低对比度闸门（正文/强调 4.5，控件与装饰 3.0）。
 //
 // 不依赖任何构建产物，node 直接跑。
 
-import { readFileSync, existsSync } from 'node:fs'
-import { createHash } from 'node:crypto'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadContract, outputs } from '../contract/tools/lib.mjs'
-
-const EXPECTED_SHA256 = 'bb7cdc8549148f591f2d558c1ea1d55487b224cb3acbdf06c85cfea001f08c95'
+import { loadContract, brandOutputs } from '../contract/tools/lib.mjs'
 
 const args = process.argv.slice(2)
 const ri = args.indexOf('--root')
 const ROOT = resolve(ri >= 0 ? args[ri + 1] : join(dirname(fileURLToPath(import.meta.url)), '..'))
 const VERBOSE = args.includes('-v') || args.includes('--verbose')
 
-const PALETTE_REL = 'design/tokens/awd-palette.json'
-
-/** contract/tokens.json 的每个色 → 色源 roles 里的角色。左边是本仓令牌名（公开契约，不改名），右边是语义角色。 */
+/** 手机色组的每个色 → 色源 roles 里的角色。左边是本仓令牌名（公开契约，不改名），右边是语义角色。 */
 const ROLE_MAP = {
   L: {
     bg: '#FFFFFF',                  // 页面底：方向 A 的白画布（原型 canvas，色源无此角色；surface 是 #F9FBFA）
@@ -230,24 +220,9 @@ const problems = []
 const notes = []
 const ok = (s) => { if (VERBOSE) console.log('  ' + s) }
 
-const palettePath = join(ROOT, PALETTE_REL)
-if (!existsSync(palettePath)) {
-  console.error(`✗ 找不到色源 ${PALETTE_REL}`)
-  process.exit(1)
-}
-const paletteRaw = readFileSync(palettePath)
-const palette = JSON.parse(paletteRaw.toString('utf8'))
-
-// ① 色源指纹
-console.log('① 色源指纹')
-const actualSha = createHash('sha256').update(paletteRaw).digest('hex')
-if (actualSha !== EXPECTED_SHA256) {
-  problems.push(
-    `${PALETTE_REL} 的 sha256 不是三仓约定的值：\n` +
-    `    实际 ${actualSha}\n    期望 ${EXPECTED_SHA256}\n` +
-    `    要么这份副本漂了（从别的仓拷回来），要么配色真的改了（三仓一起更新 EXPECTED_SHA256）`
-  )
-} else ok(`sha256 ${actualSha} ✓（${palette.name} ${palette.version}）`)
+const c = loadContract(ROOT)
+const { palette } = c.brand.loaded
+const tokens = c.tokens
 
 // 角色取值
 const roleValue = (ref) => {
@@ -259,9 +234,9 @@ const roleValue = (ref) => {
   return v
 }
 
-// ② 令牌值 = 色源角色
-console.log('② contract/tokens.json 的色值对齐色源角色')
-const tokens = JSON.parse(readFileSync(join(ROOT, 'contract', 'tokens.json'), 'utf8'))
+// ① 令牌值 = 色源角色
+if (c.brand.isDefault) {
+console.log('① 手机色组对齐色源角色')
 for (const [grp, map] of Object.entries(ROLE_MAP)) {
   const declared = Object.keys(tokens[grp] ?? {}).filter((k) => parseColor(tokens[grp][k]))
   for (const k of declared) {
@@ -276,31 +251,13 @@ for (const [grp, map] of Object.entries(ROLE_MAP)) {
     else ok(`${grp}.${k} = ${have}  ← ${ref}`)
   }
 }
-
-// ③ 生成物未过期
-console.log('③ 四端生成物与色源派生的令牌一致')
-const c = loadContract(ROOT)
-let stale = 0
-for (const [rel, content] of outputs(c)) {
-  const abs = join(ROOT, rel)
-  const onDisk = existsSync(abs) ? readFileSync(abs, 'utf8') : null
-  if (onDisk === content) continue
-  stale++
-  if (onDisk === null) { problems.push(`生成物缺失：${rel}`); continue }
-  const a = onDisk.split('\n'), b = content.split('\n')
-  const diff = []
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if (a[i] !== b[i]) diff.push(`      ${i + 1}  入库 ${JSON.stringify(a[i] ?? null)}\n      ${i + 1}  应为 ${JSON.stringify(b[i] ?? null)}`)
-    if (diff.length >= 8) { diff.push('      …'); break }
-  }
-  problems.push(`生成物过期：${rel}（跑 npm run contract:gen）\n${diff.join('\n')}`)
 }
-if (!stale) ok(`${outputs(c).size} 个生成物逐字节一致 ✓`)
 
-// ④ 小程序与 iOS 逐值对应
-console.log('④ tokens.wxss 与 Tokens.swift 逐值对应')
-const wxssText = readFileSync(join(ROOT, 'miniprogram', 'styles', 'tokens.wxss'), 'utf8')
-const swiftText = readFileSync(join(ROOT, 'ios', 'Sources', 'Contract', 'Tokens.swift'), 'utf8')
+// ② 小程序与 iOS 逐值对应
+console.log('② tokens.wxss 与 Tokens.swift 逐值对应')
+const generated = brandOutputs(c)
+const wxssText = generated.get('miniprogram/styles/tokens.wxss')
+const swiftText = generated.get('ios/Generated/Tokens.swift')
 
 const wxssVars = new Map()
 for (const m of wxssText.matchAll(/^\s*--([a-z0-9-]+):\s*([^;]+);/gim)) wxssVars.set(m[1], m[2].trim())
@@ -341,8 +298,8 @@ if (VERBOSE) console.log(parity.join('\n'))
 ok(`${pairs} 个颜色令牌两端逐值一致 ✓`)
 if (!VERBOSE) console.log(`    ${pairs} 个颜色令牌两端逐值一致`)
 
-// ⑤ 对比度
-console.log('⑤ 对比度复算与闸门')
+// ③ 对比度
+console.log('③ 对比度复算与闸门')
 const declaredKeys = Object.keys(palette.contrast ?? {}).filter((k) => !k.startsWith('_'))
 for (const k of declaredKeys) {
   if (!CONTRAST_PAIRS[k]) {

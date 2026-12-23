@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.selectionRemoved
 import com.aiworkdeck.mobile.workspaceProjects
@@ -223,7 +223,7 @@ private fun ProjectList(
                     RowItem(onClick = {
                         // 受邀尽调在独立的浏览器页里打开，不碰本机会话与采集目标（与 iOS 同）。
                         androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
-                            .launchUrl(context, android.net.Uri.parse(ContractCapabilities.ddClientPortalUrl))
+                            .launchUrl(context, android.net.Uri.parse(ContractBrand.ddClientPortalUrl))
                     }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp)) }) {
                         Text(tr("dd.title"), style = Fonts.lead(), color = Tk.L.accentText)
                     }

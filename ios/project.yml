@@ -4,6 +4,8 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
+  # Name, colours and the other brand values (AWD_BRAND_DIR, else the default brand) go to Generated/, which git ignores.
+  preGenCommand: node ../contract/tools/gen.mjs --brand
   groupSortPosition: top
 
 settings:
@@ -31,6 +33,7 @@ targetTemplates:
     platform: iOS
     sources:
       - path: Sources
+      - path: Generated
       - path: WatchShared
       - path: Resources
       # Live Activity 的属性与停止意图，与扩展共用同一份源码（见 LiveActivityExt）
@@ -120,7 +123,8 @@ targetTemplates:
       - path: Shared
       - path: LiveActivity
       - path: Sources/Contract/Strings.swift
-      - path: Sources/Contract/Tokens.swift
+      - path: Generated/Tokens.swift
+      - path: Generated/Brand.swift
       - path: Sources/Design/L10n.swift
       - path: Sources/Design/Typography.swift
     settings:
@@ -233,7 +237,8 @@ targets:
       - path: WatchShared
       - path: WatchResources
       - path: Sources/Contract/Strings.swift
-      - path: Sources/Contract/Tokens.swift
+      - path: Generated/Tokens.swift
+      - path: Generated/Brand.swift
       - path: Sources/Design/L10n.swift
       - path: Sources/Design/Typography.swift
     scheme:
