@@ -1,0 +1,10 @@
+/* 云端 AI 的单独同意。两个回答同一种样子：同意必须是自由选择，不能被按钮推着走。 */
+.page { display: flex; flex-direction: column; padding: var(--s4) var(--gutter) var(--s10); background: var(--bg); }
+.title { font-size: var(--t-body); font-weight: 600; color: var(--fg); line-height: 1.5; }
+.text { padding-top: var(--s3); font-size: var(--t-small); color: var(--fg-muted); line-height: 1.7; }
+.actions { display: flex; flex-direction: column; gap: var(--s3); padding-top: var(--s6); }
+.choice { width: 100%; box-sizing: border-box; min-height: 88rpx; border: 1px solid var(--rule-strong); border-radius: 16rpx; background: var(--bg); color: var(--fg); font-size: var(--t-body); font-weight: 600; }
+.choice--busy { opacity: 0.6; }
+.link { padding-top: var(--s2); font-size: var(--t-small); color: var(--accent); }
+.once { padding-top: var(--s2); font-size: var(--t-nano); color: var(--fg-faint); text-align: center; line-height: 1.6; }
+.error { padding-top: var(--s3); font-size: var(--t-small); color: var(--st-failed); text-align: center; }

@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { cloudConsent, getSession, setCaptureOrganizationEnabled } from '../../utils/api'
+import { finishCloudConsent } from '../../utils/cloud-consent'
+import { isRtl, t } from '../../utils/i18n'
+import type { Metrics } from '../../utils/layout'
+import { legalRegion, openLegal } from '../../utils/legal'
+
+interface AppGlobal {
+  globalData: { metrics: Metrics }
+}
+
+/** 云端功能用 AI 的单独同意（dev-board#2650）。mode：ask 第一次问；blocked 说过不、又打开了；yes 已同意，可撤回。 */
+Page({
+  session: null as string | null,
+  agreed: false,
+  data: {
+    metrics: {} as Metrics, dir: 'ltr', mode: 'ask', busy: false, error: '',
+    navTitle: '', title: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
+  },
+  onLoad(options: { mode?: string }) {
+    const mode = options.mode === 'blocked' || options.mode === 'yes' ? options.mode : 'ask'
+    this.session = getSession()
+    this.setData({
+      metrics: getApp<AppGlobal>().globalData.metrics, dir: isRtl() ? 'rtl' : 'ltr', mode,
+      navTitle: t('cloudConsent.setting'),
+      title: t(mode === 'ask' ? 'cloudConsent.title' : mode === 'blocked' ? 'cloudConsent.needed' : 'cloudConsent.yes'),
+      text: t('cloudConsent.message'), agreeText: t('cloudConsent.agree'),
+      declineText: t(mode === 'yes' ? 'cloudConsent.withdraw' : 'cloudConsent.decline'),
+      viewText: t('cloudConsent.view'), onceText: t('cloudConsent.once'),
+    })
+  },
+  onUnload() { finishCloudConsent(this.agreed) },
+  onNotice() { openLegal({ kind: 'privacy', region: legalRegion() }) },
+  onAgree() { this.save(true) },
+  onDecline() { this.save(false) },
+  async save(agree: boolean) {
+    if (this.data.busy || this.session !== getSession()) return
+    this.setData({ busy: true, error: '' })
+    try {
+      await cloudConsent(agree ? 'POST' : 'DELETE')
+      if (this.session !== getSession()) return
+      // 说了不就把自动整理关掉：设置里看得见，重新打开时会再给一次「同意」
+      if (!agree) setCaptureOrganizationEnabled(false)
+      this.agreed = agree
+      wx.navigateBack()
+    } catch {
+      if (this.session === getSession()) this.setData({ error: t('cloudConsent.failed') })
+    } finally {
+      this.setData({ busy: false })
+    }
+  },
+})

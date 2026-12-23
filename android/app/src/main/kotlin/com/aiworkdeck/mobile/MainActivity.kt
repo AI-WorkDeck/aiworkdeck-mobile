@@ -369,6 +369,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             else Modifier.consumeWindowInsets(PaddingValues(bottom = tabBarHeight)))) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
+                            if (!ScreenshotMode.enabled) com.aiworkdeck.mobile.features.settings.CloudConsentBeforeCapture(captureActive, free = !captureBusy)
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
                                 HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it },
                                     onAudioMode = { isAudio -> captureAudio = isAudio },

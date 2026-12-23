@@ -62,6 +62,10 @@
     <switch checked="{{organizeEnabled}}" bindchange="onOrganizeChange" />
   </view>
   <text class="hint">{{organizeHint}}</text>
+  <view wx:if="{{cloudConsentAnswer}}" class="row tappable" bindtap="onCloudConsent">
+    <text class="row__label">{{cloudConsentTitle}}</text>
+    <text class="row__value">{{cloudConsentText}}</text>
+  </view>
   <view class="rule"></view>
 
   </block>

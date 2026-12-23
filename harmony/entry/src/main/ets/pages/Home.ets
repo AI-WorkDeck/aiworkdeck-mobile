@@ -2,6 +2,7 @@ import { abilityAccessCtrl, common, PermissionRequestResult, Permissions, Want }
 import { fileUri } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { BackupConsentService } from '../services/BackupConsentService'
+import { CloudConsentService } from '../services/CloudConsentService'
 import { AppModel } from '../AppModel'
 import { StatusDot } from '../design/Components'
 import { L10n, LOCALE_ZH, tr } from '../design/L10n'
@@ -124,7 +125,9 @@ export struct Home {
     this.tick()
     this.tickId = setInterval((): void => this.tick(), TICK_MS)
     this.askPermissions()
-    BackupConsentService.promptFirstUse(this.getUIContext(), (): boolean => this.alive)
+    BackupConsentService.promptFirstUse(this.getUIContext(), (): boolean => this.alive).then((): Promise<void> =>
+      CloudConsentService.askBeforeCapture(this.getUIContext(), (): boolean => this.alive && !this.recordingVideo && !this.recordingAudio))
+      .catch((): void => {})
   }
 
   onLocaleChanged(): void {

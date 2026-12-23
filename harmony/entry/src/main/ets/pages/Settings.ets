@@ -5,6 +5,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { ContractCapabilities, ContractLocale } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
 import { BackupConsent } from '../model/ProjectFiles'
+import { CloudConsentQuestion, CloudConsentService } from '../services/CloudConsentService'
+import { CloudConsent } from '../services/ApiTypes'
 import { AppModel } from '../AppModel'
 import { L10n, LOCALE_SYSTEM, LOCALE_ZH, trIn } from '../design/L10n'
 import { Tk } from '../design/Tokens'
@@ -52,6 +54,7 @@ export struct Settings {
   @StorageProp('awdLocale') locale: string = LOCALE_ZH
   private organizationScope: string = ''
   @State organizeCaptures: boolean = false
+  @State cloudAnswer: string = ''
   @State saveToAlbum: boolean = false
   @State showLanguagePicker: boolean = false
   @State projectName: string = DASH
@@ -89,6 +92,7 @@ export struct Settings {
       this.saveToAlbum = v
     }).catch((): void => {})
     this.loadPostpaid().catch((): void => {})
+    this.loadCloudConsent().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
@@ -190,12 +194,30 @@ export struct Settings {
         .onChange((value: boolean): void => {
           const expected: string = this.organizationScope
           ServiceLocator.session.current().then(async (sid: string | null): Promise<void> => {
-            if (!this.alive || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), sid)) return
-            await ServiceLocator.prefs.setOrganizeCaptures(expected, value)
-            if (this.alive) this.organizeCaptures = value
+            if (!this.alive || sid === null || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), sid)) return
+            if (value === this.organizeCaptures) return
+            // Switching on needs the separate consent first (dev-board#2650); without it the switch goes back.
+            this.organizeCaptures = value
+            let on: boolean = value
+            if (value) {
+              try {
+                const consent: CloudConsent = await ServiceLocator.backend.cloudConsent(sid)
+                on = consent.state === 'ok' || await CloudConsentService.ask(this.getUIContext(), consent.state === 'blocked' ? 'afterNo' : 'first', sid)
+              } catch (_) {
+                on = false
+                if (this.alive) toast(this.getUIContext(), this.t('cloudConsent.failed'))
+              }
+            }
+            if (expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())) return
+            await ServiceLocator.prefs.setOrganizeCaptures(expected, on)
+            if (this.alive) this.organizeCaptures = on
+            await this.loadCloudConsent()
           }).catch((): void => { toast(this.getUIContext(), this.t('error.network')) })
         })
     }.width('100%').alignItems(VerticalAlign.Center)
+    if (this.cloudAnswer.length > 0) {
+      this.navRow(this.t('cloudConsent.setting'), this.t('cloudConsent.' + this.cloudAnswer), (): void => { this.changeCloudConsent().catch((): void => {}) })
+    }
     this.rule()
     Row({ space: Tk.Sp.s3 }) {
       Column({ space: Tk.Sp.s1 }) {
@@ -595,6 +617,28 @@ export struct Settings {
   }
 
   /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
+  private async loadCloudConsent(): Promise<void> {
+    const session: string | null = await ServiceLocator.session.current()
+    if (session === null) return
+    let consent: CloudConsent
+    try { consent = await ServiceLocator.backend.cloudConsent(session) } catch (_) { return }
+    const scope: string = Prefs.organizationScope(ServiceLocator.baseUrl(), session)
+    // Said no on the computer or in Word: the switch here goes off too.
+    if (consent.state === 'blocked') await ServiceLocator.prefs.setOrganizeCaptures(scope, false)
+    if (!this.alive) return
+    this.cloudAnswer = consent.answer
+    if (consent.state === 'blocked') this.organizeCaptures = false
+  }
+
+  private async changeCloudConsent(): Promise<void> {
+    const session: string | null = await ServiceLocator.session.current()
+    if (session === null) return
+    const question: CloudConsentQuestion = this.cloudAnswer === 'yes' ? 'agreed' : 'afterNo'
+    await CloudConsentService.ask(this.getUIContext(), question, session)
+    if (this.alive) this.organizeCaptures = ServiceLocator.prefs.organizeCaptures(this.organizationScope)
+    await this.loadCloudConsent()
+  }
+
   private async changeBackup(): Promise<void> {
     const session: string | null = await ServiceLocator.session.current()
     if (session === null) return

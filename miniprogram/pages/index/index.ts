@@ -1,4 +1,5 @@
 import { promptBackupOnFirstUse } from '../../utils/backup-consent'
+import { askCloudConsentBeforeCapture } from '../../utils/cloud-consent'
 /**
  * 主界面 —— 取景器优先（与 iOS 端同期重构对齐，取证拍摄流程两端逐像素一致）。
  *
@@ -190,7 +191,8 @@ Page({
     // WeChat review (1.12.3 rejected as pure diversion): capture works signed out. Photos, videos and audio stay on
     // the phone (the queue uploads only with a session and the project chosen at capture); no request is sent.
     const guest = !getSession()
-    if (!guest) void promptBackupOnFirstUse()
+    // 录音中不问：询问页会盖住取景页
+    if (!guest) void promptBackupOnFirstUse().then(() => { if (!this.data.recording) return askCloudConsentBeforeCapture() })
     const project = getSelectedProject()
     this.setData({
       personalTitle: t('personal.assistant'),

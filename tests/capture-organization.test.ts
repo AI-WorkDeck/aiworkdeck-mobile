@@ -7,7 +7,9 @@ import { captureOrganizationEnabled, setCaptureOrganizationEnabled, setSession, 
 import { decodeUploadResult, organizationNotice, organizationCaptionKey } from '../harmony/entry/src/main/ets/services/ApiTypes.ets'
 
 const previous = (globalThis as any).wx
-afterEach(() => { (globalThis as any).wx = previous })
+let consentCalls: string[] = []
+let consentReply = (_method: string): any => ({ statusCode: 404, data: { code: 1 } }) // a server without the question
+afterEach(() => { (globalThis as any).wx = previous; consentCalls = []; consentReply = () => ({ statusCode: 404, data: { code: 1 } }) })
 function fixture(body: unknown = { code: 0, id: 1, clientMediaId: 'synthetic', delivered: false }) {
   const storage = new Map<string, unknown>([['awd.session', 'synthetic-session-a'], ['awd.user', { id: 71 }]])
   const requests: any[] = []
@@ -16,7 +18,7 @@ function fixture(body: unknown = { code: 0, id: 1, clientMediaId: 'synthetic', d
     setStorageSync: (key: string, value: unknown) => storage.set(key, value),
     removeStorageSync: (key: string) => storage.delete(key),
     getFileSystemManager: () => ({ unlink: () => {} }),
-    request: (options: any) => { if(options.url.endsWith('/auth/me')) {options.success({statusCode:200,data:{code:0,data:{id:71}}});return} assert.ok(options.url.endsWith('/billing/cloud-state')); options.success({statusCode:404,data:{}}) },
+    request: (options: any) => { if(options.url.endsWith('/ai-consent')) { consentCalls.push(options.method); options.success(consentReply(options.method)); return } if(options.url.endsWith('/auth/me')) {options.success({statusCode:200,data:{code:0,data:{id:71}}});return} assert.ok(options.url.endsWith('/billing/cloud-state')); options.success({statusCode:404,data:{}}) },
     uploadFile: (options: any) => {
       requests.push(options)
       queueMicrotask(() => options.success({ statusCode: 200, data: JSON.stringify(body) }))
@@ -105,4 +107,55 @@ test('Harmony decodes organization.notice and uses it only in place of notApplie
   assert.equal(organizationCaptionKey(old), 'notApplied')
   assert.equal(organizationNotice({ state: 'ready', tags: [], notice: NOTICE }), undefined)
   assert.equal(organizationNotice({ state: 'unknown', tags: [], notice: NOTICE }), undefined)
+})
+
+const consent = (state: string, answer: string) => ({ statusCode: 200, data: { code: 0, data: { state, answer } } })
+
+test('without the consent the capture is uploaded as usual, only not sorted, and the queue says why', async () => {
+  for (const state of ['ask', 'blocked']) {
+    const { requests } = fixture()
+    consentReply = () => consent(state, state === 'ask' ? '' : 'no')
+    setCaptureOrganizationEnabled(true)
+    const result = await uploadMedia(capture)
+    assert.equal(requests.length, 1)
+    assert.equal(requests[0].formData.organize, 'false')
+    assert.equal(requests[0].filePath, capture.filePath)
+    assert.equal(captureOrganizationCaption(result!), captureOrganizationNotice(result!))
+    assert.notEqual(captureOrganizationNotice(result!), '')
+  }
+})
+
+test('with the consent the capture is sorted; with sorting off nothing is asked', async () => {
+  const { requests } = fixture()
+  consentReply = () => consent('ok', 'yes')
+  await uploadMedia(capture)
+  assert.deepEqual(consentCalls, [])
+  setCaptureOrganizationEnabled(true)
+  await uploadMedia(capture)
+  assert.equal(requests[1].formData.organize, 'true')
+})
+
+test('an unreachable consent check fails the upload like any other network error: the queue tries again', async () => {
+  const { requests } = fixture()
+  consentReply = () => ({ statusCode: 503, data: {} })
+  setCaptureOrganizationEnabled(true)
+  await assert.rejects(uploadMedia(capture))
+  assert.equal(requests.length, 0)
+})
+
+test('opening Capture asks once per sign-in, and only with sorting on and no answer yet', async () => {
+  const { askCloudConsentBeforeCapture, finishCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
+  const { storage } = fixture()
+  const opened: string[] = []
+  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); queueMicrotask(() => finishCloudConsent(false)) }
+  consentReply = () => consent('ask', '')
+  await askCloudConsentBeforeCapture()
+  assert.deepEqual(opened, [])
+  setCaptureOrganizationEnabled(true)
+  await askCloudConsentBeforeCapture(); await askCloudConsentBeforeCapture()
+  assert.deepEqual(opened, ['/pages/cloud-consent/cloud-consent?mode=ask'])
+  storage.set('awd.session', 'synthetic-session-c')
+  consentReply = () => consent('ok', 'yes')
+  await askCloudConsentBeforeCapture()
+  assert.equal(opened.length, 1)
 })

@@ -95,3 +95,9 @@ export function accountFlowUrl(region: AccountRegion, method: LoginMethod, flow:
   const migration: string = region === AccountRegion.cn && method === LoginMethod.email ? '&legacyEmail=1' : ''
   return host + '?flow=' + selectedFlow + migration
 }
+
+/** The mobile app's privacy page, the same addresses as on iPhone and Android. */
+export function privacyUrlOf(region: AccountRegion): string {
+  return region === AccountRegion.intl ? 'https://workdeck.ai/mobile-account/en/privacy?site=intl'
+    : 'https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn'
+}

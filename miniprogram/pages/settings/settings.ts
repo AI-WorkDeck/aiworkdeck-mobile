@@ -1,6 +1,7 @@
 import { cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
+import { openCloudConsent } from '../../utils/cloud-consent'
 /**
  * 「我的」页（dev-board#535）。
  *
@@ -12,7 +13,7 @@ import { chooseBackupConsent } from '../../utils/backup-consent'
  * 余额行与充值入口的显隐规则一律走契约（contract/schema/billing.schema.json 的 UI 映射，
  * 实现在 utils/money.ts 的 balanceRowForError），按 kind 分支，不匹配 message 措辞。
  */
-import { billingBalance, getAccountUser, getPhone, logout, maskPhone, backupConsent, setBackupConsent, getSession } from '../../utils/api'
+import { billingBalance, getAccountUser, getPhone, logout, maskPhone, backupConsent, setBackupConsent, getSession, cloudConsent } from '../../utils/api'
 import type { ApiError, BillingBalance } from '../../utils/api'
 import type { Metrics } from '../../utils/layout'
 import {
@@ -99,7 +100,7 @@ Page({
   organizationScope: null as string | null,
   data: {
     postpaidTitle: '', postpaidStatus: '', postpaidStatusFailed: false,
-    organizeEnabled: false, organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
+    organizeEnabled: false, cloudConsentAnswer: '', cloudConsentText: '', organizeTitle: t('organize.title'), organizeHint: t('organize.hint'), cloudConsentTitle: t('cloudConsent.setting'),
     metrics: {} as Metrics,
     dir: 'ltr',
     navTitle: t('settings.title'),
@@ -146,7 +147,7 @@ Page({
       backupTitle: t('backup.title'),
       ...languageState(),
       ...guestState(),
-      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
+      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'), cloudConsentTitle: t('cloudConsent.setting'),
     })
   },
 
@@ -166,19 +167,49 @@ Page({
       backupTitle: t('backup.title'),
       ...languageState(),
       ...guestState(),
-      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
+      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'), cloudConsentTitle: t('cloudConsent.setting'),
     })
     if (this.data.guest) return
     // 从充值页返回也走这里：付完钱回来余额要是新的
     this.loadPostpaid()
     this.loadBalance()
     this.loadBackup()
+    this.loadCloudConsent()
   },
 
   onOrganizeChange(e: { detail: { value: boolean } }) {
     if (this.organizationScope !== personalAccountScope()) return
-    setCaptureOrganizationEnabled(e.detail.value)
+    if (e.detail.value) { this.enableOrganize(); return }
+    setCaptureOrganizationEnabled(false)
+    this.setData({ organizeEnabled: false })
+  },
+  /** 打开前先要有云端 AI 的单独同意（dev-board#2650）；没有同意开关就弹回去。 */
+  async enableOrganize() {
+    const scope = this.organizationScope
+    try {
+      const { state } = await cloudConsent()
+      const allowed = state === 'ok' || await openCloudConsent(state)
+      if (scope === personalAccountScope() && allowed) setCaptureOrganizationEnabled(true)
+    } catch {
+      if (scope === personalAccountScope()) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
+    }
     this.setData({ organizeEnabled: captureOrganizationEnabled() })
+    this.loadCloudConsent()
+  },
+  async loadCloudConsent() {
+    const session = getSession()
+    try {
+      const { state, answer } = await cloudConsent()
+      if (session !== getSession()) return
+      // 在电脑上或 Word 里说了不：这里的开关也跟着关
+      if (state === 'blocked') setCaptureOrganizationEnabled(false)
+      this.setData({ cloudConsentAnswer: answer, cloudConsentText: answer ? t('cloudConsent.' + answer) : '', organizeEnabled: captureOrganizationEnabled() })
+    } catch { /* 查不到就不显示这一行；开关照旧，整理由服务端把关 */ }
+  },
+  async onCloudConsent() {
+    await openCloudConsent(this.data.cloudConsentAnswer === 'yes' ? 'yes' : 'blocked')
+    this.setData({ organizeEnabled: captureOrganizationEnabled() })
+    this.loadCloudConsent()
   },
 
   onLanguageChange(e: { detail: { value: string | number } }) {
@@ -199,12 +230,13 @@ Page({
       backupTitle: t('backup.title'),
       ...languageState(),
       ...guestState(),
-      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'),
+      organizeTitle: t('organize.title'), organizeHint: t('organize.hint'), cloudConsentTitle: t('cloudConsent.setting'),
     })
     if (this.data.guest) return
     this.loadPostpaid()
     this.loadBalance()
     this.loadBackup()
+    this.loadCloudConsent()
   },
 
   onSignIn() { wx.navigateTo({ url: '/pages/login/login' }) },

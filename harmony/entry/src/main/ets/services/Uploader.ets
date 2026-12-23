@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, MediaKindOps, RelayProject } from '../model/Capture'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { SessionStore } from './SessionStore'
+import { tr } from '../design/L10n'
 import { Prefs } from './Prefs'
 import { CaptureOrganization, UploadResult, asRecord, decodeUploadResult } from './ApiTypes'
 import { AccountRegion, baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
@@ -65,12 +66,16 @@ export class Uploader {
   private readonly region: () => AccountRegion
   private readonly session: SessionStore
   private readonly prefs: Prefs
+  /** State of the separate consent for AI in the cloud (dev-board#2650). */
+  private readonly consentState: (session: string) => Promise<string>
 
-  constructor(ctx: common.Context, region: () => AccountRegion, session: SessionStore, prefs: Prefs) {
+  constructor(ctx: common.Context, region: () => AccountRegion, session: SessionStore, prefs: Prefs,
+    consentState: (session: string) => Promise<string>) {
     this.ctx = ctx
     this.region = region
     this.session = session
     this.prefs = prefs
+    this.consentState = consentState
   }
 
   async upload(item: CaptureItem, project: RelayProject, fileName: string,
@@ -83,7 +88,10 @@ export class Uploader {
     const epoch: string | null = await cloudEpoch(baseUrlOf(region), sid, currentAppLanguage(region), false, expectedGeneration)
     if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
     const organizationScope: string = Prefs.organizationScope(baseUrlOf(region), sid)
-    const organize: boolean = this.prefs.organizeCaptures(organizationScope)
+    const organizeWanted: boolean = this.prefs.organizeCaptures(organizationScope)
+    // Without the consent the capture is uploaded as usual, only not sorted.
+    const organize: boolean = organizeWanted && await this.consentState(sid) === 'ok'
+    if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
 
     let copiedPath: string | null = null
     let task: request.agent.Task
@@ -153,8 +161,9 @@ export class Uploader {
     }
     const result: UploadResult = await done
     try {
-    if (fs.accessSync(item.localPath) && (organize || (result.organization !== undefined && result.organization.state !== 'disabled'))) {
-      const organization: CaptureOrganization = result.organization ?? { state: 'unknown', tags: [] }
+    if (fs.accessSync(item.localPath) && (organizeWanted || (result.organization !== undefined && result.organization.state !== 'disabled'))) {
+      const organization: CaptureOrganization = result.organization ??
+        (organize ? { state: 'unknown', tags: [] } : { state: 'failed', tags: [], notice: tr('cloudConsent.needed') })
       await this.prefs.saveOrganization(organizationScope, clientMediaId, organization, async (): Promise<boolean> => {
         const currentSession: string | null = await this.session.current()
         return organizationScope === Prefs.organizationScope(baseUrlOf(this.region()), currentSession)

@@ -20,7 +20,9 @@ class BackendUploader(private val backend: Backend, private val organizationPref
     override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
         val active = backend.accountSnapshot()
         val scope = active.personalAccountScope()
-        val organize = organizationPrefs?.organizeCaptures(scope) == true
+        val organizeWanted = organizationPrefs?.organizeCaptures(scope) == true
+        // Separate consent for AI in the cloud (dev-board#2650): without it the capture is uploaded as usual, only not sorted.
+        val organize = organizeWanted && active.cloudConsent().state == "ok"
         val result = active.upload(
             file = item.localFile,
             // 收件方是项目所在的那台电脑（云端项目为 "cloud"），与 iOS 相同；
@@ -34,11 +36,12 @@ class BackendUploader(private val backend: Backend, private val organizationPref
             organize = organize,
             onProgress = onProgress,
         )
-        if (item.localFile.exists() && (organize || (result.organization != null && result.organization.state != "disabled"))) {
+        if (item.localFile.exists() && (organizeWanted || (result.organization != null && result.organization.state != "disabled"))) {
             organizationPrefs?.let { prefs ->
                 synchronized(prefs) {
                     if (scope != null && scope == backend.personalAccountScope())
-                        prefs.saveOrganization(scope, item.effectiveClientMediaId, result.organization ?: CaptureOrganization("unknown"))
+                        prefs.saveOrganization(scope, item.effectiveClientMediaId, result.organization
+                            ?: if (organize) CaptureOrganization("unknown") else CaptureOrganization("failed", notice = com.aiworkdeck.mobile.design.tr("cloudConsent.needed")))
                 }
             }
         }

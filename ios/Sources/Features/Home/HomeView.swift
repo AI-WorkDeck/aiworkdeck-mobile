@@ -139,6 +139,7 @@ struct HomeView: View {
         .onChange(of: audioMode, initial: true) { _, value in model.captureAudioMode = value }
         // Set again on appear: after a tab round trip audioMode has not changed, so onChange would not fire (#239 review L5).
         .onAppear { model.captureAudioMode = audioMode }
+        .asksCloudConsentBeforeCapture()
         .onDisappear { model.captureAudioMode = false }
         .fullScreenCover(item: $recentViewer) { target in
             ViewerView(items: target.items, index: target.index, onClose: { recentViewer = nil })

@@ -143,7 +143,8 @@ export class ServiceLocator {
     const region: () => AccountRegion = (): AccountRegion => ServiceLocator.regionRef
     const backend: Backend = new Backend(region, session)
     const store: EvidenceStore = new EvidenceStore(`${ctx.filesDir}/FieldEvidence`, facts)
-    const uploader: Uploader = new Uploader(ctx, region, session, prefs)
+    const uploader: Uploader = new Uploader(ctx, region, session, prefs,
+      async (current: string): Promise<string> => (await backend.cloudConsent(current)).state)
     ServiceLocator.sessionRef = session
     ServiceLocator.prefsRef = prefs
     ServiceLocator.factsRef = facts

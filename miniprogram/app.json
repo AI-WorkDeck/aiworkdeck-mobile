@@ -12,7 +12,8 @@
     "pages/settings/settings",
     "pages/postpaid/postpaid",
     "pages/start/start",
-    "pages/legal/legal"
+    "pages/legal/legal",
+    "pages/cloud-consent/cloud-consent"
   ],
   "window": {
     "backgroundTextStyle": "dark",

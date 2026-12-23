@@ -87,6 +87,14 @@ enum class EnvelopeKind {
 }
 
 @Serializable
+data class CloudConsent(
+    /** ask: not answered yet. blocked: said no. ok: go ahead (agreed, or the models used stay in mainland China). */
+    val state: String,
+    /** yes, no, or empty when not answered. */
+    val answer: String = "",
+)
+
+@Serializable
 data class CaptureOrganization(val state: String, val originalName: String? = null, val fileName: String? = null, val archiveName: String? = null, val tags: List<String> = emptyList(),
                                /** Server's own sentence for a refusal the user can act on (dev-board#2377), in the request language. Absent on other failures. */
                                val notice: String? = null) {
