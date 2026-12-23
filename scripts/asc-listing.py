@@ -285,7 +285,12 @@ def cmd_text(tok, app_id):
 
 
 def marketing_version():
-    """版本号只有一个来源：ios/project.yml。Fastfile 里也是读的同一处。"""
+    """环境变量 AWD_IOS_VERSION，否则 ios/project.yml。Fastfile 打包时用同一个规则。"""
+    given = os.environ.get("AWD_IOS_VERSION", "").strip()
+    if given:
+        if not re.fullmatch(r"\d+(\.\d+){1,2}", given):
+            sys.exit("AWD_IOS_VERSION must look like 1.2.0")
+        return given
     spec = open(os.path.join("ios", "project.yml")).read()
     m = re.search(r'^\s*MARKETING_VERSION:\s*"([^"]+)"', spec, re.M)
     if not m:
@@ -359,6 +364,11 @@ def cmd_attach(tok, app_id, build_number):
     if state != "VALID":
         sys.exit(f"构建 {build_number} 还在 {state}，等它变 VALID 再挂")
     v = version(tok, app_id)
+    r = call(tok, "GET", f"/builds/{b['id']}/preReleaseVersion")
+    die_on_error(r, "读取构建的版本号")
+    built, wanted = r["data"]["attributes"]["version"], v["attributes"]["versionString"]
+    if built != wanted:
+        sys.exit(f"构建 {build_number} 的版本是 {built}，商店记录是 {wanted}：先用同一个 AWD_IOS_VERSION 跑 setversion")
     body = {"data": {"type": "builds", "id": b["id"]}}
     die_on_error(call(tok, "PATCH", f"/appStoreVersions/{v['id']}/relationships/build", body),
                  "挂载构建")

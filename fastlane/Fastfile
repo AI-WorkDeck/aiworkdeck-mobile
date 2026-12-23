@@ -57,7 +57,7 @@ def check_release_environment
 end
 
 def check_release_ipa(path)
-  sh("python3", File.expand_path("../scripts/check-ios-release.py", __dir__), "ipa", path)
+  sh("python3", File.expand_path("../scripts/check-ios-release.py", __dir__), "ipa", path, "--version", marketing_version)
 end
 
 # Every upload, including local lanes, requires native checks for this exact commit.
@@ -135,7 +135,7 @@ def build_local_ipa(build)
     ipa = build_app(
       project: File.join(root, "ios/Workdeck.xcodeproj"), scheme: "Workdeck", configuration: "Release",
       export_method: "app-store", output_directory: File.join(root, "ios/build"), output_name: "Workdeck.ipa",
-      xcargs: "CURRENT_PROJECT_VERSION=#{build} OTHER_CODE_SIGN_FLAGS=#{flags}",
+      xcargs: "MARKETING_VERSION=#{marketing_version} CURRENT_PROJECT_VERSION=#{build} OTHER_CODE_SIGN_FLAGS=#{flags}",
       skip_profile_detection: true,
       export_options: { signingStyle: "manual", teamID: brand_ios["teamId"], provisioningProfiles: app_store_profiles, manageAppVersionAndBuildNumber: false }
     )
@@ -177,9 +177,15 @@ end
 #
 # **lane 不提审**。提审是对外动作、撤回要重新排队，那一下由人显式去做。
 
-# 版本号只有一个来源：ios/project.yml 的 MARKETING_VERSION。
+# 版本号的来源是 ios/project.yml 的 MARKETING_VERSION；用自己品牌出包的人不改仓内文件，用环境变量 AWD_IOS_VERSION 传。
+# 打包、IPA 检查与 scripts/asc-listing.py 都按同一个值。
 # 在这儿再写一遍死值，早晚会出现「构建是 1.0.1、ASC 上传到 1.0.0」。
 def marketing_version
+  given = ENV["AWD_IOS_VERSION"].to_s.strip
+  unless given.empty?
+    UI.user_error!("AWD_IOS_VERSION must look like 1.2.0") unless given.match?(/\A\d+(\.\d+){1,2}\z/)
+    return given
+  end
   spec = File.read(File.expand_path("../ios/project.yml", __dir__))
   m = spec[/^\s*MARKETING_VERSION:\s*"([^"]+)"/, 1]
   UI.user_error!("ios/project.yml 里读不到 MARKETING_VERSION") if m.nil?
@@ -276,7 +282,7 @@ platform :ios do
     ipa = build_app(
       project: "ios/Workdeck.xcodeproj", scheme: "Workdeck", configuration: "Release",
       export_method: "app-store", output_directory: "ios/build", output_name: "Workdeck.ipa",
-      xcargs: "CURRENT_PROJECT_VERSION=#{build}",
+      xcargs: "MARKETING_VERSION=#{marketing_version} CURRENT_PROJECT_VERSION=#{build}",
       skip_profile_detection: true,   # 理由同 release：只认显式映射
       export_options: {
         signingStyle: "manual", teamID: brand_ios["teamId"],

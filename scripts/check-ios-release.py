@@ -81,6 +81,12 @@ def check_ipa(path):
         return check_metadata(plistlib.loads(archive.read(names[0])))
 
 
+def check_version(info, expected):
+    """The store record is made for the same version, see marketing_version in the Fastfile and asc-listing.py."""
+    if expected and info["CFBundleShortVersionString"] != expected:
+        raise ValueError(f"The IPA has version {info['CFBundleShortVersionString']}, expected {expected}")
+
+
 def read(*args):
     return subprocess.check_output(args, text=True).strip()
 
@@ -89,6 +95,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=("environment", "ipa"))
     parser.add_argument("path", nargs="?")
+    parser.add_argument("--version", help="the version the archive was built for")
     args = parser.parse_args()
     if args.check == "environment":
         result = check_environment(read("sw_vers", "-buildVersion"), read("xcodebuild", "-version"),
@@ -98,6 +105,7 @@ def main():
         if not args.path:
             parser.error("ipa requires a path")
         result = check_ipa(args.path)
+        check_version(result, args.version)
     print(json.dumps(result, indent=2))
 
 

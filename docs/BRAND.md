@@ -44,8 +44,9 @@ For a trial build with open values (`"TODO ..."`) also set `AWD_BRAND_DRAFT=1`.
 | Mini program | `npm run brand:gen`, then open the folder in WeChat DevTools, or `node scripts/mp-upload.js <version>` | upload key: `~/<ids.dataDirName>/mp-upload-key.pem` or `MP_UPLOAD_KEY` |
 | HarmonyOS | `harmony/README.md`, `hvigorw assembleHap` | |
 
-Version numbers are yours and are passed in, never edited: Android `-PversionName=… -PversionCode=…`, iOS
-`xcodebuild MARKETING_VERSION=… CURRENT_PROJECT_VERSION=…`.
+Version numbers are yours and are passed in, never edited: Android `-PversionName=… -PversionCode=…`; iPhone
+`export AWD_IOS_VERSION=1.2.0` before fastlane and `scripts/asc-listing.py`, so that the package and the store record match
+(with plain xcodebuild: `MARKETING_VERSION=… CURRENT_PROJECT_VERSION=…`).
 
 App Store Connect scripts need your app record: `ASC_APP_ID`.
 

@@ -191,3 +191,9 @@ test('the name under the icon, the selected mark and the debug name belong to th
   assert.match(String(ours.get('android/generated/brand.properties')), /^devLabel=AWD Dev$/m)
   assert.match(String(acme.get('android/generated/brand.properties')), /^devLabel=Acme Dev$/m)
 })
+
+test('Android release workflow leaves the key alias to the brand', () => {
+  assert.doesNotMatch(readFileSync(join(ROOT, '.github/workflows/android-release.yml'), 'utf8'), /keyAlias=/)
+  assert.match(String(brandOutputs(load()).get('android/generated/brand.properties')), /^signingKeyAlias=aiworkdeck$/m)
+  assert.match(String(brandOutputs(load(ACME)).get('android/generated/brand.properties')), /^signingKeyAlias=acmedesk$/m)
+})
