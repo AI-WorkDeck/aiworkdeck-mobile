@@ -6,6 +6,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
+import { missingListings } from './brand-store.mjs'
 import { loadContract, manifestFor, DATA_FILES, outputs, sha256 } from './lib.mjs'
 
 const FIXTURES = ['tally', 'transitions', 'status-merge', 'restore', 'delete-warning', 'billing', 'desktop-copy', 'personal-name', 'assistants', 'markdown']
@@ -485,6 +486,8 @@ export function runChecks(root, { quick = false } = {}) {
   checkGenerated(c, problems)
   checkHarmonySigning(c, problems)
   checkApiPin(c, problems)
+  // Moving the kit pin must not drop a listing of ours: gen.mjs removes store texts whose source is gone.
+  if (c.brand.isDefault) for (const folder of missingListings(c)) problems.push(`默认品牌没有 ${folder} 的商店文案：brand-kit.lock 钉的提交太旧或缺文件`)
   if (!quick) checkInline(c, problems)
   return { ok: problems.length === 0, problems, notes }
 }

@@ -18,8 +18,10 @@ if (!run(join(kit, 'tools/validate.mjs'), mode, dir)) process.exit(1)
 if (!run('contract/tools/gen.mjs', '--brand')) process.exit(1)
 if (!run('scripts/check-palette.mjs')) process.exit(1)
 
-const { loadMobileBrand } = await import('../contract/tools/brand.mjs')
-const { ids, name } = loadMobileBrand().loaded.brand
+const { loadContract } = await import('../contract/tools/lib.mjs')
+const { missingListings } = await import('../contract/tools/brand-store.mjs')
+const c = loadContract(root)
+const { ids, name } = c.brand.loaded.brand
 const apps = {
   'iPhone and Watch': ids.ios?.bundleId,
   'Android, mainland': ids.android?.applicationIdCn,
@@ -29,3 +31,6 @@ const apps = {
 }
 console.log(`\n${name.full}:`)
 for (const [app, id] of Object.entries(apps)) console.log(`  ${app}: ${id ?? 'not built, no id in brand.json'}`)
+const missing = missingListings(c)
+for (const folder of missing) console.log(`  No complete store listing in ${folder}/<language>/: write it before you publish.`)
+if (missing.length && c.brand.isDefault) process.exit(1)

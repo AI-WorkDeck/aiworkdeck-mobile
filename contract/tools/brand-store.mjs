@@ -8,6 +8,26 @@ import { join } from 'node:path'
 const CHANNELS = { appstore: 'fastlane/metadata', googleplay: 'android/store/listing', harmony: 'harmony/store/listing' }
 export const STORE_FOLDERS = Object.values(CHANNELS)
 
+const TEXTS = {
+  appstore: ['name', 'subtitle', 'description', 'keywords'],
+  googleplay: ['title', 'short_description', 'full_description'],
+  harmony: ['name', 'short_description', 'full_description'],
+}
+
+/** Channels of the apps this brand builds that have no complete listing in any language, as paths in the brand folder. */
+export function missingListings(c) {
+  const { ids, store } = c.brand.loaded.brand
+  const apps = { appstore: ids.ios?.bundleId, googleplay: ids.android?.applicationIdIntl, harmony: ids.harmony?.bundleName }
+  const dir = store?.dir ?? 'store'
+  return Object.keys(CHANNELS).filter((channel) => {
+    if (!apps[channel]) return false
+    const source = join(c.brand.loaded.dir, dir, channel)
+    if (!existsSync(source)) return true
+    const locales = readdirSync(source, { withFileTypes: true }).filter((e) => e.isDirectory())
+    return !locales.some((l) => TEXTS[channel].every((text) => existsSync(join(source, l.name, `${text}.txt`))))
+  }).map((channel) => `${dir}/${channel}`)
+}
+
 export function storeFiles(c) {
   const { brand, root } = c
   const { store } = brand.loaded.brand
@@ -45,4 +65,3 @@ function addAppStoreFields(out, brand, store) {
   if (store.primaryCategory) set('primary_category.txt', store.primaryCategory)
   if (store.secondaryCategory) set('secondary_category.txt', store.secondaryCategory)
 }
-export const missingListings = () => { throw new Error("not written yet") }
