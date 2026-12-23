@@ -202,6 +202,13 @@ class AccountRegionTest {
         assertEquals(listOf(AccountRegion.cn, AccountRegion.intl), AccountRegion.offered)
     }
 
+    /** Without a case library in the brand there is no address to open, so there is no entry. */
+    @Test fun caseLibraryNeedsAnAddress() {
+        assertTrue(showsCaseLibrary("cn", AccountRegion.cn, "https://library.example/client/"))
+        assertFalse(showsCaseLibrary("cn", AccountRegion.cn, ""))
+        assertFalse(showsCaseLibrary("intl", AccountRegion.cn, "https://library.example/client/"))
+    }
+
     /** The brand's switch covers the whole group: balance, subscription, postpaid and every way to pay. */
     @Test fun billingGroupFollowsTheBrandSwitch() {
         for (region in AccountRegion.offered) assertEquals(com.aiworkdeck.contract.ContractBrand.recharge, region.showsBilling)

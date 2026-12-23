@@ -114,3 +114,7 @@ else siteOf("cn").web + "/zh/legal/mobile-privacy?site=cn"
 fun mobileTermsUrl(flavor: String): String = if (flavor == "intl")
     siteOf("intl").shortWeb + "/mobile-account/en/terms?site=intl"
 else siteOf("cn").web + "/zh/legal/terms?site=cn"
+
+/** The case library page of invited clients: mainland edition and account, and only when the brand has a library. */
+fun showsCaseLibrary(flavor: String, region: AccountRegion, url: String = ContractBrand.ddClientPortalUrl): Boolean =
+    flavor == "cn" && region == AccountRegion.cn && url.isNotEmpty()
