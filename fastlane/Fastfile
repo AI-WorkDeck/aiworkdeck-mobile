@@ -135,7 +135,7 @@ def build_local_ipa(build)
     ipa = build_app(
       project: File.join(root, "ios/Workdeck.xcodeproj"), scheme: "Workdeck", configuration: "Release",
       export_method: "app-store", output_directory: File.join(root, "ios/build"), output_name: "Workdeck.ipa",
-      xcargs: "MARKETING_VERSION=#{marketing_version} CURRENT_PROJECT_VERSION=#{build} OTHER_CODE_SIGN_FLAGS=#{flags}",
+      xcargs: "CURRENT_PROJECT_VERSION=#{build} OTHER_CODE_SIGN_FLAGS=#{flags} MARKETING_VERSION=#{marketing_version}",
       skip_profile_detection: true,
       export_options: { signingStyle: "manual", teamID: brand_ios["teamId"], provisioningProfiles: app_store_profiles, manageAppVersionAndBuildNumber: false }
     )
@@ -282,7 +282,7 @@ platform :ios do
     ipa = build_app(
       project: "ios/Workdeck.xcodeproj", scheme: "Workdeck", configuration: "Release",
       export_method: "app-store", output_directory: "ios/build", output_name: "Workdeck.ipa",
-      xcargs: "MARKETING_VERSION=#{marketing_version} CURRENT_PROJECT_VERSION=#{build}",
+      xcargs: "CURRENT_PROJECT_VERSION=#{build} MARKETING_VERSION=#{marketing_version}",
       skip_profile_detection: true,   # 理由同 release：只认显式映射
       export_options: {
         signingStyle: "manual", teamID: brand_ios["teamId"],
