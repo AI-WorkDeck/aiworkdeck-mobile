@@ -69,6 +69,7 @@ ios/Info-Watch.plist
 .brand-kit-*/
 miniprogram/styles/tokens.wxss
 miniprogram/utils/contract/brand.ts
+miniprogram/utils/contract/products.ts
 ios/Generated/
 android/generated/
 harmony/contract/src/main/ets/Tokens.ets

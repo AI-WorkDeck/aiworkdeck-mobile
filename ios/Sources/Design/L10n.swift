@@ -8,6 +8,8 @@ import Observation
 final class L10nState: @unchecked Sendable {
     var locale: String = "zh-Hans"
     var preference: String = "system"
+    /// Account site whose offers the texts describe; follows the region.
+    var site: String = ContractBrand.defaultSite
 }
 
 enum L10n {
@@ -149,11 +151,19 @@ enum L10n {
     }
 }
 
+/// The variant of a text that asks for a plan or a top-up, when the account site sells none.
+private func soldKey(_ key: String) -> String {
+    guard let site = ContractBrand.sites[L10n.state.site] else { return key }
+    if !site.plan, ContractStrings.table[key + ".noPlan"] != nil { return key + ".noPlan" }
+    if !site.topUp, ContractStrings.table[key + ".noTopUp"] != nil { return key + ".noTopUp" }
+    return key
+}
+
 /// `locale` 缺省取当前界面语言；Live Activity 扩展是另一个进程，拿不到 App 的语言状态，
 /// 由活动属性把开始录音那一刻的语言带过去再显式传进来。
 /// 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。
 func tr(_ key: String, _ vars: [String: String] = [:], locale: String? = nil) -> String {
-    let entry = ContractStrings.table[key]
+    let entry = ContractStrings.table[soldKey(key)]
     let target = locale ?? L10n.locale
     var s: String?
     if let v = entry?[target], !v.isEmpty {

@@ -76,7 +76,7 @@ internal fun rechargeHint(result: RechargeResult): String = when (result) {
 
 /**
  * 充值页 —— 微信支付 APP 支付（dev-board#428），镜像 iOS `RechargeView`：选档、付款、确认到账、
- * 成功/失败一句话、恢复未完成的支付。档位只来自契约（contract/products.json 的 wxpayApp 段）。
+ * 成功/失败一句话、恢复未完成的支付。档位只来自品牌的 pricing.json（cn.topUp.amounts）。
  *
  * [onClose] 的参数 = 这次有没有确认到账（设置页据此重拉余额与后付费）。
  * [onChannelUnavailable]：服务端说本部署没开这条通道，设置页收起本页改弹说明。

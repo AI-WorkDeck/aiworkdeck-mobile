@@ -2,7 +2,7 @@ import { invalidateCloudEpoch } from '../services/CloudEpoch'
 import { common, Want } from '@kit.AbilityKit'
 import { Prefs } from '../services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { BQT_RECHARGE_HINT, BRAND_RECHARGE, ContractCapabilities, ContractLocale, DD_CLIENT_PORTAL_URL, SUPPORT_EMAIL } from 'contract'
+import { BQT_RECHARGE_HINT, BRAND_PLAN, ContractCapabilities, ContractLocale, DD_CLIENT_PORTAL_URL, SUPPORT_EMAIL } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
 import { BackupConsent } from '../model/ProjectFiles'
 import { AppModel } from '../AppModel'
@@ -13,7 +13,7 @@ import { RelayProject } from '../model/Capture'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
-import { AccountRegion, billingAvailableIn, regionLabelKey, siteOf } from '../model/AccountRegion'
+import { AccountRegion, billingAvailableIn, postpaidShownIn, regionLabelKey, siteOf } from '../model/AccountRegion'
 import { errorText, toast } from './Feedback'
 import { PrimaryButton } from '../design/Components'
 
@@ -88,11 +88,11 @@ export struct Settings {
       if (!this.alive) return
       this.saveToAlbum = v
     }).catch((): void => {})
-    if (BRAND_RECHARGE) this.loadPostpaid().catch((): void => {})
+    if (postpaidShownIn(ServiceLocator.region)) this.loadPostpaid().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
-        this.subscription = b.subscription
+        this.subscription = BRAND_PLAN ? b.subscription : null
         this.bqt = BQT_RECHARGE_HINT && b.billingLine === 'bqt'
         this.billingLoaded = true
       }).catch((): void => { if (this.alive) { this.subscription = null; this.billingLoaded = false } })
@@ -268,7 +268,7 @@ export struct Settings {
   @Builder
   billingGroup() {
     this.eyebrow(this.t('settings.billing'))
-    if (this.billingLoaded && !this.bqt) {
+    if (BRAND_PLAN && this.billingLoaded && !this.bqt) {
       this.infoRow(this.t('subscription.store.title'), this.t(this.subscription?.active === true ? 'subscription.status.active' : 'subscription.status.none'))
     }
     if (this.subscription?.active === true) {
@@ -310,7 +310,7 @@ export struct Settings {
       this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
     })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
-    if (BRAND_RECHARGE && !billingAvailableIn(ServiceLocator.region)) {
+    if (postpaidShownIn(ServiceLocator.region) && !billingAvailableIn(ServiceLocator.region)) {
       this.postpaidSection()
     }
     this.rule()

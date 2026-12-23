@@ -4,19 +4,22 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { BRAND_DEFAULT_LOCALE, RECHARGE, SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
+import { BRAND_DEFAULT_LOCALE, PLAN, RECHARGE, SITE, SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
 import { STRINGS } from '../miniprogram/utils/contract/strings'
 import { applyRegionLocale, getLocale, normalizeLocale, resolveSystemLocale, setLocale, setLocalePreference, type Locale } from '../miniprogram/utils/i18n'
-import { L10n } from '../harmony/entry/src/main/ets/design/L10n.ets'
+import { L10n, tr } from '../harmony/entry/src/main/ets/design/L10n.ets'
+import { BRAND_PLAN, BRAND_RECHARGE, SITES } from '../harmony/contract/src/main/ets/Brand.ets'
+import { AccountRegion, billingAvailableIn, postpaidShownIn, regionOffered } from '../harmony/entry/src/main/ets/model/AccountRegion.ets'
+import { t } from '../miniprogram/utils/i18n'
 
 const g = globalThis as any
+const pages: Record<string, any> = {} // a page registers itself once, on its first import
 async function pageOf(name: string) {
-  let definition: any
-  g.Page = (value: any) => { definition = value }
+  g.Page = (value: any) => { pages[name] = value }
   g.getApp = () => ({ globalData: { metrics: {} } })
   g.wx = { getStorageSync: () => undefined }
   await import(`../miniprogram/pages/${name}/${name}.ts`)
-  return { ...definition, data: structuredClone(definition.data), setData(value: any) { Object.assign(this.data, value) } }
+  return { ...pages[name], data: structuredClone(pages[name].data), setData(value: any) { Object.assign(this.data, value) } }
 }
 function signedIn() {
   const seen = { requests: [] as string[], back: 0, opened: [] as string[] }
@@ -50,6 +53,39 @@ test('recharge switch: on keeps the group and its loads', { skip: !RECHARGE && '
   assert.equal(settings.data.billingVisible, true)
   assert.ok(seen.requests.length > 0)
   assert.deepEqual(seen.opened, ['/pages/postpaid/postpaid'])
+})
+
+test('the state of a plan is shown only when the site sells one', { skip: !RECHARGE && 'no billing in this brand' }, async () => {
+  const settings = await pageOf('settings')
+  signedIn()
+  const balance = { balanceCents: 100, currency: 'CNY', subscription: { active: true, availableCents: 1, weeklyUsedCents: 1, weeklyLimitCents: 2, monthlyUsedCents: 1, monthlyLimitCents: 2 } }
+  g.wx.request = (r: any) => r.success({ statusCode: 200, data: balance, header: {} })
+  settings.loadBalance()
+  await new Promise((done) => setTimeout(done, 20))
+  assert.equal(settings.data.balanceVisible, true)
+  assert.equal(settings.data.subscriptionRows.length, PLAN ? 4 : 0)
+})
+
+test('HarmonyOS: billing and pay-later rows follow what the brand sells', () => {
+  assert.equal(billingAvailableIn(AccountRegion.cn), BRAND_RECHARGE)
+  assert.equal(billingAvailableIn(AccountRegion.intl), false)
+  for (const region of [AccountRegion.cn, AccountRegion.intl].filter(regionOffered)) {
+    assert.equal(postpaidShownIn(region), BRAND_RECHARGE && SITES.find((s) => s.id === region)!.topUp)
+  }
+  if (!BRAND_RECHARGE) assert.equal(BRAND_PLAN, false)
+})
+
+test('texts that ask for a plan or a top-up change when the account site sells none', () => {
+  const before = L10n.site
+  const variant = (key: string, sold: boolean, suffix: string) => STRINGS[sold ? key : key + suffix]!['zh-Hans']
+  setLocale('zh-Hans'); L10n.locale = 'zh-Hans'
+  for (const key of ['personal.subscription', 'backup.subscriptionRequired', 'intro.overview', 'guest.assistant', 'guest.calendar']) {
+    assert.equal(t(key), variant(key, SITE.plan, '.noPlan'), key)
+    for (const site of SITES) { L10n.site = site.id; assert.equal(tr(key), variant(key, site.plan, '.noPlan'), `${site.id} ${key}`) }
+  }
+  assert.equal(t('assistants.chat.noBalance'), variant('assistants.chat.noBalance', SITE.topUp, '.noTopUp'))
+  for (const site of SITES) { L10n.site = site.id; assert.equal(tr('assistants.chat.noBalance'), variant('assistants.chat.noBalance', site.topUp, '.noTopUp')) }
+  L10n.site = before
 })
 
 test('the whole billing group of the settings page depends on the switch', () => {

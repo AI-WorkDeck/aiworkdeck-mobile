@@ -28,6 +28,9 @@ object L10n {
         get() = prefState.value
         set(value) { prefState.value = value }
 
+    /** Account site whose offers the texts describe; follows the region. */
+    @Volatile var site: String = ContractBrand.defaultSite
+
     val wireCode: String
         get() {
             val cur = locale
@@ -98,6 +101,7 @@ object L10n {
     }
 
     fun applyPreference(pref: String?, region: AccountRegion) {
+        site = region.raw
         val valid = if (pref.isNullOrEmpty() || pref == SYSTEM_PREFERENCE) {
             SYSTEM_PREFERENCE
         } else {
@@ -111,13 +115,24 @@ object L10n {
 
     /** 启动时与登录页切区域时调：偏好为 system 时跟随手机语言，手机语言不支持时才落到区域语言。 */
     fun follow(region: AccountRegion) {
+        site = region.raw
         locale = if (preference == SYSTEM_PREFERENCE) resolveSystemLocale(region.locale) else normalize(preference, region.locale)
+    }
+}
+
+/** The variant of a text that asks for a plan or a top-up, when the account site sells none. */
+private fun soldKey(key: String): String {
+    val site = ContractBrand.sites[L10n.site] ?: return key
+    return when {
+        !site.plan && "$key.noPlan" in ContractStrings.table -> "$key.noPlan"
+        !site.topUp && "$key.noTopUp" in ContractStrings.table -> "$key.noTopUp"
+        else -> key
     }
 }
 
 /** 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。 */
 fun tr(key: String, vars: Map<String, Any> = emptyMap()): String {
-    val entry = ContractStrings.table[key]
+    val entry = ContractStrings.table[soldKey(key)]
     val target = L10n.locale
     var s = entry?.get(target)?.takeIf { it.isNotEmpty() }
     if (s == null && target == "zh-Hant") {
@@ -138,7 +153,7 @@ fun tr(key: String, vars: Map<String, Any> = emptyMap()): String {
  * Puts the brand's name and addresses in place of `[[brand]]` and the other tokens. Runs before the {x} values go in,
  * so text a user typed is never touched.
  */
-private fun withBrand(text: String, locale: String): String {
+internal fun withBrand(text: String, locale: String): String {
     if ("[[" !in text) return text
     val tokens = ContractBrand.tokens[locale] ?: ContractBrand.tokens[ContractBrand.defaultLocale] ?: return text
     return tokens.entries.fold(text) { out, (key, value) -> out.replace("[[$key]]", value) }

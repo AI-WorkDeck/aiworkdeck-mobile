@@ -27,9 +27,12 @@ enum class AccountRegion(val raw: String, val locale: String, val appLanguage: S
 
     /**
      * 余额、订阅、后付费与充值整组：大陆/国际两区均展示（国际版登大陆号只读展示 CNY 余额，不放充值入口）；
-     * 品牌关掉充值与订阅时整组不出现，也不去拉。
+     * 本版本什么都不卖（品牌的 pricing.json 没有）时整组不出现，也不去拉。
      */
-    val showsBilling: Boolean get() = ContractBrand.recharge
+    fun showsBilling(flavor: String): Boolean = sells(flavor).run { plan || topUp }
+
+    /** The pay-later row: only where the account site and this edition sell top-ups to repay with. */
+    fun showsPostpaid(flavor: String): Boolean = sells(flavor).topUp && site.topUp
 
     /** 开关翻到的另一边。 */
     val other: AccountRegion get() = if (this == cn) intl else cn
@@ -73,22 +76,35 @@ fun switchAccountRegion(prefs: RegionPrefs): AccountRegion {
     return next
 }
 
-/** 站外引导（大陆 flavor + 大陆账号区域）。 */
-fun showsExternalRecharge(flavor: String, region: AccountRegion, channel: String): Boolean =
-    ContractBrand.recharge && flavor != "intl" && region == AccountRegion.cn && channel != "false"
+/** What this edition sells, from the prices of the brand. */
+fun sells(flavor: String): ContractBrand.Sells = if (flavor == "intl") ContractBrand.intl else ContractBrand.cn
+
+/** 站外引导（大陆 flavor + 大陆账号区域）。要有一处真能充：本包的微信支付，或小程序。 */
+fun showsExternalRecharge(
+    flavor: String,
+    region: AccountRegion,
+    channel: String,
+    wxpayAppId: String = com.aiworkdeck.mobile.BuildConfig.WXPAY_APP_ID,
+): Boolean = flavor != "intl" && sells(flavor).topUp && region == AccountRegion.cn && channel != "false" &&
+    (ContractBrand.miniprogramTopUp || wxpayAppId.isNotBlank())
+
+/** Title and text of the sheet shown when a top-up cannot start in this app: the mini program if it sells, else try later. */
+fun rechargeNoticeKeys(miniprogram: Boolean = ContractBrand.miniprogramTopUp): Pair<String, String> =
+    if (miniprogram) "recharge.external.title" to "recharge.external.body" else "recharge.title" to "recharge.external.unavailable"
 
 /**
  * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
  * edition for now (WeChat pay, POLISH M3), so the Play build explains that instead of pointing at an account
  * row with nothing to buy.
  */
-fun subscriptionNoticeKey(flavor: String): String = if (flavor == "intl") "personal.subscription.mainland" else "personal.subscription"
+fun subscriptionNoticeKey(flavor: String): String =
+    if (flavor == "intl" && ContractBrand.cn.plan) "personal.subscription.mainland" else "personal.subscription"
 
 /** The notice links to the account section only where something can be done there. */
-fun subscriptionNoticeLinksAccount(flavor: String): Boolean = flavor != "intl"
+fun subscriptionNoticeLinksAccount(flavor: String): Boolean = sells(flavor).plan
 
 /** Settings shows the subscription row when there is one, or when this edition can sell one. */
-fun showsSubscriptionRow(flavor: String, active: Boolean): Boolean = active || (ContractBrand.recharge && flavor != "intl")
+fun showsSubscriptionRow(flavor: String, active: Boolean): Boolean = active || sells(flavor).plan
 
 /**
  * Personal Pro with WeChat APP pay (POLISH M3): mainland edition + mainland account, and only once the
@@ -98,14 +114,17 @@ fun showsWxpayPro(
     flavor: String,
     region: AccountRegion,
     enabled: Boolean = ContractCapabilities.androidWxpayPro || com.aiworkdeck.mobile.BuildConfig.WXPAY_PRO_TEST,
-): Boolean = ContractBrand.recharge && flavor == "cn" && region == AccountRegion.cn && enabled
+): Boolean = flavor == "cn" && sells(flavor).plan && region == AccountRegion.cn && enabled
 
 /** Google Play 消耗型内购仅在 intl flavor + 国际区账号下开放（dev-board#665）。 */
 fun showsPlayRecharge(
     flavor: String,
     region: AccountRegion,
     playEnabled: Boolean = ContractCapabilities.androidPlayRecharge,
-): Boolean = ContractBrand.recharge && flavor == "intl" && region == AccountRegion.intl && playEnabled
+): Boolean = flavor == "intl" && sells(flavor).topUp && region == AccountRegion.intl && playEnabled
+
+/** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
+fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
 
 fun mobilePrivacyUrl(flavor: String): String = if (flavor == "intl")
     siteOf("intl").shortWeb + "/mobile-account/en/privacy?site=intl"

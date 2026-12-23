@@ -43,15 +43,17 @@ enum IAP {
     /// 所以 `outTradeNo` 可省，官网用 JWS 里的 appAccountToken 反查 providerRef。
     @discardableResult
     static func confirm(_ transaction: StoreKit.Transaction, jws: String, outTradeNo: String?) async -> Bool {
-        if isSubscription(productId: transaction.productID) {
-            guard let confirmation = try? await API.shared.confirmSubscription(signedTransaction: jws),
-                  confirmation.confirmed else { return false }
-        } else {
-            guard ContractProducts.appstore.contains(where: { $0.productId == transaction.productID }),
-                  let status = try? await API.shared.billingRechargeConfirm(outTradeNo: outTradeNo, signedTransaction: jws),
-                  status.paid else { return false }
-        }
-        await transaction.finish()
+        await deliver(transaction.productType,
+                      subscription: { try await API.shared.confirmSubscription(signedTransaction: jws).confirmed },
+                      topUp: { try await API.shared.billingRechargeConfirm(outTradeNo: outTradeNo, signedTransaction: jws).paid },
+                      finish: { await transaction.finish() })
+    }
+
+    /// 只看 StoreKit 给的商品类型，**不看今天还卖不卖**：买过之后商品可能已下架或改名，付过的钱仍要送去入账。
+    static func deliver(_ type: Product.ProductType, subscription: () async throws -> Bool,
+                        topUp: () async throws -> Bool, finish: () async -> Void) async -> Bool {
+        guard (try? await (type == .autoRenewable ? subscription() : topUp())) == true else { return false }
+        await finish()
         return true
     }
 
@@ -64,7 +66,7 @@ enum IAP {
         var restored = 0
         for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = result,
-                  isSubscription(productId: transaction.productID) else { continue }
+                  transaction.productType == .autoRenewable else { continue }
             if await confirm(result, outTradeNo: nil) { restored += 1 }
         }
         return restored
@@ -107,7 +109,7 @@ enum IAP {
     }
 }
 
-/// 档位求交。**契约（`contract/products.json` 的 appstore 段）是档位来源，StoreKit 是价格来源**：
+/// 档位求交。**品牌的 pricing.json（appstore 段）是档位来源，StoreKit 是价格来源**：
 /// 只显示两边都有的档位，StoreKit 没返回的（商品还没审核通过、该地区没上架、id 打错）直接不显示——
 /// 显示一个买不了的按钮比少一个档位糟得多，更不能因为取不到就崩。顺序跟契约走。
 enum RechargeTiers {

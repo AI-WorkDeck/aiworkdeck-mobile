@@ -5,7 +5,7 @@
  * docs/specs/2026-09-09-miniprogram-virtual-payment-plan.md §5：
  * 幂等键先落盘 → wx.login 取 code → 下单 → wx.requestVirtualPayment → 轮询查单 → 收尾。
  *
- * 档位只能来自契约（contract/products.json → utils/contract/products.ts），
+ * 档位只能来自品牌的 pricing.json（→ utils/contract/products.ts），
  * 页面里不许手抄一份价格：官网侧另有权威表复核，两边不一致会被回成 REJECTED。
  */
 import { RECHARGE } from '../../utils/contract/brand'

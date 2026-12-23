@@ -1,4 +1,4 @@
-import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, ContractLocale, ContractStrings, SUPPORTED_LOCALES } from 'contract'
+import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, BrandSite, ContractLocale, ContractStrings, DEFAULT_SITE, SITES, SUPPORTED_LOCALES } from 'contract'
 
 export const LOCALE_ZH: string = 'zh-Hans'
 export const LOCALE_EN: string = 'en'
@@ -17,6 +17,8 @@ export const LOCALE_STORAGE_KEY: string = 'awdLocale'
 export class L10n {
   static locale: string = LOCALE_ZH
   static preference: string = LOCALE_SYSTEM
+  /** Account site whose offers the texts describe; follows the region. */
+  static site: string = DEFAULT_SITE
 
   static supportedLocales(): ContractLocale[] {
     return SUPPORTED_LOCALES
@@ -123,13 +125,22 @@ function withBrand(text: string, locale: string): string {
   return out
 }
 
+/** The variant of a text that asks for a plan or a top-up, when the account site sells none. */
+function soldKey(key: string): string {
+  const site: BrandSite | undefined = SITES.find((s: BrandSite): boolean => s.id === L10n.site)
+  if (site === undefined) return key
+  if (!site.plan && ContractStrings[key + '.noPlan'] !== undefined) return key + '.noPlan'
+  if (!site.topUp && ContractStrings[key + '.noTopUp'] !== undefined) return key + '.noTopUp'
+  return key
+}
+
 /**
  * 按指定语言查词典。
  * 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。
  * 占位形如 {n}，按 vars 的键逐个替换。
  */
 export function trIn(locale: string, key: string, vars?: Record<string, string | number>): string {
-  const entry: Record<string, string> | undefined = ContractStrings[key]
+  const entry: Record<string, string> | undefined = ContractStrings[soldKey(key)]
   let s: string = key
   if (entry !== undefined) {
     const hit: string | undefined = entry[locale]
