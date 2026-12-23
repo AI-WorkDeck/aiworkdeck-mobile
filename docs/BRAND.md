@@ -50,7 +50,59 @@ Version numbers are yours and are passed in, never edited: Android `-PversionNam
 
 App Store Connect scripts need your app record: `ASC_APP_ID`.
 
-## 4. Check before you publish
+## 4. Or let GitHub build it
+
+Fork this repo, enable Actions in the repo that holds your brand folder, and add one file there,
+`.github/workflows/phone-apps.yml`. Replace `YOUR-ORG`; use a release tag or commit of your fork instead of `main` to
+stay on one version.
+
+```yaml
+name: phone-apps
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, for example 1.2.0", required: true }
+permissions:
+  contents: read
+jobs:
+  build:
+    uses: YOUR-ORG/aiworkdeck-mobile/.github/workflows/brand-build.yml@main
+    with:
+      brand_repo: ${{ github.repository }}
+      brand_ref: ${{ github.sha }}
+      brand_path: .                      # folder that holds brand.json
+      version: ${{ inputs.version }}
+      # build_number: "1200"             # default: the run number; must grow with every store upload
+    secrets:
+      ANDROID_CN_KEYSTORE_B64: ${{ secrets.ANDROID_CN_KEYSTORE_B64 }}
+      ANDROID_CN_STORE_PASSWORD: ${{ secrets.ANDROID_CN_STORE_PASSWORD }}
+      ANDROID_CN_KEY_PASSWORD: ${{ secrets.ANDROID_CN_KEY_PASSWORD }}
+      ANDROID_INTL_KEYSTORE_B64: ${{ secrets.ANDROID_INTL_KEYSTORE_B64 }}
+      ANDROID_INTL_STORE_PASSWORD: ${{ secrets.ANDROID_INTL_STORE_PASSWORD }}
+      ANDROID_INTL_KEY_PASSWORD: ${{ secrets.ANDROID_INTL_KEY_PASSWORD }}
+      DIST_P12_B64: ${{ secrets.DIST_P12_B64 }}
+      DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+      APPSTORE_PROFILE_B64: ${{ secrets.APPSTORE_PROFILE_B64 }}
+      LA_PROFILE_B64: ${{ secrets.LA_PROFILE_B64 }}
+      WATCH_PROFILE_B64: ${{ secrets.WATCH_PROFILE_B64 }}
+      # BRAND_REPO_TOKEN: ${{ secrets.BRAND_REPO_TOKEN }}   # only if the brand folder is in another private repo
+```
+
+The fork must be public, or in the same organisation with Actions access allowed for that repo and read access for the
+token. Start without any secret: you get unsigned packages that prove the brand is right.
+
+| Secret | Content |
+|---|---|
+| `ANDROID_CN_KEYSTORE_B64`, `ANDROID_INTL_KEYSTORE_B64` | keystore file of that edition as base64; key alias `<ids.android.signingKeyAlias>-cn` or `-intl` |
+| `ANDROID_CN_STORE_PASSWORD`, `ANDROID_CN_KEY_PASSWORD`, `ANDROID_INTL_STORE_PASSWORD`, `ANDROID_INTL_KEY_PASSWORD` | their passwords |
+| `DIST_P12_B64`, `DIST_P12_PASSWORD` | Apple Distribution certificate with its key as base64, and its password |
+| `APPSTORE_PROFILE_B64`, `LA_PROFILE_B64`, `WATCH_PROFILE_B64` | the three App Store profiles from step 3 as base64 |
+
+Make base64 with `base64 -i file | tr -d '\n'`. The run gives three downloads: `android` (.apk and .aab per edition), `ios`
+(archive, and the .ipa when signed) and `miniprogram` (open it in WeChat DevTools). It checks every package for values of
+our brand and never sends anything to a store; you upload it yourself.
+
+## 5. Check before you publish
 
 ```bash
 node .brand-kit/brand/tools/check-output.mjs path/to/your.apk path/to/your.ipa miniprogram
