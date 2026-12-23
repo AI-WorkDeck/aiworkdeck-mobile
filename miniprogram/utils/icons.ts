@@ -53,8 +53,8 @@ const P = {
 const NAVY = COLOR.accent
 const SLATE = COLOR.fgMuted
 const WHITE = '#FFFFFF'
-const AMBER = '#B8842B'
-const GREEN = '#4C7A52'
+const AMBER = COLOR.uploading
+const GREEN = COLOR.selected
 const FAINT = COLOR.fgFaint
 
 export const Icon = {

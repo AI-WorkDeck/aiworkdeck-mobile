@@ -80,3 +80,14 @@ miniprogram/app.json
 miniprogram/pages/index/index.json
 miniprogram/pages/legal/legal.json
 miniprogram/legal/text.ts
+harmony/AppScope/app.json5
+harmony/AppScope/resources/base/element/string.json
+harmony/AppScope/resources/base/media/*.png
+harmony/entry/src/main/resources/*/element/string.json
+harmony/entry/src/main/resources/base/media/*.png
+# Store texts: from the brand folder and release-notes/
+fastlane/metadata/*
+!fastlane/metadata/review_information/
+android/store/listing/*/
+harmony/store/listing/*/
+harmony/entry/src/main/resources/dark/

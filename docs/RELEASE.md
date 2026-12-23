@@ -97,6 +97,8 @@ fastlane ios release
 .venv/bin/python scripts/asc-listing.py attach <构建号>
 
 # 文案 / 分级 / 定价 / 区域（已经跑过一遍，改了再跑）
+# 每版的更新说明写在 release-notes/<appstore|googleplay|harmony>/<语言>.txt；其余商店文案在主仓 brand/aiworkdeck/store/。
+# fastlane/metadata、android/store/listing、harmony/store/listing 由脚本生成，不要改那里。
 .venv/bin/python scripts/asc-listing.py text
 .venv/bin/python scripts/asc-listing.py rating
 .venv/bin/python scripts/asc-listing.py price

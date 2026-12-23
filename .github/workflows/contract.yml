@@ -22,7 +22,11 @@ jobs:
       - run: npm ci
       - run: npm run security:dependencies
       - run: node contract/tools/check.mjs
-      - run: node scripts/check-palette.mjs
+      - run: npm run palette:check
+      - name: Texts and values of the default brand are the recorded ones
+        run: |
+          node .brand-kit/brand/tools/snapshot.mjs --compare --golden tests/brand-golden
+          node .brand-kit/brand/tools/snapshot.mjs --self-test --golden tests/brand-golden
       - run: npm run typecheck
       - run: npm test
       - name: No new brand value written into the source
@@ -32,6 +36,8 @@ jobs:
           for brand in acme onesite; do
             AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node contract/tools/gen.mjs
             AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node scripts/check-palette.mjs
+            node --import ./scripts/node-ts-resolve.mjs --test tests/brand.test.ts tests/brand-switches.test.ts
+            node .brand-kit/brand/tools/check-output.mjs --brand "$PWD/.brand-kit/brand/fixtures/$brand" miniprogram
             git status --porcelain
             test -z "$(git status --porcelain)"
           done

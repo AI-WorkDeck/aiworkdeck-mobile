@@ -20,7 +20,7 @@ import java.time.OffsetDateTime
 /**
  * 上架截图模式。对位 iOS 的启动参数 `-AWDScreenshotMode` 与鸿蒙的 `--ps awdShots 1`：
  *
- *   adb shell am start -n <pkg>/com.aiworkdeck.mobile.MainActivity --ez awdScreenshot true
+ *   adb shell am start -n <pkg>/com.aiworkdeck.mobile.MainActivity --ez awdScreenshot true  (brand-ok: code namespace)
  *
  * **只在 debug 构建里成立**——[configure] 第一行看 `BuildConfig.DEBUG`，release 包里
  * [enabled] 永远是 false，这套假状态进不了发行二进制。

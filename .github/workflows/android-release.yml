@@ -62,11 +62,9 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME"
             echo "signing.cn.storeFile=$RUNNER_TEMP/cn.jks"
             echo "signing.cn.storePassword=$CN_STORE_PASSWORD"
-            echo "signing.cn.keyAlias=aiworkdeck-cn"
             echo "signing.cn.keyPassword=$CN_KEY_PASSWORD"
             echo "signing.intl.storeFile=$RUNNER_TEMP/intl.jks"
             echo "signing.intl.storePassword=$INTL_STORE_PASSWORD"
-            echo "signing.intl.keyAlias=aiworkdeck-intl"
             echo "signing.intl.keyPassword=$INTL_KEY_PASSWORD"
           } > local.properties
 

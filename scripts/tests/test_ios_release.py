@@ -57,6 +57,11 @@ class ReleaseChecks(unittest.TestCase):
             with self.subTest(value=bad), self.assertRaises(ValueError):
                 release.check_environment(*args)
 
+    def test_ipa_of_another_version_is_rejected(self):
+        release.check_version({"CFBundleShortVersionString": "9.8.7"}, "9.8.7")
+        with self.assertRaisesRegex(ValueError, "1.15.0"):
+            release.check_version({"CFBundleShortVersionString": "1.15.0"}, "9.8.7")
+
     def metadata(self):
         return {"CFBundleIdentifier": "com.aiworkdeck.mobile.cn", "DTPlatformName": "iphoneos",
                 "DTXcode": "2710", "DTXcodeBuild": "27A9275", "DTSDKName": "iphoneos27.1",

@@ -48,8 +48,13 @@ import jwt
 BASE = "https://api.appstoreconnect.apple.com/v1"
 BASE_V2 = "https://api.appstoreconnect.apple.com/v2"
 
-# 北京京微资易（Team 8WKHZVR2W8）。全球上架，iOS 唯一的一条 App 记录。
-APP_ID = "6803309103"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import brand  # noqa: E402  也会按品牌写好 fastlane/metadata
+
+# 默认品牌在 App Store Connect 的 App 记录，全球上架，iOS 只有这一条。其他品牌用 ASC_APP_ID 给自己的。
+APP_ID = os.environ.get("ASC_APP_ID") or ("" if os.environ.get("AWD_BRAND_DIR") else "6803309103")
+if not APP_ID:
+    sys.exit("AWD_BRAND_DIR is set: put your App Store Connect app id into ASC_APP_ID")
 ENV_KEYS = ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_PATH")
 
 # 年龄分级问卷。这个 App 没有任何一项受限内容，全答「无」。
@@ -280,7 +285,12 @@ def cmd_text(tok, app_id):
 
 
 def marketing_version():
-    """版本号只有一个来源：ios/project.yml。Fastfile 里也是读的同一处。"""
+    """环境变量 AWD_IOS_VERSION，否则 ios/project.yml。Fastfile 打包时用同一个规则。"""
+    given = os.environ.get("AWD_IOS_VERSION", "").strip()
+    if given:
+        if not re.fullmatch(r"\d+(\.\d+){1,2}", given):
+            sys.exit("AWD_IOS_VERSION must look like 1.2.0")
+        return given
     spec = open(os.path.join("ios", "project.yml")).read()
     m = re.search(r'^\s*MARKETING_VERSION:\s*"([^"]+)"', spec, re.M)
     if not m:
@@ -354,6 +364,11 @@ def cmd_attach(tok, app_id, build_number):
     if state != "VALID":
         sys.exit(f"构建 {build_number} 还在 {state}，等它变 VALID 再挂")
     v = version(tok, app_id)
+    r = call(tok, "GET", f"/builds/{b['id']}/preReleaseVersion")
+    die_on_error(r, "读取构建的版本号")
+    built, wanted = r["data"]["attributes"]["version"], v["attributes"]["versionString"]
+    if built != wanted:
+        sys.exit(f"构建 {build_number} 的版本是 {built}，商店记录是 {wanted}：先用同一个 AWD_IOS_VERSION 跑 setversion")
     body = {"data": {"type": "builds", "id": b["id"]}}
     die_on_error(call(tok, "PATCH", f"/appStoreVersions/{v['id']}/relationships/build", body),
                  "挂载构建")
@@ -738,7 +753,7 @@ def cmd_status(tok, app_id):
     rd = rdata.get("attributes") if rdata else None
     print(f"审核联系信息    {'已填' if rd and rd.get('contactEmail') else '未填'}")
     print(f"演示账号        {'已填' if rd and rd.get('demoAccountName') else '未填'}")
-    print("ICP 备案号      API 不开放，去网页「App 信息」核对（京ICP备2024096997号-13A）")
+    print("ICP 备案号      API 不开放，去网页「App 信息」核对（品牌文件夹 sites.<站>.filing.appIcp）")
     print("隐私营养标签    API 未在本脚本覆盖，去网页「App 隐私」核对")
 
 

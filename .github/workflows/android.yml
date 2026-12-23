@@ -2,9 +2,9 @@ name: android
 on:
   push:
     branches: [main]
-    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", ".github/workflows/android.yml"]
+    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", "scripts/check-identity.py", "tests/fixtures/identity-default.json", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", ".github/workflows/android.yml"]
+    paths: ["android/**", "third_party/libfvad/**", "contract/**", "brand-kit.lock", "scripts/fetch-brand-kit.mjs", "scripts/check-identity.py", "tests/fixtures/identity-default.json", ".github/workflows/android.yml"]
 permissions:
   contents: read
 # Org runners are shared: a newer push to the same PR cancels the older run; on main a burst of pending
@@ -32,3 +32,15 @@ jobs:
         run: |
           set -o pipefail
           out=$(./gradlew :app:dependencies --configuration cnReleaseRuntimeClasspath --console=plain) && ! grep -q "com.google.android.gms" <<<"$out"
+      - name: Ids and names are those of the published apps
+        run: |
+          ./gradlew :app:processCnReleaseResources :app:processIntlReleaseResources --console=plain
+          for edition in cn intl; do python3 ../scripts/check-identity.py android $edition "$(find app/build/intermediates/linked_resources_binary_format/${edition}Release -name '*.ap_')"; done
+      - name: A build of another brand holds nothing of the default brand
+        run: |
+          export AWD_BRAND_DIR="$GITHUB_WORKSPACE/.brand-kit/brand/fixtures/acme"
+          ./gradlew :app:assembleCnRelease :app:assembleIntlRelease --console=plain
+          node ../.brand-kit/brand/tools/check-output.mjs $(find app/build/outputs/apk -path '*release*' -name '*.apk')
+          test -z "$(git status --porcelain)"
+          # The check above must notice another id.
+          ! python3 ../scripts/check-identity.py android cn "$(find app/build/outputs/apk/cn/release -name '*.apk')"

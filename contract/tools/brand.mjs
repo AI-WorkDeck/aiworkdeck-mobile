@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // contract/tools/brand.mjs — reads the brand folder (AWD_BRAND_DIR, else the default brand of the pinned kit) for the four apps.
 import { createRequire } from 'node:module'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ensureBrandKit } from '../../scripts/fetch-brand-kit.mjs'
 
@@ -11,8 +12,8 @@ export const COLOUR_GROUPS = ['L', 'D', 'S', 'AvL', 'AvD']
 
 const isObject = (v) => v !== null && typeof v === 'object'
 
-/** The brand as the mobile generators need it. env is a parameter for tests. */
-export function loadMobileBrand(env = process.env) {
+/** The brand as the mobile generators need it. env and neutralTokens (contract/tokens.json) are parameters for tests. */
+export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(readFileSync(new URL('../tokens.json', import.meta.url), 'utf8'))) {
   const kitDir = ensureBrandKit()
   const kit = createRequire(import.meta.url)(join(kitDir, 'tools', 'lib', 'brand.cjs'))
   const loaded = kit.loadBrand({ env })
@@ -25,7 +26,8 @@ export function loadMobileBrand(env = process.env) {
     locales: offered.map(mobileCode),
     defaultLocale: offered.includes('en-US') ? 'en' : 'zh-Hans',
     // One table per language, from the default site: no phone text names the other site's address.
-    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)])),
+    // Only what the phone texts use; the kit knows more. check.mjs reports a text with any other token.
+    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), Object.fromEntries(Object.entries(kit.tokenValues(loaded, code)).filter(([token]) => /^(brand|brand\.short|brand:.+|support\.email)$/.test(token)))])),
     // Case library portal opened from the project page; empty when the brand has no case library.
     ddClientPortalUrl: site.hosts.caseLibrary ? site.hosts.caseLibrary + '/client/' : '',
     // The only firm review portals (host/office) that may receive the account session. None when the brand names none.
@@ -34,12 +36,22 @@ export function loadMobileBrand(env = process.env) {
     supportEmail: site.contactEmail ?? loaded.brand.contact.supportEmail,
     defaultSite: loaded.brand.sites.default,
     sites: Object.fromEntries(kit.enabledSites(loaded).map((id) => [id, siteAddresses(id, loaded.brand.sites[id])])),
+    // 包晴天 accounts are sent to the 包晴天 app to recharge; off: they are treated like every other account.
+    bqtRechargeHint: loaded.brand.features.baoqingtianRechargeHint === true,
+    websiteCode: (mobile) => kit.LOCALES.find((l) => l.mobile === mobile)?.website,
     darkMode: loaded.brand.features.darkMode === true,
     recharge: loaded.brand.features.mobileAssistantUpsell === true,
     names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
     asset: (key) => kit.assetPath(loaded, key),
-    resolve: (text, code) => kit.resolveTokens(text, kit.tokenValues(loaded, code)),
-    design: mobileDesign(loaded, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
+    /** The same, for a picture an app cannot be built without. */
+    neededAsset: (key, app) => {
+      const file = kit.assetPath(loaded, key)
+      if (!file) throw new Error(`brand.json lacks assets.${key}: the ${app} app needs it`)
+      return file
+    },
+    /** site: whose addresses the text names; default: the brand's default site. */
+    resolve: (text, code, site) => kit.resolveTokens(text, kit.tokenValues(loaded, code, site)),
+    design: mobileDesign(loaded, neutralTokens, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
   }
 }
 
@@ -49,8 +61,8 @@ function siteAddresses(id, site) {
   return { backend: site.hosts.cloudBackend, web: site.web.origin, shortWeb: site.web.aliases?.[0] ?? site.web.origin }
 }
 
-/** Colours, corner radii and fonts in the shape of contract/tokens.json. Radii are optional; tokens.json has neutral ones. */
-function mobileDesign({ palette, theme, draft }, defaultBrand) {
+/** Colours, corner radii and fonts in the shape of contract/tokens.json. Each radius is optional; tokens.json has neutral ones. */
+function mobileDesign({ palette, theme, draft }, neutral, defaultBrand) {
   const out = {}
   for (const group of COLOUR_GROUPS) {
     const own = palette.mobile?.[group]
@@ -58,7 +70,35 @@ function mobileDesign({ palette, theme, draft }, defaultBrand) {
     if (!isObject(own) && !draft) throw new Error(`palette.json lacks mobile.${group}: the phone apps need all of ${COLOUR_GROUPS.join(', ')}`)
     if (!isObject(own)) console.error(`draft brand: palette.json mobile.${group} is open, using the default colours`)
     out[group] = isObject(own) ? own : defaultBrand().palette.mobile[group]
+    const missing = Object.keys(neutral.wxssNames[group]).filter((key) => typeof out[group][key] !== 'string')
+    if (missing.length) throw new Error(`palette.json lacks ${missing.map((key) => `mobile.${group}.${key}`).join(', ')}`)
+  }
+  // Kotlin and ArkTS read these as whole numbers.
+  for (const [key, value] of Object.entries(theme.radius.mobile ?? {})) {
+    if (!Number.isInteger(value) || value < 0 || value > 9999) throw new Error(`theme.json radius.mobile.${key} must be a whole number from 0 to 9999, not ${JSON.stringify(value)}`)
   }
   const fonts = theme.fonts.mobile ?? theme.fonts
-  return { ...out, ...(theme.radius.mobile ? { R: theme.radius.mobile } : {}), font: { sans: fonts.sans, mono: fonts.mono } }
+  return { ...out, R: { ...neutral.R, ...theme.radius.mobile }, font: { sans: fonts.sans, mono: fonts.mono } }
+}
+
+/** Fills {{name}}, {{L.sunken}} and the like in a JSON file. JSON has no comments, so the result carries no GENERATED line. */
+export function fillTemplate(c, file) {
+  const { ids, name } = c.brand.loaded.brand
+  const own = (code) => name.locales[code] ?? {}
+  const values = {
+    nameZh: own('zh-CN').full ?? name.full,
+    nameEn: own('en-US').full ?? name.full,
+    shortNameZh: own('zh-CN').short ?? name.short,
+    shortNameEn: own('en-US').short ?? name.short,
+    appId: ids.miniprogram?.appId,
+    projectName: ids.miniprogram?.projectName ?? name.full,
+    harmonyBundle: ids.harmony?.bundleName,
+    vendor: c.brand.loaded.brand.id,
+  }
+  return readFileSync(join(c.root, file), 'utf8').replace(/\{\{([\w.]+)\}\}/g, (all, key) => {
+    const [group, colour] = key.split('.')
+    const value = colour ? c.tokens[group]?.[colour] : values[key]
+    if (value === undefined) throw new Error(`${file}: ${all} has no value`)
+    return JSON.stringify(value).slice(1, -1)
+  })
 }

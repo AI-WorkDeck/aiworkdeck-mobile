@@ -25,8 +25,11 @@ enum class AccountRegion(val raw: String, val locale: String, val appLanguage: S
     /** 国际站没有短信通道（阿里云只有大陆签名），只能邮箱验证码登录。 */
     val allowsPhoneLogin: Boolean get() = this == cn
 
-    /** 余额与计费区块：大陆/国际两区均展示（国际版登大陆号只读展示 CNY 余额，不放充值入口）。 */
-    val showsBilling: Boolean get() = true
+    /**
+     * 余额、订阅、后付费与充值整组：大陆/国际两区均展示（国际版登大陆号只读展示 CNY 余额，不放充值入口）；
+     * 品牌关掉充值与订阅时整组不出现，也不去拉。
+     */
+    val showsBilling: Boolean get() = ContractBrand.recharge
 
     /** 开关翻到的另一边。 */
     val other: AccountRegion get() = if (this == cn) intl else cn
@@ -111,3 +114,7 @@ else siteOf("cn").web + "/zh/legal/mobile-privacy?site=cn"
 fun mobileTermsUrl(flavor: String): String = if (flavor == "intl")
     siteOf("intl").shortWeb + "/mobile-account/en/terms?site=intl"
 else siteOf("cn").web + "/zh/legal/terms?site=cn"
+
+/** The case library page of invited clients: mainland edition and account, and only when the brand has a library. */
+fun showsCaseLibrary(flavor: String, region: AccountRegion, url: String = ContractBrand.ddClientPortalUrl): Boolean =
+    flavor == "cn" && region == AccountRegion.cn && url.isNotEmpty()

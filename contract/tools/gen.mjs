@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { STORE_FOLDERS } from './brand-store.mjs'
 import { loadContract, outputs, brandOutputs, manifestFor, syncStringsJson } from './lib.mjs'
 
 const args = process.argv.slice(2)
@@ -24,13 +25,14 @@ function write(files) {
 
 /** These folders hold nothing but brand files, so what the previous brand left there goes away. */
 function removeLeftovers(files) {
-  // A brand without a mini program must not upload with the id of the one before it.
-  if (!files.has('project.config.json')) rmSync(join(root, 'project.config.json'), { force: true })
-  for (const dir of ['ios/Generated', 'android/generated']) {
+  // A brand without a mini program, HarmonyOS app or dark theme must not build with the file of the one before it.
+  for (const file of ['project.config.json', 'harmony/AppScope/app.json5', 'harmony/entry/src/main/resources/dark/element/color.json']) if (!files.has(file)) rmSync(join(root, file), { force: true })
+  for (const dir of ['ios/Generated', 'android/generated', ...STORE_FOLDERS]) {
     if (!existsSync(join(root, dir))) continue
     for (const e of readdirSync(join(root, dir), { recursive: true, withFileTypes: true })) {
       const rel = relative(root, join(e.parentPath, e.name)).split(sep).join('/')
-      if (e.isFile() && !files.has(rel)) { rmSync(join(root, rel)); console.log('removed', rel) }
+      // Review contacts are private and our own; README files are tracked.
+      if (e.isFile() && !files.has(rel) && !rel.includes('/review_information/') && !rel.endsWith('.md')) { rmSync(join(root, rel)); console.log('removed', rel) }
     }
   }
 }

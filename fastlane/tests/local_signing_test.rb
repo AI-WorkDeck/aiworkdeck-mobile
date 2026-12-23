@@ -98,6 +98,17 @@ class LocalSigningTest < Minitest::Test
     assert_equal "delete-keychain", @commands.last.first
   end
 
+  def test_version_from_outside_wins_and_must_be_a_number
+    ENV["AWD_IOS_VERSION"] = "9.8.7"
+    assert_equal "9.8.7", @h.marketing_version
+    ENV["AWD_IOS_VERSION"] = "9.8-beta"
+    assert_raises(RuntimeError) { @h.marketing_version }
+    ENV.delete("AWD_IOS_VERSION")
+    assert_match(/\A\d+\.\d+/, @h.marketing_version)
+  ensure
+    ENV.delete("AWD_IOS_VERSION")
+  end
+
   def test_missing_asset_path_fails_before_creating_keychain
     ENV.delete("DIST_P12_PASSWORD_FILE")
     assert_raises(RuntimeError) { @h.with_local_signing_keychain { flunk } }

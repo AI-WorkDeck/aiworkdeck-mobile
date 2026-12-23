@@ -111,8 +111,8 @@ struct SettingsView: View {
                                 showBackup = true
                             }
                             .accessibilityIdentifier("settings.backup")
-                            // 不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
-                            if !AccountRegion.current.billingEnabled {
+                            // 品牌关掉充值与订阅时不出现。不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
+                            if !AccountRegion.current.billingEnabled && ContractBrand.recharge {
                                 PostpaidSection(canRepay: false, repay: {})
                             }
                         }
@@ -507,7 +507,7 @@ struct SettingsView: View {
     }
 
     private var isBqt: Bool {
-        if case .ok(let b) = balanceState { return b.billingLine == "bqt" }
+        if case .ok(let b) = balanceState { return ContractBrand.bqtRechargeHint && b.billingLine == "bqt" }
         return false
     }
 

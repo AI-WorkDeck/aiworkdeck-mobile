@@ -103,6 +103,10 @@ npm run shot
 
 会连上 IDE、截图当前页面到 `shot-index.png`。
 
+## 换品牌
+
+用自己的名称、标识和颜色出包，不改本仓任何文件：见 `docs/BRAND.md`。
+
 ## 目录
 
 ```

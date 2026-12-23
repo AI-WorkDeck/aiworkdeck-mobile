@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "{{harmonyBundle}}",
+    "vendor": "{{vendor}}",
+    "versionCode": 4,
+    "versionName": "1.2.0",
+    "icon": "$media:layered_image",
+    "label": "$string:app_name"
+  }
+}

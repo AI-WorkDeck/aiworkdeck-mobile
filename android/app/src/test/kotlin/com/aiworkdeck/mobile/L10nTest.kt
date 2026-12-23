@@ -75,6 +75,12 @@ class L10nTest {
         assertEquals("未歸類", tr("library.unknownProject"))
     }
 
+    /** A phone language the brand does not offer ends in the region's language or the brand's default. */
+    @Test fun onlyOfferedLanguagesAreChosen() {
+        assertEquals("zh-Hans", L10n.offered("pt-BR", "zh-Hans", listOf("zh-Hans", "en")))
+        assertEquals(com.aiworkdeck.contract.ContractBrand.defaultLocale, L10n.offered("pt-BR", "zh-Hans", listOf("fr")))
+    }
+
     /** The contract texts carry [[brand]] tokens; every language must come out with the brand's own words and no token left. */
     @Test fun brandTokensAreReplacedInEveryLanguage() {
         L10n.locale = "en"

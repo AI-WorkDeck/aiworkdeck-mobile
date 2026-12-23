@@ -1,3 +1,4 @@
+import { DD_CLIENT_PORTAL_URL } from 'contract'
 import { abilityAccessCtrl, common, PermissionRequestResult, Permissions, Want } from '@kit.AbilityKit'
 import { fileUri } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
@@ -360,7 +361,7 @@ export struct Home {
           .layoutWeight(2)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (ServiceLocator.region === 'cn') {
+        if (ServiceLocator.region === 'cn' && DD_CLIENT_PORTAL_URL !== '') {
           Text(tr('dd.title')).fontSize(Tk.Ty.nano).fontColor(Tk.D.fgMuted).height(Tk.touchMin)
             .onClick((): void => { this.stack.pushPath(new NavPathInfo('DdClient', '')) })
         }

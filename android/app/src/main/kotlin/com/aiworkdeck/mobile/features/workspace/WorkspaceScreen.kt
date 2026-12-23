@@ -81,7 +81,7 @@ import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.features.settings.SettingsScreen
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.RelayProject
-import com.aiworkdeck.mobile.services.AccountRegion
+import com.aiworkdeck.mobile.services.showsCaseLibrary
 import com.aiworkdeck.mobile.services.RecordingState
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.Unauthorized
@@ -163,7 +163,7 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
                 StatusLine(tr("files.error.closed"), error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s5))
             } else if (project == null) {
                 ProjectList(projects, search, { search = it }, loading, error,
-                    showsDueDiligence = BuildConfig.FLAVOR == "cn" && ServiceLocator.prefs.accountRegion == AccountRegion.cn,
+                    showsDueDiligence = showsCaseLibrary(BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion),
                     onRefresh = { scope.launch { load() } }, onClose = onClose,
                     onSettings = { route = Route.Settings }, onSelect = { selected = it },
                     onQuickCapture = { if (!RecordingState.isRecording) model.captureWithoutProject(); onClose() },

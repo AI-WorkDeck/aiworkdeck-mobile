@@ -112,14 +112,15 @@ export class ServiceLocator {
    */
   static applyRegion(r: AccountRegion): void {
     ServiceLocator.regionRef = r
-    const fallback: string = localeOf(r)
+    const fallback: string = L10n.offered(localeOf(r), localeOf(r))
     const locale: string = L10n.preference === LOCALE_SYSTEM ? fallback : L10n.normalize(L10n.preference, fallback)
     L10n.locale = locale
     AppStorage.setOrCreate<string>(LOCALE_STORAGE_KEY, locale)
   }
 
   static applyLocale(pref: string): void {
-    const fallback: string = localeOf(ServiceLocator.regionRef)
+    const region: string = localeOf(ServiceLocator.regionRef)
+    const fallback: string = L10n.offered(region, region)
     const validPref: string = (pref.length === 0 || pref === LOCALE_SYSTEM) ? LOCALE_SYSTEM : L10n.normalize(pref, fallback)
     L10n.preference = validPref
     const locale: string = validPref === LOCALE_SYSTEM ? fallback : validPref

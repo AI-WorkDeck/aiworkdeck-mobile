@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Google Play Android Publisher v3 automation CLI for AI WorkDeck.
+"""Google Play Android Publisher v3 automation CLI.
 
 Supports:
   - upload: Upload a signed .aab and assign it to a Play track.
@@ -27,8 +27,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brand  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_PACKAGE = "com.aiworkdeck.mobile"
+DEFAULT_PACKAGE = brand.need("android", "applicationIdIntl")
+BRAND_NAME = brand.need("android", "appName")
 DEFAULT_KEY_FILE = (
     Path.home()
     / ".local/share/aiworkdeck-ops/credentials/android/play-service-account.json"
@@ -364,7 +368,7 @@ def cmd_sync_skus(client: PlayClient, args: argparse.Namespace) -> None:
         usd_text = _usd_label(amount_cents)
         en_title = f"Credits ({usd_text})"
         en_desc = (
-            f"Adds {usd_text} USD of Credits to your AI WorkDeck unified account. "
+            f"Adds {usd_text} USD of Credits to your {BRAND_NAME} unified account. "
             "Balance is shared across all your devices."
         )
         listings: list[dict[str, str]] = [
@@ -382,7 +386,7 @@ def cmd_sync_skus(client: PlayClient, args: argparse.Namespace) -> None:
                 "languageCode": "zh-CN",
                 "title": f"充值 {usd_text} Credits",
                 "description": (
-                    f"为 AI WorkDeck 统一账户充值 {usd_text.lstrip('$')} 美元 Credits，余额各端通用。"
+                    f"为 {BRAND_NAME} 统一账户充值 {usd_text.lstrip('$')} 美元 Credits，余额各端通用。"
                 ),
             },
         ]
@@ -540,7 +544,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser = argparse.ArgumentParser(
-        description="Google Play Android Publisher v3 CLI for AI WorkDeck."
+        description="Google Play Android Publisher v3 CLI."
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

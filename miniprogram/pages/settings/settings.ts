@@ -1,4 +1,4 @@
-import { COLOR, RECHARGE } from '../../utils/contract/brand'
+import { BQT_RECHARGE_HINT, COLOR, RECHARGE } from '../../utils/contract/brand'
 import { cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
@@ -114,6 +114,8 @@ Page({
     balanceText: '',
     subscriptionRows: [] as { label: string, value: string }[],
     // 充值入口跟余额行分开算：NOT_CONNECTED 时行在、入口也要在（dev-board#535）
+    /** The brand's switch for balance, subscription, postpaid and recharge. */
+    billingVisible: RECHARGE,
     rechargeVisible: false,
     bqt: false,
     bqtHint: '',
@@ -213,12 +215,14 @@ Page({
 
   /** 成功显示金额、充值入口按本端能力显隐；失败一律按 kind 走 balanceRowForError。 */
   loadBalance() {
+    if (!RECHARGE) return
     billingBalance()
       .then((b) => {
+        const bqt = BQT_RECHARGE_HINT && b.billingLine === 'bqt'
         this.setData({
           balanceVisible: true,
           balanceText: formatBalance(b),
-          subscriptionRows: b.billingLine === 'bqt' ? [] : [
+          subscriptionRows: bqt ? [] : [
             { label: t('subscription.store.title'), value: t(b.subscription?.active ? 'subscription.status.active' : 'subscription.status.none') },
             ...(b.subscription?.active ? [
               { label: t('subscription.available'), value: credits(b.subscription.availableCents) },
@@ -228,9 +232,9 @@ Page({
           ],
           // 包晴天律师只在包晴天 App 充值：本站充值会被服务端以 bqt_recharge_via_bqt 拒绝，
           // 而虚拟支付是先扣钱后到账，所以充值、后付费还款一律收起
-          bqt: b.billingLine === 'bqt',
-          bqtHint: b.billingLine === 'bqt' ? t('bqt.rechargeInBqt') : '',
-          rechargeVisible: CAN_RECHARGE && b.billingLine !== 'bqt',
+          bqt,
+          bqtHint: bqt ? t('bqt.rechargeInBqt') : '',
+          rechargeVisible: CAN_RECHARGE && !bqt,
           openHint: '',
         })
       })
@@ -273,6 +277,7 @@ Page({
 
   /** 后付费在设置页只占一行：一个词的状态，详情、条款与操作都在 pages/postpaid。 */
   async loadPostpaid() {
+    if (!RECHARGE) return
     const session = getSession()
     this.setData({ postpaidTitle: t('postpaid.title') })
     try {
@@ -288,10 +293,10 @@ Page({
       })
     } catch { if (session === getSession()) this.setData({ postpaidStatus: '—', postpaidStatusFailed: false }) }
   },
-  onPostpaid() { wx.navigateTo({ url: '/pages/postpaid/postpaid' }) },
+  onPostpaid() { if (RECHARGE) wx.navigateTo({ url: '/pages/postpaid/postpaid' }) },
 
   onRecharge() {
-    if (this.data.bqt) return
+    if (!RECHARGE || this.data.bqt) return
     wx.navigateTo({ url: '/pages/recharge/recharge' })
   },
 
