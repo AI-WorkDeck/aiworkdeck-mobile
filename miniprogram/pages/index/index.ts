@@ -14,7 +14,7 @@ import { askCloudConsentAfterCapture } from '../../utils/cloud-consent'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSession, getSelectedProject, type RelayProject } from '../../utils/api'
-import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, type QueueItem } from '../../utils/queue'
+import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, lastEnqueuedAt, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
 import { reportDiag } from '../../utils/diag'
@@ -174,6 +174,7 @@ Page({
   videoElapsedMs: 0,
   videoResumedAt: 0,
   videoGeneration: 0,
+  recordingSince: 0,
   silencePromptVisible: false,
 
   onLoad() {
@@ -525,6 +526,7 @@ Page({
   // ---------- 录像：30 秒到顶自动续下一段（连续分段，D6 界面明示） ----------
 
   startVideo() {
+    this.recordingSince = Date.now()
     this.videoProject = getSelectedProject()
     this.videoElapsedMs = 0
     this.videoResumedAt = Date.now()
@@ -557,7 +559,7 @@ Page({
           this.setData({ recordPaused: true, pausePending: false, recordSegment: prevSeg, recordSegmentText: segmentText(prevSeg) })
           wx.showToast({ title: t('rec.resume.videoFailed'), icon: 'none' })
         } else {
-          this.stopRecordUi(false)
+          this.stopRecordUi()
           wx.showToast({ title: t('camera.error.start'), icon: 'none' })
         }
       },
@@ -688,6 +690,7 @@ Page({
   },
 
   async onStartAudio(project: RelayProject | null) {
+    this.recordingSince = Date.now()
     const started = await startRecording(project, this.audioCallbacks())
     if (!started) return
 
@@ -707,9 +710,9 @@ Page({
     void askCloudConsentAfterCapture(() => this.visible && !this.data.recording)
   },
 
-  /** captured：这次录制录到了东西；根本没录起来时为 false。 */
-  stopRecordUi(captured = true) {
-    const finished = captured && this.data.recording
+  stopRecordUi() {
+    // 没录起来、没录到东西的不算一件
+    const finished = this.data.recording && lastEnqueuedAt() >= this.recordingSince
     this.videoGeneration += 1
     this.stopRecordTimer()
     this.setData({ recordPaused: false, pausePending: false, silenceUnavailable: false, recording: false, recordElapsed: '00:00', recordSegment: 1, recordSegmentText: segmentText(1), recordInterrupted: false })

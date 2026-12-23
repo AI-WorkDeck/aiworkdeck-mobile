@@ -164,6 +164,10 @@ function fileNameFor(mediaType: 'image' | 'video' | 'audio', at: Date, segmentIn
 
 // ---------- 入队 ----------
 
+let lastEnqueued = 0
+/** 最近一件入队的时刻；页面据此分清「录完了」与「没录起来」。 */
+export function lastEnqueuedAt(): number { return lastEnqueued }
+
 /**
  * 尝试用 FileSystemManager.saveFile 把临时文件留底到沙盒（不进相册，D4）；
  * 拍摄用的 tempFilePath 在当次运行结束后可能被系统回收，留底失败就继续用
@@ -194,6 +198,7 @@ export function enqueueCapture(
     createdAt: now.getTime(),
   }
 
+  lastEnqueued = now.getTime()
   savingIds.add(item.clientMediaId)
   const items = readItems()
   items.push(item)

@@ -72,9 +72,9 @@ private struct CloudConsentAfterCapture: ViewModifier {
                 guard finished > 0, let account = CaptureOrganizationStore.scope(), Self.settledFor != account,
                       CaptureOrganizationStore.enabled(),
                       let consent = try? await API.shared.cloudConsent(), account == CaptureOrganizationStore.scope(), !Task.isCancelled else { return }
-                // The recording may still be saved. If the next one has started meanwhile: then after that one.
-                for _ in 0..<60 where consent.state == .ask && !Self.free { try? await Task.sleep(for: .milliseconds(250)) }
-                guard !Task.isCancelled, consent.state != .ask || Self.free else { return }
+                // The recording may still be saved, however long that takes. The end of a next one starts this anew.
+                while consent.state == .ask, !Self.free, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(250)) }
+                guard !Task.isCancelled, account == CaptureOrganizationStore.scope() else { return }
                 Self.settledFor = account
                 if consent.state == .ask { question = .first }
             }
