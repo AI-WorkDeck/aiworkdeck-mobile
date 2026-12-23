@@ -43,6 +43,12 @@ function hostOf(url: string): string {
 /** 帮助邮箱（与 iOS 设置页同一个地址）。 */
 const HELP_EMAIL: string = 'hi@aiworkdeck.com'
 
+interface NavRow {
+  title: string
+  value: string
+  action: () => void
+}
+
 /**
  * 设置。顶部账号名；分组：费用、云端存储（用量与备份）、归档目标、影像、通用（语言、区域）、关于；
  * 最底下退出登录与注销。对位 iOS #91 的信息结构。
@@ -52,7 +58,7 @@ const HELP_EMAIL: string = 'hi@aiworkdeck.com'
 export struct Settings {
   stack: NavPathStack = new NavPathStack()
   @StorageProp('awdLocale') locale: string = LOCALE_ZH
-  private organizationScope: string = ''
+  @State organizationScope: string = ''
   @State organizeCaptures: boolean = false
   @State cloudAnswer: string = ''
   /** The latest use of the switch: an older request that comes back late must not undo it. */
@@ -221,7 +227,7 @@ export struct Settings {
         })
     }.width('100%').alignItems(VerticalAlign.Center)
     if (this.cloudAnswer.length > 0) {
-      this.navRow(this.t('cloudConsent.setting'), this.t('cloudConsent.' + this.cloudAnswer), (): void => { this.changeCloudConsent().catch((): void => {}) })
+      this.navRow({ title: this.t('cloudConsent.setting'), value: this.t('cloudConsent.' + this.cloudAnswer), action: (): void => { this.changeCloudConsent().catch((): void => {}) } })
     }
     this.rule()
     Row({ space: Tk.Sp.s3 }) {
@@ -313,7 +319,7 @@ export struct Settings {
         .margin({ top: Tk.Sp.s2, bottom: Tk.Sp.s2 })
     } else {
       if (RECHARGE_CHANNEL !== 'false') {
-        this.navRow(this.t('recharge.entry'), '', (): void => this.showRechargeNotice())
+        this.navRow({ title: this.t('recharge.entry'), value: '', action: (): void => this.showRechargeNotice() })
       }
       this.postpaidSection()
     }
@@ -333,9 +339,9 @@ export struct Settings {
     if (this.usage?.persistentUsedBytes !== undefined) {
       this.infoRow(this.t('settings.persistent'), this.persistentCaption())
     }
-    this.navRow(this.t('backup.title'), this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), (): void => {
+    this.navRow({ title: this.t('backup.title'), value: this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), action: (): void => {
       this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
-    })
+    } })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
     if (!billingAvailableIn(ServiceLocator.region)) {
       this.postpaidSection()
@@ -483,9 +489,9 @@ export struct Settings {
   @Builder
   generalGroup() {
     this.eyebrow(this.t('settings.general'))
-    this.navRow(this.t('settings.language'), L10n.displayName(L10n.preference, this.locale), (): void => {
+    this.navRow({ title: this.t('settings.language'), value: L10n.displayName(L10n.preference, this.locale), action: (): void => {
       this.showLanguagePicker = !this.showLanguagePicker
-    })
+    } })
     if (this.showLanguagePicker) {
       Column({ space: Tk.Sp.s1 }) {
         Text(this.t('settings.languageFollowSystem'))
@@ -571,14 +577,14 @@ export struct Settings {
     .alignItems(VerticalAlign.Center)
   }
 
-  /** 可点的一行：名称、可选状态、右箭头。 */
+  /** 可点的一行：名称、可选状态、右箭头。一个对象参数：ArkUI 只有按引用传参才会在值变化时重画这一行。 */
   @Builder
-  navRow(title: string, value: string, action: () => void) {
+  navRow($$: NavRow) {
     Row({ space: Tk.Sp.s3 }) {
-      Text(title)
+      Text($$.title)
         .fontSize(Tk.Ty.small)
         .fontColor(Tk.L.fg)
-      Text(value)
+      Text($$.value)
         .fontSize(Tk.Ty.small)
         .fontColor(Tk.L.fgMuted)
         .textAlign(TextAlign.End)
@@ -590,7 +596,7 @@ export struct Settings {
     .width('100%')
     .height(Tk.touchMin)
     .alignItems(VerticalAlign.Center)
-    .onClick(action)
+    .onClick((): void => $$.action())
   }
 
   @Builder
