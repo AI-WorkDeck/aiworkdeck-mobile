@@ -20,3 +20,16 @@ for synthetic demo matters only. A Reviews tab then appears, where you can open 
 
 助理需先点「开启」并确认，才能发送消息。
 In Assistant, tap Turn on and confirm before sending a message.
+
+助理区（1.16.0 新增）：底部「助理」标签列出用户自己电脑上 AI WorkDeck 桌面端（macOS / Windows）里运行的助理。
+助理运行在用户自己的电脑上，手机只显示电脑上的内容：可与它对话、查看交办，并对「待你决定」的事项接受或忽略。
+因此需要电脑上的 AI WorkDeck 打开并用同一账号登录。审核账号没有在线的电脑，打开「助理」时列表上方会显示一句说明
+（例如「电脑不在线。打开电脑上的 AI WorkDeck 后可用。」），这是预期行为。同一页最下方的「手机个人助理」运行在云端，
+审核账号可以直接使用（先点「开启」并确认）。
+Assistants (new in 1.16.0): the Assistants tab lists the assistants that run in the AI WorkDeck desktop app
+(macOS / Windows) on the user's own computer. They run on that computer; the phone only shows what is there:
+you can chat with an assistant, see its standing instructions, and accept or ignore what needs your decision.
+This needs AI WorkDeck open and signed in with the same account on the computer. The review account has no
+computer online, so the Assistants tab shows one line above the list (for example "Your computer is offline.
+Open AI WorkDeck on it to continue."); this is expected. "Phone assistant" at the bottom of the same page runs
+in the cloud and works with the review account (tap Turn on and confirm first).

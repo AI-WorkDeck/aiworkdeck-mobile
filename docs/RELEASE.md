@@ -279,3 +279,5 @@ ASC → 版本 → 媒体，或用 deliver 传 `fastlane/screenshots/`。
 过审后不用人去点发布。只有要把 iOS 与其他端凑到同一天放出去时，才用
 `setversion manual` 改成手动发布。已在审的版本也能改：跑 `appstore-release-type`
 工作流（auto / manual），它只改发布方式。
+要在提审时就定为手动发布，`appstore-submit` 选 `release: manual`：它在提审之前写好 MANUAL，
+不会出现先按自动发布进审、再改成手动之间的空档。

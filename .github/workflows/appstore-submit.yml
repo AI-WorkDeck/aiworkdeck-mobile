@@ -20,6 +20,12 @@ on:
         required: false
         default: ""
         type: string
+      release:
+        description: "auto = release on approval; manual = held until someone presses Release (set before submitting, so there is no window with auto release)"
+        required: false
+        default: auto
+        type: choice
+        options: [auto, manual]
 permissions:
   contents: read
 jobs:
@@ -43,11 +49,12 @@ jobs:
       - name: Prepare version, texts and build
         env:
           ASC_KEY_P8_B64: ${{ secrets.ASC_KEY_P8_B64 }}
+          RELEASE: ${{ inputs.release }}
         run: |
           set +x
           echo "$ASC_KEY_P8_B64" | base64 --decode > "$RUNNER_TEMP/asc.p8"
           export ASC_KEY_PATH="$RUNNER_TEMP/asc.p8"
-          python3 scripts/asc-listing.py setversion
+          python3 scripts/asc-listing.py setversion "$RELEASE"
           python3 scripts/asc-listing.py text
           python3 scripts/asc-listing.py attach "${{ inputs.build }}"
       - name: Review information

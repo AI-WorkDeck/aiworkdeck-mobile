@@ -1,5 +1,3 @@
-1. Refreshed visual design across Assistant, Calendar, Account, Capture, Upload Queue, and Library in both light and dark appearance.
-2. Clearer audio recording controls with live voice level bars, unmistakable pause/resume states, and real audio durations in Library.
-3. Unified dark capture workbench so switching between photo, video, and audio never flashes bright white.
-4. One-tap copy for SHA-256 file fingerprints in Transfer Detail and media info drawers, plus cleaner localized calendar time zones.
-5. Refined iPhone Duo layout and smoother transitions across sheets and lists.
+1. New Assistants area: see the assistants that work for you in AI WorkDeck on your computer, chat with them, check their standing instructions, and accept or ignore what needs your decision.
+2. The Assistants area works while AI WorkDeck is open and signed in on your computer. If the computer is offline or its app needs an update, the phone says so plainly.
+3. The Capture screen shows more reliably whether your computer is online.
