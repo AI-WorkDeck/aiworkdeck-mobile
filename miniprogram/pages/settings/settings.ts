@@ -114,6 +114,8 @@ Page({
     balanceText: '',
     subscriptionRows: [] as { label: string, value: string }[],
     // 充值入口跟余额行分开算：NOT_CONNECTED 时行在、入口也要在（dev-board#535）
+    /** The brand's switch for balance, subscription, postpaid and recharge. */
+    billingVisible: RECHARGE,
     rechargeVisible: false,
     bqt: false,
     bqtHint: '',
@@ -213,6 +215,7 @@ Page({
 
   /** 成功显示金额、充值入口按本端能力显隐；失败一律按 kind 走 balanceRowForError。 */
   loadBalance() {
+    if (!RECHARGE) return
     billingBalance()
       .then((b) => {
         const bqt = BQT_RECHARGE_HINT && b.billingLine === 'bqt'
@@ -274,6 +277,7 @@ Page({
 
   /** 后付费在设置页只占一行：一个词的状态，详情、条款与操作都在 pages/postpaid。 */
   async loadPostpaid() {
+    if (!RECHARGE) return
     const session = getSession()
     this.setData({ postpaidTitle: t('postpaid.title') })
     try {
@@ -289,10 +293,10 @@ Page({
       })
     } catch { if (session === getSession()) this.setData({ postpaidStatus: '—', postpaidStatusFailed: false }) }
   },
-  onPostpaid() { wx.navigateTo({ url: '/pages/postpaid/postpaid' }) },
+  onPostpaid() { if (RECHARGE) wx.navigateTo({ url: '/pages/postpaid/postpaid' }) },
 
   onRecharge() {
-    if (this.data.bqt) return
+    if (!RECHARGE || this.data.bqt) return
     wx.navigateTo({ url: '/pages/recharge/recharge' })
   },
 

@@ -1,6 +1,7 @@
 import { pauseCloudUploads } from '../../utils/queue'
 import { cloudBillingState, acceptPostpaid, resumeCloud, reconnectCloud, invalidateCloudEpoch, getSession } from '../../utils/api'
 import type { PostpaidState } from '../../utils/cloud-access'
+import { RECHARGE } from '../../utils/contract/brand'
 import type { Metrics } from '../../utils/layout'
 import { t, isRtl } from '../../utils/i18n'
 import { formatMoney } from '../../utils/money'
@@ -45,6 +46,7 @@ Page({
 
   onShow() {
     this.setData(labels())
+    if (!RECHARGE) { wx.navigateBack(); return }
     // Signed out: no billing request; the page says sign-in is needed and offers it (WeChat review 1.12.2).
     if (!getSession()) { this.setData({ guest: true, guestText: t('error.signInRequired'), loaded: false, postpaidError: '' }); return }
     if (this.data.guest) this.setData({ guest: false })
@@ -52,7 +54,7 @@ Page({
   },
 
   async loadPostpaid(accept = false, resume = false) {
-    if (this.data.postpaidBusy) return
+    if (!RECHARGE || this.data.postpaidBusy) return
     const session = getSession()
     if ((accept || resume) && session !== this.postpaidSession) return
     this.setData({postpaidBusy: true, postpaidError: ''})
@@ -90,5 +92,5 @@ Page({
     if (result.confirm && session === getSession()) await this.loadPostpaid(false, true)
   },
   onPostpaidRetry() { this.loadPostpaid() },
-  onRepay() { wx.navigateTo({ url: '/pages/recharge/recharge' }) },
+  onRepay() { if (RECHARGE) wx.navigateTo({ url: '/pages/recharge/recharge' }) },
 })

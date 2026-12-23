@@ -284,10 +284,6 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                         ValueRow(tr("backup.title"), backupEnabled?.let { tr(if (it) "backup.enabled" else "backup.disabled") },
                             onClick = { onOpen(com.aiworkdeck.mobile.Overlay.Backup) })
                     }
-                    // 不计费区域也照旧渲染后付费段（它自己决定显示什么），参数不变。
-                    if (!region.showsBilling) row {
-                        PostpaidSection(canRepay = showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL), repay = openRecharge)
-                    }
                 }
 
                 // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved (iOS SettingsView).

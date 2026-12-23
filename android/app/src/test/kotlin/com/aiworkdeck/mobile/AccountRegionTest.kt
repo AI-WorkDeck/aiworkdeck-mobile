@@ -202,6 +202,11 @@ class AccountRegionTest {
         assertEquals(listOf(AccountRegion.cn, AccountRegion.intl), AccountRegion.offered)
     }
 
+    /** The brand's switch covers the whole group: balance, subscription, postpaid and every way to pay. */
+    @Test fun billingGroupFollowsTheBrandSwitch() {
+        for (region in AccountRegion.offered) assertEquals(com.aiworkdeck.contract.ContractBrand.recharge, region.showsBilling)
+    }
+
     @Test fun labelKeysExistInContract() {
         for (r in AccountRegion.entries) assertTrue(r.labelKey, ContractStrings.table.containsKey(r.labelKey))
     }

@@ -2,7 +2,7 @@ import { invalidateCloudEpoch } from '../services/CloudEpoch'
 import { common, Want } from '@kit.AbilityKit'
 import { Prefs } from '../services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { BQT_RECHARGE_HINT, ContractCapabilities, ContractLocale, DD_CLIENT_PORTAL_URL, SUPPORT_EMAIL } from 'contract'
+import { BQT_RECHARGE_HINT, BRAND_RECHARGE, ContractCapabilities, ContractLocale, DD_CLIENT_PORTAL_URL, SUPPORT_EMAIL } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
 import { BackupConsent } from '../model/ProjectFiles'
 import { AppModel } from '../AppModel'
@@ -88,7 +88,7 @@ export struct Settings {
       if (!this.alive) return
       this.saveToAlbum = v
     }).catch((): void => {})
-    this.loadPostpaid().catch((): void => {})
+    if (BRAND_RECHARGE) this.loadPostpaid().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
@@ -310,7 +310,7 @@ export struct Settings {
       this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
     })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
-    if (!billingAvailableIn(ServiceLocator.region)) {
+    if (BRAND_RECHARGE && !billingAvailableIn(ServiceLocator.region)) {
       this.postpaidSection()
     }
     this.rule()
