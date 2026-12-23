@@ -15,6 +15,7 @@ import { trIn } from '../harmony/entry/src/main/ets/design/L10n.ets'
 
 const ROOT = join(import.meta.dirname, '..')
 const ACME = join(ensureBrandKit(), 'fixtures', 'acme')
+const ONESITE = join(ensureBrandKit(), 'fixtures', 'onesite')
 const load = (dir?: string) => loadContract(ROOT, { env: dir ? { AWD_BRAND_DIR: dir } : {} })
 
 /** A copy of the test brand with one file changed. */
@@ -47,6 +48,7 @@ test('mini program and HarmonyOS: every text in every language comes out without
 test('another brand changes only the ignored files, and none of them names the default brand', () => {
   const ours = load(), acme = load(ACME)
   assert.deepEqual([...outputs(acme)], [...outputs(ours)])
+  assert.deepEqual([...outputs(load(ONESITE))], [...outputs(ours)])
   for (const [path, content] of brandOutputs(acme)) {
     assert.notEqual(content, brandOutputs(ours).get(path), path)
     // com.aiworkdeck.contract is the Kotlin namespace, the same in every brand.

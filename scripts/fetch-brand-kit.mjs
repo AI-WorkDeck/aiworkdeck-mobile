@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const KIT = join(ROOT, '.brand-kit')
 
-/** Returns the kit folder (it holds tools/, aiworkdeck/, fixtures/); fetches it when the pinned commit is not there yet. */
+/** Returns the kit folder (it holds tools/, the default brand and fixtures/); fetches it when the pinned commit is not there yet. */
 export function ensureBrandKit() {
   const { repo, commit } = JSON.parse(readFileSync(join(ROOT, 'brand-kit.lock'), 'utf8'))
   const stamp = join(KIT, 'commit')

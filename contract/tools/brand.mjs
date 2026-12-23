@@ -35,7 +35,7 @@ export function loadMobileBrand(env = process.env) {
   }
 }
 
-/** Colours, corner radii and fonts in the shape of contract/tokens.json. */
+/** Colours, corner radii and fonts in the shape of contract/tokens.json. Radii are optional; tokens.json has neutral ones. */
 function mobileDesign({ palette, theme, draft }, defaultBrand) {
   const out = {}
   for (const group of COLOUR_GROUPS) {
@@ -46,5 +46,5 @@ function mobileDesign({ palette, theme, draft }, defaultBrand) {
     out[group] = isObject(own) ? own : defaultBrand().palette.mobile[group]
   }
   const fonts = theme.fonts.mobile ?? theme.fonts
-  return { ...out, R: theme.radius.mobile, font: { sans: fonts.sans, mono: fonts.mono } }
+  return { ...out, ...(theme.radius.mobile ? { R: theme.radius.mobile } : {}), font: { sans: fonts.sans, mono: fonts.mono } }
 }

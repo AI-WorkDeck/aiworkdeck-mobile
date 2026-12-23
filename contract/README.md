@@ -6,7 +6,7 @@
 |---|---|
 | `transfer-state.json` | 五态、别名、三桶、迁移表、重试、删除警告等级 |
 | `strings.json` | 文案 key → {zh-Hans, en} |
-| `tokens.json` | 间距、字号、动效令牌（基准 pt；wxss ×2 rpx；字号 px）。颜色、圆角、字体在品牌文件夹 |
+| `tokens.json` | 间距、字号、动效令牌（基准 pt；wxss ×2 rpx；字号 px）。颜色、字体在品牌文件夹；圆角品牌没给时用这里的 |
 | `capabilities.json` | 四端能力声明与降级提示键 |
 | `api/mobile-v1.yaml` + `PINNED.json` | 服务端 OpenAPI 的钉版副本 |
 | `fixtures/` | 黄金向量，四端各自适配跑 |
