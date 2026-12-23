@@ -45,3 +45,4 @@ function addAppStoreFields(out, brand, store) {
   if (store.primaryCategory) set('primary_category.txt', store.primaryCategory)
   if (store.secondaryCategory) set('secondary_category.txt', store.secondaryCategory)
 }
+export const missingListings = () => { throw new Error("not written yet") }

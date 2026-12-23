@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadContract, outputs, brandOutputs } from '../contract/tools/lib.mjs'
 import { legalBlocks } from '../contract/tools/brand-miniprogram.mjs'
+import { missingListings } from '../contract/tools/brand-store.mjs'
 import { ensureBrandKit } from '../scripts/fetch-brand-kit.mjs'
 import { STRINGS } from '../miniprogram/utils/contract/strings'
-import { SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
+import { BRAND_TOKENS, SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
 import { getLocale, setLocale, t, type Locale } from '../miniprogram/utils/i18n'
 import { trIn } from '../harmony/entry/src/main/ets/design/L10n.ets'
 
@@ -39,8 +40,10 @@ test('mini program and HarmonyOS: every text in every language comes out without
       assert.equal(trIn(code, key), t(key), `${code} ${key}`)
     }
   }
-  setLocale('tr')
-  assert.equal(t('assistants.updateDesktop'), "Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.")
+  if (BRAND_TOKENS.tr) {
+    setLocale('tr')
+    assert.equal(t('assistants.updateDesktop'), `Lütfen bilgisayarınızdaki ${BRAND_TOKENS.tr['brand:acc']} en son sürüme güncelleyin.`)
+  }
   setLocale('zh-Hans')
   assert.equal(t('delete.title', { n: '[[brand]]' }), '删除 [[brand]] 件', 'a value is never touched')
   setLocale(before)
@@ -148,4 +151,43 @@ test('a light-only brand gets nothing that follows the dark setting of the phone
   for (const path of light.keys()) assert.doesNotMatch(path, /values-night|resources\/dark/)
   const colours = JSON.parse(String(light.get('ios/Generated/Resources/Brand.xcassets/LaunchBackground.colorset/Contents.json'))).colors
   assert.deepEqual(colours[0].color, colours[1].color, 'the launch screen is the same in light and dark')
+})
+
+test('a theme that sets only some radii keeps the neutral others; a colour group must be complete', (ctx) => {
+  const own = load(brandWith(ctx, 'theme.json', (t) => { t.radius.mobile = { md: 7 } }))
+  for (const file of ['ios/Generated/Tokens.swift', 'android/generated/kotlin/com/aiworkdeck/contract/Tokens.kt', 'harmony/contract/src/main/ets/Tokens.ets']) {
+    const text = String(brandOutputs(own).get(file))
+    assert.match(text, /\bmd\b.*7/, file)
+    for (const key of ['sm', 'lg', 'field', 'pill']) assert.match(text, new RegExp(`\\b${key}\\b`), `${file} ${key}`)
+  }
+  const dir = brandWith(ctx, 'palette.json', (p) => { delete p.mobile.S.moving })
+  assert.throws(() => load(dir), /mobile\.S\.moving/)
+})
+
+test('legal texts name the address of their own site', () => {
+  const text = String(brandOutputs(load(ACME)).get('miniprogram/legal/text.ts'))
+  const legal = JSON.parse(text.slice(text.indexOf('LegalBlock[]>> = ') + 'LegalBlock[]>> = '.length))
+  assert.match(JSON.stringify(legal.cn.terms), /help@acmedesk\.example/)
+  assert.match(JSON.stringify(legal.intl.terms), /help@acmedesk\.test/)
+  assert.doesNotMatch(JSON.stringify(legal.intl), /acmedesk\.example/)
+})
+
+test('store texts: the default brand has every listing we publish, and a missing channel is reported', (ctx) => {
+  assert.deepEqual(missingListings(load()), [])
+  assert.equal([...brandOutputs(load()).keys()].filter((p) => /^(fastlane\/metadata|android\/store\/listing|harmony\/store\/listing)\//.test(p)).length, 46)
+  const dir = brandWith(ctx, 'brand.json', () => {})
+  rmSync(join(dir, 'store'), { recursive: true })
+  assert.deepEqual(missingListings(load(dir)), ['store/appstore', 'store/googleplay', 'store/harmony'])
+})
+
+test('the name under the icon, the selected mark and the debug name belong to the brand', () => {
+  const acme = brandOutputs(load(ACME)), ours = brandOutputs(load())
+  const label = (files: Map<string, any>, path: string, name: string) => JSON.parse(String(files.get(path))).string.find((s: any) => s.name === name).value
+  const zh = 'harmony/entry/src/main/resources/base/element/string.json', en = 'harmony/entry/src/main/resources/en_US/element/string.json'
+  assert.equal(label(acme, zh, 'EntryAbility_label'), '顶点')
+  assert.equal(label(acme, en, 'EntryAbility_label'), 'Acme')
+  assert.match(String(ours.get('miniprogram/utils/contract/brand.ts')), /"selected":"#4C7A52"/)
+  assert.doesNotMatch(String(acme.get('miniprogram/utils/contract/brand.ts')), /#4C7A52|#B8842B/)
+  assert.match(String(ours.get('android/generated/brand.properties')), /^devLabel=AWD Dev$/m)
+  assert.match(String(acme.get('android/generated/brand.properties')), /^devLabel=Acme Dev$/m)
 })
