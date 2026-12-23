@@ -5,6 +5,7 @@ package com.aiworkdeck.mobile.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,10 +79,12 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
                         Text(tr(if (question == CloudConsentQuestion.Agreed) "cloudConsent.yes" else "cloudConsent.title"), style = Fonts.title(), color = Tk.L.fg)
                         if (question == CloudConsentQuestion.AfterNo) Text(tr("cloudConsent.needed"), style = Fonts.body(), color = Tk.L.fgMuted)
                         Text(tr("cloudConsent.message"), style = Fonts.body(), color = Tk.L.fgMuted)
-                        TextLinkButton(tr("cloudConsent.view"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, color = Tk.L.fgMuted)
+                        TextLinkButton(tr("cloudConsent.view"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, color = Tk.L.fgMuted,
+                            modifier = Modifier.offset(x = -Tk.Sp.s2))   // in line with the text: the button has its own padding
                         if (question == CloudConsentQuestion.First) Text(tr("cloudConsent.once"), style = Fonts.small(), color = Tk.L.fgMuted)
                         if (failed) Text(tr("cloudConsent.failed"), style = Fonts.small(), color = Tk.L.danger)
                         FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (question == CloudConsentQuestion.Agreed) TextLinkButton(tr("common.close"), onDismiss, enabled = !busy, color = Tk.L.accentText)
                             TextLinkButton(tr(if (question == CloudConsentQuestion.Agreed) "cloudConsent.withdraw" else "cloudConsent.decline"),
                                 { save(false) }, enabled = !busy, color = Tk.L.accentText, modifier = Modifier.testTag("cloudConsent.decline"))
                             if (question != CloudConsentQuestion.Agreed) TextLinkButton(tr("cloudConsent.agree"), { save(true) }, enabled = !busy,
