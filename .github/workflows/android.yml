@@ -44,3 +44,8 @@ jobs:
           test -z "$(git status --porcelain)"
           # The check above must notice another id.
           ! python3 ../scripts/check-identity.py android cn "$(find app/build/outputs/apk/cn/release -name '*.apk')"
+      - name: Another brand sells what its pricing.json says, or nothing
+        run: |
+          for brand in acme onesite; do
+            AWD_BRAND_DIR="$GITHUB_WORKSPACE/.brand-kit/brand/fixtures/$brand" ./gradlew :app:testCnDebugUnitTest --tests '*BrandPricesTest*' --console=plain
+          done

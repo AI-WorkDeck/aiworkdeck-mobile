@@ -31,7 +31,7 @@
 
 - 文案里写 `[[brand]]`，不写产品名；土耳其语、韩语带词尾时写 `[[brand:acc]]` 这类形式，可用的形式见主仓 `brand/forms.json`。
   邮箱写 `[[support.email]]`。`tr()` / `t()` 在显示时替换，先替换品牌再填 `{x}`，用户输入的内容不会被动到。
-- 随品牌变的生成物不入库：`miniprogram/styles/tokens.wxss`、`miniprogram/utils/contract/brand.ts`、`ios/Generated/`、
+- 随品牌变的生成物不入库：`miniprogram/styles/tokens.wxss`、`miniprogram/utils/contract/{brand,products}.ts`、`ios/Generated/`、
   `android/generated/`、`harmony/contract/src/main/ets/{Tokens,Brand}.ets`。xcodegen、Gradle、hvigor、`npm test`、
   `npm run typecheck` 与小程序上传都会先跑 `node contract/tools/gen.mjs --brand`；只有用微信开发者工具打开前要自己跑一次 `npm run brand:gen`。
 

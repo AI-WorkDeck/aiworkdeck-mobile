@@ -166,7 +166,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     // 同上，余额读不到时不能拖垮整个设置页；两种业务失败态分别降级显示。
     LaunchedEffect(billingReload) {
         // 国际站计费未开通（dev-board#664）：不拉、不显示，hideBalanceRow 保持默认 true
-        if (!region.showsBilling) return@LaunchedEffect
+        if (!region.showsBilling(BuildConfig.FLAVOR)) return@LaunchedEffect
         try {
             balance = model.billingBalance()
             balanceKind = null
@@ -223,14 +223,14 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 // 与「还没拉完」共用 hideBalanceRow 默认 true：金额不渲染（N6 不闪）。充值入口不跟着余额行显隐
                 // （2026-09-09「充值在哪」事故，contract/schema/billing.schema.json 的 UI 映射）。
                 // 国际站计费未开通（dev-board#664）时整组不出现。
-                if (region.showsBilling) {
+                if (region.showsBilling(BuildConfig.FLAVOR)) {
                     val showRecharge = canPlayRecharge || (
                         !rechargesInBqt(balance?.billingLine) && showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL)
                     )
                     val amount = balance?.takeIf { !hideBalanceRow }?.let { balanceCaption(it, null) }
                     val failure = balanceErrorKey?.takeIf { !hideBalanceRow && balance == null }?.let { tr(it) }
                         ?: tr("recharge.openHint").takeIf { showRecharge && balanceNotConnected }
-                    val sub = balance?.subscription?.takeIf { it.active }
+                    val sub = balance?.subscription?.takeIf { it.active && region.site.plan }
                     // 包晴天律师只在包晴天 App 充值：收起充值与后付费段，只留一句去哪里充。
                     val bqt = rechargesInBqt(balance?.billingLine)
                     GroupedSection {
@@ -252,13 +252,13 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     }
                     GroupedSection {
                         // 订阅状态；安卓尚无商店内购通道，只读、不放购买入口（《上架和渠道》），微信 Pro 除外。
-                        if (balance != null && showsSubscriptionRow(BuildConfig.FLAVOR, balance?.subscription?.active == true)) row {
+                        if (balance != null && showsSubscriptionRow(BuildConfig.FLAVOR, sub != null)) row {
                             val active = balance?.subscription?.active == true
                             val status = tr(if (active) "subscription.status.active" else "subscription.status.none")
                             if (!active && showsWxpayPro(BuildConfig.FLAVOR, region)) ValueRow(tr("subscription.store.title"), status, onClick = { proOpen = true })
                             else ValueRow(tr("subscription.store.title"), status)
                         }
-                        if (!bqt) row {
+                        if (!bqt && region.showsPostpaid(BuildConfig.FLAVOR)) row {
                             androidx.compose.runtime.key(billingReload) {
                                 PostpaidSection(canRepay = showRecharge, repay = openRecharge)
                             }
@@ -362,7 +362,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         // 本端还不能充值时的说明：一句去哪儿充的指路，不是待办。A sheet, not an alert (spec 5, AC7).
         if (showRechargeNotice) {
             KitSheet(tr("recharge.external.title"), onDismiss = { showRechargeNotice = false }) {
-                Text(tr("recharge.external.body"), style = Fonts.lead(), color = Tk.L.fg,
+                if (ContractBrand.miniprogramTopUp) Text(tr("recharge.external.body"), style = Fonts.lead(), color = Tk.L.fg,
                     modifier = Modifier.padding(start = Tk.Sp.s5, end = Tk.Sp.s5, top = Tk.Sp.s2, bottom = Tk.Sp.s8))
             }
         }

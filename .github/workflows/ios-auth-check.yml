@@ -39,6 +39,13 @@ jobs:
           python3 scripts/check-identity.py ios
           python3 scripts/check-identity.py ios-session
           python3 scripts/check-identity.py ios-must-fail
+      - name: Every brand sells what its pricing.json says, or nothing
+        run: |
+          for brand in fixtures/acme fixtures/onesite aiworkdeck; do
+            export AWD_BRAND_DIR="$PWD/.brand-kit/brand/$brand"
+            node contract/tools/gen.mjs --brand > /dev/null
+            python3 scripts/check-identity.py ios-prices
+          done
       - name: Unit tests on an isolated compatible simulator
         working-directory: ios
         run: |

@@ -21,9 +21,24 @@ apps need, on top of the common part:
 | `ids.miniprogram.appId`, `legal/<site>/<lang>/terms.md` and `mobile-privacy.md` (or `privacy.md`) | mini program |
 | `ids.harmony.bundleName` | HarmonyOS |
 | `store/<channel>/<locale>/*.txt` | store listings |
+| `pricing.json` | only if you sell something in the apps, see below |
 
 These switch things on; left out, the entry is not shown: `sites.<site>.hosts.caseLibrary`, `.firmPortals`,
-`features.mobileAssistantUpsell` (balance, recharge, subscription), `features.darkMode`, a second site (region choice).
+`features.darkMode`, a second site (region choice).
+
+**Prices.** Each app sells only what `pricing.json` names for its shop. What is not there is not shown and no shop is asked
+for it; without the file no app has a balance, plan or top-up.
+
+| App | Top-up | Plan |
+|---|---|---|
+| iPhone | `cn.topUp.products.appstore` | `cn.pro.products.appstore` |
+| Android, mainland (WeChat Pay) | `cn.topUp.amounts`, no product ids | `cn.pro`; your server quotes the price |
+| Android, Google Play | `intl.topUp.products.googleplay` | not sold |
+| Mini program | `cn.topUp.products.wxvp`, at most 100 yuan each | shows its state when `cn.pro` is there |
+| HarmonyOS | sends people to the mini program, so as there | as there |
+
+Make the same ids and prices in the shops and on your server; a difference is refused when someone pays. The phone apps
+have no limits that an unlock would lift. `features.mobileAssistantUpsell: false` hides all of this even when there are prices.
 
 ## 2. Choose it
 

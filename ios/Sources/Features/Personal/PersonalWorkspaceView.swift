@@ -489,7 +489,7 @@ struct AssistantView: View {
         let message = status.canUseCloud ? tr("personal.assistantConsent") : tr(frozen ? "postpaid.restricted" : "personal.subscription")
         return GateState(title: tr("personal.assistant"), message: message) {
             if !status.canUseCloud {
-                if AccountRegion.current.billingEnabled && !frozen {
+                if AccountRegion.current.sellsPlan && !frozen {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {
@@ -761,7 +761,7 @@ private struct PersonalCalendarView: View {
         // No title of its own: the screen's large title already says Calendar.
         return GateState(message: message) {
             if !calendar.canReadCloud {
-                if AccountRegion.current.billingEnabled && !frozen {
+                if AccountRegion.current.sellsPlan && !frozen {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {

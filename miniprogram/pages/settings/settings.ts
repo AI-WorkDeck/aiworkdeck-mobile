@@ -1,4 +1,4 @@
-import { BQT_RECHARGE_HINT, COLOR, RECHARGE } from '../../utils/contract/brand'
+import { BQT_RECHARGE_HINT, COLOR, PLAN, RECHARGE } from '../../utils/contract/brand'
 import { cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
@@ -222,7 +222,7 @@ Page({
         this.setData({
           balanceVisible: true,
           balanceText: formatBalance(b),
-          subscriptionRows: bqt ? [] : [
+          subscriptionRows: bqt || !PLAN ? [] : [
             { label: t('subscription.store.title'), value: t(b.subscription?.active ? 'subscription.status.active' : 'subscription.status.none') },
             ...(b.subscription?.active ? [
               { label: t('subscription.available'), value: credits(b.subscription.availableCents) },

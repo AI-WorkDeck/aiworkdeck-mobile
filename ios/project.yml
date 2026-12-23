@@ -40,6 +40,7 @@ targetTemplates:
       - path: Sources
       - path: Generated/Tokens.swift
       - path: Generated/Brand.swift
+      - path: Generated/Products.swift
       - path: Generated/Resources
       - path: WatchShared
       - path: Resources

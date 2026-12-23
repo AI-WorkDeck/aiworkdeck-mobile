@@ -1,0 +1,7 @@
+{
+  "_source": "Read from be050b2, the last commit before the brand work, not from the brand folder. The shops know these ids and the server checks the amounts, so an app that differs cannot sell. tests/brand-prices.test.ts compares the generated files with them.",
+  "ios": { "subscriptions": { "pro.monthly.cny.149": 14900 }, "topUp": { "credits.cny.50": 5000, "credits.cny.100": 10000, "credits.cny.300": 30000 } },
+  "miniprogram": { "credits_cny_10": 1000, "credits_cny_50": 5000, "credits_cny_100": 10000 },
+  "androidCn": [5000, 10000, 30000],
+  "androidIntl": { "credits.usd.10": 1000, "credits.usd.20": 2000, "credits.usd.50": 5000 }
+}

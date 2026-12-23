@@ -16,5 +16,6 @@ First recorded from be050b2, the last commit before the brand work. Accepted cha
 | 5 | support address and album folder are read from the brand, no longer written in the code | no, same values |
 | 5 | generated `Capabilities.*` and the HarmonyOS index: case library, firm portals and filing number moved to the brand file | no, same values |
 | 1 | keychain name of the firm trial code is made from the session name | no, same value; `testSessionKeychainNameNeverChanges` |
+| 3 | the product ids and amounts moved from `contract/products.json` to `pricing.json` of the brand, so the three generated `Products` files are no longer tracked | no, same values; `tests/fixtures/products-default.json` |
 
 Ids, names, team, hosts, colours and the mini program project file: no difference.

@@ -7,7 +7,7 @@
 Supports:
   - upload: Upload a signed .aab and assign it to a Play track.
   - promote: Promote a versionCode from one Play track to another.
-  - sync-skus: Sync and activate Google Play one-time products from contract/products.json.
+  - sync-skus: Sync and activate Google Play one-time products from pricing.json of the brand.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ DEFAULT_KEY_FILE = (
     Path.home()
     / ".local/share/aiworkdeck-ops/credentials/android/play-service-account.json"
 )
-DEFAULT_PRODUCTS_FILE = REPO_ROOT / "contract/products.json"
+DEFAULT_PRODUCTS_FILE = REPO_ROOT / "android/generated/products.json"
 DEFAULT_NOTES_FILE = REPO_ROOT / "android/store/listing/en-US/release_notes.txt"
 PUBLISHER_SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 API_BASE = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
@@ -619,7 +619,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_skus = sub.add_parser(
         "sync-skus",
         parents=[common],
-        help="Create/update and activate Google Play SKUs from contract/products.json",
+        help="Create/update and activate Google Play SKUs from pricing.json of the brand",
     )
     p_skus.add_argument(
         "--products-file",

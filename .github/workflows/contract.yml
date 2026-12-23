@@ -36,7 +36,7 @@ jobs:
           for brand in acme onesite; do
             AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node contract/tools/gen.mjs
             AWD_BRAND_DIR="$PWD/.brand-kit/brand/fixtures/$brand" node scripts/check-palette.mjs
-            node --import ./scripts/node-ts-resolve.mjs --test tests/brand.test.ts tests/brand-switches.test.ts
+            node --import ./scripts/node-ts-resolve.mjs --test tests/brand.test.ts tests/brand-prices.test.ts tests/brand-switches.test.ts
             node .brand-kit/brand/tools/check-output.mjs --brand "$PWD/.brand-kit/brand/fixtures/$brand" miniprogram
             git status --porcelain
             test -z "$(git status --porcelain)"

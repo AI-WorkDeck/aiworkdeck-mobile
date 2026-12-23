@@ -29,9 +29,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.FullScreenLayer
 import com.aiworkdeck.mobile.design.GroupedSection
+import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.LoadingLine
 import com.aiworkdeck.mobile.design.SheetTopBar
 import com.aiworkdeck.mobile.design.StatusLine
@@ -40,6 +42,7 @@ import com.aiworkdeck.mobile.design.readableWidth
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.design.withBrand
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.ProQuote
@@ -171,7 +174,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
     // button pinned at the bottom with the result line above it; resuming a payment is a text button under the card.
     FullScreenLayer(onDismiss = { onClose(paid) }, dismissible = !busy) { close ->
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
-            SheetTopBar(tr("subscription.wxpay.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
+            SheetTopBar(if (ContractBrand.ownPlanName) withBrand("[[plan]]", L10n.locale) else tr("subscription.wxpay.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
             val q = quote
             val skuId = q?.skuId
             val buyable = q != null && q.available && !skuId.isNullOrBlank() && q.amountCents > 0

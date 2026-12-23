@@ -8,6 +8,7 @@ It never reads the brand folder or the generated files: an update keeps the user
   check-identity.py ios [--root <checkout>] [--app <path to Workdeck.app>]   needs a generated project
   check-identity.py android <cn|intl> <file.apk>
   check-identity.py ios-session       the keychain queries with which the app saves, reads and deletes the sign-in
+  check-identity.py ios-prices        what the app shows for sale, against pricing.json of the brand in ios/Generated (AWD_BRAND_DIR)
   check-identity.py ios-must-fail     changes the bundle id, then the keychain name, in a copy; both have to be noticed
 """
 import argparse
@@ -117,6 +118,59 @@ def check_ios_session(root):
     return problems
 
 
+PRICE_TEXTS = ("personal.subscription", "backup.subscriptionRequired", "assistants.chat.noBalance")
+PRICES_HARNESS = '''
+@main enum Harness {
+    static func main() {
+        for region in AccountRegion.offered {
+            L10n.apply(region: region)
+            for (name, value) in [("billing", region.billingEnabled), ("plan", region.sellsPlan), ("topUp", region.sellsTopUp), ("postpaid", region.showsPostpaid)] {
+                print(region.rawValue, name, value, separator: "\\t")
+            }
+            for key in ["personal.subscription", "backup.subscriptionRequired", "assistants.chat.noBalance"] {
+                print(region.rawValue, key, tr(key, locale: "zh-Hans"), separator: "\\t")
+            }
+        }
+        for product in ContractProducts.appstoreSubscriptions + ContractProducts.appstore { print("product", product.productId, product.amountCents, separator: "\\t") }
+    }
+}
+'''
+
+
+def check_ios_prices(root):
+    """Compiles AccountRegion and the texts as the app has them and compares their answers with the price file."""
+    source = (root / "ios/Sources/Services/Backend.swift").read_text(encoding="utf-8")
+    parts = [re.search(pattern, source, re.S | re.M) for pattern in (r"^enum AccountRegion.*?^\}", r"^extension L10n \{.*?^\}")]
+    if not all(parts):
+        return ["Backend.swift has no AccountRegion or no extension L10n"]
+    brand = Path(os.environ["AWD_BRAND_DIR"])
+    prices = json.loads((brand / "pricing.json").read_text(encoding="utf-8")) if (brand / "pricing.json").exists() else {}
+    sites = json.loads((brand / "brand.json").read_text(encoding="utf-8"))["sites"]
+    texts = json.loads((root / "contract/strings/zh-Hans.json").read_text(encoding="utf-8"))
+    with tempfile.TemporaryDirectory() as folder:
+        main = Path(folder) / "Harness.swift"
+        # Only the texts compared here: the whole table takes minutes to compile.
+        table = "".join(f"{json.dumps(k)}: [\"zh-Hans\": {json.dumps(v, ensure_ascii=False)}],\n" for k, v in texts.items() if k.startswith(PRICE_TEXTS))
+        stubs = "struct ContractLocale { let code: String, wireCode: String, nativeName: String, englishName: String, dir: String }\n" \
+                f"extension ContractLocale: Identifiable {{ var id: String {{ code }} }}\nenum ContractStrings {{ static let table: [String: [String: String]] = [\n{table}] }}\n"
+        main.write_text("import Foundation\n" + stubs + "\n".join(p[0] for p in parts) + PRICES_HARNESS, encoding="utf-8")
+        files = [root / "ios" / f for f in ("Sources/Design/L10n.swift", "Generated/Brand.swift", "Generated/Products.swift")]
+        subprocess.run(["xcrun", "--sdk", "macosx", "swiftc", "-Onone", "-parse-as-library", "-target", f"{os.uname().machine}-apple-macos14", "-o", f"{folder}/harness", str(main), *map(str, files)], check=True)
+        lines = [line.split("\t") for line in subprocess.check_output([f"{folder}/harness"], text=True).splitlines()]
+    found = {tuple(line[:2]): line[2] for line in lines}
+    cn, intl = prices.get("cn", {}), prices.get("intl", {})
+    plan_id, top_up = cn.get("pro", {}).get("products", {}).get("appstore"), cn.get("topUp", {}).get("products", {}).get("appstore", {})
+    expected = {("product", k): str(v) for k, v in {**({plan_id: cn["pro"]["monthly"]} if plan_id else {}), **top_up}.items()}
+    for site in (s for s in ("cn", "intl") if sites.get(s, {}).get("enabled")):
+        home, own = site == "cn", prices.get(site, {})
+        flags = {"plan": home and bool(plan_id), "topUp": home and bool(top_up), "billing": home and bool(plan_id or top_up),
+                 "postpaid": bool(top_up) if home else "topUp" in own and bool(plan_id or top_up)}
+        expected |= {(site, k): str(v).lower() for k, v in flags.items()}
+        for key, block, suffix in (("personal.subscription", "pro", ".noPlan"), ("backup.subscriptionRequired", "pro", ".noPlan"), ("assistants.chat.noBalance", "topUp", ".noTopUp")):
+            expected[(site, key)] = texts[key if block in own else key + suffix]
+    return [f"{' '.join(k)}: expected {expected.get(k)!r}, the app has {found.get(k)!r}" for k in sorted({*expected, *found}) if expected.get(k) != found.get(k)]
+
+
 def ios_must_fail():
     with tempfile.TemporaryDirectory() as folder:
         copy = Path(folder) / "copy"
@@ -154,6 +208,7 @@ def main():
     android.add_argument("edition", choices=["cn", "intl"])
     android.add_argument("apk")
     commands.add_parser("ios-session")
+    commands.add_parser("ios-prices")
     commands.add_parser("ios-must-fail")
     args = parser.parse_args()
     if args.command == "ios":
@@ -162,11 +217,14 @@ def main():
         problems = differences(args.edition, EXPECTED["android"][args.edition], read_apk(args.apk))
     elif args.command == "ios-session":
         problems = check_ios_session(ROOT)
+    elif args.command == "ios-prices":
+        problems = check_ios_prices(ROOT)
     else:
         problems = ios_must_fail()
     for problem in problems:
         print("✗", problem)
-    print(f"{args.command}: {'failed' if problems else 'the build matches the published apps' if args.command != 'ios-must-fail' else 'a changed bundle id and a changed keychain name are noticed'}")
+    passed = {"ios-must-fail": "a changed bundle id and a changed keychain name are noticed", "ios-prices": "the app sells what pricing.json says"}
+    print(f"{args.command}: {'failed' if problems else passed.get(args.command, 'the build matches the published apps')}")
     sys.exit(1 if problems else 0)
 
 

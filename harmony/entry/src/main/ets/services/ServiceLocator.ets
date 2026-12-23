@@ -112,6 +112,7 @@ export class ServiceLocator {
    */
   static applyRegion(r: AccountRegion): void {
     ServiceLocator.regionRef = r
+    L10n.site = r
     const fallback: string = L10n.offered(localeOf(r), localeOf(r))
     const locale: string = L10n.preference === LOCALE_SYSTEM ? fallback : L10n.normalize(L10n.preference, fallback)
     L10n.locale = locale

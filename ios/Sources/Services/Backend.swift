@@ -48,8 +48,12 @@ enum AccountRegion: String, CaseIterable, Sendable {
         }
     }
 
-    /// 余额与充值入口。国际站计费未开通（dev-board#664），那边的余额行与入口整个不渲染。
-    var billingEnabled: Bool { self == .cn && ContractBrand.recharge }
+    /// 余额与充值入口。国际站计费未开通（dev-board#664），那边的余额行与入口整个不渲染；品牌在 App Store 什么都不卖时也不渲染。
+    var billingEnabled: Bool { sellsPlan || sellsTopUp }
+    var sellsPlan: Bool { self == .cn && ContractBrand.sellsPlan }
+    var sellsTopUp: Bool { self == .cn && ContractBrand.sellsTopUp }
+    /// The pay-later row. Outside the mainland it is read-only, for an app that sells and a site that sells top-ups.
+    var showsPostpaid: Bool { self == .cn ? sellsTopUp : site.topUp && (ContractBrand.sellsPlan || ContractBrand.sellsTopUp) }
 
     /// 存的值读不懂（空、旧版本写的、被手改过）一律按缺省处理，不崩、不猜。
     static func resolve(_ stored: String?) -> AccountRegion {
@@ -86,6 +90,7 @@ extension L10n {
 
     /// 启动时或登录页切区域时调用：偏好为 system 时跟随手机语言，手机语言不支持时才用区域默认语言（X48）。
     static func apply(region: AccountRegion, defaults: UserDefaults = .standard) {
+        if state.site != region.rawValue { state.site = region.rawValue }
         let pref = loadPreference(from: defaults)
         if preference != pref { preference = pref }
         let target = pref == systemPreference ? resolveSystemLocale(fallback: locale(for: region)) : normalize(pref, fallback: locale(for: region))

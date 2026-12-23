@@ -75,12 +75,9 @@ test('gen：每个生成物都带 GENERATED 头且落在约定路径', () => {
   const expected = [
     ...c.locales.map(({ code }: { code: string }) => `ios/Resources/${code}.lproj/Localizable.strings`),
     'miniprogram/utils/contract/states.ts', 'miniprogram/utils/contract/strings.ts', 'miniprogram/utils/contract/capabilities.ts',
-    'miniprogram/utils/contract/products.ts',
     'ios/Sources/Contract/Strings.swift', 'ios/Sources/Contract/States.swift', 'ios/Sources/Contract/Capabilities.swift',
-    'ios/Sources/Contract/Products.swift',
     'android/contract/src/main/kotlin/com/aiworkdeck/contract/Strings.kt',
     'android/contract/src/main/kotlin/com/aiworkdeck/contract/States.kt', 'android/contract/src/main/kotlin/com/aiworkdeck/contract/Capabilities.kt',
-    'android/contract/src/main/kotlin/com/aiworkdeck/contract/Products.kt',
     'harmony/contract/src/main/ets/Strings.ets', 'harmony/contract/src/main/ets/States.ets', 'harmony/contract/src/main/ets/Capabilities.ets', 'harmony/contract/Index.ets',
   ]
   assert.deepEqual([...files.keys()].sort(), expected.sort())
@@ -240,14 +237,6 @@ test('check：capabilities 取值越界要红', () => {
   writeFileSync(p, readFileSync(p, 'utf8').replace('"android": "external"', '"android": "externl"'))
   const r = runChecks(dir, { quick: true })
   assert.ok(r.problems.some((m) => m.includes('capabilities.json') && m.includes('recharge')), r.problems.join('\n'))
-})
-
-test('check：products 档位价格越界要红（微信单道具上限 100 元）', () => {
-  const dir = tempCopy()
-  const p = join(dir, 'contract', 'products.json')
-  writeFileSync(p, readFileSync(p, 'utf8').replace('"amountCents": 10000', '"amountCents": 30000'))
-  const r = runChecks(dir, { quick: true })
-  assert.ok(r.problems.some((m) => m.includes('products.json')), r.problems.join('\n'))
 })
 
 test('check：billing 夹具漏一个 kind 要红', () => {

@@ -1,4 +1,4 @@
-import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, SUPPORTED_LOCALES } from './contract/brand'
+import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, SITE, SUPPORTED_LOCALES } from './contract/brand'
 import { STRINGS, type LocaleMeta } from './contract/strings'
 
 export type Locale =
@@ -234,12 +234,19 @@ function withBrand(text: string): string {
   return Object.entries(tokens).reduce((out, [k, v]) => out.split(`[[${k}]]`).join(v), text)
 }
 
+/** The variant of a text that asks for a plan or a top-up, when the account site sells none. */
+function soldKey(key: string): string {
+  if (!SITE.plan && STRINGS[key + '.noPlan']) return key + '.noPlan'
+  if (!SITE.topUp && STRINGS[key + '.noTopUp']) return key + '.noTopUp'
+  return key
+}
+
 /**
  * 按当前语言取词典。
  * 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。
  */
 export function t(key: string, vars: Record<string, string | number> = {}): string {
-  const entry = STRINGS[key]
+  const entry = STRINGS[soldKey(key)]
   let s: string | undefined
   if (entry) {
     s = entry[locale]

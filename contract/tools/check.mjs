@@ -96,7 +96,7 @@ function checkReferences(c, problems) {
  */
 function checkDataSchemas(c, problems) {
   const ajv = new Ajv2020({ allErrors: true })
-  for (const [file, data] of [['capabilities', c.caps], ['products', c.products]]) {
+  for (const [file, data] of [['capabilities', c.caps]]) {
     const schema = JSON.parse(readFileSync(join(c.root, 'contract', 'schema', `${file}.schema.json`), 'utf8'))
     const validate = ajv.compile(schema)
     if (!validate(data)) {
