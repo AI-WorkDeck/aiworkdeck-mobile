@@ -1,6 +1,6 @@
 {
-  "appid": "wx67b9a7d0449be0b4",
-  "projectname": "AI Workdeck 移动端",
+  "appid": "{{appId}}",
+  "projectname": "{{projectName}}",
   "description": "现场取证拍摄、同步归档到项目目录、文件管理",
   "miniprogramRoot": "miniprogram/",
   "compileType": "miniprogram",

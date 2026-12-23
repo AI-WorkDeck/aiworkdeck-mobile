@@ -1,3 +1,4 @@
+import { SITES } from '../../utils/contract/brand'
 import { accountLogin } from '../../utils/api'
 import type { ApiError } from '../../utils/api'
 import type { Metrics } from '../../utils/layout'
@@ -37,7 +38,7 @@ function boundTexts(region: LoginRegion) {
 Page({
   data: {
     metrics: {} as Metrics, phone: '', password: '', loggingIn: false, submitDisabled: true,
-    region: 'cn' as LoginRegion, help: '' as '' | 'register' | 'reset', ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount),
+    regionChoice: SITES.length > 1, region: 'cn' as LoginRegion, help: '' as '' | 'register' | 'reset', ...boundTexts('cn'), ...regionView('cn', CAPS.intlAccount),
   },
   onLoad(query: { help?: string } = {}) {
     applyRegionLocale(localeFor('cn'))
