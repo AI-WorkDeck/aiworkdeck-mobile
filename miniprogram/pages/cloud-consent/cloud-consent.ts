@@ -14,6 +14,7 @@ interface AppGlobal {
 Page({
   session: null as string | null,
   agreed: false,
+  closed: false,
   data: {
     metrics: {} as Metrics, dir: 'ltr', mode: 'ask', busy: false, error: '',
     navTitle: '', title: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
@@ -30,7 +31,8 @@ Page({
       viewText: t('cloudConsent.view'), onceText: t('cloudConsent.once'),
     })
   },
-  onUnload() { finishCloudConsent(this.agreed) },
+  /** 还在保存就退出：等保存有了结果再回话，不把一个已经给出的回答说成没回答。 */
+  onUnload() { this.closed = true; if (!this.data.busy) finishCloudConsent(this.agreed) },
   onNotice() { openLegal({ kind: 'privacy', region: legalRegion() }) },
   onAgree() { this.save(true) },
   onDecline() { this.save(false) },
@@ -43,11 +45,14 @@ Page({
       // 说了不就把自动整理关掉：设置里看得见，重新打开时会再给一次「同意」
       if (!agree) setCaptureOrganizationEnabled(false)
       this.agreed = agree
-      wx.navigateBack()
+      if (!this.closed) wx.navigateBack()
     } catch {
-      if (this.session === getSession()) this.setData({ error: t('cloudConsent.failed') })
+      if (this.session !== getSession()) return
+      if (this.closed) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
+      else this.setData({ error: t('cloudConsent.failed') })
     } finally {
-      this.setData({ busy: false })
+      if (this.closed) finishCloudConsent(this.agreed)
+      else this.setData({ busy: false })
     }
   },
 })

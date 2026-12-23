@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,19 +96,23 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
     }
 }
 
-private var askedFor: String? = null
+/** The account that needs no question any more. */
+private var settledFor: String? = null
 
-/** Opening Capture with sorting switched on asks once, before the first capture is sorted. [free]: nothing is being recorded. */
+/** Opening Capture with sorting switched on asks before the first capture is sorted, until there is an answer. [free]: nothing is being recorded. */
 @Composable
 fun CloudConsentBeforeCapture(active: Boolean, free: Boolean) {
     var ask by remember { mutableStateOf(false) }
-    LaunchedEffect(active, free) {
+    val freeNow by rememberUpdatedState(free)
+    // Only when Capture opens, not after every recording. A recording can start while the server is asked: look again.
+    LaunchedEffect(active) {
         val account = ServiceLocator.backend.personalAccountScope()
-        if (!active || !free || account == null || askedFor == account || !ServiceLocator.prefs.organizeCaptures(account)) return@LaunchedEffect
-        askedFor = account
+        if (!active || !freeNow || account == null || settledFor == account || !ServiceLocator.prefs.organizeCaptures(account)) return@LaunchedEffect
         try {
-            if (ServiceLocator.backend.cloudConsent().state == "ask" && account == ServiceLocator.backend.personalAccountScope()) ask = true
-        } catch (e: CancellationException) { askedFor = null; throw e } catch (_: Exception) { askedFor = null }
+            val state = ServiceLocator.backend.cloudConsent().state
+            if (account != ServiceLocator.backend.personalAccountScope()) return@LaunchedEffect
+            if (state != "ask") settledFor = account else if (freeNow) ask = true
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* asked again when Capture opens next time */ }
     }
     if (ask && active && free) CloudConsentDialog(CloudConsentQuestion.First, onAnswered = { ask = false }, onDismiss = { ask = false })
 }

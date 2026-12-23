@@ -644,9 +644,11 @@ export async function uploadMedia(opts: {
   onProgress?: (percent: number) => void
 }): Promise<CaptureOrganization | undefined> {
   requireSession('/api/mobile/media')
-  const wanted = captureOrganizationEnabled()
+  const wanted = captureOrganizationEnabled(), session = getSession(), generation = cloudGeneration
   // 云端 AI 的单独同意（dev-board#2650）：没有得到同意只是不整理，采集件照常上传
   const organize = wanted && (await cloudConsent()).state === 'ok'
+  // 等的时候换了账户：这一件是上一个人的，不带着他的回答发给后一个人
+  if (session !== getSession() || generation !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
   const headers = await cloudWriteHeaders('/api/mobile/media')
   return new Promise((resolve, reject) => {
     const task = wx.uploadFile({

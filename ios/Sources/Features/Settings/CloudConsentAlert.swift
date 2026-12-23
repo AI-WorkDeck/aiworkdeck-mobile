@@ -51,20 +51,26 @@ private struct CloudConsentAlert: ViewModifier {
     }
 }
 
-/// Opening Capture with sorting switched on asks once, before the first capture is sorted. Never during a recording.
+/// Opening Capture with sorting switched on asks before the first capture is sorted, until there is an answer. Never during
+/// a recording: the check looks again right before the question, because one can start while the server is asked.
 private struct CloudConsentBeforeCapture: ViewModifier {
     @State private var question: CloudConsentQuestion?
-    @MainActor private static var askedFor: String?
+    /// The session that needs no question any more.
+    @MainActor private static var settledFor: String?
+
+    @MainActor private static var free: Bool {
+        let camera = CameraService.shared, audio = AudioRecorderService.shared
+        return !camera.isRecording && !camera.isStartingRecording && !audio.isRecording && !audio.isBusy
+    }
 
     func body(content: Content) -> some View {
         content
             .cloudConsentAlert($question)
             .task {
-                guard let session = SessionStore.current, Self.askedFor != session, CaptureOrganizationStore.enabled(),
-                      !AudioRecorderService.shared.isRecording else { return }
-                Self.askedFor = session
-                guard let consent = try? await API.shared.cloudConsent() else { Self.askedFor = nil; return }
-                if consent.state == .ask, session == SessionStore.current, !AudioRecorderService.shared.isRecording { question = .first }
+                guard let session = SessionStore.current, Self.settledFor != session, CaptureOrganizationStore.enabled(), Self.free,
+                      let consent = try? await API.shared.cloudConsent(), session == SessionStore.current, !Task.isCancelled else { return }
+                guard consent.state == .ask else { Self.settledFor = session; return }
+                if Self.free { question = .first }
             }
     }
 }

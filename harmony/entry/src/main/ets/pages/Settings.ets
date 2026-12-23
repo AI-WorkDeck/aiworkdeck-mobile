@@ -55,6 +55,8 @@ export struct Settings {
   private organizationScope: string = ''
   @State organizeCaptures: boolean = false
   @State cloudAnswer: string = ''
+  /** The latest use of the switch: an older request that comes back late must not undo it. */
+  private organizeRequest: number = 0
   @State saveToAlbum: boolean = false
   @State showLanguagePicker: boolean = false
   @State projectName: string = DASH
@@ -198,6 +200,8 @@ export struct Settings {
             if (value === this.organizeCaptures) return
             // Switching on needs the separate consent first (dev-board#2650); without it the switch goes back.
             this.organizeCaptures = value
+            this.organizeRequest += 1
+            const request: number = this.organizeRequest
             let on: boolean = value
             if (value) {
               try {
@@ -208,7 +212,7 @@ export struct Settings {
                 if (this.alive) toast(this.getUIContext(), this.t('cloudConsent.failed'))
               }
             }
-            if (expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())) return
+            if (request !== this.organizeRequest || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())) return
             await ServiceLocator.prefs.setOrganizeCaptures(expected, on)
             if (this.alive) this.organizeCaptures = on
             await this.loadCloudConsent()

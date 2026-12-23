@@ -60,6 +60,8 @@ struct SettingsView: View {
     }
 
     @State private var organizeAfterConsent = false
+    /// The latest use of the switch: an older request that comes back late must not undo it.
+    @State private var organizeRequest = 0
 
     private func storeOrganize(_ on: Bool) {
         guard organizationScope == CaptureOrganizationStore.scope() else { organizeCaptures = false; return }
@@ -69,6 +71,8 @@ struct SettingsView: View {
 
     /// Switching on needs the separate consent first (dev-board#2650); the switch stays off until it is given.
     private func setOrganize(_ on: Bool) {
+        organizeRequest += 1
+        let request = organizeRequest
         guard on else { storeOrganize(false); return }
 #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { storeOrganize(true); return }
@@ -77,11 +81,15 @@ struct SettingsView: View {
         Task {
             do {
                 let consent = try await API.shared.cloudConsent()
+                guard request == organizeRequest else { return }
                 if consent.state == .ok { storeOrganize(true); return }
                 organizeCaptures = false
                 organizeAfterConsent = true
                 cloudQuestion = consent.state == .blocked ? .afterNo : .first
-            } catch { organizeCaptures = false; cloudConsentFailed = true }
+            } catch {
+                guard request == organizeRequest else { return }
+                organizeCaptures = false; cloudConsentFailed = true
+            }
         }
     }
 

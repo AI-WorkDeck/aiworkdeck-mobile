@@ -191,8 +191,7 @@ Page({
     // WeChat review (1.12.3 rejected as pure diversion): capture works signed out. Photos, videos and audio stay on
     // the phone (the queue uploads only with a session and the project chosen at capture); no request is sent.
     const guest = !getSession()
-    // 录音中不问：询问页会盖住取景页
-    if (!guest) void promptBackupOnFirstUse().then(() => { if (!this.data.recording) return askCloudConsentBeforeCapture() })
+    if (!guest) void promptBackupOnFirstUse().then(() => askCloudConsentBeforeCapture(() => this.visible && !this.data.recording))
     const project = getSelectedProject()
     this.setData({
       personalTitle: t('personal.assistant'),
