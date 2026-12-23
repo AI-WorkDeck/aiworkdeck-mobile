@@ -26,9 +26,57 @@ final class AppModel {
         let currentIDs = Set(currentItems.map(\.id))
         return items.filter { !currentIDs.contains($0.id) && $0.state != .arrived }.count
     }
-    /// 桌面端连接。还没做配对，先恒定离线——**不要为了界面好看假装在线**，
-    /// 那会让人以为照片已经在往电脑走。
+    /// 桌面端连接，只认当前项目所在桌面在 `/api/mobile/catalog` 里的 `locations.online`（与 Android 同源）。
+    /// **不要为了界面好看假装在线**，那会让人以为照片已经在往电脑走。
     var link = DesktopLink(isOnline: false, lastSyncedAt: nil, deviceName: nil)
+    /// 最近一次成功读目录、且当前项目的桌面端在线的时刻；读到「不在线」即清空，读失败则保留，交给窗口过期。
+    @ObservationIgnored private var desktopSeenAt: Date?
+    /// The unified catalog; tests replace it.
+    @ObservationIgnored var catalogFetcher: @MainActor () async throws -> [RelayProject] = { try await API.shared.myProjects() }
+
+    /// 桌面端在线的判定窗口。项目目录由桌面端每分钟上报一次，三分钟没见着就当它离线了（Android DESKTOP_ONLINE_WINDOW_MS）。
+    static let desktopOnlineWindow: TimeInterval = 3 * 60
+
+    /// 从没见过（nil）或时钟倒流一律离线——宁可说离线也不要假装在线。
+    static func isDesktopOnline(lastSeen: Date?, now: Date) -> Bool {
+        guard let lastSeen else { return false }
+        let age = now.timeIntervalSince(lastSeen)
+        return age >= 0 && age < desktopOnlineWindow
+    }
+
+    /// The catalog lists the desktop of [project] as online (any entry on that device, as Android).
+    static func desktopOnline(for project: RelayProject, in catalog: [RelayProject]) -> Bool {
+        catalog.contains { entry in
+            (entry.locations ?? []).contains { $0.kind == "desktop" && $0.deviceId == project.deviceId && $0.online == true }
+        }
+    }
+
+    /// [seen] nil = not seen online in the latest catalog. The last time it was seen stays in `lastSyncedAt` so the
+    /// capture page can say how long it has been away.
+    private func setDesktopSeen(_ seen: Date?) {
+        desktopSeenAt = seen
+        link = DesktopLink(isOnline: Self.isDesktopOnline(lastSeen: seen, now: Date()),
+                           lastSyncedAt: seen ?? link.lastSyncedAt, deviceName: nil)
+    }
+
+    /// Project changed or cleared: nothing is known about its desktop yet.
+    private func resetDesktopLink() {
+        desktopSeenAt = nil
+        link = DesktopLink(isOnline: false, lastSyncedAt: nil, deviceName: nil)
+    }
+
+    /// 心跳里重读目录，刷新当前项目的桌面端在线判定。读不到不等于对面不在——网络抖一下就宣布离线是噪音，
+    /// 交给三分钟窗口自己过期。
+    func refreshDesktopOnline() async {
+        guard let current = selectedProject else { return }
+        var seen = desktopSeenAt
+        if let catalog = try? await catalogFetcher() {
+            seen = Self.desktopOnline(for: current, in: catalog) ? Date() : nil
+        }
+        // The user picked another project while this poll was in flight.
+        guard selectedProject?.id == current.id else { return }
+        setDesktopSeen(seen)
+    }
 
     /// 当前账号。nil = 未登录，界面走登录页。
     var account: AccountUser?
@@ -171,6 +219,7 @@ final class AppModel {
         WatchAccountScope.didLogin(userID: result.user.id)
         selectedProject = nil
         removedProjectName = nil
+        resetDesktopLink()
         account = result.user
         await refresh()
     }
@@ -180,6 +229,8 @@ final class AppModel {
         removedProjectName = nil
         project = FieldProject(id: p.id, name: p.name,
                                archivePath: tr("archive.path", ["date": AppModel.today]))
+        resetDesktopLink()
+        setDesktopSeen(Self.desktopOnline(for: p, in: [p]) ? Date() : nil)
 #if DEBUG
         if WorkspaceUITestSeed.isOn { return }
 #endif
@@ -241,6 +292,7 @@ final class AppModel {
     func captureWithoutProject() {
         selectedProject = nil
         removedProjectName = nil
+        resetDesktopLink()
         project = FieldProject(id: "local", name: tr("project.none"),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
     }
@@ -290,6 +342,7 @@ final class AppModel {
         L10n.apply(region: region)
         selectedProject = nil
         removedProjectName = nil
+        resetDesktopLink()
         project = FieldProject(id: "local", name: tr("project.none"),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         cloudExpiry = [:]
@@ -328,6 +381,7 @@ final class AppModel {
         FirmPortal.shared.reset()
         closeWorkspaceFiles()
         selectedProject = nil
+        resetDesktopLink()
         project = FieldProject(id: "local", name: tr("project.none"),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         account = nil
@@ -350,6 +404,7 @@ final class AppModel {
         closeWorkspaceFiles()
         account = nil
         selectedProject = nil
+        resetDesktopLink()
     }
 
     func refresh() async {
@@ -451,6 +506,7 @@ final class AppModel {
             cloudExpiry = await UploadQueue.shared.checkDelivered()
             await ArchiveMoveQueue.shared.kick()
             await refresh()
+            await refreshDesktopOnline()
         }
         // 上传自愈心跳（dev-board#241）：滞留的「传输中」与失败件不能等用户来点，
         // 现场拍完手机就揣兜里了——每分钟自动续传，失败按退避重试
@@ -462,6 +518,7 @@ final class AppModel {
                 if self.isSignedIn {
                     await UploadQueue.shared.autoKick()
                     await ArchiveMoveQueue.shared.kick()
+                    await self.refreshDesktopOnline()
                 }
             }
         }

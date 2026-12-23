@@ -34,6 +34,38 @@ final class DesktopOnlineTests: XCTestCase {
         XCTAssertNil(model.link.lastSyncedAt, "an offline desktop does not inherit the last one's time")
     }
 
+    func testHeartbeatFollowsTheCatalog() async {
+        let model = AppModel()
+        model.selectedProject = matter(online: false)
+        let online = [matter(online: true)], offline = [matter(online: false)]
+        model.catalogFetcher = { online }
+        await model.refreshDesktopOnline()
+        XCTAssertTrue(model.link.isOnline, "the desktop came online after the matter was picked")
+
+        model.catalogFetcher = { offline }
+        await model.refreshDesktopOnline()
+        XCTAssertFalse(model.link.isOnline, "a good catalog that says offline is believed at once")
+        XCTAssertNotNil(model.link.lastSyncedAt, "keeps when it was last seen, for 「已等待」")
+    }
+
+    func testAFailedReadKeepsOnlineUntilTheWindowEnds() async {
+        let model = AppModel()
+        model.selectedProject = matter(online: false)
+        let online = [matter(online: true)]
+        model.catalogFetcher = { online }
+        await model.refreshDesktopOnline()
+        model.catalogFetcher = { throw URLError(.notConnectedToInternet) }
+        await model.refreshDesktopOnline()
+        XCTAssertTrue(model.link.isOnline, "a network blip is not the desktop going away")
+
+        let now = Date()
+        XCTAssertTrue(AppModel.isDesktopOnline(lastSeen: now.addingTimeInterval(-1), now: now))
+        XCTAssertTrue(AppModel.isDesktopOnline(lastSeen: now.addingTimeInterval(-(AppModel.desktopOnlineWindow - 1)), now: now))
+        XCTAssertFalse(AppModel.isDesktopOnline(lastSeen: now.addingTimeInterval(-AppModel.desktopOnlineWindow), now: now))
+        XCTAssertFalse(AppModel.isDesktopOnline(lastSeen: nil, now: now), "never seen is offline")
+        XCTAssertFalse(AppModel.isDesktopOnline(lastSeen: now.addingTimeInterval(60), now: now), "clock went back")
+    }
+
     func testClearingTheMatterGoesOffline() async {
         let model = AppModel()
         await model.selectProject(matter(online: true))
