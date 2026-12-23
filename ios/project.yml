@@ -8,6 +8,11 @@ options:
   preGenCommand: node ../contract/tools/gen.mjs --brand
   groupSortPosition: top
 
+# Team, bundle ids, app name and profile names of the brand.
+configFiles:
+  Debug: Generated/Brand.xcconfig
+  Release: Generated/Brand.xcconfig
+
 settings:
   base:
     MARKETING_VERSION: "1.15.0"
@@ -15,7 +20,7 @@ settings:
     SWIFT_VERSION: "5.9"
     AWD_CALENDAR_REMOTE_PUSH: "NO"
     AWD_APNS_ENVIRONMENT: "sandbox"
-    DEVELOPMENT_TEAM: 8WKHZVR2W8        # 北京京微资易科技有限公司；iOS 只有这一个发布主体
+    DEVELOPMENT_TEAM: $(BRAND_TEAM_ID)
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_STRICT_CONCURRENCY: complete
 # 签名设置必须写在 target 上，不能写在这里：
@@ -33,7 +38,9 @@ targetTemplates:
     platform: iOS
     sources:
       - path: Sources
-      - path: Generated
+      - path: Generated/Tokens.swift
+      - path: Generated/Brand.swift
+      - path: Generated/Resources
       - path: WatchShared
       - path: Resources
       # Live Activity 的属性与停止意图，与扩展共用同一份源码（见 LiveActivityExt）
@@ -45,7 +52,7 @@ targetTemplates:
         # 少了这条，altool 会以 90713「Missing CFBundleIconName」拒收整个包，
         # 而本地构建、归档、签名全都不会报错。
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # 显式声明全局强调色（Assets.xcassets/AccentColor.colorset），配合下面
+        # 显式声明全局强调色（Generated/Resources/Brand.xcassets），配合下面
         # UILaunchScreen 的 UIColorName 同理：给了显式 Info.plist 路径后自动检测
         # 这条不保证生效，未编译验证过，稳妥起见显式写上（dev-board#731）。
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -71,7 +78,7 @@ targetTemplates:
         CalendarPushEnvironment: "$(AWD_APNS_ENVIRONMENT)"
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: AI WorkDeck
+        CFBundleDisplayName: $(BRAND_DISPLAY_NAME)
         ITSAppUsesNonExemptEncryption: false
 
         # 这几条必须写在 plist 里，不能用 INFOPLIST_KEY_* 构建设置：
@@ -80,7 +87,9 @@ targetTemplates:
         # 整个 App 被降级到兼容尺寸letterbox——顶部一条黑带、底部内容被切。
         # 空字典走系统默认背景（纯白），与 App 自己浅色下的玉脂白背景不是同一个白，
         # 启动到首屏之间会闪一下；配上 UIColorName 让启动屏直接用 App 的背景色
-        # （Assets.xcassets/LaunchBackground.colorset，浅色玉脂白 / 深色 D.bg，dev-board#731）。
+        # （Generated/Resources/Brand.xcassets，浅色玉脂白 / 深色 D.bg，dev-board#731）。
+        # Automatic follows the phone; Light for a brand without a dark theme.
+        UIUserInterfaceStyle: $(BRAND_INTERFACE_STYLE)
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
@@ -98,8 +107,8 @@ targetTemplates:
         # 录音中的灵动岛 + 锁屏卡片，视图在 WorkdeckLiveActivity 扩展里
         NSSupportsLiveActivities: true
 
-        # 英文设备的权限说明在 Resources/en.lproj/InfoPlist.strings（dev-board#837）；
-        # 中文另有 Resources/zh-Hans.lproj 一份同文，改这里的中文要同步改那两份。
+        # 英文设备的权限说明在 InfoPlist/app.en.strings（dev-board#837）；
+        # 中文另有 InfoPlist/app.zh-Hans.strings 一份同文，改这里的中文要同步改那两份。
         # Apple 的 purpose string 是 SDK 链接期强制，不是运行期强制：
         # 只要二进制链接到引用了受限 API 的 SDK 就必须声明，否则 ITMS-90683 直接拒。
         # Claws 在这上面被拒过一次 build，这里一次写全。
@@ -145,7 +154,7 @@ targetTemplates:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: AI WorkDeck
+        CFBundleDisplayName: $(BRAND_DISPLAY_NAME)
         NSSupportsLiveActivities: true
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -157,7 +166,7 @@ targets:
   # 然后在 exportArchive 阶段以「requires a provisioning profile」报错）。
   # 现在工程里只剩这一个 App target，这段 scheme: 仍然要留着。
   #
-  # 唯一 App：App Store，北京京微资易团队（8WKHZVR2W8），2026-09-05 起全球上架。
+  # 唯一 App：App Store，北京京微资易团队，2026-09-05 起全球上架。
   # 证书/描述文件不走 sigh（私钥在本机 5-Tech/x-apple-jwzy/，非 fastlane 生成），
   # profile 是 ASC API 建的，名字是下面这个，别按 sigh 的命名模式找。
   # 注意：Distribution 证书 579SG95VN2 的公钥/SHA-1 已填进 App 备案，
@@ -177,10 +186,10 @@ targets:
       - target: WorkdeckWatch
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.aiworkdeck.mobile.cn
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_BUNDLE_ID)
       configs:
         Release:
-          PROVISIONING_PROFILE_SPECIFIER: "AI WorkDeck AppStore"
+          PROVISIONING_PROFILE_SPECIFIER: "$(BRAND_PROFILE_APP)"
 
   # 扩展的描述文件与主 App 一样由人在 ASC 手建（不走 sigh），
   # 名字就是下面这个；CI 经 LA_PROFILE_B64 secret 装入（见 Fastfile ci_appstore）。
@@ -188,10 +197,10 @@ targets:
     templates: [LiveActivityExt]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.aiworkdeck.mobile.cn.LiveActivity
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_BUNDLE_ID).LiveActivity
       configs:
         Release:
-          PROVISIONING_PROFILE_SPECIFIER: "AI WorkDeck LiveActivity AppStore"
+          PROVISIONING_PROFILE_SPECIFIER: "$(BRAND_PROFILE_LIVE_ACTIVITY)"
 
   # 纯逻辑单测（阶段映射、图集分组、删除文案）。不参与 fastlane 归档。
   WorkdeckTests:
@@ -235,7 +244,7 @@ targets:
     sources:
       - path: Watch
       - path: WatchShared
-      - path: WatchResources
+      - path: Generated/WatchResources
       - path: Sources/Contract/Strings.swift
       - path: Generated/Tokens.swift
       - path: Generated/Brand.swift
@@ -245,7 +254,7 @@ targets:
       configVariants: []
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.aiworkdeck.mobile.cn.watchkitapp
+        PRODUCT_BUNDLE_IDENTIFIER: $(BRAND_BUNDLE_ID).watchkitapp
         TARGETED_DEVICE_FAMILY: "4"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SKIP_INSTALL: YES
@@ -257,17 +266,17 @@ targets:
           CODE_SIGN_STYLE: Manual
           CODE_SIGN_IDENTITY: "Apple Distribution"
           "CODE_SIGN_IDENTITY[sdk=watchos*]": "Apple Distribution"
-          PROVISIONING_PROFILE_SPECIFIER: "AI WorkDeck Watch AppStore"
+          PROVISIONING_PROFILE_SPECIFIER: "$(BRAND_PROFILE_WATCH)"
     info:
       path: Info-Watch.plist
       properties:
-        CFBundleDisplayName: AI WorkDeck
+        CFBundleDisplayName: $(BRAND_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
-        WKCompanionAppBundleIdentifier: com.aiworkdeck.mobile.cn
+        WKCompanionAppBundleIdentifier: $(BRAND_BUNDLE_ID)
         WKRunsIndependentlyOfCompanionApp: false
         ITSAppUsesNonExemptEncryption: false
-        NSMicrophoneUsageDescription: 录制音频并自动同步到配对 iPhone 中的 AI WorkDeck。
+        NSMicrophoneUsageDescription: 录制音频并自动同步到配对 iPhone 中的 $(BRAND_DISPLAY_NAME)。
         UIBackgroundModes:
           - audio

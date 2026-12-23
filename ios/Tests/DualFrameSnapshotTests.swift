@@ -14,7 +14,7 @@ final class DualFrameSnapshotTests: XCTestCase {
                                        key: "test-project", name: "Synthetic project")
 
     private var root: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("aiworkdeck-dual-prototype")
+        FileManager.default.temporaryDirectory.appendingPathComponent("workdeck-dual-prototype")
             .appendingPathComponent(generation.uuidString)
     }
 

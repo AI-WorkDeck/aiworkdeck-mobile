@@ -31,8 +31,22 @@ export function loadMobileBrand(env = process.env) {
     // The only firm review portals (host/office) that may receive the account session. None when the brand names none.
     firmPortals: kit.enabledSites(loaded).flatMap((id) => loaded.brand.sites[id].hosts.firmPortals ?? []),
     appFiling: site.filing?.appIcp ?? '',
+    supportEmail: site.contactEmail ?? loaded.brand.contact.supportEmail,
+    defaultSite: loaded.brand.sites.default,
+    sites: Object.fromEntries(kit.enabledSites(loaded).map((id) => [id, siteAddresses(id, loaded.brand.sites[id])])),
+    darkMode: loaded.brand.features.darkMode === true,
+    recharge: loaded.brand.features.mobileAssistantUpsell === true,
+    names: Object.fromEntries(offered.map((code) => [mobileCode(code), kit.tokenValues(loaded, code)['brand.short']])),
+    asset: (key) => kit.assetPath(loaded, key),
+    resolve: (text, code) => kit.resolveTokens(text, kit.tokenValues(loaded, code)),
     design: mobileDesign(loaded, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
   }
+}
+
+/** backend: API host. web: website. shortWeb: the same without www., as the phone links have always used it. */
+function siteAddresses(id, site) {
+  if (!site.hosts.cloudBackend) throw new Error(`brand.json lacks sites.${id}.hosts.cloudBackend: the phone apps need it`)
+  return { backend: site.hosts.cloudBackend, web: site.web.origin, shortWeb: site.web.aliases?.[0] ?? site.web.origin }
 }
 
 /** Colours, corner radii and fonts in the shape of contract/tokens.json. Radii are optional; tokens.json has neutral ones. */

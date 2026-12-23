@@ -120,9 +120,11 @@ struct SettingsView: View {
                     }
 
                     // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved.
-                    GroupedSection(label: tr("firm.tab")) {
-                        NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
-                            .accessibilityIdentifier("settings.firm")
+                    if !ContractBrand.firmPortals.isEmpty {
+                        GroupedSection(label: tr("firm.tab")) {
+                            NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
+                                .accessibilityIdentifier("settings.firm")
+                        }
                     }
 
                     // 本地原图不是开关，是一条说明：放成这一组的脚注，不和开关长得一样。
@@ -192,8 +194,8 @@ struct SettingsView: View {
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("settings.about")
                         .rowSeparator()
-                        Link(destination: URL(string: "mailto:hi@aiworkdeck.com")!) {
-                            RowLabel(title: tr("settings.help"), value: "hi@aiworkdeck.com", valueColor: T.LD.accentText)
+                        Link(destination: URL(string: "mailto:" + ContractBrand.supportEmail)!) {
+                            RowLabel(title: tr("settings.help"), value: ContractBrand.supportEmail, valueColor: T.LD.accentText)
                         }
                         .buttonStyle(RowPressStyle())
                         .rowSeparator()

@@ -18,14 +18,15 @@ enum AccountRegion: String, CaseIterable, Sendable {
 
     /// 缺省区域。**存量已登录用户没有这个键，必须落到大陆站**——他们的会话是大陆站发的，
     /// 缺省成别的区域等于升级后所有老用户的请求打到一个不认这个会话的主机上。
-    static let fallback: AccountRegion = .cn
+    static let fallback = AccountRegion(rawValue: ContractBrand.defaultSite)!
 
-    var baseURL: URL {
-        switch self {
-        case .cn:   URL(string: "https://addin.aiworkdeck.com")!
-        case .intl: URL(string: "https://addin.workdeck.ai")!
-        }
-    }
+    /// The regions this brand offers. The sign-in page shows a choice only when there are two.
+    static let offered = allCases.filter { ContractBrand.sites[$0.rawValue] != nil }
+
+    /// Only offered regions are ever chosen or loaded (see `resolve`).
+    var site: ContractBrand.Site { ContractBrand.sites[rawValue] ?? ContractBrand.sites[ContractBrand.defaultSite]! }
+
+    var baseURL: URL { URL(string: site.backend)! }
 
     /// 界面显示名的契约键。
     var labelKey: String { "login.region.\(rawValue)" }
@@ -36,23 +37,23 @@ enum AccountRegion: String, CaseIterable, Sendable {
     /// Privacy policy and user agreement for this region's site (same pages as Android `mobilePrivacyUrl` / `mobileTermsUrl`).
     var privacyURL: URL {
         switch self {
-        case .cn:   URL(string: "https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn")!
-        case .intl: URL(string: "https://workdeck.ai/mobile-account/en/privacy?site=intl")!
+        case .cn:   URL(string: site.web + "/zh/legal/mobile-privacy?site=cn")!
+        case .intl: URL(string: site.shortWeb + "/mobile-account/en/privacy?site=intl")!
         }
     }
     var termsURL: URL {
         switch self {
-        case .cn:   URL(string: "https://www.aiworkdeck.com/zh/legal/terms?site=cn")!
-        case .intl: URL(string: "https://workdeck.ai/mobile-account/en/terms?site=intl")!
+        case .cn:   URL(string: site.web + "/zh/legal/terms?site=cn")!
+        case .intl: URL(string: site.shortWeb + "/mobile-account/en/terms?site=intl")!
         }
     }
 
     /// 余额与充值入口。国际站计费未开通（dev-board#664），那边的余额行与入口整个不渲染。
-    var billingEnabled: Bool { self == .cn }
+    var billingEnabled: Bool { self == .cn && ContractBrand.recharge }
 
     /// 存的值读不懂（空、旧版本写的、被手改过）一律按缺省处理，不崩、不猜。
     static func resolve(_ stored: String?) -> AccountRegion {
-        stored.flatMap(AccountRegion.init(rawValue:)) ?? fallback
+        stored.flatMap(AccountRegion.init(rawValue:)).flatMap { offered.contains($0) ? $0 : nil } ?? fallback
     }
 
     static func load(from defaults: UserDefaults) -> AccountRegion {
@@ -105,7 +106,7 @@ enum Backend {
 
 // MARK: - 会话存储
 
-let sessionLog = Logger(subsystem: "com.aiworkdeck.mobile", category: "session")
+let sessionLog = Logger(subsystem: ContractBrand.logSubsystem, category: "session")
 
 /// 写 Keychain 失败。登录接口已经成功，但本机存不住会话——不能当登录成功，
 /// 否则用户进了主界面，下一个请求就是「请先登录」（QA 2026-11-13 B3）。
@@ -117,7 +118,7 @@ struct SessionSaveError: UserFacingError {
 /// 会话令牌存 Keychain，不存 UserDefaults——那是凭据，不是偏好。
 /// UserDefaults 明文躺在沙盒里，设备被解锁取证时一览无余。
 enum SessionStore {
-    private static let service = "com.aiworkdeck.mobile.session"
+    private static let service = ContractBrand.keychainService
     private static let account = "sessionId"
 
     /// 测试注入点：模拟 Keychain 写失败。
@@ -215,7 +216,7 @@ struct APIError: UserFacingError {
     var errorDescription: String? { message }
 }
 
-private let networkLog = Logger(subsystem: "com.aiworkdeck.mobile", category: "network")
+private let networkLog = Logger(subsystem: ContractBrand.logSubsystem, category: "network")
 
 /// 队列行等处给用户看的失败原因。系统网络错误的原文（如「TLS 错误导致安全连接失败。」）
 /// 用户没法据此行动，换成词典里的说法；原文与错误码留在日志里供排查。

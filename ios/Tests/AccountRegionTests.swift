@@ -98,6 +98,14 @@ final class AccountRegionTests: XCTestCase {
         XCTAssertEqual(tr("delete.title", ["n": "[[brand]]"], locale: "zh-Hans"), "删除 [[brand]] 件", "a value is never touched")
     }
 
+    /// An update must keep the user signed in: the session stays under the keychain service it was saved with.
+    func testSessionKeychainNameNeverChanges() {
+        XCTAssertEqual(ContractBrand.keychainService, "com.aiworkdeck.mobile.session")
+        XCTAssertEqual(ContractBrand.firmTrialKeychainService, "com.aiworkdeck.mobile.firm-trial")
+        XCTAssertEqual(ContractBrand.bundleID, "com.aiworkdeck.mobile.cn")
+        XCTAssertEqual(AccountRegion.offered, [.cn, .intl])
+    }
+
     /// 标签键必须在契约词典里，否则界面上会露出键名。
     func testLabelKeysExistInContract() {
         for r in AccountRegion.allCases {

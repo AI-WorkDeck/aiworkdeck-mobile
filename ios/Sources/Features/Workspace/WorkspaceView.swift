@@ -43,7 +43,7 @@ struct WorkspaceView: View {
                     if let error {
                         StatusLine(text: error, isError: true, retry: { Task { await load() } })
                     }
-                    if AccountRegion.current == .cn {
+                    if AccountRegion.current == .cn, !ContractBrand.ddClientPortalURL.isEmpty {
                         Button { route = .dueDiligence } label: {
                             Label(tr("dd.title"), systemImage: "checklist")
                         }

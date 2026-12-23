@@ -17,13 +17,13 @@ enum LoginMethod: Equatable, Sendable {
     /// 一个填不了的手机号框；大陆包默认手机号。
     static func defaultMethod(in region: AccountRegion, bundleID: String?) -> LoginMethod {
         guard region.allowsPhoneLogin else { return .email }
-        return bundleID == "com.aiworkdeck.mobile.cn" ? .phone : .email
+        return bundleID == ContractBrand.bundleID ? .phone : .email
     }
 }
 
 /// Only a flow marker crosses to the browser; never put the entered identity or password in a URL.
 func accountFlowURL(region: AccountRegion, method: LoginMethod, flow: String) -> URL {
-    let host = region == .intl ? "https://workdeck.ai/en/account" : "https://aiworkdeck.com/zh/account"
+    let host = region.site.shortWeb + (region == .intl ? "/en/account" : "/zh/account")
     let selectedFlow = flow == "reset" ? "reset" : "register"
     let migration = region == .cn && method == .email ? "&legacyEmail=1" : ""
     return URL(string: host + "?flow=" + selectedFlow + migration)!
@@ -62,12 +62,12 @@ struct LoginView: View {
                     // Region and language are quiet menus on one line above the title, not controls competing with it.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: T.Sp.s3) {
-                            if ContractCapabilities.intlAccount { regionMenu }
+                            if ContractCapabilities.intlAccount && AccountRegion.offered.count > 1 { regionMenu }
                             Spacer(minLength: T.Sp.s3)
                             languageMenu
                         }
                         VStack(alignment: .leading, spacing: 0) {
-                            if ContractCapabilities.intlAccount { regionMenu }
+                            if ContractCapabilities.intlAccount && AccountRegion.offered.count > 1 { regionMenu }
                             languageMenu
                         }
                     }
@@ -184,7 +184,7 @@ struct LoginView: View {
     private var regionMenu: some View {
         Menu {
             Picker(tr("login.region.a11y"), selection: $region) {
-                ForEach(AccountRegion.allCases, id: \.self) { r in Text(tr(r.labelKey)).tag(r) }
+                ForEach(AccountRegion.offered, id: \.self) { r in Text(tr(r.labelKey)).tag(r) }
             }
         } label: {
             menuLabel(tr(region.labelKey))

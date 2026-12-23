@@ -27,7 +27,7 @@ actor CloudEpoch {
         _ = try await authorize(request, session: session, explicit: true)
     }
     func authorize(_ request: URLRequest, session: URLSession, explicit: Bool = false, expectedGeneration: Int? = nil) async throws -> URLRequest {
-        guard let url = request.url, url.scheme == "https", ["addin.aiworkdeck.com", "addin.workdeck.ai"].contains(url.host ?? ""),
+        guard let url = request.url, url.scheme == "https", AccountRegion.offered.contains(where: { $0.baseURL.host == url.host }),
               let token = request.value(forHTTPHeaderField: "X-Session-Id"), !token.isEmpty,
               request.httpMethod != nil, request.httpMethod != "GET",
               !["/api/auth/", "/api/account/", "/api/feedback", "/api/mobile/billing/"].contains(where: url.path.hasPrefix) else { return request }

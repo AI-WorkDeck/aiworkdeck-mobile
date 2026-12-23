@@ -2,6 +2,7 @@ require "open3"
 require "securerandom"
 require "shellwords"
 require "tmpdir"
+require_relative "brand"
 
 # 全程走 App Store Connect API Key，不做交互登录、不碰 2FA。
 # Key 是 Admin 角色（创建 Distribution 证书必须 Admin，Developer 角色会卡住）。
@@ -25,11 +26,7 @@ default_platform(:ios)
 # 主 App、录音 Live Activity 扩展与 Watch App 各要一份 App Store 描述文件。
 # 都复用已备案的 Distribution 证书，由 ASC 管理，名字固定。
 def app_store_profiles
-  {
-    "com.aiworkdeck.mobile.cn" => "AI WorkDeck AppStore",
-    "com.aiworkdeck.mobile.cn.LiveActivity" => "AI WorkDeck LiveActivity AppStore",
-    "com.aiworkdeck.mobile.cn.watchkitapp" => "AI WorkDeck Watch AppStore"
-  }
+  brand_ios["profiles"]
 end
 
 # ---------------- AI WorkDeck（北京京微资易，Team 8WKHZVR2W8） ----------------
@@ -140,7 +137,7 @@ def build_local_ipa(build)
       export_method: "app-store", output_directory: File.join(root, "ios/build"), output_name: "Workdeck.ipa",
       xcargs: "CURRENT_PROJECT_VERSION=#{build} OTHER_CODE_SIGN_FLAGS=#{flags}",
       skip_profile_detection: true,
-      export_options: { signingStyle: "manual", teamID: "8WKHZVR2W8", provisioningProfiles: app_store_profiles, manageAppVersionAndBuildNumber: false }
+      export_options: { signingStyle: "manual", teamID: brand_ios["teamId"], provisioningProfiles: app_store_profiles, manageAppVersionAndBuildNumber: false }
     )
     check_release_ipa(ipa)
     ipa
@@ -159,7 +156,7 @@ platform :ios do
     upload_to_testflight(
       ipa: ipa,
       api_key: key,
-      app_identifier: "com.aiworkdeck.mobile.cn",
+      app_identifier: brand_ios["bundleId"],
       # 不等处理完是为了省 5-15 分钟；内部测试组是 hasAccessToAllBuilds，
       # 不需要像早先另一条 App 记录那样再补一步分组。
       skip_waiting_for_build_processing: true,
@@ -201,7 +198,7 @@ platform :ios do
     upload_to_testflight(
       ipa: ipa,
       api_key: key,
-      app_identifier: "com.aiworkdeck.mobile.cn",
+      app_identifier: brand_ios["bundleId"],
       skip_waiting_for_build_processing: true,
       changelog: ENV["CHANGELOG"] || "正式版候选。"
     )
@@ -282,11 +279,11 @@ platform :ios do
       xcargs: "CURRENT_PROJECT_VERSION=#{build}",
       skip_profile_detection: true,   # 理由同 release：只认显式映射
       export_options: {
-        signingStyle: "manual", teamID: "8WKHZVR2W8",
+        signingStyle: "manual", teamID: brand_ios["teamId"],
         provisioningProfiles: app_store_profiles
       })
     check_release_ipa(ipa)
-    upload_to_testflight(ipa: ipa, api_key: key, app_identifier: "com.aiworkdeck.mobile.cn",
+    upload_to_testflight(ipa: ipa, api_key: key, app_identifier: brand_ios["bundleId"],
                          skip_waiting_for_build_processing: true,
                          changelog: ENV["CHANGELOG"] || "CI 构建（发行版 macOS）。")
   end

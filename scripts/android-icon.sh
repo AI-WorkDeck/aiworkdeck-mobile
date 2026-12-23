@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 从 iOS 1024×1024 图标源生成安卓自适应图标（前景/单色）+ 商店用 512×512 大图。
-# 源：ios/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png
+# 源：.brand-kit/brand/aiworkdeck/logo/app-icon-mobile.png
 #     （深绿 #2E5A50 满底 + 白括号/斜杠 + 薄荷绿 #89A8A0 箭头，见 dev-board#412、配色换代见 dev-board#731）。
 # 用法：scripts/android-icon.sh   （从仓库任意目录跑都行，路径按脚本自身位置解析）
 #
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="$ROOT/ios/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png"
+SRC="$ROOT/.brand-kit/brand/aiworkdeck/logo/app-icon-mobile.png"
 RES="$ROOT/android/app/src/main/res"
 STORE_DIR="$ROOT/android/store"
 

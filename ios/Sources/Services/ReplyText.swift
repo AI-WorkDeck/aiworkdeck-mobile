@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import Foundation
 
-/// Display-side backstop: strip emoji from assistant replies (same rule as desktop aiworkdeck#1539 stripEmoji.js).
+/// Display-side backstop: strip emoji from assistant replies (same rule as desktop, main repo #1539 stripEmoji.js).
 /// Swift has no Extended_Pictographic property; `isEmoji` outside ASCII is the same set for this purpose
 /// (the remainder, skin-tone modifiers and regional indicators, are Emoji_Presentation anyway).
 enum ReplyText {

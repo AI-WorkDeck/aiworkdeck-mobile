@@ -44,7 +44,7 @@ final class CameraService: NSObject {
     private var photoRequests = CameraCaptureRequests()
     var isCapturingPhoto: Bool { !photoRequests.isEmpty }
 
-    private let sessionQueue = DispatchQueue(label: "com.aiworkdeck.mobile.session")
+    private let sessionQueue = DispatchQueue(label: "workdeck.session")
     private let photoOutput = AVCapturePhotoOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     private var timer: Timer?
@@ -610,7 +610,7 @@ final class LocationWorker: NSObject, CLLocationManagerDelegate, @unchecked Send
             RunLoop.current.add(NSMachPort(), forMode: .default)
             while true { _ = autoreleasepool { RunLoop.current.run(mode: .default, before: .distantFuture) } }
         }
-        thread.name = "com.aiworkdeck.mobile.location"
+        thread.name = "workdeck.location"
         thread.qualityOfService = .userInitiated
         super.init()
         thread.start()

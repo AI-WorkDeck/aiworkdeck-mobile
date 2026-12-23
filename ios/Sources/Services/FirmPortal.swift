@@ -455,7 +455,7 @@ extension FirmPortalLink {
 
 /// Keychain storage for a typed trial code, scoped per account. Never synced to iCloud.
 enum FirmTrialStore {
-    private static let service = "com.aiworkdeck.mobile.firm-trial"
+    private static let service = ContractBrand.firmTrialKeychainService
 #if DEBUG
     /// UI-test builds run unsigned, without a usable Keychain.
     nonisolated(unsafe) private static var memory: [String: String] = [:]

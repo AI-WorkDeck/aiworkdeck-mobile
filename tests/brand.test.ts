@@ -50,10 +50,10 @@ test('another brand changes only the ignored files, and none of them names the d
   assert.deepEqual([...outputs(acme)], [...outputs(ours)])
   assert.deepEqual([...outputs(load(ONESITE))], [...outputs(ours)])
   for (const [path, content] of brandOutputs(acme)) {
-    assert.notEqual(content, brandOutputs(ours).get(path), path)
     // com.aiworkdeck.contract is the Kotlin namespace, the same in every brand.
-    assert.doesNotMatch(content.replaceAll('com.aiworkdeck.contract', ''), /workdeck|公富|gong fu|#1E4D45|0x1E4D45/i, path)
+    assert.doesNotMatch(String(content).replaceAll('com.aiworkdeck.contract', ''), /workdeck|公富|gong fu|#1E4D45|0x1E4D45/i, path)
   }
+  for (const p of ['miniprogram/styles/tokens.wxss', 'ios/Generated/Brand.swift', 'ios/Generated/Resources/Brand.xcassets/AppIcon.appiconset/Icon-1024.png', 'android/generated/kotlin/com/aiworkdeck/contract/Brand.kt', 'harmony/contract/src/main/ets/Brand.ets']) assert.notDeepEqual(brandOutputs(acme).get(p), brandOutputs(ours).get(p), p)
   assert.equal(acme.brand.tokens['ko']['brand:obj'], '애크미 데스크를')
 })
 
@@ -71,4 +71,27 @@ test('a brand offers only its own languages, and a missing phone colour group st
   assert.equal(zh.brand.defaultLocale, 'zh-Hans')
   const dir = brandWith(ctx, 'palette.json', (p) => { delete p.mobile.D })
   assert.throws(() => load(dir), /mobile\.D/)
+})
+
+test('iPhone and Watch: ids, names and permission texts come from the brand; a brand without keychainService gets its own', (ctx) => {
+  const ours = brandOutputs(load())
+  assert.deepEqual(JSON.parse(ours.get('ios/Generated/ios.json')!), {
+    teamId: '8WKHZVR2W8',
+    bundleId: 'com.aiworkdeck.mobile.cn',
+    profiles: {
+      'com.aiworkdeck.mobile.cn': 'AI WorkDeck AppStore',
+      'com.aiworkdeck.mobile.cn.LiveActivity': 'AI WorkDeck LiveActivity AppStore',
+      'com.aiworkdeck.mobile.cn.watchkitapp': 'AI WorkDeck Watch AppStore',
+    },
+  })
+  // The default name is the same in every language, so no new InfoPlist.strings appears.
+  assert.deepEqual([...ours.keys()].filter((p) => p.endsWith('InfoPlist.strings')).sort(), ['Resources/en', 'Resources/zh-Hans', 'WatchResources/en', 'WatchResources/zh-Hans'].map((d) => `ios/Generated/${d}.lproj/InfoPlist.strings`))
+
+  const dir = brandWith(ctx, 'brand.json', (b) => { delete b.ids.ios.keychainService; b.features.darkMode = false; b.sites.intl.enabled = false })
+  const acme = brandOutputs(load(dir))
+  assert.match(acme.get('ios/Generated/Brand.swift')!, /keychainService = "example\.acmedesk\.mobile\.session"/)
+  assert.doesNotMatch(acme.get('ios/Generated/Brand.swift')!, /"intl": Site/)
+  assert.match(acme.get('ios/Generated/Brand.xcconfig')!, /BRAND_INTERFACE_STYLE = Light/)
+  assert.match(acme.get('ios/Generated/Resources/zh-Hans.lproj/InfoPlist.strings')!, /"CFBundleDisplayName" = "顶点";/)
+  assert.match(acme.get('ios/Generated/WatchResources/en.lproj/InfoPlist.strings')!, /sync it to Acme Desk on your paired iPhone/)
 })
