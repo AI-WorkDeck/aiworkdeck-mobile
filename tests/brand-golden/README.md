@@ -12,7 +12,7 @@ First recorded from be050b2, the last commit before the brand work. Accepted cha
 | Differences | What | Seen by a user |
 |---|---|---|
 | 6 | Turkish texts: straight instead of curly apostrophe after the name (approved 2026-12-22): `guest.projects`, `login.accountHelp.register`, `login.accountHelp.reset`, `assistants.offline`, `assistants.noDesktop`, `assistants.updateDesktop` | yes |
-| 18 | `login.region.intlHint` removed; no screen used it. It is gone in all 20 languages; the tool did not recognise the address in the German and Dutch text (`workdeck.ai-Konto`) | no |
+| 20 | `login.region.intlHint` removed in all 20 languages; no screen used it | no |
 | 5 | support address and album folder are read from the brand, no longer written in the code | no, same values |
 | 5 | generated `Capabilities.*` and the HarmonyOS index: case library, firm portals and filing number moved to the brand file | no, same values |
 | 1 | keychain name of the firm trial code is made from the session name | no, same value; `testSessionKeychainNameNeverChanges` |

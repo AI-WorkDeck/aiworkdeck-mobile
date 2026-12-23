@@ -26,6 +26,7 @@ jobs:
       - name: Texts and values of the default brand are the recorded ones
         run: |
           node .brand-kit/brand/tools/snapshot.mjs --compare --golden tests/brand-golden
+          node .brand-kit/brand/tools/snapshot.mjs --self-test --golden tests/brand-golden
       - run: npm run typecheck
       - run: npm test
       - name: No new brand value written into the source
