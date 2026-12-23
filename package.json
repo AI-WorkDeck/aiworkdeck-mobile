@@ -47,6 +47,7 @@
     "cross-spawn": "7.1.2",
     "terser": "5.51.4",
     "css-what": "8.1.0",
+    "css-select": "7.0.0",
     "html-minifier": "5.5.3",
     "request": "npm:@cypress/request@4.0.1",
     "file-type@^16.5.4": "22.3.0",
