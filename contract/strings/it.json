@@ -174,6 +174,7 @@
   "recharge.wxpay.resumeNone": "Nessun pagamento non completato",
   "recharge.external.title": "Ricarica in-app in arrivo",
   "recharge.external.body": "Per ora ricarica nel mini program WeChat; il saldo è condiviso tra i dispositivi",
+  "recharge.external.unavailable": "La ricarica non è disponibile al momento. Riprova più tardi.",
   "notify.channel.upload": "Caricamenti",
   "notify.uploading": "Caricamento materiali sul campo",
   "notify.channel.recording": "Registrazione",

@@ -74,6 +74,7 @@ import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
 import com.aiworkdeck.mobile.services.showsWxpayPro
+import com.aiworkdeck.mobile.services.rechargeNoticeKeys
 import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.WxPayChannel
@@ -361,8 +362,9 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
 
         // 本端还不能充值时的说明：一句去哪儿充的指路，不是待办。A sheet, not an alert (spec 5, AC7).
         if (showRechargeNotice) {
-            KitSheet(tr("recharge.external.title"), onDismiss = { showRechargeNotice = false }) {
-                if (ContractBrand.miniprogramTopUp) Text(tr("recharge.external.body"), style = Fonts.lead(), color = Tk.L.fg,
+            val (title, text) = rechargeNoticeKeys()
+            KitSheet(tr(title), onDismiss = { showRechargeNotice = false }) {
+                Text(tr(text), style = Fonts.lead(), color = Tk.L.fg,
                     modifier = Modifier.padding(start = Tk.Sp.s5, end = Tk.Sp.s5, top = Tk.Sp.s2, bottom = Tk.Sp.s8))
             }
         }

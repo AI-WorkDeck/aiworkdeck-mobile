@@ -88,6 +88,10 @@ fun showsExternalRecharge(
 ): Boolean = flavor != "intl" && sells(flavor).topUp && region == AccountRegion.cn && channel != "false" &&
     (ContractBrand.miniprogramTopUp || wxpayAppId.isNotBlank())
 
+/** Title and text of the sheet shown when a top-up cannot start in this app: the mini program if it sells, else try later. */
+fun rechargeNoticeKeys(miniprogram: Boolean = ContractBrand.miniprogramTopUp): Pair<String, String> =
+    if (miniprogram) "recharge.external.title" to "recharge.external.body" else "recharge.title" to "recharge.external.unavailable"
+
 /**
  * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
  * edition for now (WeChat pay, POLISH M3), so the Play build explains that instead of pointing at an account

@@ -3858,6 +3858,28 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "hi": "फ़िलहाल WeChat मिनी प्रोग्राम में रिचार्ज करें; शेष राशि सभी डिवाइस पर साझा होती है",
     "ar": "اشحن حالياً عبر برنامج WeChat المصغّر؛ الرصيد مشترك بين الأجهزة"
   },
+  "recharge.external.unavailable": {
+    "zh-Hans": "暂时无法充值，请稍后再试。",
+    "zh-Hant": "暫時無法儲值，請稍後再試。",
+    "en": "Top-up is not available right now. Try again later.",
+    "ja": "現在チャージできません。しばらくしてからもう一度お試しください。",
+    "ko": "지금은 충전할 수 없습니다. 나중에 다시 시도하세요.",
+    "th": "ขณะนี้เติมเงินไม่ได้ โปรดลองอีกครั้งภายหลัง",
+    "ms": "Tambah nilai tidak tersedia buat masa ini. Cuba lagi kemudian.",
+    "id": "Isi ulang belum tersedia saat ini. Coba lagi nanti.",
+    "vi": "Hiện không thể nạp tiền. Hãy thử lại sau.",
+    "fr": "La recharge n’est pas disponible pour le moment. Réessayez plus tard.",
+    "de": "Das Aufladen ist derzeit nicht möglich. Versuchen Sie es später erneut.",
+    "es": "La recarga no está disponible en este momento. Inténtalo más tarde.",
+    "pt-BR": "A recarga não está disponível no momento. Tente novamente mais tarde.",
+    "it": "La ricarica non è disponibile al momento. Riprova più tardi.",
+    "ru": "Пополнение сейчас недоступно. Повторите попытку позже.",
+    "el": "Η ανανέωση υπολοίπου δεν είναι διαθέσιμη αυτή τη στιγμή. Δοκιμάστε ξανά αργότερα.",
+    "tr": "Bakiye yükleme şu anda kullanılamıyor. Daha sonra yeniden deneyin.",
+    "nl": "Opwaarderen is nu niet beschikbaar. Probeer het later opnieuw.",
+    "hi": "रिचार्ज अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+    "ar": "شحن الرصيد غير متاح حاليًا. حاول مرة أخرى لاحقًا."
+  },
   "notify.channel.upload": {
     "zh-Hans": "上传",
     "zh-Hant": "上傳",

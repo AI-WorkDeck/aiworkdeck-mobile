@@ -7,6 +7,8 @@ import com.aiworkdeck.contract.ContractStrings
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.AccountRegion
+import com.aiworkdeck.mobile.services.rechargeNoticeKeys
+import com.aiworkdeck.mobile.services.recoversPlayPurchases
 import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
@@ -44,11 +46,22 @@ class BrandPricesTest {
         assertEquals(topUp, ContractProducts.wxpayApp.isNotEmpty())
     }
 
+    /** Review 12: the sheet always says something, and names the mini program only when that one sells. */
+    @Test fun unavailableTopUpIsExplained() {
+        assertEquals("recharge.external.title" to "recharge.external.body", rechargeNoticeKeys(miniprogram = true))
+        assertEquals("recharge.title" to "recharge.external.unavailable", rechargeNoticeKeys(miniprogram = false))
+        for (texts in listOf(true, false).flatMap { rechargeNoticeKeys(it).toList() }.map { ContractStrings.table.getValue(it) }) {
+            for (locale in com.aiworkdeck.contract.ContractBrand.supportedLocales) assertEquals(true, texts[locale.code]?.isNotBlank())
+        }
+        assertEquals(rechargeNoticeKeys(has("cn.topUp.products.wxvp")), rechargeNoticeKeys())
+    }
+
     @Test fun googlePlayEdition() {
         val topUp = has("intl.topUp.products.googleplay")
         for (region in AccountRegion.offered) assertEquals(topUp, region.showsBilling("intl"))
         assertEquals(topUp, showsPlayRecharge("intl", AccountRegion.intl, playEnabled = true))
         assertEquals(topUp, ContractProducts.googleplay.isNotEmpty())
+        assertEquals("paid purchases are collected whatever is sold", true, recoversPlayPurchases("intl", AccountRegion.intl))
         assertEquals(if (has("cn.pro")) "personal.subscription.mainland" else "personal.subscription", subscriptionNoticeKey("intl"))
     }
 

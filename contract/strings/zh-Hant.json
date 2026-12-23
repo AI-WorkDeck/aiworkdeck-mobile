@@ -174,6 +174,7 @@
   "recharge.wxpay.resumeNone": "沒有未完成的付款",
   "recharge.external.title": "App 內儲值開通中",
   "recharge.external.body": "請先在微信小程式「[[brand]]」的「我的 → 儲值」裡儲值，餘額四端通用",
+  "recharge.external.unavailable": "暫時無法儲值，請稍後再試。",
   "notify.channel.upload": "上傳",
   "notify.uploading": "正在上傳現場影像",
   "notify.channel.recording": "錄音",
