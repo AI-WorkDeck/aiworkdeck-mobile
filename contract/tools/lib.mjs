@@ -775,17 +775,6 @@ export function brandOutputs(c) {
   ])
 }
 
-/** Ids and names a build gets, in the shape of golden/mobile/identity.json (brand/tools/snapshots/mobile.mjs in the main repo). */
-export function identity(c) {
-  const { teamId, bundleId } = iosIds(c.brand)
-  const { android } = c.brand.loaded.brand.ids
-  const name = c.brand.loaded.brand.name.short
-  return {
-    ios: { team: [teamId], bundleIds: ['', '.LiveActivity', '.watchkitapp'].map((suffix) => bundleId + suffix), displayNames: [name, name, name] },
-    android: { applicationIds: [android.applicationIdIntl, android.applicationIdCn], labels: [name, 'AWD Dev', `${name} Dev`], wxpayAppId: [android.wxpayAppId] },
-  }
-}
-
 /** 入库的生成物（与品牌无关）：相对路径 → 内容 */
 export function outputs(c) {
   const kt = 'android/contract/src/main/kotlin/com/aiworkdeck/contract'

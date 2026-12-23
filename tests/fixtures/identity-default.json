@@ -1,0 +1,17 @@
+{
+  "_source": "Read from builds of be050b2, the last commit before the brand work, not from the brand folder. A phone treats an app with another id as another app, so these values never change. scripts/check-identity.py compares real builds with them.",
+  "ios": {
+    "Workdeck": { "PRODUCT_BUNDLE_IDENTIFIER": "com.aiworkdeck.mobile.cn", "DEVELOPMENT_TEAM": "8WKHZVR2W8", "PROVISIONING_PROFILE_SPECIFIER": "AI WorkDeck AppStore", "CODE_SIGN_IDENTITY": "Apple Distribution", "CODE_SIGN_STYLE": "Manual", "PRODUCT_NAME": "Workdeck" },
+    "WorkdeckLiveActivity": { "PRODUCT_BUNDLE_IDENTIFIER": "com.aiworkdeck.mobile.cn.LiveActivity", "DEVELOPMENT_TEAM": "8WKHZVR2W8", "PROVISIONING_PROFILE_SPECIFIER": "AI WorkDeck LiveActivity AppStore", "CODE_SIGN_IDENTITY": "Apple Distribution", "CODE_SIGN_STYLE": "Manual", "PRODUCT_NAME": "WorkdeckLiveActivity" },
+    "WorkdeckWatch": { "PRODUCT_BUNDLE_IDENTIFIER": "com.aiworkdeck.mobile.cn.watchkitapp", "DEVELOPMENT_TEAM": "8WKHZVR2W8", "PROVISIONING_PROFILE_SPECIFIER": "AI WorkDeck Watch AppStore", "CODE_SIGN_IDENTITY": "Apple Distribution", "CODE_SIGN_STYLE": "Manual", "PRODUCT_NAME": "WorkdeckWatch" }
+  },
+  "iosPlists": {
+    "": { "CFBundleIdentifier": "com.aiworkdeck.mobile.cn", "CFBundleDisplayName": "AI WorkDeck" },
+    "PlugIns/WorkdeckLiveActivity.appex": { "CFBundleIdentifier": "com.aiworkdeck.mobile.cn.LiveActivity", "CFBundleDisplayName": "AI WorkDeck" },
+    "Watch/WorkdeckWatch.app": { "CFBundleIdentifier": "com.aiworkdeck.mobile.cn.watchkitapp", "CFBundleDisplayName": "AI WorkDeck", "WKCompanionAppBundleIdentifier": "com.aiworkdeck.mobile.cn" }
+  },
+  "android": {
+    "cn": { "package": "com.aiworkdeck.mobile.cn", "labels": ["AI WorkDeck"], "authorities": ["com.aiworkdeck.mobile.cn.androidx-startup", "com.aiworkdeck.mobile.cn.preview"], "wechatCallback": ["com.aiworkdeck.mobile.cn.wxapi.WXPayEntryActivity"], "launcher": "com.aiworkdeck.mobile.MainActivity" },
+    "intl": { "package": "com.aiworkdeck.mobile", "labels": ["AI WorkDeck"], "authorities": ["com.aiworkdeck.mobile.androidx-startup", "com.aiworkdeck.mobile.preview"], "wechatCallback": [], "launcher": "com.aiworkdeck.mobile.MainActivity" }
+  }
+}
