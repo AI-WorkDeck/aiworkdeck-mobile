@@ -212,7 +212,8 @@ export struct Settings {
                 if (this.alive) toast(this.getUIContext(), this.t('cloudConsent.failed'))
               }
             }
-            if (request !== this.organizeRequest || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())) return
+            const now: string | null = await ServiceLocator.session.current()
+            if (request !== this.organizeRequest || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), now)) return
             await ServiceLocator.prefs.setOrganizeCaptures(expected, on)
             if (this.alive) this.organizeCaptures = on
             await this.loadCloudConsent()

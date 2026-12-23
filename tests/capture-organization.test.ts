@@ -152,12 +152,12 @@ test('a queued capture is not sent for the next account with the consent of the 
 })
 
 test('opening Capture asks until there is an answer, never over a recording, and not again right after going back', async () => {
-  const { askCloudConsentBeforeCapture, finishCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
+  const { askCloudConsentBeforeCapture, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
   fixture()
   const opened: string[] = []
-  let recording = false
+  let recording = false, shownAgain: Promise<void> | undefined
   const open = () => askCloudConsentBeforeCapture(() => !recording)
-  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); queueMicrotask(() => finishCloudConsent(false)) }
+  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); const finish = claimCloudConsent(); shownAgain = open(); queueMicrotask(() => finish(false)) }
   consentReply = () => consent('ask', '')
   await open()
   assert.equal(opened.length, 0, 'sorting is off')
@@ -169,12 +169,21 @@ test('opening Capture asks until there is an answer, never over a recording, and
   consentReply = () => consent('ask', '')
   await open()
   assert.deepEqual(opened, ['/pages/cloud-consent/cloud-consent?mode=ask'])
-  await open()
-  assert.equal(opened.length, 1, 'going back shows Capture again: no loop')
+  await shownAgain
+  assert.equal(opened.length, 1, 'Capture shows again while the question is still closing: no loop')
   await open()
   assert.equal(opened.length, 2, 'the next time Capture opens')
-  await open()
   consentReply = () => consent('ok', 'yes')
   await open(); await open()
   assert.equal(opened.length, 2)
+})
+
+test('a late save on a page that was left answers only its own question', async () => {
+  const { openCloudConsent, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
+  fixture()
+  ;(globalThis as any).wx.navigateTo = () => {}
+  const first = openCloudConsent('ask'), finishFirst = claimCloudConsent()
+  const second = openCloudConsent('blocked'), finishSecond = claimCloudConsent()
+  finishFirst(false); finishSecond(true)
+  assert.deepEqual(await Promise.all([first, second]), [false, true])
 })

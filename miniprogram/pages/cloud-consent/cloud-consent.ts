@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudConsent, getSession, setCaptureOrganizationEnabled } from '../../utils/api'
-import { finishCloudConsent } from '../../utils/cloud-consent'
+import { claimCloudConsent } from '../../utils/cloud-consent'
 import { isRtl, t } from '../../utils/i18n'
 import type { Metrics } from '../../utils/layout'
 import { legalRegion, openLegal } from '../../utils/legal'
@@ -15,6 +15,7 @@ Page({
   session: null as string | null,
   agreed: false,
   closed: false,
+  finish: (_agreed: boolean) => {},
   data: {
     metrics: {} as Metrics, dir: 'ltr', mode: 'ask', busy: false, error: '',
     navTitle: '', title: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
@@ -22,6 +23,7 @@ Page({
   onLoad(options: { mode?: string }) {
     const mode = options.mode === 'blocked' || options.mode === 'yes' ? options.mode : 'ask'
     this.session = getSession()
+    this.finish = claimCloudConsent()
     this.setData({
       metrics: getApp<AppGlobal>().globalData.metrics, dir: isRtl() ? 'rtl' : 'ltr', mode,
       navTitle: t('cloudConsent.setting'),
@@ -32,7 +34,7 @@ Page({
     })
   },
   /** 还在保存就退出：等保存有了结果再回话，不把一个已经给出的回答说成没回答。 */
-  onUnload() { this.closed = true; if (!this.data.busy) finishCloudConsent(this.agreed) },
+  onUnload() { this.closed = true; if (!this.data.busy) this.finish(this.agreed) },
   onNotice() { openLegal({ kind: 'privacy', region: legalRegion() }) },
   onAgree() { this.save(true) },
   onDecline() { this.save(false) },
@@ -51,7 +53,7 @@ Page({
       if (this.closed) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
       else this.setData({ error: t('cloudConsent.failed') })
     } finally {
-      if (this.closed) finishCloudConsent(this.agreed)
+      if (this.closed) this.finish(this.agreed)
       else this.setData({ busy: false })
     }
   },
