@@ -82,8 +82,8 @@ internal fun defaultMethod(region: AccountRegion): Method = loginMethods(region)
 /** Fixed origins and a non-identifying marker; no entered credentials leave in browser URLs. */
 internal fun accountFlowUrl(region: AccountRegion, method: Method, flow: String, flavor: String): String {
     val host = if (flavor == "intl") {
-        if (region == AccountRegion.intl) "https://workdeck.ai/mobile-account/en" else "https://www.aiworkdeck.com/mobile-account/zh"
-    } else if (region == AccountRegion.intl) "https://workdeck.ai/en/account" else "https://aiworkdeck.com/zh/account"
+        if (region == AccountRegion.intl) region.site.shortWeb + "/mobile-account/en" else region.site.web + "/mobile-account/zh"
+    } else region.site.shortWeb + (if (region == AccountRegion.intl) "/en/account" else "/zh/account")
     val selectedFlow = if (flow == "reset") "reset" else "register"
     val migration = if (region == AccountRegion.cn && method == Method.Email) "&legacyEmail=1" else ""
     return "$host?flow=$selectedFlow$migration&site=${region.raw}"
@@ -145,8 +145,8 @@ fun LoginScreen(model: AppModel) {
         .padding(horizontal = Tk.Sp.s5).padding(bottom = Tk.Sp.s6)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            if (ContractCapabilities.intlAccount) {
-                Segmented(AccountRegion.entries.map { it to tr(it.labelKey) }, region, enabled = !busy,
+            if (ContractCapabilities.intlAccount && AccountRegion.offered.size > 1) {
+                Segmented(AccountRegion.offered.map { it to tr(it.labelKey) }, region, enabled = !busy,
                     a11yLabel = tr("login.region.a11y"), modifier = Modifier.weight(1f, fill = false).widthIn(max = 280.dp)) {
                     region = model.switchAccountRegion(); method = defaultMethod(region); clearInputs()
                 }

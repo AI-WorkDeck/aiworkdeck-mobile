@@ -2,8 +2,8 @@
 """把白底 K 字标图标翻转成深色底反色版（dev-board#412，配色随 dev-board#731 换代）。
 
 输入：docs/design/app-icon-1024-white.png（旧白底原图，纯白底 + 旧深绿括号/斜杠 + 旧薄荷绿箭头，未重出）
-输出：ios/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png（新深绿底 + 白括号/斜杠 + 新薄荷绿箭头）
-      docs/design/app-icon-1024-dark-green.png（同一张，供小程序/安卓商店后台上传）
+输出：docs/design/app-icon-1024-dark-green.png（新深绿底 + 白括号/斜杠 + 新薄荷绿箭头）；
+      改了要同步放进主仓 brand/aiworkdeck/logo/app-icon-mobile.png，App 图标从那里取
       --foreground <path>：另存一张去掉深绿底、带真 alpha 的 RGBA 字标（供 android-icon.sh 用，
       不进仓）。用同一份覆盖率算 alpha，比 ImageMagick 的 -fuzz + -transparent 干净得多：
       后者只能给出 0/255 的硬 alpha，会在字标外圈留一整圈深绿描边。
@@ -24,7 +24,6 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs/design/app-icon-1024-white.png"
-OUT_IOS = ROOT / "ios/Resources/Assets.xcassets/AppIcon.appiconset/Icon-1024.png"
 OUT_DOC = ROOT / "docs/design/app-icon-1024-dark-green.png"
 
 # 从原图括号内部 / 箭头内部（腐蚀后）取的中位色，见 dev-board#412。
@@ -73,11 +72,9 @@ out = (a[:, None] * WHITE + b[:, None] * OUT_MINT
 out = np.clip(out, 0, 255).round().astype(np.uint8).reshape(h, w, 3)
 
 img = Image.fromarray(out, "RGB")  # 无 alpha：iOS 图标不允许透明通道
-OUT_IOS.parent.mkdir(parents=True, exist_ok=True)
 OUT_DOC.parent.mkdir(parents=True, exist_ok=True)
-img.save(OUT_IOS, optimize=True)
 img.save(OUT_DOC, optimize=True)
-print(f"写出 {OUT_IOS.relative_to(ROOT)} 与 {OUT_DOC.relative_to(ROOT)}（{w}x{h}, RGB）")
+print(f"写出 {OUT_DOC.relative_to(ROOT)}（{w}x{h}, RGB）")
 
 if opts.foreground:
     # 前景 = 白括号 + 薄荷箭头，深绿底变透明。

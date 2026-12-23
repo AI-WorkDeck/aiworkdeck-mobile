@@ -35,7 +35,7 @@ object CloudEpoch {
     fun authorize(request: Request, client: OkHttpClient, explicit: Boolean = false, expectedGeneration: Long? = null): Request {
         val token = request.header("X-Session-Id") ?: return request
         val url = request.url
-        if (url.scheme != "https" || url.host !in setOf("addin.aiworkdeck.com", "addin.workdeck.ai") || request.method == "GET" ||
+        if (url.scheme != "https" || AccountRegion.offered.none { it.baseUrl == "https://${url.host}" } || request.method == "GET" ||
             Regex("^/api/(auth|account|feedback|mobile/billing)(/|$)").containsMatchIn(url.encodedPath)) return request
         val origin = "${url.scheme}://${url.host}:${url.port}"
         val key = "$origin\n$token"

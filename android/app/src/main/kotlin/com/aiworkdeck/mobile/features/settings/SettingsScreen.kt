@@ -87,7 +87,7 @@ import kotlinx.coroutines.launch
 /** 用量读不到时的占位。一条「—」比一行报错更符合这行信息的分量。 */
 private const val DASH = "—"
 
-private const val HELP_EMAIL = "hi@aiworkdeck.com"
+private const val HELP_EMAIL = ContractBrand.supportEmail
 
 /**
  * 本端的充值通道，唯一来源是 contract/capabilities.json。当前是 "external"：还没接通支付，
@@ -288,7 +288,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 }
 
                 // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved (iOS SettingsView).
-                if (BuildConfig.FIRM_REVIEW) {
+                if (BuildConfig.FIRM_REVIEW && ContractBrand.firmPortals.isNotEmpty()) {
                     val firm = com.aiworkdeck.mobile.services.ServiceLocator.firm
                     val firmLinks by firm.overview.collectAsState(initial = emptyList())
                     LaunchedEffect(Unit) { if (firm.scope == null) firm.restore() }
@@ -328,7 +328,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     row { ValueRow(tr("settings.version"), BuildConfig.VERSION_NAME, onClick = { showDiagnostics = true }, chevron = false) }
                     row { ValueRow(tr("settings.help"), HELP_EMAIL, onClick = { uriHandler.openUri("mailto:$HELP_EMAIL") }, valueColor = Tk.L.accentText, chevron = false) }
                     row { ValueRow(tr("privacy.policy"), onClick = { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }) }
-                    if (BuildConfig.FLAVOR == "cn") row {
+                    if (BuildConfig.FLAVOR == "cn" && ContractBrand.appFiling.isNotEmpty()) row {
                         ValueRow(ContractBrand.appFiling, onClick = { uriHandler.openUri("https://beian.miit.gov.cn/") })
                     }
                 }

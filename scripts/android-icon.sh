@@ -4,17 +4,16 @@
 #     （深绿 #2E5A50 满底 + 白括号/斜杠 + 薄荷绿 #89A8A0 箭头，见 dev-board#412、配色换代见 dev-board#731）。
 # 用法：scripts/android-icon.sh   （从仓库任意目录跑都行，路径按脚本自身位置解析）
 #
+# 只用于默认品牌的美术：其他品牌在自己的品牌文件夹里给 432 px 的 android-foreground.png。
 # 产物（进仓提交，体积很小）：
-#   android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png
-#   android/app/src/main/res/mipmap-{同上}/ic_launcher_monochrome.png
-#   android/app/src/main/res/values/ic_launcher_background.xml
-#   android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml / ic_launcher_round.xml
+#   design/android-icon/mipmap-{mdpi,hdpi,xhdpi,xxhdpi}/ic_launcher_{foreground,monochrome}.png
+#   design/android-icon/mipmap-xxxhdpi/ 的两张不入库：放进主仓 brand/aiworkdeck/logo/android-{foreground,monochrome}.png
 #   android/store/icon-512.png   （商店大图，深绿底满铺 + 图形占 80%）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/.brand-kit/brand/aiworkdeck/logo/app-icon-mobile.png"
-RES="$ROOT/android/app/src/main/res"
+RES="$ROOT/design/android-icon"
 STORE_DIR="$ROOT/android/store"
 
 BG="#2E5A50"   # 深绿底色，与 Icon-1024.png / scripts/mobile-icon-recolor.py 里的 OUT_DG 同值
@@ -62,26 +61,6 @@ for pair in $DENSITIES; do
   place_centered "$WORK/glyph.png" "$px" 0.48 "$dir/ic_launcher_foreground.png"
   place_centered "$WORK/glyph-mono.png" "$px" 0.48 "$dir/ic_launcher_monochrome.png"
   echo "生成 $density（${px}px）：ic_launcher_foreground.png / ic_launcher_monochrome.png"
-done
-
-mkdir -p "$RES/values"
-cat > "$RES/values/ic_launcher_background.xml" <<EOF
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="ic_launcher_background">$BG</color>
-</resources>
-EOF
-
-mkdir -p "$RES/mipmap-anydpi-v26"
-for name in ic_launcher ic_launcher_round; do
-  cat > "$RES/mipmap-anydpi-v26/$name.xml" <<'EOF'
-<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
-</adaptive-icon>
-EOF
 done
 
 # 商店大图：深绿底满铺 + 图形占 80%，不透明（各应用商店的图标要求都是不透明底）。
