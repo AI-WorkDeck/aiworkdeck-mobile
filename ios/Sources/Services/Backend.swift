@@ -438,7 +438,10 @@ actor API: ArchiveMoveServing {
         case .audio: "audio"
         }
         let organizationScope = CaptureOrganizationStore.scope(baseURL: baseURL, sessionID: sessionID)
-        let organize = account == nil && CaptureOrganizationStore.enabled(scope: organizationScope)
+        let organizeWanted = account == nil && CaptureOrganizationStore.enabled(scope: organizationScope)
+        // Separate consent for AI in the cloud (dev-board#2650): without it the capture is uploaded as usual, only not sorted.
+        var organize = false
+        if organizeWanted { organize = try await cloudConsent().state == .ok }
         let fields: [(String, String)] = [
             ("organize", organize ? "true" : "false"),
             ("deviceId", project.deviceId),
@@ -480,6 +483,8 @@ actor API: ArchiveMoveServing {
                   FileManager.default.fileExists(atPath: item.localURL.path) else { return }
             if let result, result.state != "disabled" {
                 CaptureOrganizationStore.save(result, id: item.effectiveClientMediaId, scope: organizationScope)
+            } else if organizeWanted && !organize {
+                CaptureOrganizationStore.save(CaptureOrganization(state: "failed", notice: tr("cloudConsent.needed")), id: item.effectiveClientMediaId, scope: organizationScope)
             } else if organize {
                 CaptureOrganizationStore.save(result ?? CaptureOrganization(state: "unknown"), id: item.effectiveClientMediaId, scope: organizationScope)
             }
@@ -748,6 +753,37 @@ actor API: ArchiveMoveServing {
         let (data, resp) = try await send(req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
         return Self.decodeBillingBalance(status: status, data: data)
+    }
+
+    // MARK: 云端功能用 AI 的单独同意（dev-board#2650）
+
+    struct CloudConsent: Decodable, Sendable, Equatable {
+        /// ask: not answered yet. blocked: said no. ok: go ahead (agreed, or the models used stay in mainland China).
+        enum State: String, Decodable, Sendable { case ask, blocked, ok }
+        enum Answer: String, Decodable, Sendable { case yes, no, none = "" }
+        let state: State
+        let answer: Answer
+    }
+
+    func cloudConsent() async throws -> CloudConsent { try await cloudConsent(method: "GET") }
+    func setCloudConsent(_ agree: Bool) async throws -> CloudConsent { try await cloudConsent(method: agree ? "POST" : "DELETE") }
+
+    private func cloudConsent(method: String) async throws -> CloudConsent {
+#if DEBUG
+        if CloudConsentUITestSeed.isOn { return await CloudConsentUITestSeed.reply(to: method) }
+#endif
+        var req = Self.request(Backend.baseURL.appendingPathComponent("/api/mobile/ai-consent"))
+        req.httpMethod = method
+        let (data, resp) = try await send(req)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
+        // A server without this address has no such question.
+        if method == "GET", status == 404 { return CloudConsent(state: .ok, answer: .none) }
+        struct Reply: Decodable { let code: Int; let message: String?; let data: CloudConsent? }
+        guard (200...299).contains(status), let reply = try? JSONDecoder().decode(Reply.self, from: data) else {
+            throw APIError(message: tr("error.server", ["code": String(status)]))
+        }
+        guard reply.code == 0, let consent = reply.data else { throw APIError(message: reply.message ?? tr("error.badResponse")) }
+        return consent
     }
 
     // MARK: 充值（iOS 内购，dev-board#426）

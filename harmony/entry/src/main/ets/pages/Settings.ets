@@ -5,6 +5,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { ContractCapabilities, ContractLocale } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
 import { BackupConsent } from '../model/ProjectFiles'
+import { CloudConsentQuestion, CloudConsentService } from '../services/CloudConsentService'
+import { CloudConsent } from '../services/ApiTypes'
 import { AppModel } from '../AppModel'
 import { L10n, LOCALE_SYSTEM, LOCALE_ZH, trIn } from '../design/L10n'
 import { Tk } from '../design/Tokens'
@@ -41,6 +43,12 @@ function hostOf(url: string): string {
 /** 帮助邮箱（与 iOS 设置页同一个地址）。 */
 const HELP_EMAIL: string = 'hi@aiworkdeck.com'
 
+interface NavRow {
+  title: string
+  value: string
+  action: () => void
+}
+
 /**
  * 设置。顶部账号名；分组：费用、云端存储（用量与备份）、归档目标、影像、通用（语言、区域）、关于；
  * 最底下退出登录与注销。对位 iOS #91 的信息结构。
@@ -50,8 +58,11 @@ const HELP_EMAIL: string = 'hi@aiworkdeck.com'
 export struct Settings {
   stack: NavPathStack = new NavPathStack()
   @StorageProp('awdLocale') locale: string = LOCALE_ZH
-  private organizationScope: string = ''
+  @State organizationScope: string = ''
   @State organizeCaptures: boolean = false
+  @State cloudAnswer: string = ''
+  /** The latest use of the switch: an older request that comes back late must not undo it. */
+  private organizeRequest: number = 0
   @State saveToAlbum: boolean = false
   @State showLanguagePicker: boolean = false
   @State projectName: string = DASH
@@ -89,6 +100,7 @@ export struct Settings {
       this.saveToAlbum = v
     }).catch((): void => {})
     this.loadPostpaid().catch((): void => {})
+    this.loadCloudConsent().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
@@ -190,12 +202,33 @@ export struct Settings {
         .onChange((value: boolean): void => {
           const expected: string = this.organizationScope
           ServiceLocator.session.current().then(async (sid: string | null): Promise<void> => {
-            if (!this.alive || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), sid)) return
-            await ServiceLocator.prefs.setOrganizeCaptures(expected, value)
-            if (this.alive) this.organizeCaptures = value
+            if (!this.alive || sid === null || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), sid)) return
+            if (value === this.organizeCaptures) return
+            // Switching on needs the separate consent first (dev-board#2650); without it the switch goes back.
+            this.organizeCaptures = value
+            this.organizeRequest += 1
+            const request: number = this.organizeRequest
+            let on: boolean = value
+            if (value) {
+              try {
+                const consent: CloudConsent = await ServiceLocator.backend.cloudConsent(sid)
+                on = consent.state === 'ok' || await CloudConsentService.ask(this.getUIContext(), consent.state === 'blocked' ? 'afterNo' : 'first', sid)
+              } catch (_) {
+                on = false
+                if (this.alive) toast(this.getUIContext(), this.t('cloudConsent.failed'))
+              }
+            }
+            const now: string | null = await ServiceLocator.session.current()
+            if (request !== this.organizeRequest || expected !== Prefs.organizationScope(ServiceLocator.baseUrl(), now)) return
+            await ServiceLocator.prefs.setOrganizeCaptures(expected, on)
+            if (this.alive) this.organizeCaptures = on
+            await this.loadCloudConsent()
           }).catch((): void => { toast(this.getUIContext(), this.t('error.network')) })
         })
     }.width('100%').alignItems(VerticalAlign.Center)
+    if (this.cloudAnswer.length > 0) {
+      this.navRow({ title: this.t('cloudConsent.setting'), value: this.t('cloudConsent.' + this.cloudAnswer), action: (): void => { this.changeCloudConsent().catch((): void => {}) } })
+    }
     this.rule()
     Row({ space: Tk.Sp.s3 }) {
       Column({ space: Tk.Sp.s1 }) {
@@ -286,7 +319,7 @@ export struct Settings {
         .margin({ top: Tk.Sp.s2, bottom: Tk.Sp.s2 })
     } else {
       if (RECHARGE_CHANNEL !== 'false') {
-        this.navRow(this.t('recharge.entry'), '', (): void => this.showRechargeNotice())
+        this.navRow({ title: this.t('recharge.entry'), value: '', action: (): void => this.showRechargeNotice() })
       }
       this.postpaidSection()
     }
@@ -306,9 +339,9 @@ export struct Settings {
     if (this.usage?.persistentUsedBytes !== undefined) {
       this.infoRow(this.t('settings.persistent'), this.persistentCaption())
     }
-    this.navRow(this.t('backup.title'), this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), (): void => {
+    this.navRow({ title: this.t('backup.title'), value: this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), action: (): void => {
       this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
-    })
+    } })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
     if (!billingAvailableIn(ServiceLocator.region)) {
       this.postpaidSection()
@@ -456,9 +489,9 @@ export struct Settings {
   @Builder
   generalGroup() {
     this.eyebrow(this.t('settings.general'))
-    this.navRow(this.t('settings.language'), L10n.displayName(L10n.preference, this.locale), (): void => {
+    this.navRow({ title: this.t('settings.language'), value: L10n.displayName(L10n.preference, this.locale), action: (): void => {
       this.showLanguagePicker = !this.showLanguagePicker
-    })
+    } })
     if (this.showLanguagePicker) {
       Column({ space: Tk.Sp.s1 }) {
         Text(this.t('settings.languageFollowSystem'))
@@ -544,14 +577,14 @@ export struct Settings {
     .alignItems(VerticalAlign.Center)
   }
 
-  /** 可点的一行：名称、可选状态、右箭头。 */
+  /** 可点的一行：名称、可选状态、右箭头。一个对象参数：ArkUI 只有按引用传参才会在值变化时重画这一行。 */
   @Builder
-  navRow(title: string, value: string, action: () => void) {
+  navRow($$: NavRow) {
     Row({ space: Tk.Sp.s3 }) {
-      Text(title)
+      Text($$.title)
         .fontSize(Tk.Ty.small)
         .fontColor(Tk.L.fg)
-      Text(value)
+      Text($$.value)
         .fontSize(Tk.Ty.small)
         .fontColor(Tk.L.fgMuted)
         .textAlign(TextAlign.End)
@@ -563,7 +596,7 @@ export struct Settings {
     .width('100%')
     .height(Tk.touchMin)
     .alignItems(VerticalAlign.Center)
-    .onClick(action)
+    .onClick((): void => $$.action())
   }
 
   @Builder
@@ -595,6 +628,28 @@ export struct Settings {
   }
 
   /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
+  private async loadCloudConsent(): Promise<void> {
+    const session: string | null = await ServiceLocator.session.current()
+    if (session === null) return
+    let consent: CloudConsent
+    try { consent = await ServiceLocator.backend.cloudConsent(session) } catch (_) { return }
+    const scope: string = Prefs.organizationScope(ServiceLocator.baseUrl(), session)
+    // Said no on the computer or in Word: the switch here goes off too.
+    if (consent.state === 'blocked') await ServiceLocator.prefs.setOrganizeCaptures(scope, false)
+    if (!this.alive) return
+    this.cloudAnswer = consent.answer
+    if (consent.state === 'blocked') this.organizeCaptures = false
+  }
+
+  private async changeCloudConsent(): Promise<void> {
+    const session: string | null = await ServiceLocator.session.current()
+    if (session === null) return
+    const question: CloudConsentQuestion = this.cloudAnswer === 'yes' ? 'agreed' : 'afterNo'
+    await CloudConsentService.ask(this.getUIContext(), question, session)
+    if (this.alive) this.organizeCaptures = ServiceLocator.prefs.organizeCaptures(this.organizationScope)
+    await this.loadCloudConsent()
+  }
+
   private async changeBackup(): Promise<void> {
     const session: string | null = await ServiceLocator.session.current()
     if (session === null) return

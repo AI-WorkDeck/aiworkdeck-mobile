@@ -270,6 +270,13 @@ class Backend(
         return Backend({ url }, frozen, client, { language }) { id != null && baseUrl == url && session.current() == id }
     }
     suspend fun backupConsent(): BackupConsent = bare("/api/mobile/backup-consent")
+    /** Separate consent for AI in the cloud (dev-board#2650). A server without this address has no such question. */
+    suspend fun cloudConsent(): CloudConsent = try { cloudConsent(Request.Builder().get()) }
+        catch (e: ApiError) { if (e.code == 404) CloudConsent("ok", "") else throw e }
+    suspend fun setCloudConsent(agree: Boolean): CloudConsent =
+        cloudConsent(Request.Builder().run { if (agree) post("".toRequestBody()) else delete() })
+    private suspend fun cloudConsent(request: Request.Builder): CloudConsent =
+        json.decodeFromJsonElement(envelope(execute(request.url(baseUrl + "/api/mobile/ai-consent")))["data"] ?: throw ApiError(1, tr("error.badResponse")))
     suspend fun setBackupConsent(enabled: Boolean): BackupConsent {
         val body = buildJsonObject { put("enabled", enabled); put("consentVersion", com.aiworkdeck.contract.ContractCapabilities.backupConsentVersion) }
         val result = execute(Request.Builder().url(baseUrl + "/api/mobile/backup-consent").put(body.toString().toRequestBody(jsonType)))

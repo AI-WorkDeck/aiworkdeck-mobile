@@ -212,4 +212,21 @@ class BackendTest {
         } finally { file.delete() }
     }
 
+
+    /** dev-board#2650: the separate consent for AI in the cloud. */
+    @Test fun cloudConsentReadsAnswersAndAnOldServerHasNoQuestion() = runTest {
+        server.enqueue(MockResponse().setBody("""{"code":0,"data":{"state":"ask","answer":""}}"""))
+        assertEquals("ask", backend.cloudConsent().state)
+        assertEquals("GET", server.takeRequest().method)
+        server.enqueue(MockResponse().setBody("""{"code":0,"data":{"state":"blocked","answer":"no"}}"""))
+        assertEquals("no", backend.setCloudConsent(false).answer)
+        server.takeRequest().let { assertEquals("DELETE", it.method); assertEquals("/api/mobile/ai-consent", it.path) }
+        server.enqueue(MockResponse().setBody("""{"code":0,"data":{"state":"ok","answer":"yes"}}"""))
+        assertEquals("yes", backend.setCloudConsent(true).answer)
+        assertEquals("POST", server.takeRequest().method)
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"code":1}"""))
+        assertEquals("ok", backend.cloudConsent().state)
+        server.enqueue(MockResponse().setResponseCode(404).setBody("""{"code":1}"""))
+        assertTrue(runCatching { backend.setCloudConsent(false) }.exceptionOrNull() is ApiError)
+    }
 }

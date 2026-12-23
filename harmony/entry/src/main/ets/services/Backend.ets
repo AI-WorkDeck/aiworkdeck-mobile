@@ -10,7 +10,7 @@ import { AccountRegion, baseUrlOf, currentAppLanguage } from '../model/AccountRe
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import {
   LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, decodeSubscriptionBalance, BillingSnapshot, decodeBillingLine,
-  asRecord, decodeLoginResult, decodeMediaStatuses, decodeMediaUsage, decodeCatalog, persistentCloudWritable
+  asRecord, decodeLoginResult, decodeMediaStatuses, decodeMediaUsage, decodeCatalog, persistentCloudWritable, CloudConsent, decodeCloudConsent
 } from './ApiTypes'
 
 const CONNECT_TIMEOUT_MS: number = 15000
@@ -106,6 +106,25 @@ export class Backend {
   async mediaStatus(ids: string[]): Promise<MediaStatus[]> {
     if (ids.length === 0) return []
     return decodeMediaStatuses(await this.bare('/api/mobile/media/status?clientMediaIds=' + ids.join(',')))
+  }
+
+  /** Separate consent for AI in the cloud (dev-board#2650). agree: null reads the answer. */
+  async cloudConsent(expectedSession: string, agree: boolean | null = null): Promise<CloudConsent> {
+    let text: string
+    try {
+      text = await this.execute('/api/mobile/ai-consent',
+        agree === null ? http.RequestMethod.GET : agree ? http.RequestMethod.POST : http.RequestMethod.DELETE, null, expectedSession)
+    } catch (e) {
+      // A server without this address has no such question.
+      if (agree === null && e instanceof ApiError && (e as ApiError).code === 404) return { state: 'ok', answer: '' }
+      throw e as Error
+    }
+    const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
+    if (o !== null) await this.check(o)
+    const consent: CloudConsent | null = decodeCloudConsent(o)
+    if (consent === null) throw new ApiError(1, 'Invalid consent response')
+    if (await this.session.current() !== expectedSession) throw new Unauthorized()
+    return consent
   }
 
   async backupConsent(): Promise<BackupConsent> {

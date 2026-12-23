@@ -1,4 +1,5 @@
 import { promptBackupOnFirstUse } from '../../utils/backup-consent'
+import { askCloudConsentAfterCapture } from '../../utils/cloud-consent'
 /**
  * 主界面 —— 取景器优先（与 iOS 端同期重构对齐，取证拍摄流程两端逐像素一致）。
  *
@@ -13,7 +14,7 @@ import { promptBackupOnFirstUse } from '../../utils/backup-consent'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSession, getSelectedProject, type RelayProject } from '../../utils/api'
-import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, type QueueItem } from '../../utils/queue'
+import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, lastEnqueuedAt, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
 import { reportDiag } from '../../utils/diag'
@@ -27,6 +28,9 @@ interface AppGlobal {
 
 /** 队列轮询节奏：5 秒一次，见实施契约 §3 */
 const POLL_INTERVAL = 5000
+
+/** 这次录制从什么时候开始。不放在页面里：录音中页面重建，录音还是那一次。 */
+let recordingSince = 0
 
 /** 「拍摄件同时存入系统相册」开关（dev-board#311，对齐 iOS 端 Prefs.saveToAlbum）。
  *  默认关：尽调影像进相册是要用户知情选择的事，与 iOS 端同一权衡。 */
@@ -512,6 +516,7 @@ Page({
       success: (res) => {
         this.saveToAlbumIfEnabled(res.tempImagePath, 'image').then(() => {
           enqueueCapture(res.tempImagePath, 'image', project)
+          this.captureFinished()
         })
       },
       fail: () => {
@@ -523,6 +528,7 @@ Page({
   // ---------- 录像：30 秒到顶自动续下一段（连续分段，D6 界面明示） ----------
 
   startVideo() {
+    recordingSince = Date.now()
     this.videoProject = getSelectedProject()
     this.videoElapsedMs = 0
     this.videoResumedAt = Date.now()
@@ -686,6 +692,7 @@ Page({
   },
 
   async onStartAudio(project: RelayProject | null) {
+    recordingSince = Date.now()
     const started = await startRecording(project, this.audioCallbacks())
     if (!started) return
 
@@ -700,10 +707,18 @@ Page({
 
   // ---------- 录制计时（录像/录音共用） ----------
 
+  /** 一件拍完、录完：在它被整理之前，需要的话问一次云端 AI 的单独同意（dev-board#2650）。 */
+  captureFinished() {
+    void askCloudConsentAfterCapture(() => this.visible && !this.data.recording)
+  },
+
   stopRecordUi() {
+    // 没录起来、没录到东西的不算一件
+    const finished = this.data.recording && lastEnqueuedAt() >= recordingSince
     this.videoGeneration += 1
     this.stopRecordTimer()
     this.setData({ recordPaused: false, pausePending: false, silenceUnavailable: false, recording: false, recordElapsed: '00:00', recordSegment: 1, recordSegmentText: segmentText(1), recordInterrupted: false })
+    if (finished) this.captureFinished()
   },
 
   startRecordTimer() {
@@ -737,9 +752,11 @@ Page({
       const item = enqueueCapture(media.tempFilePath, 'video', project, 1)
       if (media.thumbTempFilePath) setVideoThumb(item.clientMediaId, media.thumbTempFilePath)
       await this.recordMoreSegments(project, 1)
+      this.captureFinished()
     } else {
       await this.saveToAlbumIfEnabled(media.tempFilePath, 'image')
       enqueueCapture(media.tempFilePath, 'image', project)
+      this.captureFinished()
     }
   },
 

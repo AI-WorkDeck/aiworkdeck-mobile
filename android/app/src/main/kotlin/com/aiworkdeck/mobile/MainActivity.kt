@@ -256,6 +256,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
     var returnOverlay by remember { mutableStateOf(Overlay.None) }
     var personalFileProject by remember { mutableStateOf<com.aiworkdeck.mobile.model.RelayProject?>(null) }
     var captureBusy by remember { mutableStateOf(false) }
+    var finishedCaptures by remember { mutableStateOf(0) }
     /** Capture is in audio mode: that page follows the system setting, so the chrome is not forced dark (R2, dev-board#2342). */
     var captureAudio by remember { mutableStateOf(false) }
     var firmMatter by remember { mutableStateOf<com.aiworkdeck.mobile.services.firm.FirmMatterSummary?>(null) }
@@ -316,7 +317,7 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
             firmOverview.flatMap { it.second.matters }.firstOrNull { it.id == "mtr-review" }?.let { firmMatter = it }
     }
     LaunchedEffect(isSignedIn) {
-        if (!isSignedIn) { tab = initialTab; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
+        if (!isSignedIn) { finishedCaptures = 0; tab = initialTab; overlay = Overlay.None; viewer = null; CalendarReminders.clear(context) }
         else if (!ScreenshotMode.enabled) {
             val consent = try { ServiceLocator.backend.backupConsent() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
             consent?.let {
@@ -369,8 +370,10 @@ fun Root(model: AppModel, notificationEventId: String? = null) {
                             else Modifier.consumeWindowInsets(PaddingValues(bottom = tabBarHeight)))) {
                             // 取景器一直留在组合里：切到日程/助理或盖上浮层时只放掉相机，切回来模式与计时都在
                             val captureActive = tab == MainTab.capture && overlay == Overlay.None
+                            if (!ScreenshotMode.enabled) com.aiworkdeck.mobile.features.settings.CloudConsentAfterCapture(finishedCaptures, captureActive,
+                                free = !captureBusy && !com.aiworkdeck.mobile.services.RecordingState.isRecording)
                             Box(if (captureActive) Modifier else Modifier.clearAndSetSemantics {}) {
-                                HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it },
+                                HomeScreen(model, active = captureActive, account = account, onBusy = { captureBusy = it }, onCaptured = { finishedCaptures++ },
                                     onAudioMode = { isAudio -> captureAudio = isAudio },
                                     onOpen = { returnOverlay = Overlay.None; personalFileProject = null; overlay = it })
                             }

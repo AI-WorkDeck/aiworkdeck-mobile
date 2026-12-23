@@ -227,6 +227,9 @@ final class CameraService: NSObject {
 
     func shoot() {
         guard !isRecording, !isCapturingPhoto else { return }
+#if DEBUG
+        if CloudConsentUITestSeed.isOn { onCaptured?(CloudConsentUITestSeed.picture, .photo, Date()); return }
+#endif
         let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
         settings.photoQualityPrioritization = .quality
         photoRequests.begin(id: settings.uniqueID, at: Date(), completed: onCaptured, failed: onError)
@@ -246,6 +249,13 @@ final class CameraService: NSObject {
 
     func toggleRecording() async {
         guard !isStartingRecording else { return }
+#if DEBUG
+        if CloudConsentUITestSeed.isOn {
+            isRecording.toggle()
+            if !isRecording { onCaptured?(CloudConsentUITestSeed.picture, .video, Date()) }
+            return
+        }
+#endif
         if isRecording {
             sessionQueue.async { [movieOutput] in movieOutput.stopRecording() }
             return

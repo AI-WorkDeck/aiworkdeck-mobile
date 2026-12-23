@@ -110,6 +110,21 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
 
     val organizationScope = remember { ServiceLocator.backend.personalAccountScope() }
     var organizeCaptures by remember { mutableStateOf(prefs.organizeCaptures(organizationScope)) }
+    fun storeOrganize(on: Boolean) {
+        if (organizationScope == ServiceLocator.backend.personalAccountScope()) { prefs.setOrganizeCaptures(organizationScope, on); organizeCaptures = on }
+    }
+    var cloudConsent by remember { mutableStateOf<com.aiworkdeck.mobile.services.CloudConsent?>(null) }
+    var cloudQuestion by remember { mutableStateOf<CloudConsentQuestion?>(null) }
+    var organizeAfterConsent by remember { mutableStateOf(false) }
+    var cloudConsentFailed by remember { mutableStateOf(false) }
+    var cloudConsentReload by remember { mutableStateOf(0) }
+    LaunchedEffect(cloudConsentReload) {
+        if (com.aiworkdeck.mobile.ScreenshotMode.demo) return@LaunchedEffect
+        val consent = try { ServiceLocator.backend.cloudConsent() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
+        cloudConsent = consent
+        // Said no on the computer or in Word: the switch here goes off too.
+        if (consent.state == "blocked") storeOrganize(false)
+    }
     var saveToAlbum by remember { mutableStateOf(prefs.saveToAlbum) }
     var usage by remember { mutableStateOf<MediaUsage?>(null) }
     var balance by remember { mutableStateOf<BillingBalance?>(null) }
@@ -306,11 +321,24 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 // Local originals are not a switch but a note (iOS SettingsView): the group's footnote.
                 GroupedSection(label = tr("settings.media"), footnote = tr("settings.originals") + " · " + tr("settings.originals.hint")) {
                     row {
-                        ToggleRow(tr("organize.title"), tr("organize.hint"), organizeCaptures, onChange = {
-                            if (organizationScope == ServiceLocator.backend.personalAccountScope()) {
-                                prefs.setOrganizeCaptures(organizationScope, it); organizeCaptures = it
+                        ToggleRow(tr("organize.title"), tr("organize.hint"), organizeCaptures, onChange = { on ->
+                            if (!on) storeOrganize(false)
+                            // Switching on needs the separate consent first (dev-board#2650); the switch stays off until it is given.
+                            else scope.launch {
+                                try {
+                                    val consent = ServiceLocator.backend.cloudConsent()
+                                    if (consent.state == "ok") storeOrganize(true) else {
+                                        organizeAfterConsent = true
+                                        cloudQuestion = if (consent.state == "blocked") CloudConsentQuestion.AfterNo else CloudConsentQuestion.First
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { cloudConsentFailed = true }
                             }
                         })
+                    }
+                    cloudConsent?.answer?.takeIf { it.isNotEmpty() }?.let { answer ->
+                        row { ValueRow(tr("cloudConsent.setting"), tr("cloudConsent.$answer"), onClick = {
+                            cloudQuestion = if (answer == "yes") CloudConsentQuestion.Agreed else CloudConsentQuestion.AfterNo
+                        }, modifier = Modifier.testTag("settings.cloudConsent")) }
                     }
                     // 把权衡摆在这儿，让每次选择都是知情的：尽调影像进相册，手机丢了或被查时它就躺在那儿。
                     row { ToggleRow(tr("settings.saveToAlbum"), tr("settings.saveToAlbum.hint"), saveToAlbum, onChange = { saveToAlbum = it; prefs.saveToAlbum = it }) }
@@ -388,6 +416,16 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 Text(tr("settings.deleteAccount.deleting"), style = Fonts.body(), color = Tk.L.fg)
             }
         }
+        cloudQuestion?.let { question ->
+            CloudConsentDialog(question, onAnswered = { agreed ->
+                // Agreeing here answers the question the switch asked; from the row it only changes the answer.
+                if (agreed && organizeAfterConsent) storeOrganize(true)
+                if (!agreed) organizeCaptures = false
+                cloudQuestion = null; organizeAfterConsent = false; cloudConsentReload++
+            }, onDismiss = { cloudQuestion = null; organizeAfterConsent = false })
+        }
+        if (cloudConsentFailed) ConfirmDialog(tr("cloudConsent.setting"), tr("cloudConsent.failed"), confirm = tr("common.ok"),
+            onConfirm = { cloudConsentFailed = false }, onDismiss = { cloudConsentFailed = false }, dismiss = null)
         deleteError?.let { message ->
             ConfirmDialog(tr("settings.deleteAccount.failed"), message, confirm = tr("common.ok"), onConfirm = { deleteError = null },
                 onDismiss = { deleteError = null }, dismiss = null)

@@ -1,6 +1,6 @@
 {
-  "serverCommit": "d87920c3e43303382f69dd6e34c747b89b0e758e",
-  "sha256": "6af82b5d1bea9815d2a2bc24a6b767a43fdc6936e0847880b0a8eff9a02476af",
-  "pulledAt": "2026-12-22T09:10:02.451Z",
-  "note": "钉自 /tmp/aiworkdeck-master 的干净工作区，照 serverCommit 可复现。"
+  "serverCommit": "3109576ba534dea9e6dde29fadcfe64015a376ae",
+  "sha256": "2c6a3221535c7ad68b580290732e578e8dfcd8bb328ea42494ce5721eb667842",
+  "pulledAt": "2026-12-23T14:33:57.582Z",
+  "note": "钉自 /Volumes/AgentData/Workspaces/orca/aiworkdeck/melusine 的干净工作区，照 serverCommit 可复现。"
 }

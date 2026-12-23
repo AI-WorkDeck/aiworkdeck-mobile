@@ -447,6 +447,7 @@ final class AppModel {
         }
         if WorkspaceUITestSeed.isOn {
             if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { CaptureOrganizationStore.setEnabled(false) }
+            if CloudConsentUITestSeed.isOn { CaptureOrganizationStore.setEnabled(CloudConsentUITestSeed.sortingOn) }
             L10n.locale = UserDefaults.standard.string(forKey: "AWDUITestLocale") ?? "en"
             account = WorkspaceUITestSeed.accountSeedOn ? WorkspaceUITestSeed.seededAccount : Shot.account
             selectedProject = nil

@@ -14,6 +14,9 @@ struct SettingsView: View {
     @State private var saveToAlbum = Prefs.saveToAlbum
     @State private var organizeCaptures = CaptureOrganizationStore.enabled()
     private let organizationScope = CaptureOrganizationStore.scope()
+    @State private var cloudConsent: API.CloudConsent?
+    @State private var cloudQuestion: CloudConsentQuestion?
+    @State private var cloudConsentFailed = false
     @State private var albumError: String?
     @State private var usage: API.MediaUsage?
     @State private var balanceState: BalanceState = .unknown
@@ -54,6 +57,50 @@ struct SettingsView: View {
         case .failed(let kind):
             return API.balanceRowPlan(kind: kind, canRecharge: Self.canRecharge)
         }
+    }
+
+    @State private var organizeAfterConsent = false
+    /// The latest use of the switch: an older request that comes back late must not undo it.
+    @State private var organizeRequest = 0
+
+    private func storeOrganize(_ on: Bool) {
+        guard organizationScope == CaptureOrganizationStore.scope() else { organizeCaptures = false; return }
+        CaptureOrganizationStore.setEnabled(on, scope: organizationScope)
+        organizeCaptures = on
+    }
+
+    /// Switching on needs the separate consent first (dev-board#2650); the switch stays off until it is given.
+    private func setOrganize(_ on: Bool) {
+        organizeRequest += 1
+        let request = organizeRequest
+        guard on else { storeOrganize(false); return }
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-AWDOrganizeUITest") { storeOrganize(true); return }
+#endif
+        organizeCaptures = true
+        Task {
+            do {
+                let consent = try await API.shared.cloudConsent()
+                guard request == organizeRequest else { return }
+                if consent.state == .ok { storeOrganize(true); return }
+                organizeCaptures = false
+                organizeAfterConsent = true
+                cloudQuestion = consent.state == .blocked ? .afterNo : .first
+            } catch {
+                guard request == organizeRequest else { return }
+                organizeCaptures = false; cloudConsentFailed = true
+            }
+        }
+    }
+
+    private func loadCloudConsent() async {
+#if DEBUG
+        if Shot.isOn || (WorkspaceUITestSeed.isOn && !CloudConsentUITestSeed.isOn) { return }
+#endif
+        guard let consent = try? await API.shared.cloudConsent(), organizationScope == CaptureOrganizationStore.scope() else { return }
+        cloudConsent = consent
+        // Said no on the computer or in Word: the switch here goes off too.
+        if consent.state == .blocked { storeOrganize(false) }
     }
 
     var body: some View {
@@ -128,11 +175,14 @@ struct SettingsView: View {
                     // 本地原图不是开关，是一条说明：放成这一组的脚注，不和开关长得一样。
                     VStack(alignment: .leading, spacing: T.Sp.s2) {
                         GroupedSection(label: tr("settings.media"), footnote: tr("settings.originals") + " · " + tr("settings.originals.hint")) {
-                            ToggleRow(title: tr("organize.title"), detail: tr("organize.hint"), isOn: $organizeCaptures, id: "settings.organizeCaptures")
-                                .onChange(of: organizeCaptures) { _, value in
-                                    guard organizationScope == CaptureOrganizationStore.scope() else { organizeCaptures = false; return }
-                                    CaptureOrganizationStore.setEnabled(value, scope: organizationScope)
+                            ToggleRow(title: tr("organize.title"), detail: tr("organize.hint"),
+                                      isOn: Binding(get: { organizeCaptures }, set: { setOrganize($0) }), id: "settings.organizeCaptures")
+                            if let answer = cloudConsent?.answer, answer != .none {
+                                NavRow(title: tr("cloudConsent.setting"), value: tr(answer == .yes ? "cloudConsent.yes" : "cloudConsent.no")) {
+                                    cloudQuestion = answer == .yes ? .agreed : .afterNo
                                 }
+                                .accessibilityIdentifier("settings.cloudConsent")
+                            }
                             // 把权衡摆在这儿，让每次选择都是知情的：尽调影像进相册，手机丢了或被查时它就躺在那儿。
                             ToggleRow(title: tr("settings.saveToAlbum"), detail: tr("settings.saveToAlbum.hint"), isOn: $saveToAlbum)
                                 .onChange(of: saveToAlbum) { _, v in
@@ -245,6 +295,14 @@ struct SettingsView: View {
             // .unavailable。NOT_CONNECTED / DISABLED / REVIEW_ACCOUNT 归并成 .hidden——
             // 三者都不会自己恢复，整行不渲染（N2）；映射表见 API.decodeBillingBalance。
             .task { await loadBalance() }
+            .task { await loadCloudConsent() }
+            .cloudConsentAlert($cloudQuestion) { agreed in
+                // Agreeing here answers the question the switch asked; from the row it only changes the answer.
+                if agreed, organizeAfterConsent { storeOrganize(true) }
+                organizeAfterConsent = false
+                Task { await loadCloudConsent() }
+            }
+            .alert(tr("cloudConsent.failed"), isPresented: $cloudConsentFailed) { Button(tr("common.ok"), role: .cancel) {} }
             // A relaunch keeps only the session: fetch the name and photo again whenever the sheet opens (code-map 5.3).
             .task { await model.refreshAccount() }
             .sheetTopBar(tr("home.settings"), closeID: "settings.close", onClose: onClose)

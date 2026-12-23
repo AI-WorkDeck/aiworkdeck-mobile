@@ -67,6 +67,15 @@ export interface CaptureOrganization {
   notice?: string
 }
 
+/** Separate consent for AI in the cloud (dev-board#2650). state: ask / blocked (said no) / ok; answer: yes / no / empty. */
+export interface CloudConsent { state: string; answer: string }
+export function decodeCloudConsent(value: Object | null | undefined): CloudConsent | null {
+  const o: Record<string, Object> | null = asRecord(value)
+  const data: Record<string, Object> | null = o === null ? null : asRecord(o['data'])
+  const state: string | undefined = data === null ? undefined : getString(data, 'state')
+  return data === null || state === undefined ? null : { state: state, answer: getString(data, 'answer') ?? '' }
+}
+
 /** The string key for a result, and the server's notice when it replaces organize.notApplied. */
 export function organizationCaptionKey(result: CaptureOrganization): string {
   return result.state === 'ready' ? 'ready' : result.state === 'needs_review' ? 'review' : result.state === 'unknown' ? 'unknown' : 'notApplied'

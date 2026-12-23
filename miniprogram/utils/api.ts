@@ -36,6 +36,8 @@ export class ApiError extends Error {
   code: number
   kind: ApiErrorKind | null
   outTradeNo: string | null
+  /** HTTP 层失败时的状态码；信封失败为 0。 */
+  httpStatus = 0
   constructor(code: number, message: string, kind: ApiErrorKind | null = null, outTradeNo: string | null = null) {
     super(message)
     this.code = code
@@ -97,6 +99,16 @@ export function personalAccountScope(): string | null {
   return getSession() && user?.id != null ? BASE_URL + ':' + String(user.id) : null
 }
 
+/** ask 整理前先问；blocked 说过不；ok 照常（留在内地的模型、已同意、国际站，以及还没有这个接口的旧服务器）。 */
+export interface CloudConsent { state: 'ask' | 'blocked' | 'ok'; answer: 'yes' | 'no' | '' }
+export async function cloudConsent(method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<CloudConsent> {
+  try {
+    return await request<CloudConsent>('/api/mobile/ai-consent', method)
+  } catch (e) {
+    if (method === 'GET' && e instanceof ApiError && e.httpStatus === 404) return { state: 'ok', answer: '' }
+    throw e
+  }
+}
 export function captureOrganizationEnabled(): boolean {
   const scope = personalAccountScope()
   return !!scope && wx.getStorageSync('awd.captureOrganize') === scope
@@ -214,7 +226,9 @@ export function setSelectedProject(p: RelayProject | null): void {
  */
 export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean } = {}): T {
   if (statusCode < 200 || statusCode >= 300) {
-    throw new ApiError(-1, t('error.httpStatus', { code: statusCode }))
+    const error = new ApiError(-1, t('error.httpStatus', { code: statusCode }))
+    error.httpStatus = statusCode
+    throw error
   }
   if (Array.isArray(body)) {
     return body as T
@@ -299,7 +313,7 @@ function requireSession(url: string): void {
 
 async function request<T>(
   url: string,
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   data?: Record<string, unknown>,
   opts: { bare?: boolean; rootEnvelope?: boolean; timeout?: number } = {},
 ): Promise<T> {
@@ -630,7 +644,11 @@ export async function uploadMedia(opts: {
   onProgress?: (percent: number) => void
 }): Promise<CaptureOrganization | undefined> {
   requireSession('/api/mobile/media')
-  const organize = captureOrganizationEnabled()
+  const wanted = captureOrganizationEnabled(), session = getSession(), generation = cloudGeneration
+  // 云端 AI 的单独同意（dev-board#2650）：没有得到同意只是不整理，采集件照常上传
+  const organize = wanted && (await cloudConsent()).state === 'ok'
+  // 等的时候换了账户：这一件是上一个人的，不带着他的回答发给后一个人
+  if (session !== getSession() || generation !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
   const headers = await cloudWriteHeaders('/api/mobile/media')
   return new Promise((resolve, reject) => {
     const task = wx.uploadFile({
@@ -659,7 +677,7 @@ export async function uploadMedia(opts: {
           }
           readEnvelope<void>(res.statusCode, body)
           const value = (body as { organization?: CaptureOrganization }).organization
-          resolve(value ?? (organize ? { state: 'unknown' } : undefined))
+          resolve(value ?? (organize ? { state: 'unknown' } : wanted ? { state: 'failed', notice: t('cloudConsent.needed') } : undefined))
         } catch (e) {
           reject(e)
         }

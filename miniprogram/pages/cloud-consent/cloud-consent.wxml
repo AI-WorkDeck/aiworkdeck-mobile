@@ -1,0 +1,14 @@
+<nav-bar title="{{navTitle}}" show-back="{{true}}" />
+
+<view class="page" dir="{{dir}}" style="padding-bottom: {{metrics.bottomInset}}px;">
+  <text class="title">{{title}}</text>
+  <text wx:if="{{needed}}" class="text">{{needed}}</text>
+  <text class="text">{{text}}</text>
+  <view class="actions">
+    <view wx:if="{{mode !== 'yes'}}" class="choice tappable {{busy ? 'choice--busy' : ''}}" bindtap="onAgree"><text>{{agreeText}}</text></view>
+    <view class="choice tappable {{busy ? 'choice--busy' : ''}}" bindtap="onDecline"><text>{{declineText}}</text></view>
+  </view>
+  <view class="link tappable" bindtap="onNotice"><text>{{viewText}}</text></view>
+  <text wx:if="{{mode === 'ask'}}" class="once">{{onceText}}</text>
+  <text wx:if="{{error}}" class="error">{{error}}</text>
+</view>
