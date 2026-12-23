@@ -109,6 +109,7 @@ test('Harmony decodes organization.notice and uses it only in place of notApplie
   assert.equal(organizationNotice({ state: 'unknown', tags: [], notice: NOTICE }), undefined)
 })
 
+const idOf = (url: string) => url.match(/id=(\d+)/)?.[1]
 const consent = (state: string, answer: string) => ({ statusCode: 200, data: { code: 0, data: { state, answer } } })
 
 test('without the consent the capture is uploaded as usual, only not sorted, and the queue says why', async () => {
@@ -153,11 +154,11 @@ test('a queued capture is not sent for the next account with the consent of the 
 
 test('opening Capture asks until there is an answer, never over a recording, and not again right after going back', async () => {
   const { askCloudConsentBeforeCapture, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
-  fixture()
+  const { storage } = fixture()
   const opened: string[] = []
   let recording = false, shownAgain: Promise<void> | undefined
   const open = () => askCloudConsentBeforeCapture(() => !recording)
-  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); const finish = claimCloudConsent(); shownAgain = open(); queueMicrotask(() => finish(false)) }
+  ;(globalThis as any).wx.navigateTo = (o: any) => { opened.push(o.url); const finish = claimCloudConsent(idOf(o.url)); if (opened.length !== 2) shownAgain = open(); queueMicrotask(() => finish(false)) }
   consentReply = () => consent('ask', '')
   await open()
   assert.equal(opened.length, 0, 'sorting is off')
@@ -168,22 +169,28 @@ test('opening Capture asks until there is an answer, never over a recording, and
   recording = false
   consentReply = () => consent('ask', '')
   await open()
-  assert.deepEqual(opened, ['/pages/cloud-consent/cloud-consent?mode=ask'])
+  assert.match(opened[0], /mode=ask/)
   await shownAgain
   assert.equal(opened.length, 1, 'Capture shows again while the question is still closing: no loop')
   await open()
   assert.equal(opened.length, 2, 'the next time Capture opens')
+  storage.set('awd.session', 'synthetic-session-d') // signed out on the question page, then in again
+  setCaptureOrganizationEnabled(true)
+  await open()
+  assert.equal(opened.length, 3, 'a new sign-in is asked at once')
+  await shownAgain
   consentReply = () => consent('ok', 'yes')
   await open(); await open()
-  assert.equal(opened.length, 2)
+  assert.equal(opened.length, 3)
 })
 
 test('a late save on a page that was left answers only its own question', async () => {
   const { openCloudConsent, claimCloudConsent } = await import('../miniprogram/utils/cloud-consent.ts')
   fixture()
-  ;(globalThis as any).wx.navigateTo = () => {}
-  const first = openCloudConsent('ask'), finishFirst = claimCloudConsent()
-  const second = openCloudConsent('blocked'), finishSecond = claimCloudConsent()
+  const urls: string[] = []
+  ;(globalThis as any).wx.navigateTo = (o: any) => { urls.push(o.url) }
+  const first = openCloudConsent('ask'), second = openCloudConsent('blocked') // both before a page has loaded
+  const [finishFirst, finishSecond] = urls.map(url => claimCloudConsent(idOf(url)))
   finishFirst(false); finishSecond(true)
   assert.deepEqual(await Promise.all([first, second]), [false, true])
 })

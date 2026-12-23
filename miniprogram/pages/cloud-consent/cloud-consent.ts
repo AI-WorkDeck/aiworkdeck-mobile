@@ -20,10 +20,10 @@ Page({
     metrics: {} as Metrics, dir: 'ltr', mode: 'ask', busy: false, error: '',
     navTitle: '', title: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
   },
-  onLoad(options: { mode?: string }) {
+  onLoad(options: { mode?: string; id?: string }) {
     const mode = options.mode === 'blocked' || options.mode === 'yes' ? options.mode : 'ask'
     this.session = getSession()
-    this.finish = claimCloudConsent()
+    this.finish = claimCloudConsent(options.id)
     this.setData({
       metrics: getApp<AppGlobal>().globalData.metrics, dir: isRtl() ? 'rtl' : 'ltr', mode,
       navTitle: t('cloudConsent.setting'),
