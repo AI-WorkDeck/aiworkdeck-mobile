@@ -77,7 +77,7 @@ export function fillTemplate(c, file) {
   const values = {
     nameZh: own('zh-CN').full ?? name.full,
     nameEn: own('en-US').full ?? name.full,
-    shortName: name.short,
+    shortNameZh: own('zh-CN').short ?? name.short,
     shortNameEn: own('en-US').short ?? name.short,
     appId: ids.miniprogram?.appId,
     projectName: ids.miniprogram?.projectName ?? name.full,

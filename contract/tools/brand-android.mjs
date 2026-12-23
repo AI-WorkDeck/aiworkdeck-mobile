@@ -36,6 +36,7 @@ ${monochrome ? '    <monochrome android:drawable="@mipmap/ic_launcher_monochrome
       wxpayAppId: ids.android.wxpayAppId ?? '',
       signingKeyAlias: ids.android.signingKeyAlias ?? '',
       appLabel: name.short.replace(/['"\\]/g, '\\$&'),
+      devLabel: brand.isDefault ? 'AWD Dev' : `${name.short.replace(/['"\\]/g, '\\$&')} Dev`,
       appName: name.full,
       keyFolder: `${ids.dataDirName}/android`,
     })],

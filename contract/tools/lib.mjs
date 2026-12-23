@@ -627,6 +627,9 @@ function renderEtsIndex() {
 
 // ---- Brand: tokens for tr() and the languages this brand offers ----
 const offeredLocales = (c) => c.locales.filter((l) => c.brand.locales.includes(l.code))
+/** Marks for "selected" and "uploading". The default brand keeps the two shades it has always used, which are not in its palette. */
+const iconColours = (c) => (c.brand.isDefault ? { selected: '#4C7A52', uploading: '#B8842B' } : { selected: c.tokens.S.arrived, uploading: c.tokens.S.waiting })
+
 function renderTsBrand(c) {
   return BH('//') + `import type { LocaleMeta } from './strings'
 
@@ -645,7 +648,7 @@ export const RECHARGE: boolean = ${c.brand.recharge}
 /** Send 包晴天 accounts to the 包晴天 app to recharge. */
 export const BQT_RECHARGE_HINT: boolean = ${c.brand.bqtRechargeHint}
 /** Colours for icons and system dialogs, which cannot read tokens.wxss. */
-export const COLOR = ${JSON.stringify({ accent: c.tokens.L.accent, fgMuted: c.tokens.L.fgMuted, fgFaint: c.tokens.L.fgFaint, danger: c.tokens.S.failed })} as const
+export const COLOR = ${JSON.stringify({ accent: c.tokens.L.accent, fgMuted: c.tokens.L.fgMuted, fgFaint: c.tokens.L.fgFaint, danger: c.tokens.S.failed, ...iconColours(c) })} as const
 `
 }
 function renderSwiftBrand(c) {

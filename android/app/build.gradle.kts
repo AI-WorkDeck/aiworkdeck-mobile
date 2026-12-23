@@ -99,7 +99,7 @@ android {
             // store apps on a real phone instead of replacing them. WeChat Pay/Open SDK won't work in it.
             if (project.findProperty("awdDev") == "true") {
                 applicationIdSuffix = ".dev"
-                resValue("string", "app_label", "AWD Dev")
+                resValue("string", "app_label", brand("devLabel"))
             } else {
                 resValue("string", "app_label", brand("appLabel") + " Dev")
             }
