@@ -18,7 +18,7 @@ Page({
   finish: (_agreed: boolean) => {},
   data: {
     metrics: {} as Metrics, dir: 'ltr', mode: 'ask', busy: false, error: '',
-    navTitle: '', title: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
+    navTitle: '', title: '', needed: '', text: '', agreeText: '', declineText: '', viewText: '', onceText: '',
   },
   onLoad(options: { mode?: string; id?: string }) {
     const mode = options.mode === 'blocked' || options.mode === 'yes' ? options.mode : 'ask'
@@ -27,8 +27,8 @@ Page({
     this.setData({
       metrics: getApp<AppGlobal>().globalData.metrics, dir: isRtl() ? 'rtl' : 'ltr', mode,
       navTitle: t('cloudConsent.setting'),
-      title: t(mode === 'ask' ? 'cloudConsent.title' : mode === 'blocked' ? 'cloudConsent.needed' : 'cloudConsent.yes'),
-      text: t('cloudConsent.message'), agreeText: t('cloudConsent.agree'),
+      title: t(mode === 'yes' ? 'cloudConsent.yes' : 'cloudConsent.title'),
+      needed: mode === 'blocked' ? t('cloudConsent.needed') : '', text: t('cloudConsent.message'), agreeText: t('cloudConsent.agree'),
       declineText: t(mode === 'yes' ? 'cloudConsent.withdraw' : 'cloudConsent.decline'),
       viewText: t('cloudConsent.view'), onceText: t('cloudConsent.once'),
     })

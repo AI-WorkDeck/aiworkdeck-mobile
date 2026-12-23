@@ -75,11 +75,8 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 Surface(shape = RoundedCornerShape(Tk.R.lg), color = Tk.L.card, tonalElevation = 0.dp) {
                     Column(Modifier.padding(24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr(when (question) {
-                            CloudConsentQuestion.First -> "cloudConsent.title"
-                            CloudConsentQuestion.AfterNo -> "cloudConsent.needed"
-                            CloudConsentQuestion.Agreed -> "cloudConsent.yes"
-                        }), style = Fonts.title(), color = Tk.L.fg)
+                        Text(tr(if (question == CloudConsentQuestion.Agreed) "cloudConsent.yes" else "cloudConsent.title"), style = Fonts.title(), color = Tk.L.fg)
+                        if (question == CloudConsentQuestion.AfterNo) Text(tr("cloudConsent.needed"), style = Fonts.body(), color = Tk.L.fgMuted)
                         Text(tr("cloudConsent.message"), style = Fonts.body(), color = Tk.L.fgMuted)
                         TextLinkButton(tr("cloudConsent.view"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, color = Tk.L.fgMuted)
                         if (question == CloudConsentQuestion.First) Text(tr("cloudConsent.once"), style = Fonts.small(), color = Tk.L.fgMuted)

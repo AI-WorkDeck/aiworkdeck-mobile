@@ -24,17 +24,14 @@ private struct CloudConsentAlert: ViewModifier {
                 }
                 if asked == .agreed { Button(tr("common.close"), role: .cancel) {} }
             } message: { asked in
-                Text(tr("cloudConsent.message") + (asked == .first ? "\n\n" + tr("cloudConsent.once") : ""))
+                Text((asked == .afterNo ? tr("cloudConsent.needed") + "\n\n" : "") + tr("cloudConsent.message") + (asked == .first ? "\n\n" + tr("cloudConsent.once") : ""))
             }
             .alert(tr("cloudConsent.failed"), isPresented: $failed) { Button(tr("common.ok"), role: .cancel) {} }
     }
 
     private var title: String {
-        switch question {
-        case .afterNo: tr("cloudConsent.needed")
-        case .agreed: tr("cloudConsent.yes")
-        default: tr("cloudConsent.title")
-        }
+        // The fact itself: at the largest text sizes the text below scrolls while the answers are already in view.
+        tr(question == .agreed ? "cloudConsent.yes" : "cloudConsent.title")
     }
 
     private func save(_ agree: Bool) {

@@ -508,7 +508,7 @@
   "organize.review": "Recognition needs review",
   "organize.unknown": "No organization result received; check the archived file",
   "organize.notApplied": "Automatic organization not applied; original name retained",
-  "cloudConsent.title": "Cloud features also use AI. Please confirm separately",
+  "cloudConsent.title": "Content may be processed outside mainland China. Agree?",
   "cloudConsent.message": "Phone capture sorting, the conversation assistant and the client Q&A assistant run in the AI WorkDeck cloud. When you use them, related content may be processed outside mainland China.",
   "cloudConsent.once": "Asked only once. You can change this in Settings.",
   "cloudConsent.needed": "This feature needs your consent to use AI in the cloud.",

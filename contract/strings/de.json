@@ -508,7 +508,7 @@
   "organize.review": "Erkennung prüfen",
   "organize.unknown": "Kein Ergebnis erhalten; archivierte Datei prüfen",
   "organize.notApplied": "Automatische Ordnung nicht angewendet; ursprünglicher Name erhalten",
-  "cloudConsent.title": "Auch Cloud-Funktionen nutzen KI. Bitte gesondert bestätigen",
+  "cloudConsent.title": "Inhalte können außerhalb von Festlandchina verarbeitet werden. Zustimmen?",
   "cloudConsent.message": "Das Ordnen von Handyaufnahmen, der Chat-Assistent und der Mandanten-Assistent laufen in der AI WorkDeck Cloud. Bei der Nutzung können Inhalte außerhalb von Festlandchina verarbeitet werden.",
   "cloudConsent.once": "Wird nur einmal gefragt. Änderung in den „Einstellungen“.",
   "cloudConsent.needed": "Diese Funktion braucht Ihre Zustimmung zur KI-Nutzung in der Cloud.",

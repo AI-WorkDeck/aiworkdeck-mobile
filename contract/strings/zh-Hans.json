@@ -508,7 +508,7 @@
   "organize.review": "识别结果待核对",
   "organize.unknown": "未收到整理结果，请在归档文件中核对",
   "organize.notApplied": "未应用自动整理，保留原名",
-  "cloudConsent.title": "云端功能也使用 AI，请单独确认",
+  "cloudConsent.title": "内容可能传到境外处理，是否同意？",
   "cloudConsent.message": "手机采集整理、会话助理和客户问答助手在 AI WorkDeck 云端运行。使用时，相关内容可能会传到中国内地以外处理。",
   "cloudConsent.once": "只问这一次，可在“设置”中更改。",
   "cloudConsent.needed": "此功能需要你同意云端使用 AI 后才能继续。",

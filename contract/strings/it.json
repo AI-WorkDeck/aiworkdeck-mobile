@@ -508,7 +508,7 @@
   "organize.review": "Riconoscimento da verificare",
   "organize.unknown": "Risultato non ricevuto; verifica il file archiviato",
   "organize.notApplied": "Organizzazione automatica non applicata; nome originale conservato",
-  "cloudConsent.title": "Anche le funzioni cloud usano l’IA. Conferma separatamente",
+  "cloudConsent.title": "I contenuti possono essere elaborati fuori dalla Cina continentale. Accetti?",
   "cloudConsent.message": "L’organizzazione delle acquisizioni dal telefono, l’assistente di conversazione e l’assistente per i clienti funzionano nel cloud AI WorkDeck. Usandoli, i contenuti possono essere elaborati fuori dalla Cina continentale.",
   "cloudConsent.once": "Viene chiesto una sola volta. Puoi modificarlo in «Impostazioni».",
   "cloudConsent.needed": "Questa funzione richiede il tuo consenso all’uso dell’IA nel cloud.",

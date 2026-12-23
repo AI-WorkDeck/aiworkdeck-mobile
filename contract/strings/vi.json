@@ -508,7 +508,7 @@
   "organize.review": "Cần kiểm tra kết quả nhận dạng",
   "organize.unknown": "Chưa nhận được kết quả; hãy kiểm tra tệp đã lưu",
   "organize.notApplied": "Chưa áp dụng sắp xếp tự động; giữ tên gốc",
-  "cloudConsent.title": "Các tính năng đám mây cũng dùng AI. Vui lòng xác nhận riêng",
+  "cloudConsent.title": "Nội dung có thể được xử lý ngoài Trung Quốc đại lục. Đồng ý?",
   "cloudConsent.message": "Sắp xếp tư liệu từ điện thoại, trợ lý hội thoại và trợ lý khách hàng chạy trên đám mây AI WorkDeck. Khi sử dụng, nội dung liên quan có thể được xử lý ngoài Trung Quốc đại lục.",
   "cloudConsent.once": "Chỉ hỏi một lần. Có thể thay đổi trong “Cài đặt”.",
   "cloudConsent.needed": "Tính năng này cần bạn đồng ý cho dùng AI trên đám mây.",

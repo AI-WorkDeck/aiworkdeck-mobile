@@ -508,7 +508,7 @@
   "organize.review": "Herkenning controleren",
   "organize.unknown": "Geen resultaat ontvangen; controleer het gearchiveerde bestand",
   "organize.notApplied": "Automatisch ordenen niet toegepast; oorspronkelijke naam behouden",
-  "cloudConsent.title": "Cloudfuncties gebruiken ook AI. Bevestig dit apart",
+  "cloudConsent.title": "Inhoud kan buiten het vasteland van China worden verwerkt. Akkoord?",
   "cloudConsent.message": "Het ordenen van telefoonopnamen, de gespreksassistent en de cliëntassistent draaien in de AI WorkDeck-cloud. Bij gebruik kan inhoud buiten het vasteland van China worden verwerkt.",
   "cloudConsent.once": "Wordt maar één keer gevraagd. Wijzigen kan via ‘Instellingen’.",
   "cloudConsent.needed": "Deze functie heeft uw toestemming nodig om AI in de cloud te gebruiken.",

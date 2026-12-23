@@ -508,7 +508,7 @@
   "organize.review": "認識結果の確認が必要です",
   "organize.unknown": "整理結果を受信できませんでした。保存先のファイルを確認してください",
   "organize.notApplied": "自動整理は未適用・元の名前を保持",
-  "cloudConsent.title": "クラウド機能でも AI を使用します。個別にご確認ください",
+  "cloudConsent.title": "内容が中国本土以外で処理されることがあります。同意しますか？",
   "cloudConsent.message": "スマートフォンの記録整理、会話アシスタント、顧客向け Q&A アシスタントは AI WorkDeck のクラウドで動作します。使用時に、関連する内容が中国本土以外で処理されることがあります。",
   "cloudConsent.once": "確認は一度だけです。「設定」で変更できます。",
   "cloudConsent.needed": "この機能を使うには、クラウドでの AI 使用への同意が必要です。",

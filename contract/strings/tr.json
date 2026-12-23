@@ -508,7 +508,7 @@
   "organize.review": "Tanıma sonucu incelenmeli",
   "organize.unknown": "Sonuç alınamadı; arşivlenen dosyayı kontrol edin",
   "organize.notApplied": "Otomatik düzenleme uygulanmadı; özgün ad korundu",
-  "cloudConsent.title": "Bulut özellikleri de yapay zekâ kullanır. Lütfen ayrıca onaylayın",
+  "cloudConsent.title": "İçerik Çin ana karası dışında işlenebilir. Kabul ediyor musunuz?",
   "cloudConsent.message": "Telefon kayıtlarını düzenleme, sohbet asistanı ve müvekkil asistanı AI WorkDeck bulutunda çalışır. Kullandığınızda ilgili içerik Çin ana karası dışında işlenebilir.",
   "cloudConsent.once": "Yalnızca bir kez sorulur. “Ayarlar” bölümünden değiştirebilirsiniz.",
   "cloudConsent.needed": "Bu özellik, bulutta yapay zekâ kullanımı için onayınızı gerektirir.",

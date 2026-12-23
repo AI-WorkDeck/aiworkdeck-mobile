@@ -508,7 +508,7 @@
   "organize.review": "Hasil pengenalan perlu diperiksa",
   "organize.unknown": "Hasil tidak diterima; periksa berkas arsip",
   "organize.notApplied": "Penataan otomatis tidak diterapkan; nama asli dipertahankan",
-  "cloudConsent.title": "Fitur cloud juga memakai AI. Harap konfirmasi secara terpisah",
+  "cloudConsent.title": "Konten dapat diproses di luar Tiongkok daratan. Setuju?",
   "cloudConsent.message": "Penataan hasil tangkapan ponsel, asisten percakapan, dan asisten klien berjalan di cloud AI WorkDeck. Saat digunakan, konten terkait dapat diproses di luar Tiongkok daratan.",
   "cloudConsent.once": "Hanya ditanyakan sekali. Dapat diubah di “Pengaturan”.",
   "cloudConsent.needed": "Fitur ini memerlukan persetujuan Anda untuk memakai AI di cloud.",

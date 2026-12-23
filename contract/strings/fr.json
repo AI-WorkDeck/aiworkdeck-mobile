@@ -508,7 +508,7 @@
   "organize.review": "Reconnaissance à vérifier",
   "organize.unknown": "Résultat de classement non reçu ; vérifiez le fichier archivé",
   "organize.notApplied": "Classement automatique non appliqué ; nom initial conservé",
-  "cloudConsent.title": "Les fonctions cloud utilisent aussi l’IA. Veuillez confirmer séparément",
+  "cloudConsent.title": "Le contenu peut être traité hors de Chine continentale. Accepter ?",
   "cloudConsent.message": "Le tri des captures du téléphone, l’assistant de conversation et l’assistant client fonctionnent dans le cloud AI WorkDeck. Leur utilisation peut entraîner un traitement du contenu hors de Chine continentale.",
   "cloudConsent.once": "Demandé une seule fois. Modifiable dans « Paramètres ».",
   "cloudConsent.needed": "Cette fonction nécessite votre accord pour utiliser l’IA dans le cloud.",

@@ -63,8 +63,8 @@ export class CloudConsentService {
         CloudConsentService.show(ui, question).then(resolve)
       } })
       ui.showAlertDialog({
-        title: tr(question === 'first' ? 'cloudConsent.title' : question === 'afterNo' ? 'cloudConsent.needed' : 'cloudConsent.yes'),
-        message: tr('cloudConsent.message') + (question === 'first' ? '\n\n' + tr('cloudConsent.once') : ''),
+        title: tr(question === 'agreed' ? 'cloudConsent.yes' : 'cloudConsent.title'),
+        message: (question === 'afterNo' ? tr('cloudConsent.needed') + '\n\n' : '') + tr('cloudConsent.message') + (question === 'first' ? '\n\n' + tr('cloudConsent.once') : ''),
         autoCancel: true, cancel: (): void => resolve(null),
         buttonDirection: DialogButtonDirection.VERTICAL, buttons: buttons,
       })
