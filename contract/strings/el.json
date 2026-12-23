@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Στις {date}",
   "assistants.trigger.dayBefore": "1 ημέρα πριν από {date}",
   "assistants.trigger.daysBefore": "{days} ημέρες πριν από {date}",
+  "assistants.trigger.computerTime": "{trigger} (ώρα στον υπολογιστή σας)",
   "assistants.month.spent": "Αυτόν τον μήνα {spent} / {cap}",
   "assistants.month.about": "Αυτόν τον μήνα περίπου {spent} / {cap}",
   "assistants.month.settling": "Αυτόν τον μήνα υπολογίζεται / {cap}",

@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "{date} 당일",
   "assistants.trigger.dayBefore": "{date} 1일 전",
   "assistants.trigger.daysBefore": "{date} {days}일 전",
+  "assistants.trigger.computerTime": "{trigger}(컴퓨터 시각)",
   "assistants.month.spent": "이번 달 {spent} / {cap}",
   "assistants.month.about": "이번 달 약 {spent} / {cap}",
   "assistants.month.settling": "이번 달 정산 중 / {cap}",

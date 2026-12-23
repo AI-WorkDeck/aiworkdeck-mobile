@@ -128,7 +128,7 @@ private fun TaskRow(a: AssignmentItem, dimmed: Boolean) {
     Column(Modifier.fillMaxWidth().heightIn(min = RowMin).semantics(mergeDescendants = true) {}.padding(vertical = Tk.Sp.s3).testTag("assistants.task.${a.id}"),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(a.title, style = Fonts.lead(), color = if (dimmed) Tk.L.fgFaint else Tk.L.fg)
-        listOfNotNull(a.projectName?.takeIf { it.isNotBlank() }, triggerLine(a.trigger)?.text()).takeIf { it.isNotEmpty() }
+        listOfNotNull(a.projectName?.takeIf { it.isNotBlank() }, triggerText(a)).takeIf { it.isNotEmpty() }
             ?.let { Text(it.joinToString(" · "), style = Fonts.body(), color = quiet) }
         thirdLine(a)?.let { Text(it.text(), style = Fonts.tabular(Fonts.small()), color = if (problemKey(a) == null || dimmed) quiet else Tk.L.warning) }
     }

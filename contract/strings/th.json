@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "ในวันที่ {date}",
   "assistants.trigger.dayBefore": "ก่อน {date} 1 วัน",
   "assistants.trigger.daysBefore": "ก่อน {date} {days} วัน",
+  "assistants.trigger.computerTime": "{trigger} (เวลาบนคอมพิวเตอร์)",
   "assistants.month.spent": "เดือนนี้ {spent} / {cap}",
   "assistants.month.about": "เดือนนี้ประมาณ {spent} / {cap}",
   "assistants.month.settling": "เดือนนี้กำลังสรุป / {cap}",

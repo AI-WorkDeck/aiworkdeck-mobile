@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "{date}當天",
   "assistants.trigger.dayBefore": "{date}前 1 天",
   "assistants.trigger.daysBefore": "{date}前 {days} 天",
+  "assistants.trigger.computerTime": "{trigger}（電腦上的時間）",
   "assistants.month.spent": "本月 {spent} / {cap}",
   "assistants.month.about": "本月約 {spent} / {cap}",
   "assistants.month.settling": "本月結算中 / {cap}",

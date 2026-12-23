@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "{date} 当日",
   "assistants.trigger.dayBefore": "{date} の 1 日前",
   "assistants.trigger.daysBefore": "{date} の {days} 日前",
+  "assistants.trigger.computerTime": "{trigger}（パソコンの時刻）",
   "assistants.month.spent": "今月 {spent} / {cap}",
   "assistants.month.about": "今月 約 {spent} / {cap}",
   "assistants.month.settling": "今月 精算中 / {cap}",

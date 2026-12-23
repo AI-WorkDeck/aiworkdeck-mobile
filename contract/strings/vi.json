@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Vào ngày {date}",
   "assistants.trigger.dayBefore": "Trước {date} 1 ngày",
   "assistants.trigger.daysBefore": "Trước {date} {days} ngày",
+  "assistants.trigger.computerTime": "{trigger} (giờ trên máy tính)",
   "assistants.month.spent": "Tháng này {spent} / {cap}",
   "assistants.month.about": "Tháng này khoảng {spent} / {cap}",
   "assistants.month.settling": "Tháng này đang chốt / {cap}",

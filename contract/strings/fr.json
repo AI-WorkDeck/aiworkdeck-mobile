@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "Le {date}",
   "assistants.trigger.dayBefore": "1 jour avant le {date}",
   "assistants.trigger.daysBefore": "{days} jours avant le {date}",
+  "assistants.trigger.computerTime": "{trigger} (heure de votre ordinateur)",
   "assistants.month.spent": "Ce mois-ci {spent} / {cap}",
   "assistants.month.about": "Ce mois-ci env. {spent} / {cap}",
   "assistants.month.settling": "Ce mois-ci en calcul / {cap}",

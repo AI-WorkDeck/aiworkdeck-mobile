@@ -716,6 +716,22 @@ class AssistantsStateTest {
         assertEquals("2027年1月15日 09:32", finishedText("2027-01-15T09:32", Locale.SIMPLIFIED_CHINESE))
     }
 
+    /** The rule as set, then whose clock it is; no second time and no zone. */
+    @Test fun aTriggerSaysWhenItsTimeIsTheComputers() {
+        val weekly = AssignmentItem(1, trigger = AssignmentTrigger("SCHEDULE", "WEEKLY", 1, "09:00"), nextFireAt = "2026-12-28T01:00:00Z")
+        fun said(a: AssignmentItem, zone: String, locale: Locale) = triggerText(a, locale, ZoneId.of(zone))!!.replace('\u202f', ' ')
+        L10n.locale = "en"
+        assertEquals("Every Monday at 9:00 AM", said(weekly, "Asia/Shanghai", Locale.US))
+        assertEquals("Every Monday at 9:00 AM (time on your computer)", said(weekly, "America/Los_Angeles", Locale.US))
+        assertEquals("Every Monday at 9:00 AM", said(weekly.copy(nextFireAt = null), "Asia/Tokyo", Locale.US))
+        L10n.locale = "zh-Hans"
+        assertEquals("每周一 09:00", said(weekly, "Asia/Shanghai", Locale.SIMPLIFIED_CHINESE))
+        assertEquals("每周一 09:00（电脑上的时间）", said(weekly, "Asia/Tokyo", Locale.SIMPLIFIED_CHINESE))
+        val date = weekly.copy(trigger = AssignmentTrigger("DATE_APPROACHING", targetDate = "2027-01-15", leadDays = 3), nextFireAt = "2027-01-12T01:00:00Z")
+        assertEquals("2027年1月15日前 3 天", said(date, "Asia/Shanghai", Locale.SIMPLIFIED_CHINESE))
+        assertEquals("2027年1月15日前 3 天（电脑上的时间）", said(date, "Asia/Tokyo", Locale.SIMPLIFIED_CHINESE))
+    }
+
     /** The day on the phone, not the day in UTC. */
     @Test fun finishedTimeIsDrawnInThePhonesZone() {
         for ((zone, want) in mapOf("Asia/Shanghai" to "Dec 18, 2026, 9:00 AM", "America/Los_Angeles" to "Dec 17, 2026, 5:00 PM", "Asia/Kolkata" to "Dec 18, 2026, 6:30 AM"))

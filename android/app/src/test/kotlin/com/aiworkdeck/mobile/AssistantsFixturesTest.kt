@@ -189,6 +189,14 @@ class AssistantsFixturesTest {
         }
     }
 
+    /** The computer's clock is named only where the phone's will say something else. */
+    @Test fun triggerClock() {
+        for (c in section("triggerClock")) {
+            val item = Json.decodeFromJsonElement<AssignmentItem>(buildJsonObject { put("id", 1); put("trigger", c["trigger"]!!); put("nextFireAt", c["nextFireAt"]!!) })
+            assertEquals(c.str("name"), c.bool("expect"), isComputerTime(item, ZoneId.of(c.str("phoneZone")!!)))
+        }
+    }
+
     @Test fun send() = runTest {
         for (c in section("send")) {
             val name = c.str("name")!!; val e = c.obj("expect")!!; val request = c.obj("request")!!

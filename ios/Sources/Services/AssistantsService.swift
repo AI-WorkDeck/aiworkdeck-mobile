@@ -78,6 +78,7 @@ struct AssistantTask: Codable, Equatable, Identifiable, Sendable {
     var state: String? = nil
     var pausedReason: String? = nil
     var lastRun: Run? = nil
+    var nextFireAt: String? = nil
     var spentMonth: Spent? = nil
     var capCents: Int64? = nil
     var capCurrency: String? = nil

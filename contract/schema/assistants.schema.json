@@ -12,7 +12,8 @@
     "send",
     "answer",
     "stop",
-    "times"
+    "times",
+    "triggerClock"
   ],
   "additionalProperties": false,
   "properties": {
@@ -2255,6 +2256,45 @@
               "null"
             ],
             "description": "手机所在时区里显示的日期时间，精确到分"
+          }
+        }
+      }
+    },
+    "triggerClock": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "trigger",
+          "nextFireAt",
+          "phoneZone",
+          "expect"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "object",
+            "required": [
+              "type"
+            ]
+          },
+          "nextFireAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phoneZone": {
+            "type": "string"
+          },
+          "expect": {
+            "type": "boolean",
+            "description": "触发句后面要不要加“电脑上的时间”"
           }
         }
       }

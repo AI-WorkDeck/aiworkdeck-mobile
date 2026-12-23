@@ -35,6 +35,23 @@ enum AssistantsText {
         }
     }
 
+    /// The rule is the computer's clock, as set there. Where the phone's clock will say something else at that moment, the sentence says whose it is.
+    static func trigger(of task: AssistantTask, zone: TimeZone = .current) -> String? {
+        guard let line = trigger(task.trigger) else { return nil }
+        return isComputerTime(task, zone: zone) ? tr("assistants.trigger.computerTime", ["trigger": text(line)]) : text(line)
+    }
+
+    /// Nothing to compare with (paused, completed) means no.
+    static func isComputerTime(_ task: AssistantTask, zone: TimeZone = .current) -> Bool {
+        guard let time = task.trigger?.timeOfDay ?? (task.trigger?.type == "DATE_APPROACHING" ? "09:00" : nil),
+              let next = instant(task.nextFireAt, zone: zone) else { return false }
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.timeZone = zone
+        clock.dateFormat = "HH:mm"
+        return clock.string(from: next) != time.prefix(5)
+    }
+
     /// A row's third line: what is wrong, or else the month's spending. A completed one has neither.
     static func third(_ task: AssistantTask) -> Line? {
         if let key = task.problemKey { return Line(key: key) }

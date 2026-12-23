@@ -5103,5 +5103,217 @@
       "phoneZone": "Asia/Shanghai",
       "expect": null
     }
+  ],
+  "triggerClock": [
+    {
+      "name": "same-clock-shanghai",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T01:00:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": false
+    },
+    {
+      "name": "another-clock-los-angeles",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T01:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": true
+    },
+    {
+      "name": "another-clock-tokyo",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T01:00:00Z",
+      "phoneZone": "Asia/Tokyo",
+      "expect": true
+    },
+    {
+      "name": "half-an-hour-apart",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T03:00:00Z",
+      "phoneZone": "Asia/Kolkata",
+      "expect": true
+    },
+    {
+      "name": "no-next-time",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": null,
+      "phoneZone": "Asia/Tokyo",
+      "expect": false
+    },
+    {
+      "name": "older-desktop-without-a-zone",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "WEEKLY",
+        "dayOfWeek": 1,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T09:00:00",
+      "phoneZone": "Asia/Tokyo",
+      "expect": false
+    },
+    {
+      "name": "the-day-before-the-clocks-go-forward",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "DAILY",
+        "dayOfWeek": null,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-03-07T17:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": false
+    },
+    {
+      "name": "the-day-after-the-clocks-go-forward",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "DAILY",
+        "dayOfWeek": null,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-03-09T16:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": false
+    },
+    {
+      "name": "the-day-before-the-clocks-go-back",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "DAILY",
+        "dayOfWeek": null,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-10-31T16:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": false
+    },
+    {
+      "name": "the-day-after-the-clocks-go-back",
+      "trigger": {
+        "type": "SCHEDULE",
+        "frequency": "DAILY",
+        "dayOfWeek": null,
+        "timeOfDay": "09:00",
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-11-02T17:00:00Z",
+      "phoneZone": "America/Los_Angeles",
+      "expect": false
+    },
+    {
+      "name": "date-at-nine-by-default-shanghai",
+      "trigger": {
+        "type": "DATE_APPROACHING",
+        "frequency": null,
+        "dayOfWeek": null,
+        "timeOfDay": null,
+        "targetDate": "2027-01-15",
+        "leadDays": 3,
+        "targetLabel": null
+      },
+      "nextFireAt": "2027-01-12T01:00:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": false
+    },
+    {
+      "name": "date-at-nine-by-default-tokyo",
+      "trigger": {
+        "type": "DATE_APPROACHING",
+        "frequency": null,
+        "dayOfWeek": null,
+        "timeOfDay": null,
+        "targetDate": "2027-01-15",
+        "leadDays": 3,
+        "targetLabel": null
+      },
+      "nextFireAt": "2027-01-12T01:00:00Z",
+      "phoneZone": "Asia/Tokyo",
+      "expect": true
+    },
+    {
+      "name": "date-with-its-own-time",
+      "trigger": {
+        "type": "DATE_APPROACHING",
+        "frequency": null,
+        "dayOfWeek": null,
+        "timeOfDay": "14:30",
+        "targetDate": "2027-01-15",
+        "leadDays": 3,
+        "targetLabel": null
+      },
+      "nextFireAt": "2027-01-12T06:30:00Z",
+      "phoneZone": "Asia/Shanghai",
+      "expect": false
+    },
+    {
+      "name": "new-file-has-no-clock",
+      "trigger": {
+        "type": "NEW_FILE",
+        "frequency": null,
+        "dayOfWeek": null,
+        "timeOfDay": null,
+        "targetDate": null,
+        "leadDays": null,
+        "targetLabel": null
+      },
+      "nextFireAt": "2026-12-28T01:00:00Z",
+      "phoneZone": "Asia/Tokyo",
+      "expect": false
+    }
   ]
 }

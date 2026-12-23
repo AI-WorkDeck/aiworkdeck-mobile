@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "في يوم {date}",
   "assistants.trigger.dayBefore": "قبل {date} بيوم واحد",
   "assistants.trigger.daysBefore": "قبل {date}، عدد الأيام: {days}",
+  "assistants.trigger.computerTime": "{trigger} (الوقت على الكمبيوتر)",
   "assistants.month.spent": "هذا الشهر {spent} / {cap}",
   "assistants.month.about": "هذا الشهر نحو {spent} / {cap}",
   "assistants.month.settling": "هذا الشهر قيد الاحتساب / {cap}",

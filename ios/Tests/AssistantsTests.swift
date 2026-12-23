@@ -1007,6 +1007,32 @@ final class AssistantsTests: XCTestCase {
         }
     }
 
+    /// The computer's clock is named only where the phone's will say something else.
+    func testTriggerClock() throws {
+        for item in try cases("triggerClock") {
+            let json: Object = ["id": 1, "title": "", "trigger": item["trigger"]!, "nextFireAt": item["nextFireAt"]!]
+            let task = try JSONDecoder().decode(AssistantTask.self, from: JSONSerialization.data(withJSONObject: json))
+            let zone = try XCTUnwrap(TimeZone(identifier: item["phoneZone"] as! String))
+            XCTAssertEqual(AssistantsText.isComputerTime(task, zone: zone), item["expect"] as? Bool, name(item))
+        }
+    }
+
+    /// The rule as set, then whose clock it is; no second time and no zone.
+    func testATriggerSaysWhenItsTimeIsTheComputers() throws {
+        let previous = L10n.locale
+        defer { L10n.locale = previous }
+        let shanghai = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai")), tokyo = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
+        let tasks = try reply(["json": fixture("tasks", "three-groups")], as: AssistantTasks.self).data?.assignments ?? []
+        for (locale, note) in [("zh-Hans", "（电脑上的时间）"), ("en", " (time on your computer)"), ("ar", " (الوقت على الكمبيوتر)")] {
+            L10n.locale = locale
+            for (id, says) in [(12, false), (13, true), (14, true), (16, false)] {
+                let task = try XCTUnwrap(tasks.first { $0.id == id }), plain = AssistantsText.text(try XCTUnwrap(AssistantsText.trigger(task.trigger)))
+                XCTAssertEqual(AssistantsText.trigger(of: task, zone: shanghai), plain, "\(locale) \(id)")
+                XCTAssertEqual(AssistantsText.trigger(of: task, zone: tokyo), says ? plain + note : plain, "\(locale) \(id)")
+            }
+        }
+    }
+
     /// The parts of a sentence are put together in the interface language, with no placeholder left.
     func testTriggerSentences() throws {
         let previous = L10n.locale

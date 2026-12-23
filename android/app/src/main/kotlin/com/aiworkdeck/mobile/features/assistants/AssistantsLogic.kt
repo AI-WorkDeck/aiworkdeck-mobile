@@ -87,6 +87,17 @@ fun triggerLine(t: AssignmentTrigger?): Line? = when (t?.type) {
     else -> null
 }
 
+/** The rule is the computer's clock, as set there. Where the phone's clock will say something else at that moment, the sentence says whose it is. */
+fun triggerText(a: AssignmentItem, locale: Locale = Locale.forLanguageTag(L10n.locale), zone: ZoneId = ZoneId.systemDefault()): String? =
+    triggerLine(a.trigger)?.text(locale)?.let { if (isComputerTime(a, zone)) tr("assistants.trigger.computerTime", mapOf("trigger" to it)) else it }
+
+/** Nothing to compare with (paused, completed) means no. */
+fun isComputerTime(a: AssignmentItem, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    val time = a.trigger?.timeOfDay ?: if (a.trigger?.type == "DATE_APPROACHING") "09:00" else return false
+    val next = a.nextFireAt?.let { IsoTime.parse(it, zone) } ?: return false
+    return DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).format(next.atZone(zone)) != time.take(5)
+}
+
 /** A row's third line: what is wrong, or else the month's spending. A completed one has neither. */
 fun thirdLine(a: AssignmentItem): Line? = problemKey(a)?.let { Line(it) } ?: if (groupOf(a) == TaskGroup.done) null else monthLine(a)
 

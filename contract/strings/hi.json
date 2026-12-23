@@ -752,6 +752,7 @@
   "assistants.trigger.onDay": "{date} को",
   "assistants.trigger.dayBefore": "{date} से 1 दिन पहले",
   "assistants.trigger.daysBefore": "{date} से {days} दिन पहले",
+  "assistants.trigger.computerTime": "{trigger} (आपके कंप्यूटर का समय)",
   "assistants.month.spent": "इस माह {spent} / {cap}",
   "assistants.month.about": "इस माह लगभग {spent} / {cap}",
   "assistants.month.settling": "इस माह गणना जारी / {cap}",

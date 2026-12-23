@@ -12,6 +12,7 @@ final class AssistantsAreaTests: AWDUITestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "assistants", withExtension: "json"))
         var fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         if let answer { fixture["answerText"] = answer }
+        try setOnAnotherClock(13, in: &fixture)
         let json = try JSONSerialization.data(withJSONObject: fixture)
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDAssistantsUITest",
@@ -21,6 +22,18 @@ final class AssistantsAreaTests: AWDUITestCase {
         let tab = app.buttons.containing(NSPredicate(format: "identifier IN %@", ["bubble.left.and.bubble.right", "bubble.left.and.bubble.right.fill"])).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap()
         return app
+    }
+
+    /// The instruction runs five hours off its rule's 09:00 by this phone's clock, whatever zone the simulator is in.
+    private func setOnAnotherClock(_ id: Int, in fixture: inout [String: Any]) throws {
+        var tasks = try XCTUnwrap(fixture["tasks"] as? [[String: Any]])
+        let at = try XCTUnwrap(tasks.firstIndex { $0["name"] as? String == "three-groups" })
+        var json = try XCTUnwrap(tasks[at]["json"] as? [String: Any]), data = try XCTUnwrap(json["data"] as? [String: Any])
+        var items = try XCTUnwrap(data["assignments"] as? [[String: Any]])
+        let row = try XCTUnwrap(items.firstIndex { $0["id"] as? Int == id })
+        let next = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 14)))
+        items[row]["nextFireAt"] = ISO8601DateFormatter().string(from: next)
+        data["assignments"] = items; json["data"] = data; tasks[at]["json"] = json; fixture["tasks"] = tasks
     }
 
     @MainActor private func picture(_ name: String) {
@@ -57,6 +70,10 @@ final class AssistantsAreaTests: AWDUITestCase {
         tap(element(app, "assistants.row.1"))
         select(app, tab: 1)
         XCTAssertTrue(element(app, "assistants.tasks").waitForExistence(timeout: 12))
+        if environment["AWD_LANGUAGE"] ?? "zh-Hans" == "zh-Hans" {
+            XCTAssertTrue(element(app, "assistants.task.13").label.contains("（电脑上的时间）"))
+            XCTAssertFalse(element(app, "assistants.task.12").label.contains("（电脑上的时间）"))
+        }
         picture("tasks")
         select(app, tab: 2)
         XCTAssertTrue(element(app, "assistants.entry.201").waitForExistence(timeout: 12))
