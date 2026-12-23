@@ -73,7 +73,7 @@ class App : Application() {
         ServiceLocator.playRecharge = com.aiworkdeck.mobile.services.PlayRechargeCoordinator(
             backend = backend,
             gateway = com.aiworkdeck.mobile.services.createPlayBillingGateway(this) {
-                if (com.aiworkdeck.mobile.services.showsPlayRecharge(BuildConfig.FLAVOR, prefs.accountRegion)) {
+                if (com.aiworkdeck.mobile.services.recoversPlayPurchases(BuildConfig.FLAVOR, prefs.accountRegion)) {
                     billingScope.launch {
                         runCatching { ServiceLocator.playRecharge.replayUnconsumed(backend.personalAccountScope()) }
                     }

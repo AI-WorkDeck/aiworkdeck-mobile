@@ -147,10 +147,12 @@ class PlayRechargeCoordinator(
         return PlayPurchaseOutcome.Paid(status)
     }
 
-    /** 恢复未消耗购买（进程被杀、网络中断或延时付款批准后的兜底）。返回本次成功入账笔数。 */
+    /**
+     * 恢复未消耗购买（进程被杀、网络中断或延时付款批准后的兜底）。返回本次成功入账笔数。
+     * 不看商品今天还卖不卖：付过的钱都送去服务端，由它按订单入账或拒绝。
+     */
     suspend fun replayUnconsumed(scope: String?): Int {
         if (!gateway.supported) return 0
-        val knownIds = contractProducts.map { it.productId }.toSet()
         val purchases = try {
             gateway.queryUnconsumedPurchases()
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -160,7 +162,6 @@ class PlayRechargeCoordinator(
         }
         var landed = 0
         for (p in purchases) {
-            if (p.productId !in knownIds) continue
             val recoveredTradeNo = p.obfuscatedProfileId?.trim()?.takeIf { OUT_TRADE_NO_RE.matches(it) }
             val settled = tryConfirmForReplay(p, recoveredTradeNo, scope)
             if (settled) landed += 1
