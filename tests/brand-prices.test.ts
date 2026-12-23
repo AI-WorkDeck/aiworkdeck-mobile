@@ -84,7 +84,7 @@ test('default brand: a missing price file, shop or amount stops the build', (t) 
 test('acme sells its own products, only in the shops it names', () => {
   assert.deepEqual(sold(ACME), {
     ios: { subscriptions: { 'plus.monthly.cny.88': 8800 }, topUp: { 'topup.cny.20': 2000, 'topup.cny.70': 7000 } },
-    miniprogram: {}, androidCn: [2000, 7000], androidIntl: {},
+    miniprogram: {}, androidCn: [1050, 7000], androidIntl: {},
   })
   assert.deepEqual(switches(ACME), {
     ios: [true, true], androidCn: [true, true], androidIntl: [false, false], miniprogram: [false, false], harmony: [false, false],
@@ -120,7 +120,29 @@ test('every block and shop counts by itself', (t) => {
   assert.deepEqual(unset.ios, [true, true], 'the switch is on when absent, as the schema says')
 })
 
+test('review 3: collecting paid purchases does not depend on what is sold today', () => {
+  const read = (file: string) => readFileSync(join(ROOT, file), 'utf8')
+  const start = /\.task \{\s*(IAP\.startObservingUpdates\(\)\s*await IAP\.replayUnfinished\(\))\s*\}/.exec(read('ios/Sources/App/WorkdeckApp.swift'))
+  assert.ok(start, 'the iPhone app collects at every start, with no condition in front')
+  const service = read('ios/Sources/Services/IAPService.swift').replace(/static func isSubscription\(productId[\s\S]*?\n    \}/, '')
+  assert.doesNotMatch(service, /ContractProducts|ContractBrand|isSubscription/, 'only the offer page asks what is sold')
+  for (const file of ['App.kt', 'AppModel.kt']) {
+    const text = read(`android/app/src/main/kotlin/com/aiworkdeck/mobile/${file}`)
+    assert.match(text, /recoversPlayPurchases\(/); assert.doesNotMatch(text, /showsPlayRecharge/)
+  }
+})
+
 test('a product a shop would refuse stops the build and is named', (t) => {
+  // Review 5: 40 characters pass, 41 do not, the same in every shop.
+  const long = (n: number) => 'a'.repeat(n)
+  for (const [site, shop] of [['cn', 'appstore'], ['cn', 'wxvp'], ['intl', 'googleplay']] as const) {
+    const put = (id: string) => priced(t, (p) => { p[site].topUp.products = { [shop]: { [id]: 700 } } })
+    assert.doesNotThrow(() => load(put(long(40))))
+    for (const id of [long(41), 'Credits.7', 'credits-7', '.credits', '_credits']) assert.throws(() => load(put(id)), new RegExp(`${shop}: `), `${shop} ${id}`)
+  }
+  assert.throws(() => load(priced(t, (p) => { p.cn.pro.products.appstore = long(41) })), /cn\.pro\.products\.appstore/)
+  // Review 6: an empty shop is a mistake, not a shop that sells nothing.
+  assert.throws(() => load(priced(t, (p) => { p.intl.topUp.products = { googleplay: {} } })), /intl\.topUp\.products\.googleplay.*empty/)
   const bad: [RegExp, (p: any) => void][] = [
     [/wxvp.*credits\.x/, (p) => { p.cn.topUp.products.wxvp = { 'credits.x': 1000 } }],
     [/wxvp.*big.*10000/, (p) => { p.cn.topUp.products.wxvp = { big: 10001 } }],

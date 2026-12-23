@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // contract/tools/brand-prices.mjs — what each phone app sells, from pricing.json of the brand. Absent there = not sold.
 
-/** Shop, its product ids and the highest price of one product. */
+/** Product ids of a shop and the highest price of one product. The rule for ids is that of the kit (brand-schema.json). */
+const ID = /^[a-z0-9][a-z0-9_.]{0,39}$/
 const SHOPS = {
-  appstore: { id: /^[A-Za-z0-9._]{1,100}$/ },
-  wxvp: { id: /^[a-z0-9_]{1,64}$/, max: 10000 }, // WeChat allows 100 yuan at most for one item
-  googleplay: { id: /^[a-z0-9][a-z0-9_.]{0,99}$/ },
+  appstore: { id: ID },
+  wxvp: { id: /^[a-z0-9][a-z0-9_]{0,39}$/, max: 10000 }, // WeChat: no dots, 100 yuan at most for one item
+  googleplay: { id: ID },
 }
 
 /** Our own apps sell all of this. A gap would take a shop away from our users without anyone noticing. */
@@ -25,7 +26,9 @@ export function mobilePrices({ isDefault, pricing, brand }) {
   }
   const products = (site, shop) => {
     const { id, max = Infinity } = SHOPS[shop]
-    return Object.entries(get(`${site}.topUp.products.${shop}`) ?? {}).map(([productId, amountCents]) => {
+    const items = get(`${site}.topUp.products.${shop}`)
+    if (items && !Object.keys(items).length) throw new Error(`pricing.json ${site}.topUp.products.${shop} is empty; leave it out`)
+    return Object.entries(items ?? {}).map(([productId, amountCents]) => {
       const at = `pricing.json ${site}.topUp.products.${shop}: ${productId}`
       if (!id.test(productId)) throw new Error(`${at} is no product id of this shop (${id.source})`)
       amount(amountCents, `${site}.topUp.products.${shop}: ${productId}`)

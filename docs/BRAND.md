@@ -37,7 +37,10 @@ for it; without the file no app has a balance, plan or top-up.
 | Mini program | `cn.topUp.products.wxvp`, at most 100 yuan each | shows its state when `cn.pro` is there |
 | HarmonyOS | sends people to the mini program, so as there | as there |
 
-Make the same ids and prices in the shops and on your server; a difference is refused when someone pays. The phone apps
+Before every release compare each id and price by hand with the shop consoles (App Store Connect, Google Play Console, WeChat).
+Nothing else does it: your server credits the amount in `pricing.json`, whatever the shop took. `npm run brand:check` prints
+them all. An id has at most 40 small letters, digits, dots and underscores (WeChat: no dots, at most 100 yuan an item).
+A purchase someone already paid is still collected and sent to your server after you change or remove a product. The phone apps
 have no limits that an unlock would lift. `features.mobileAssistantUpsell: false` hides all of this even when there are prices.
 
 ## 2. Choose it
