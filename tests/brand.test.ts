@@ -223,3 +223,14 @@ test('a brand with only an international site gets no address of a mainland site
   for (const [path, content] of files) assert.doesNotMatch(String(content), /acmedesk\.example\b/, path)
   assert.match(String(files.get('ios/Generated/Brand.swift')), /defaultSite = "intl"/)
 })
+
+test('phone radii are whole numbers: Kotlin and ArkTS take no other', (ctx) => {
+  for (const value of [18.5, -1, 1e10, '18']) {
+    const dir = brandWith(ctx, 'theme.json', (t) => { t.radius.mobile.field = value })
+    assert.throws(() => load(dir), /radius\.mobile\.field/, String(value))
+    // The same through the commands a build runs.
+    const run = spawnSync(process.execPath, ['contract/tools/gen.mjs', '--brand'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, AWD_BRAND_DIR: dir } })
+    assert.notEqual(run.status, 0)
+    assert.match(run.stderr, /radius\.mobile\.field/)
+  }
+})

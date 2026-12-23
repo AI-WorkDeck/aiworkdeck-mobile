@@ -73,6 +73,10 @@ function mobileDesign({ palette, theme, draft }, neutral, defaultBrand) {
     const missing = Object.keys(neutral.wxssNames[group]).filter((key) => typeof out[group][key] !== 'string')
     if (missing.length) throw new Error(`palette.json lacks ${missing.map((key) => `mobile.${group}.${key}`).join(', ')}`)
   }
+  // Kotlin and ArkTS read these as whole numbers.
+  for (const [key, value] of Object.entries(theme.radius.mobile ?? {})) {
+    if (!Number.isInteger(value) || value < 0 || value > 9999) throw new Error(`theme.json radius.mobile.${key} must be a whole number from 0 to 9999, not ${JSON.stringify(value)}`)
+  }
   const fonts = theme.fonts.mobile ?? theme.fonts
   return { ...out, R: { ...neutral.R, ...theme.radius.mobile }, font: { sans: fonts.sans, mono: fonts.mono } }
 }
