@@ -109,7 +109,7 @@ enum IAP {
     }
 }
 
-/// 档位求交。**契约（`contract/products.json` 的 appstore 段）是档位来源，StoreKit 是价格来源**：
+/// 档位求交。**品牌的 pricing.json（appstore 段）是档位来源，StoreKit 是价格来源**：
 /// 只显示两边都有的档位，StoreKit 没返回的（商品还没审核通过、该地区没上架、id 打错）直接不显示——
 /// 显示一个买不了的按钮比少一个档位糟得多，更不能因为取不到就崩。顺序跟契约走。
 enum RechargeTiers {

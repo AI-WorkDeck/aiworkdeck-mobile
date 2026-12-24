@@ -4,8 +4,10 @@
 import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 const root = path.resolve(fileURLToPath(import.meta.url), "../../..");
+execFileSync(process.execPath, [path.join(root, "contract/tools/gen.mjs"), "--brand"], { stdio: "inherit" });
 
 function chars(s) {
   // 按 Unicode 码点计数（与 Apple/多数商店表单的「字符数」一致），排除结尾换行。

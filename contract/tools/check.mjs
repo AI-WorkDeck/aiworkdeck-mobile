@@ -6,6 +6,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import Ajv2020 from 'ajv/dist/2020.js'
+import { missingListings } from './brand-store.mjs'
 import { loadContract, manifestFor, DATA_FILES, outputs, sha256 } from './lib.mjs'
 
 const FIXTURES = ['tally', 'transitions', 'status-merge', 'restore', 'delete-warning', 'billing', 'desktop-copy', 'personal-name', 'assistants', 'markdown']
@@ -95,7 +96,7 @@ function checkReferences(c, problems) {
  */
 function checkDataSchemas(c, problems) {
   const ajv = new Ajv2020({ allErrors: true })
-  for (const [file, data] of [['capabilities', c.caps], ['products', c.products]]) {
+  for (const [file, data] of [['capabilities', c.caps]]) {
     const schema = JSON.parse(readFileSync(join(c.root, 'contract', 'schema', `${file}.schema.json`), 'utf8'))
     const validate = ajv.compile(schema)
     if (!validate(data)) {
@@ -323,6 +324,15 @@ function checkStrings(c, problems) {
     }
   }
 
+  // Brand tokens: every [[...]] must have a value in each language the brand offers (a misspelt or missing form would show on screen).
+  for (const [code, tokens] of Object.entries(c.brand.tokens)) {
+    for (const [k, text] of Object.entries(c.localeFiles?.[code] ?? {})) {
+      for (const [, token] of String(text).matchAll(/\[\[([^\]]*)\]\]/g)) {
+        if (typeof tokens[token] !== 'string') problems.push(`strings/${code}.json 的 ${k} 用了没有值的品牌令牌 [[${token}]]`)
+      }
+    }
+  }
+
   for (const [k, v] of Object.entries(c.strings ?? {})) {
     const zh = v?.['zh-Hans']
     const en = v?.en
@@ -476,6 +486,8 @@ export function runChecks(root, { quick = false } = {}) {
   checkGenerated(c, problems)
   checkHarmonySigning(c, problems)
   checkApiPin(c, problems)
+  // Moving the kit pin must not drop a listing of ours: gen.mjs removes store texts whose source is gone.
+  if (c.brand.isDefault) for (const folder of missingListings(c)) problems.push(`默认品牌没有 ${folder} 的商店文案：brand-kit.lock 钉的提交太旧或缺文件`)
   if (!quick) checkInline(c, problems)
   return { ok: problems.length === 0, problems, notes }
 }

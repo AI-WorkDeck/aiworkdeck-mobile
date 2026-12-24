@@ -17,7 +17,10 @@ import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = "com.aiworkdeck.mobile.cn.watchkitapp"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brand  # noqa: E402
+
+BUNDLE = brand.need("ios", "bundleId") + ".watchkitapp"
 
 
 def run(*args, timeout=180, check=True):

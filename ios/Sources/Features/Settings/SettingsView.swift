@@ -25,7 +25,7 @@ struct SettingsView: View {
     @State private var showBackup = false
     /// 本端走内购（契约 capabilities.recharge = "iap"）。取这个值而不是写死 true：
     /// 契约改成别的通道时这一行会跟着变，界面不会偷偷留着一个错的入口。
-    private static let canRecharge = ContractCapabilities.recharge == "iap"
+    private static let canRecharge = ContractCapabilities.recharge == "iap" && ContractBrand.sellsTopUp
 
     /// 还没读完时（`.unknown`）不渲染余额那一行，避免加载中闪一下无意义占位再消失
     /// （N6：未知态不渲染，不是先显示占位再消失）。失败态怎么渲染**不在这里判**，
@@ -122,7 +122,7 @@ struct SettingsView: View {
                     if AccountRegion.current.billingEnabled {
                         balanceCard
                         GroupedSection {
-                            if case .ok(let b) = balanceState, let sub = b.subscription,
+                            if AccountRegion.current.sellsPlan, case .ok(let b) = balanceState, let sub = b.subscription,
                                sub.sandbox == true, let test = sub.sandboxSubscription {
                                 ValueRow(title: tr("subscription.sandbox.title"), value: tr(test.active ? "subscription.sandbox.active" : "subscription.sandbox.inactive"))
                                 if let date = test.expiryDate {
@@ -140,9 +140,13 @@ struct SettingsView: View {
                                     .rowSeparator()
                                     .accessibilityIdentifier("settings.bqtHint")
                             } else {
-                                NavRow(title: tr("subscription.store.title"), value: subscriptionStatus) { showSubscription = true }
-                                    .accessibilityIdentifier("settings.subscription")
-                                PostpaidSection(canRepay: true, repay: { showRecharge = true })
+                                if AccountRegion.current.sellsPlan {
+                                    NavRow(title: tr("subscription.store.title"), value: subscriptionStatus) { showSubscription = true }
+                                        .accessibilityIdentifier("settings.subscription")
+                                }
+                                if AccountRegion.current.showsPostpaid {
+                                    PostpaidSection(canRepay: true, repay: { showRecharge = true })
+                                }
                             }
                         }
                     }
@@ -158,8 +162,8 @@ struct SettingsView: View {
                                 showBackup = true
                             }
                             .accessibilityIdentifier("settings.backup")
-                            // 不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
-                            if !AccountRegion.current.billingEnabled {
+                            // 品牌什么都不卖时不出现。不计费区域也照旧渲染后付费段（它自己决定显示什么），只是不给还款入口。
+                            if !AccountRegion.current.billingEnabled && AccountRegion.current.showsPostpaid {
                                 PostpaidSection(canRepay: false, repay: {})
                             }
                         }
@@ -167,9 +171,11 @@ struct SettingsView: View {
                     }
 
                     // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved.
-                    GroupedSection(label: tr("firm.tab")) {
-                        NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
-                            .accessibilityIdentifier("settings.firm")
+                    if !ContractBrand.firmPortals.isEmpty {
+                        GroupedSection(label: tr("firm.tab")) {
+                            NavRow(title: tr("firm.settings.title"), value: firmStatus) { showFirm = true }
+                                .accessibilityIdentifier("settings.firm")
+                        }
                     }
 
                     // 本地原图不是开关，是一条说明：放成这一组的脚注，不和开关长得一样。
@@ -242,8 +248,8 @@ struct SettingsView: View {
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("settings.about")
                         .rowSeparator()
-                        Link(destination: URL(string: "mailto:hi@aiworkdeck.com")!) {
-                            RowLabel(title: tr("settings.help"), value: "hi@aiworkdeck.com", valueColor: T.LD.accentText)
+                        Link(destination: URL(string: "mailto:" + ContractBrand.supportEmail)!) {
+                            RowLabel(title: tr("settings.help"), value: ContractBrand.supportEmail, valueColor: T.LD.accentText)
                         }
                         .buttonStyle(RowPressStyle())
                         .rowSeparator()
@@ -334,7 +340,7 @@ struct SettingsView: View {
                 Button(tr("common.cancel"), role: .cancel) {}
                 Button(tr("settings.deleteAccount.action"), role: .destructive) { Task { await runDelete() } }
             } message: {
-                Text(tr("settings.deleteAccount.confirm") + "\n\n" + tr("subscription.store.deleteWarning"))
+                Text(tr("settings.deleteAccount.confirm") + (ContractBrand.sellsPlan ? "\n\n" + tr("subscription.store.deleteWarning") : ""))
             }
             .alert(tr("settings.deleteAccount.failed"), isPresented: Binding(
                 get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
@@ -484,7 +490,7 @@ struct SettingsView: View {
     }
 
     private var activeSubscription: API.SubscriptionBalance? {
-        guard case .ok(let b) = balanceState, let sub = b.subscription, sub.active else { return nil }
+        guard AccountRegion.current.sellsPlan, case .ok(let b) = balanceState, let sub = b.subscription, sub.active else { return nil }
         return sub
     }
 
@@ -563,7 +569,7 @@ struct SettingsView: View {
     }
 
     private var isBqt: Bool {
-        if case .ok(let b) = balanceState { return b.billingLine == "bqt" }
+        if case .ok(let b) = balanceState { return ContractBrand.bqtRechargeHint && b.billingLine == "bqt" }
         return false
     }
 

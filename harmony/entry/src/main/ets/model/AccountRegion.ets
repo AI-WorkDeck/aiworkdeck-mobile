@@ -1,3 +1,4 @@
+import { BRAND_RECHARGE, BrandSite, DEFAULT_SITE, SITES } from 'contract'
 import { L10n } from '../design/L10n'
 
 /**
@@ -11,18 +12,29 @@ export enum AccountRegion { cn = 'cn', intl = 'intl' }
 /** 登录方式。国际站没有短信通道，只剩邮箱。 */
 export enum LoginMethod { phone = 'phone', email = 'email' }
 
-export const DEFAULT_REGION: AccountRegion = AccountRegion.cn
+export const DEFAULT_REGION: AccountRegion = DEFAULT_SITE === 'intl' ? AccountRegion.intl : AccountRegion.cn
+
+/** 品牌是否提供这个区域；只有一个区域时登录页不显示切换。 */
+export function regionOffered(region: AccountRegion): boolean {
+  return SITES.some((s: BrandSite): boolean => s.id === region)
+}
+
+/** 区域的地址；品牌没有这个区域时用它的默认站。 */
+export function siteOf(region: AccountRegion): BrandSite {
+  const own: BrandSite | undefined = SITES.find((s: BrandSite): boolean => s.id === region)
+  return own !== undefined ? own : SITES.filter((s: BrandSite): boolean => s.id === DEFAULT_SITE)[0]
+}
 
 /** 偏好里存的原值 → 区域。没存过、存了别的（手改、将来的新值）一律回缺省，不让一个坏值把人锁在登录页外。 */
 export function regionFromStored(raw: string | null): AccountRegion {
-  if (raw === AccountRegion.intl) return AccountRegion.intl
-  if (raw === AccountRegion.cn) return AccountRegion.cn
+  if (raw === AccountRegion.intl && regionOffered(AccountRegion.intl)) return AccountRegion.intl
+  if (raw === AccountRegion.cn && regionOffered(AccountRegion.cn)) return AccountRegion.cn
   return DEFAULT_REGION
 }
 
 /** 区域 → 服务端根地址。所有接口（登录、项目、上传、用量、注销）都打这个主机。 */
 export function baseUrlOf(region: AccountRegion): string {
-  return region === AccountRegion.intl ? 'https://addin.workdeck.ai' : 'https://addin.aiworkdeck.com'
+  return siteOf(region).backend
 }
 
 /** 该区域可用的登录方式，按界面上的排列顺序。 */
@@ -37,7 +49,12 @@ export function defaultLoginMethodOf(region: AccountRegion): LoginMethod {
 
 /** 国际站计费未开通（dev-board#664）：余额与充值入口只在大陆区出现。 */
 export function billingAvailableIn(region: AccountRegion): boolean {
-  return region === AccountRegion.cn
+  return region === AccountRegion.cn && BRAND_RECHARGE
+}
+
+/** The pay-later row: only where the account site sells top-ups to repay with. Read-only outside the mainland. */
+export function postpaidShownIn(region: AccountRegion): boolean {
+  return BRAND_RECHARGE && siteOf(region).topUp
 }
 
 /** 区域名称的文案键（`login.region.cn` / `login.region.intl`）。 */
@@ -90,7 +107,7 @@ export async function switchRegion(current: AccountRegion, next: AccountRegion,
 
 /** Fixed website flow; the legacy flag carries no email address or credential. */
 export function accountFlowUrl(region: AccountRegion, method: LoginMethod, flow: string): string {
-  const host: string = region === AccountRegion.intl ? 'https://workdeck.ai/en/account' : 'https://aiworkdeck.com/zh/account'
+  const host: string = siteOf(region).shortWeb + (region === AccountRegion.intl ? '/en/account' : '/zh/account')
   const selectedFlow: string = flow === 'reset' ? 'reset' : 'register'
   const migration: string = region === AccountRegion.cn && method === LoginMethod.email ? '&legacyEmail=1' : ''
   return host + '?flow=' + selectedFlow + migration
@@ -98,6 +115,6 @@ export function accountFlowUrl(region: AccountRegion, method: LoginMethod, flow:
 
 /** The mobile app's privacy page, the same addresses as on iPhone and Android. */
 export function privacyUrlOf(region: AccountRegion): string {
-  return region === AccountRegion.intl ? 'https://workdeck.ai/mobile-account/en/privacy?site=intl'
-    : 'https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn'
+  return region === AccountRegion.intl ? siteOf(region).shortWeb + '/mobile-account/en/privacy?site=intl'
+    : siteOf(region).web + '/zh/legal/mobile-privacy?site=cn'
 }

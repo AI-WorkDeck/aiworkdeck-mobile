@@ -2,10 +2,15 @@
 """Reject release environments and IPAs that cannot provide native Duo layouts."""
 import argparse
 import json
+from pathlib import Path
 import plistlib
 import re
 import subprocess
+import sys
 import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import brand  # noqa: E402
 
 # Toolchain verified on 2026-10-24; new builds require an explicit review of Apple releases
 # and the runner image before adding them here. Build-number shape is not proof:
@@ -53,8 +58,8 @@ def check_environment(os_build, xcode_output, sdk_version, sdk_build):
 
 
 def check_metadata(info):
-    if info.get("CFBundleIdentifier") != "com.aiworkdeck.mobile.cn":
-        raise ValueError("IPA does not contain the AI WorkDeck main app")
+    if info.get("CFBundleIdentifier") != brand.need("ios", "bundleId"):
+        raise ValueError("IPA does not contain this brand's main app")
     if info.get("DTPlatformName") != "iphoneos":
         raise ValueError("IPA must target iPhoneOS, not a simulator")
     check_macos_build(info.get("BuildMachineOSBuild"))
@@ -76,6 +81,12 @@ def check_ipa(path):
         return check_metadata(plistlib.loads(archive.read(names[0])))
 
 
+def check_version(info, expected):
+    """The store record is made for the same version, see marketing_version in the Fastfile and asc-listing.py."""
+    if expected and info["CFBundleShortVersionString"] != expected:
+        raise ValueError(f"The IPA has version {info['CFBundleShortVersionString']}, expected {expected}")
+
+
 def read(*args):
     return subprocess.check_output(args, text=True).strip()
 
@@ -84,6 +95,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("check", choices=("environment", "ipa"))
     parser.add_argument("path", nargs="?")
+    parser.add_argument("--version", help="the version the archive was built for")
     args = parser.parse_args()
     if args.check == "environment":
         result = check_environment(read("sw_vers", "-buildVersion"), read("xcodebuild", "-version"),
@@ -93,6 +105,7 @@ def main():
         if not args.path:
             parser.error("ipa requires a path")
         result = check_ipa(args.path)
+        check_version(result, args.version)
     print(json.dumps(result, indent=2))
 
 

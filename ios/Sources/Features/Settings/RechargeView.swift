@@ -6,7 +6,7 @@ import SwiftUI
 /// 五步流程与判定条件的唯一来源是 `docs/specs/2026-09-13-ios-iap-and-four-end-alignment-plan.md` §1：
 /// 幂等键先落盘 → 建单拿 appAccountToken → `Product.purchase` → confirm 回 paid → **这时才 finish**。
 ///
-/// 档位只能来自契约（`contract/products.json` 的 appstore 段 → `ContractProducts.appstore`），
+/// 档位只能来自品牌的价格表（pricing.json 的 appstore 段 → `ContractProducts.appstore`），
 /// **价格一律用 StoreKit 的 `displayPrice`**：苹果按买家 storefront 定价与本地化，页面里手抄
 /// 一份「¥50」在别的地区就是错的，而 amountCents 只是站点币种面值，用于与官网权威表对账。
 struct RechargeView: View {

@@ -17,6 +17,7 @@ import com.aiworkdeck.mobile.services.showsSubscriptionRow
 import com.aiworkdeck.mobile.services.subscriptionNoticeKey
 import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
 import com.aiworkdeck.mobile.services.recoversPlayPurchases
+import com.aiworkdeck.mobile.services.showsCaseLibrary
 import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
 import com.aiworkdeck.mobile.services.mobileTermsUrl
@@ -171,8 +172,10 @@ class AccountRegionTest {
     }
 
     @Test fun billingAvailableInBothRegions() {
-        assertTrue(AccountRegion.cn.showsBilling)
-        assertTrue(AccountRegion.intl.showsBilling)
+        for (flavor in listOf("cn", "intl")) for (region in AccountRegion.entries) {
+            assertTrue(region.showsBilling(flavor))
+            assertTrue(region.showsPostpaid(flavor))
+        }
     }
 
     @Test fun rechargeRoutingRespectsFlavorAndRegion() {
@@ -198,6 +201,20 @@ class AccountRegionTest {
         assertEquals("https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn", mobilePrivacyUrl("cn"))
         assertEquals("https://workdeck.ai/mobile-account/en/terms?site=intl", mobileTermsUrl("intl"))
         assertEquals("https://www.aiworkdeck.com/zh/legal/terms?site=cn", mobileTermsUrl("cn"))
+    }
+
+    /** An update installs over the store build only while the application ids stay the same. */
+    @Test fun applicationIdNeverChanges() {
+        val id = if (BuildConfig.FLAVOR == "intl") "com.aiworkdeck.mobile" else "com.aiworkdeck.mobile.cn"
+        assertEquals(id, BuildConfig.APPLICATION_ID.removeSuffix(".dev"))
+        assertEquals(listOf(AccountRegion.cn, AccountRegion.intl), AccountRegion.offered)
+    }
+
+    /** Without a case library in the brand there is no address to open, so there is no entry. */
+    @Test fun caseLibraryNeedsAnAddress() {
+        assertTrue(showsCaseLibrary("cn", AccountRegion.cn, "https://library.example/client/"))
+        assertFalse(showsCaseLibrary("cn", AccountRegion.cn, ""))
+        assertFalse(showsCaseLibrary("intl", AccountRegion.cn, "https://library.example/client/"))
     }
 
     @Test fun labelKeysExistInContract() {

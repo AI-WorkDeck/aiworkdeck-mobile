@@ -537,7 +537,7 @@ fun KitSheet(
         ),
     ) {
         val view = androidx.compose.ui.platform.LocalView.current
-        val night = androidx.compose.foundation.isSystemInDarkTheme()
+        val night = com.aiworkdeck.mobile.design.systemDark()
         (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
             w.setDimAmount(0f)
             @Suppress("DEPRECATION")
@@ -710,7 +710,7 @@ fun FullScreenLayer(onDismiss: () -> Unit, dismissible: Boolean = true, content:
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
             dismissOnBackPress = dismissible, dismissOnClickOutside = false)) {
         val view = androidx.compose.ui.platform.LocalView.current
-        val night = androidx.compose.foundation.isSystemInDarkTheme()
+        val night = com.aiworkdeck.mobile.design.systemDark()
         (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
             w.setDimAmount(0f)
             // The layer's own window: its navigation bar icons follow the page, as the activity's do.

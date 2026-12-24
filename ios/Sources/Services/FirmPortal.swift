@@ -7,7 +7,7 @@ import Security
 
 // Firm review: a lawyer answers and signs off client matters from a firm's intake portal.
 // Spec: docs/specs/2026-11-19-firm-review.md. The account session goes only to hosts in
-// ContractCapabilities.firmPortals (host or host/office); a trial code (typed by the lawyer, never bundled) lives in the Keychain.
+// ContractBrand.firmPortals (host or host/office); a trial code (typed by the lawyer, never bundled) lives in the Keychain.
 
 // MARK: - Wire models (lenient: the portal adds fields over time)
 
@@ -424,7 +424,7 @@ enum FirmPortalLink {
     /// A firm link (`https://host/office/...`) or a bare `host/office` → the allowlisted portal id (`host/office`).
     /// Only https; the office is the whole first path segment. A link to the site root resolves to `host/all`
     /// (all offices) when listed; any other unlisted segment (an event page, say) is refused.
-    static func portal(from input: String, allowed: [String] = ContractCapabilities.firmPortals) -> String? {
+    static func portal(from input: String, allowed: [String] = ContractBrand.firmPortals) -> String? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
         guard let url = URL(string: text.contains("://") ? text : "https://" + text),
@@ -445,17 +445,17 @@ enum FirmPortalLink {
 
 extension FirmPortalLink {
     /// PDFs and other links from the portal open only when they point at an allowlisted https host.
-    static func isPortalURL(_ url: URL) -> Bool {
+    static func isPortalURL(_ url: URL, allowed: [String] = ContractBrand.firmPortals) -> Bool {
 #if DEBUG
         if let base = FirmUITestSeed.base, url.host == base.host, url.port == base.port { return true }
 #endif
-        return url.scheme == "https" && ContractCapabilities.firmPortals.map { parts($0).host }.contains(url.host ?? "")
+        return url.scheme == "https" && allowed.map { parts($0).host }.contains(url.host ?? "")
     }
 }
 
 /// Keychain storage for a typed trial code, scoped per account. Never synced to iCloud.
 enum FirmTrialStore {
-    private static let service = "com.aiworkdeck.mobile.firm-trial"
+    private static let service = ContractBrand.firmTrialKeychainService
 #if DEBUG
     /// UI-test builds run unsigned, without a usable Keychain.
     nonisolated(unsafe) private static var memory: [String: String] = [:]
@@ -524,9 +524,10 @@ struct FirmPortalClient: Sendable {
     let portal: String
     let credential: String
     var transport: any FirmTransport = URLSessionFirmTransport()
+    var allowed: [String] = ContractBrand.firmPortals
 
     func request<T: Decodable>(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: [String: Any]? = nil) async throws -> T {
-        guard ContractCapabilities.firmPortals.contains(portal) else { throw FirmPortalError(code: "host_not_allowed", status: 0) }
+        guard allowed.contains(portal) else { throw FirmPortalError(code: "host_not_allowed", status: 0) }
         let (host, prefix) = FirmPortalLink.parts(portal)
         var comps = URLComponents()
         comps.scheme = "https"; comps.host = host; comps.path = prefix + "/api/portal/" + path
@@ -789,7 +790,7 @@ final class FirmPortal {
         self.scope = scope
         migrateLegacyLink(scope: scope)
         let saved = (linksKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? [])
-            .filter { ContractCapabilities.firmPortals.contains($0) }
+            .filter { ContractBrand.firmPortals.contains($0) }
         links = saved.map { makeLink($0, trialCode: FirmTrialStore.read(scope: Self.trialAccount(scope: scope, portal: $0))) }
         await checkAll()
     }

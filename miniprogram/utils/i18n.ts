@@ -1,4 +1,5 @@
-import { STRINGS, SUPPORTED_LOCALES, type LocaleMeta } from './contract/strings'
+import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, SITE, SUPPORTED_LOCALES } from './contract/brand'
+import { STRINGS, type LocaleMeta } from './contract/strings'
 
 export type Locale =
   | 'zh-Hans'
@@ -92,13 +93,17 @@ export function matchCountryToLocale(countryCode: string | null | undefined): Lo
   return COUNTRY_TO_LOCALE[code] ?? null
 }
 
+/** A language this brand offers: the wanted one, else the fallback, else the brand's default. */
+function offered(wanted: string, fallback: string): Locale {
+  return [wanted, fallback, BRAND_DEFAULT_LOCALE].find((code) => KNOWN_CODES.has(code)) as Locale
+}
 
-let locale: Locale = 'zh-Hans'
+let locale: Locale = offered('zh-Hans', 'zh-Hans')
 
 export function normalizeLocale(raw: string | null | undefined, fallback: Locale = 'zh-Hans'): Locale {
-  if (!raw || typeof raw !== 'string') return fallback
+  if (!raw || typeof raw !== 'string') return offered(fallback, fallback)
   const trimmed = raw.trim()
-  if (!trimmed) return fallback
+  if (!trimmed) return offered(fallback, fallback)
   if (KNOWN_CODES.has(trimmed)) return trimmed as Locale
   const norm = trimmed.replace(/_/g, '-').toLowerCase()
   for (const loc of SUPPORTED_LOCALES) {
@@ -107,22 +112,22 @@ export function normalizeLocale(raw: string | null | undefined, fallback: Locale
     }
   }
   if (norm.startsWith('zh-hant') || norm === 'zh-tw' || norm === 'zh-hk' || norm === 'zh-mo') {
-    return 'zh-Hant'
+    return offered('zh-Hant', fallback)
   }
   if (norm.startsWith('zh')) {
-    return 'zh-Hans'
+    return offered('zh-Hans', fallback)
   }
   if (norm.startsWith('pt')) {
-    return 'pt-BR'
+    return offered('pt-BR', fallback)
   }
   const primary = norm.split('-')[0]
-  if (primary === 'in') return 'id'
+  if (primary === 'in') return offered('id', fallback)
   for (const loc of SUPPORTED_LOCALES) {
     if (loc.code.toLowerCase() === primary) {
       return loc.code as Locale
     }
   }
-  return fallback
+  return offered(fallback, fallback)
 }
 
 export function getLocalePreference(): LocalePreference {
@@ -151,7 +156,7 @@ export function resolveSystemLocale(regionFallback: Locale = 'zh-Hans'): Locale 
   } catch {
     // Ignore system info errors in test environments
   }
-  return regionFallback
+  return offered(regionFallback, regionFallback)
 }
 
 export function setLocale(next: Locale): void {
@@ -182,7 +187,7 @@ export function setLocalePreference(pref: LocalePreference, regionFallback: Loca
 export function applyRegionLocale(regionFallback: Locale): Locale {
   const pref = getLocalePreference()
   if (pref === 'system') {
-    locale = regionFallback
+    locale = offered(regionFallback, regionFallback)
   } else {
     locale = pref
   }
@@ -220,11 +225,28 @@ export function getLanguagePickerOptions(): { code: LocalePreference; label: str
 }
 
 /**
+ * Puts the brand's name and addresses in place of `[[brand]]` and the other tokens. Runs before the {x} values go in,
+ * so text a user typed is never touched.
+ */
+function withBrand(text: string): string {
+  if (!text.includes('[[')) return text
+  const tokens = BRAND_TOKENS[locale] ?? BRAND_TOKENS[BRAND_DEFAULT_LOCALE]
+  return Object.entries(tokens).reduce((out, [k, v]) => out.split(`[[${k}]]`).join(v), text)
+}
+
+/** The variant of a text that asks for a plan or a top-up, when the account site sells none. */
+function soldKey(key: string): string {
+  if (!SITE.plan && STRINGS[key + '.noPlan']) return key + '.noPlan'
+  if (!SITE.topUp && STRINGS[key + '.noTopUp']) return key + '.noTopUp'
+  return key
+}
+
+/**
  * 按当前语言取词典。
  * 回退顺序：requested → (zh-Hant → zh-Hans) → en → zh-Hans → key。
  */
 export function t(key: string, vars: Record<string, string | number> = {}): string {
-  const entry = STRINGS[key]
+  const entry = STRINGS[soldKey(key)]
   let s: string | undefined
   if (entry) {
     s = entry[locale]
@@ -232,7 +254,7 @@ export function t(key: string, vars: Record<string, string | number> = {}): stri
     if (!s) s = entry.en
     if (!s) s = entry['zh-Hans']
   }
-  let out = s ?? key
+  let out = withBrand(s ?? key)
   for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v))
   return out
 }

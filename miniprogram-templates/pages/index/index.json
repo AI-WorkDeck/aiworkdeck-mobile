@@ -1,0 +1,6 @@
+{
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "white",
+  "backgroundColor": "{{D.bg}}",
+  "disableScroll": true
+}

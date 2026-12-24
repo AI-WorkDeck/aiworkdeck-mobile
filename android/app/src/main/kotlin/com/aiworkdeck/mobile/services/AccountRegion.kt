@@ -1,6 +1,7 @@
 package com.aiworkdeck.mobile.services
 
 import com.aiworkdeck.mobile.design.L10n
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.model.RelayProject
 
@@ -10,9 +11,13 @@ import com.aiworkdeck.mobile.model.RelayProject
  * 区域只在未登录的登录页切换，登录后固定；换区 = 退出登录后在登录页重选。
  * 所有接口都打 [baseUrl]，Backend 每次发请求现取，不缓存。
  */
-enum class AccountRegion(val raw: String, val baseUrl: String, val locale: String, val appLanguage: String) {
-    cn("cn", "https://addin.aiworkdeck.com", "zh-Hans", "zh-CN"),
-    intl("intl", "https://addin.workdeck.ai", "en", "en-US");
+enum class AccountRegion(val raw: String, val locale: String, val appLanguage: String) {
+    cn("cn", "zh-Hans", "zh-CN"),
+    intl("intl", "en", "en-US");
+
+    /** Only regions this brand offers are ever chosen or loaded (see [resolve]). */
+    val site: ContractBrand.Site get() = siteOf(raw)
+    val baseUrl: String get() = site.backend
 
     // locale：界面语言跟着区域走（大陆版中文、海外版英文），见 L10n.follow。
     // appLanguage：请求头 X-App-Language 的值，后端据此选报错语言。
@@ -20,8 +25,14 @@ enum class AccountRegion(val raw: String, val baseUrl: String, val locale: Strin
     /** 国际站没有短信通道（阿里云只有大陆签名），只能邮箱验证码登录。 */
     val allowsPhoneLogin: Boolean get() = this == cn
 
-    /** 余额与计费区块：大陆/国际两区均展示（国际版登大陆号只读展示 CNY 余额，不放充值入口）。 */
-    val showsBilling: Boolean get() = true
+    /**
+     * 余额、订阅、后付费与充值整组：大陆/国际两区均展示（国际版登大陆号只读展示 CNY 余额，不放充值入口）；
+     * 本版本什么都不卖（品牌的 pricing.json 没有）时整组不出现，也不去拉。
+     */
+    fun showsBilling(flavor: String): Boolean = sells(flavor).run { plan || topUp }
+
+    /** The pay-later row: only where the account site and this edition sell top-ups to repay with. */
+    fun showsPostpaid(flavor: String): Boolean = sells(flavor).topUp && site.topUp
 
     /** 开关翻到的另一边。 */
     val other: AccountRegion get() = if (this == cn) intl else cn
@@ -35,12 +46,17 @@ enum class AccountRegion(val raw: String, val baseUrl: String, val locale: Strin
          * ——老用户因此零迁移，仍打原来那台主机。认不出的值同样退回缺省。
          */
         fun resolve(stored: String?, default: AccountRegion): AccountRegion =
-            entries.firstOrNull { it.raw == stored } ?: default
+            offered.firstOrNull { it.raw == stored } ?: default
 
-        /** flavor 的 BuildConfig.DEFAULT_REGION → 枚举；认不出按大陆处理。 */
-        fun ofDefault(raw: String): AccountRegion = resolve(raw, cn)
+        /** The regions this brand offers. The sign-in page shows a choice only when there are two. */
+        val offered: List<AccountRegion> = entries.filter { it.raw in ContractBrand.sites }
+
+        /** flavor 的 BuildConfig.DEFAULT_REGION → 枚举；认不出、或品牌没有这一站，用品牌的默认站。 */
+        fun ofDefault(raw: String): AccountRegion = resolve(raw, entries.first { it.raw == ContractBrand.defaultSite })
     }
 }
+
+private fun siteOf(id: String): ContractBrand.Site = ContractBrand.sites[id] ?: ContractBrand.sites.getValue(ContractBrand.defaultSite)
 
 /** 登录页翻区域时要一起改的本机偏好。[Prefs] 实现它；单测用内存假实现。 */
 interface RegionPrefs {
@@ -60,22 +76,35 @@ fun switchAccountRegion(prefs: RegionPrefs): AccountRegion {
     return next
 }
 
-/** 站外引导（大陆 flavor + 大陆账号区域）。 */
-fun showsExternalRecharge(flavor: String, region: AccountRegion, channel: String): Boolean =
-    flavor != "intl" && region == AccountRegion.cn && channel != "false"
+/** What this edition sells, from the prices of the brand. */
+fun sells(flavor: String): ContractBrand.Sells = if (flavor == "intl") ContractBrand.intl else ContractBrand.cn
+
+/** 站外引导（大陆 flavor + 大陆账号区域）。要有一处真能充：本包的微信支付，或小程序。 */
+fun showsExternalRecharge(
+    flavor: String,
+    region: AccountRegion,
+    channel: String,
+    wxpayAppId: String = com.aiworkdeck.mobile.BuildConfig.WXPAY_APP_ID,
+): Boolean = flavor != "intl" && sells(flavor).topUp && region == AccountRegion.cn && channel != "false" &&
+    (ContractBrand.miniprogramTopUp || wxpayAppId.isNotBlank())
+
+/** Title and text of the sheet shown when a top-up cannot start in this app: the mini program if it sells, else try later. */
+fun rechargeNoticeKeys(miniprogram: Boolean = ContractBrand.miniprogramTopUp): Pair<String, String> =
+    if (miniprogram) "recharge.external.title" to "recharge.external.body" else "recharge.title" to "recharge.external.unavailable"
 
 /**
  * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
  * edition for now (WeChat pay, POLISH M3), so the Play build explains that instead of pointing at an account
  * row with nothing to buy.
  */
-fun subscriptionNoticeKey(flavor: String): String = if (flavor == "intl") "personal.subscription.mainland" else "personal.subscription"
+fun subscriptionNoticeKey(flavor: String): String =
+    if (flavor == "intl" && ContractBrand.cn.plan) "personal.subscription.mainland" else "personal.subscription"
 
 /** The notice links to the account section only where something can be done there. */
-fun subscriptionNoticeLinksAccount(flavor: String): Boolean = flavor != "intl"
+fun subscriptionNoticeLinksAccount(flavor: String): Boolean = sells(flavor).plan
 
 /** Settings shows the subscription row when there is one, or when this edition can sell one. */
-fun showsSubscriptionRow(flavor: String, active: Boolean): Boolean = active || flavor != "intl"
+fun showsSubscriptionRow(flavor: String, active: Boolean): Boolean = active || sells(flavor).plan
 
 /**
  * Personal Pro with WeChat APP pay (POLISH M3): mainland edition + mainland account, and only once the
@@ -85,22 +114,29 @@ fun showsWxpayPro(
     flavor: String,
     region: AccountRegion,
     enabled: Boolean = ContractCapabilities.androidWxpayPro || com.aiworkdeck.mobile.BuildConfig.WXPAY_PRO_TEST,
-): Boolean = flavor == "cn" && region == AccountRegion.cn && enabled
+): Boolean = flavor == "cn" && sells(flavor).plan && region == AccountRegion.cn && enabled
 
 /** Google Play 消耗型内购仅在 intl flavor + 国际区账号下开放（dev-board#665）。 */
 fun showsPlayRecharge(
     flavor: String,
     region: AccountRegion,
     playEnabled: Boolean = ContractCapabilities.androidPlayRecharge,
-): Boolean = flavor == "intl" && region == AccountRegion.intl && playEnabled
+): Boolean = flavor == "intl" && sells(flavor).topUp && region == AccountRegion.intl && playEnabled
+
+/** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
+fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
 
 /** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
 fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
 
 fun mobilePrivacyUrl(flavor: String): String = if (flavor == "intl")
-    "https://workdeck.ai/mobile-account/en/privacy?site=intl"
-else "https://www.aiworkdeck.com/zh/legal/mobile-privacy?site=cn"
+    siteOf("intl").shortWeb + "/mobile-account/en/privacy?site=intl"
+else siteOf("cn").web + "/zh/legal/mobile-privacy?site=cn"
 
 fun mobileTermsUrl(flavor: String): String = if (flavor == "intl")
-    "https://workdeck.ai/mobile-account/en/terms?site=intl"
-else "https://www.aiworkdeck.com/zh/legal/terms?site=cn"
+    siteOf("intl").shortWeb + "/mobile-account/en/terms?site=intl"
+else siteOf("cn").web + "/zh/legal/terms?site=cn"
+
+/** The case library page of invited clients: mainland edition and account, and only when the brand has a library. */
+fun showsCaseLibrary(flavor: String, region: AccountRegion, url: String = ContractBrand.ddClientPortalUrl): Boolean =
+    flavor == "cn" && region == AccountRegion.cn && url.isNotEmpty()

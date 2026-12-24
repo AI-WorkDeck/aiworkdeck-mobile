@@ -87,12 +87,37 @@ final class AccountRegionTests: XCTestCase {
         XCTAssertEqual(AccountRegion.intl.baseURL.absoluteString, "https://addin.workdeck.ai")
     }
 
+    /// The contract texts carry [[brand]] tokens; every language must come out with the brand's own words and no token left.
+    func testBrandTokensAreReplacedInEveryLanguage() {
+        XCTAssertEqual(tr("login.help", locale: "en"), "No code? Email hi@aiworkdeck.com")
+        XCTAssertEqual(tr("assistants.updateDesktop", locale: "tr"), "Lütfen bilgisayarınızdaki AI WorkDeck'i en son sürüme güncelleyin.")
+        XCTAssertEqual(tr("assistants.updateDesktop", locale: "ko"), "컴퓨터의 AI WorkDeck을 최신 버전으로 업데이트해 주세요.")
+        for code in L10n.supportedLocales.map(\.code) {
+            for key in ContractStrings.table.keys { XCTAssertFalse(tr(key, locale: code).contains("[["), "\(code) \(key)") }
+        }
+        XCTAssertEqual(tr("delete.title", ["n": "[[brand]]"], locale: "zh-Hans"), "删除 [[brand]] 件", "a value is never touched")
+    }
+
+    /// An update must keep the user signed in: the session stays under the keychain service it was saved with.
+    func testSessionKeychainNameNeverChanges() {
+        XCTAssertEqual(ContractBrand.keychainService, "com.aiworkdeck.mobile.session")
+        XCTAssertEqual(ContractBrand.firmTrialKeychainService, "com.aiworkdeck.mobile.firm-trial")
+        XCTAssertEqual(ContractBrand.bundleID, "com.aiworkdeck.mobile.cn")
+        XCTAssertEqual(AccountRegion.offered, [.cn, .intl])
+    }
+
+    /// A phone language the brand does not offer ends in the region's language or the brand's default, never in a text without a picker entry.
+    func testOnlyOfferedLanguagesAreChosen() {
+        XCTAssertEqual(L10n.offered("pt-BR", "zh-Hans", codes: ["zh-Hans", "en"]), "zh-Hans")
+        XCTAssertEqual(L10n.offered("pt-BR", "zh-Hans", codes: ["fr"]), ContractBrand.defaultLocale)
+        XCTAssertEqual(L10n.normalize("pt_PT"), "pt-BR")
+    }
+
     /// 标签键必须在契约词典里，否则界面上会露出键名。
     func testLabelKeysExistInContract() {
         for r in AccountRegion.allCases {
             XCTAssertNotNil(ContractStrings.table[r.labelKey], r.labelKey)
         }
-        XCTAssertNotNil(ContractStrings.table["login.region.intlHint"])
         XCTAssertNotNil(ContractStrings.table["settings.region"])
     }
 

@@ -4,6 +4,8 @@
  * 线性描边风格（Lucide 口径），1.75 描边宽，圆角端点。
  * 用 data URI 内联，不走网络、不占包体的独立文件数。
  */
+import { COLOR } from './contract/brand'
+
 
 const svg = (body: string, stroke: string, size = 24): string => {
   const raw =
@@ -46,14 +48,14 @@ const P = {
 // 别在这里预先写成 '%23'——会被二次编码成 '%2523'，图标全部不显示。
 //
 // 东方清雅体系（dev-board#731 #732 #733）换色：常量名保留（第三方/跨代码引用面广，
-// 改名代价不划算），但 NAVY 这个名字现在承载的已经不是藏青，而是Pine #1E4D45——
+// 改名代价不划算），但 NAVY 这个名字现在承载的已经不是藏青，而是品牌强调色——
 // 名字留着别改，看到时别被字面意思带偏。
-const NAVY = '#1E4D45'
-const SLATE = '#465250'
+const NAVY = COLOR.accent
+const SLATE = COLOR.fgMuted
 const WHITE = '#FFFFFF'
-const AMBER = '#B8842B'
-const GREEN = '#4C7A52'
-const FAINT = '#5C6763'
+const AMBER = COLOR.uploading
+const GREEN = COLOR.selected
+const FAINT = COLOR.fgFaint
 
 export const Icon = {
   cameraWhite: svg(P.camera, WHITE, 28),

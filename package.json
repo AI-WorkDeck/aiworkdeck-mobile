@@ -2,19 +2,23 @@
   "name": "aiworkdeck-mobile",
   "version": "0.1.0",
   "private": true,
-  "description": "AI Workdeck 移动端：iOS 原生 + 微信小程序",
+  "description": "移动端：iOS 原生 + 微信小程序",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "prepare": "node scripts/patch-security-toolchain.cjs && node scripts/install-hooks.mjs",
+    "brand:gen": "node contract/tools/gen.mjs --brand",
+    "brand:check": "node scripts/brand-check.mjs",
+    "pretypecheck": "npm run -s brand:gen",
     "typecheck": "tsc --noEmit",
     "mp:package:check": "node scripts/check-mp-package.cjs",
     "shot": "node scripts/screenshot.js",
+    "pretest": "npm run -s brand:gen",
     "test": "node --import ./scripts/node-ts-resolve.mjs --test \"tests/**/*.test.ts\"",
     "contract:gen": "node contract/tools/gen.mjs",
     "contract:check": "node contract/tools/check.mjs",
-    "palette:check": "node scripts/check-palette.mjs",
+    "palette:check": "npm run -s brand:gen && node scripts/check-palette.mjs",
     "security:dependencies": "node scripts/check-security-dependencies.cjs"
   },
   "devDependencies": {

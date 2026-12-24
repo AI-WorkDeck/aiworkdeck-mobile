@@ -30,7 +30,7 @@ RAWFILE="$ROOT/harmony/entry/src/main/resources/rawfile/shots"
 DEVECO="/Applications/DevEco-Studio.app/Contents"
 HDC="$DEVECO/sdk/default/openharmony/toolchains/hdc"
 HVIGOR="$DEVECO/tools/hvigor/bin/hvigorw"
-BUNDLE="com.aiworkdeck.mobile.huawei"
+BUNDLE="$(cd "$ROOT" && node contract/tools/gen.mjs --brand >/dev/null && sed -n 's/.*"bundleName": "\(.*\)".*/\1/p' harmony/AppScope/app.json5)"
 HAP="$ROOT/harmony/entry/build/default/outputs/default/entry-default-unsigned.hap"
 
 export DEVECO_SDK_HOME="$DEVECO/sdk"

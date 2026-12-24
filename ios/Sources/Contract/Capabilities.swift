@@ -4,8 +4,6 @@ enum ContractCapabilities {
     static let voiceActivityReminder: Bool = true
     static let audioPause: Bool = true
     static let videoPause: String = "runtime"
-    static let ddClientPortalURL = "https://case.aiworkdeck.com/client/"
-    static let firmPortals: [String] = ["aifirm.aiworkdeck.com/all","aifirm.aiworkdeck.com/sv","aifirm.aiworkdeck.com/tw","aifirm.aiworkdeck.com/jp","aifirm.aiworkdeck.com/sg","ai-firm.aiworkdeck.com/sv","ai-firm.aiworkdeck.com/tw"]
     static let backupConsentVersion = "2026-10-11"
     static let privacyPolicyVersion = "2026-10-29"
     static let personalConsentVersion = "2026-10-27"
@@ -19,7 +17,7 @@ enum ContractCapabilities {
     static let deviceAttestation: Bool = true
     /// 充值通道："iap" / "virtual" / "wxpay-app" / "external"（只放引导入口），或 "false" 表示本端连入口都不放
     static let recharge: String = "iap"
-    /// 能否登录国际站（workdeck.ai）账号
+    /// 能否登录国际站账号
     static let intlAccount: Bool = true
     static let degradedNotice: [String: String] = ["voiceActivityReminder": "rec.silence.unavailable", "videoPause": "rec.pause.video.segmentNote", "backgroundUpload": "cap.noBackgroundUpload", "continuousSegments": "cap.segmentedRecording", "backgroundRecording": "cap.noBackgroundRecording", "intlAccount": "cap.noIntlAccount"]
 }

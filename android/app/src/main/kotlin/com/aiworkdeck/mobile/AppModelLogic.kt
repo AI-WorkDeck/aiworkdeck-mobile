@@ -24,7 +24,7 @@ private fun RelayProject.desktopIds(): Set<String> =
     (locations.orEmpty().filter { it.kind == "desktop" }.map { it.deviceId } + listOfNotNull(deviceId.takeIf { it != "cloud" })).toSet()
 
 /**
- * R1 D1 (aiworkdeck #2211): [selected] is a real project that a successfully loaded catalog no longer lists, so
+ * R1 D1 (main repo #2211): [selected] is a real project that a successfully loaded catalog no longer lists, so
  * it is no longer available from the desktop. Kept (not removed) when:
  * - the cloud scratch project is selected;
  * - any entry shares a deviceId:key location with it, even with another uid (a desktop project linked to a cloud

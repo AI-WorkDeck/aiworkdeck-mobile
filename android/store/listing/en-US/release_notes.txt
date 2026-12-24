@@ -1,1 +1,0 @@
-New Assistants area: see the assistants that work for you in AI WorkDeck on your computer, chat with them, check their standing instructions, and accept or ignore what needs your decision. It works while AI WorkDeck is open and signed in on your computer; if the computer is offline or its app needs an update, the phone says so plainly.

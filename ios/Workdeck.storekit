@@ -8,7 +8,7 @@
       "internalID": "6803309151",
       "localizations": [
         {
-          "description": "为 AI WorkDeck 统一账户充值 50 元额度",
+          "description": "为统一账户充值 50 元额度",
           "displayName": "50 元额度",
           "locale": "zh_CN"
         }
@@ -23,7 +23,7 @@
       "internalID": "6803309152",
       "localizations": [
         {
-          "description": "为 AI WorkDeck 统一账户充值 100 元额度",
+          "description": "为统一账户充值 100 元额度",
           "displayName": "100 元额度",
           "locale": "zh_CN"
         }
@@ -38,7 +38,7 @@
       "internalID": "6803309153",
       "localizations": [
         {
-          "description": "为 AI WorkDeck 统一账户充值 300 元额度",
+          "description": "为统一账户充值 300 元额度",
           "displayName": "300 元额度",
           "locale": "zh_CN"
         }
@@ -56,7 +56,7 @@
     {
       "id": "22539871",
       "localizations": [],
-      "name": "AI WorkDeck Pro",
+      "name": "Pro",
       "subscriptions": [
         {
           "adHocOffers": [],
@@ -86,7 +86,7 @@
           ],
           "productID": "pro.monthly.cny.149",
           "recurringSubscriptionPeriod": "P1M",
-          "referenceName": "AI WorkDeck Pro Monthly",
+          "referenceName": "Pro Monthly",
           "subscriptionGroupID": "22539871",
           "type": "RecurringSubscription"
         }

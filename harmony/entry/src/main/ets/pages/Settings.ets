@@ -2,7 +2,7 @@ import { invalidateCloudEpoch } from '../services/CloudEpoch'
 import { common, Want } from '@kit.AbilityKit'
 import { Prefs } from '../services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
-import { ContractCapabilities, ContractLocale } from 'contract'
+import { BQT_RECHARGE_HINT, BRAND_PLAN, ContractCapabilities, ContractLocale, DD_CLIENT_PORTAL_URL, SUPPORT_EMAIL } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
 import { BackupConsent } from '../model/ProjectFiles'
 import { CloudConsentQuestion, CloudConsentService } from '../services/CloudConsentService'
@@ -15,7 +15,7 @@ import { RelayProject } from '../model/Capture'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
-import { billingAvailableIn, regionLabelKey } from '../model/AccountRegion'
+import { AccountRegion, billingAvailableIn, postpaidShownIn, regionLabelKey, siteOf } from '../model/AccountRegion'
 import { errorText, toast } from './Feedback'
 import { PrimaryButton } from '../design/Components'
 
@@ -41,7 +41,7 @@ function hostOf(url: string): string {
 }
 
 /** 帮助邮箱（与 iOS 设置页同一个地址）。 */
-const HELP_EMAIL: string = 'hi@aiworkdeck.com'
+const HELP_EMAIL: string = SUPPORT_EMAIL
 
 interface NavRow {
   title: string
@@ -99,13 +99,13 @@ export struct Settings {
       if (!this.alive) return
       this.saveToAlbum = v
     }).catch((): void => {})
-    this.loadPostpaid().catch((): void => {})
+    if (postpaidShownIn(ServiceLocator.region)) this.loadPostpaid().catch((): void => {})
     this.loadCloudConsent().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
-        this.subscription = b.subscription
-        this.bqt = b.billingLine === 'bqt'
+        this.subscription = BRAND_PLAN ? b.subscription : null
+        this.bqt = BQT_RECHARGE_HINT && b.billingLine === 'bqt'
         this.billingLoaded = true
       }).catch((): void => { if (this.alive) { this.subscription = null; this.billingLoaded = false } })
     }
@@ -263,7 +263,7 @@ export struct Settings {
   @Builder
   archiveGroup() {
     this.eyebrow(this.t('settings.archiveTarget'))
-    if (ServiceLocator.region === 'cn') {
+    if (ServiceLocator.region === 'cn' && DD_CLIENT_PORTAL_URL !== '') {
       Text(this.t('dd.title')).fontSize(Tk.Ty.small).fontColor(Tk.L.accent).height(Tk.touchMin)
         .onClick((): void => { this.stack.pushPath(new NavPathInfo('DdClient', '')) })
     }
@@ -301,7 +301,7 @@ export struct Settings {
   @Builder
   billingGroup() {
     this.eyebrow(this.t('settings.billing'))
-    if (this.billingLoaded && !this.bqt) {
+    if (BRAND_PLAN && this.billingLoaded && !this.bqt) {
       this.infoRow(this.t('subscription.store.title'), this.t(this.subscription?.active === true ? 'subscription.status.active' : 'subscription.status.none'))
     }
     if (this.subscription?.active === true) {
@@ -343,7 +343,7 @@ export struct Settings {
       this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
     } })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
-    if (!billingAvailableIn(ServiceLocator.region)) {
+    if (postpaidShownIn(ServiceLocator.region) && !billingAvailableIn(ServiceLocator.region)) {
       this.postpaidSection()
     }
     this.rule()
@@ -772,7 +772,7 @@ export struct Settings {
   }
 
   private openRepayment(): void {
-    const want: Want = { action: 'ohos.want.action.viewData', entities: ['entity.system.browsable'], uri: 'https://aiworkdeck.com/zh/account#wallet' }
+    const want: Want = { action: 'ohos.want.action.viewData', entities: ['entity.system.browsable'], uri: siteOf(AccountRegion.cn).shortWeb + '/zh/account#wallet' }
     const ctx: common.UIAbilityContext = ServiceLocator.ctx as common.UIAbilityContext
     ctx.startAbility(want).catch((): void => { toast(this.getUIContext(), this.t('login.webError')) })
   }

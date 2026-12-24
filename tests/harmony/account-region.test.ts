@@ -44,7 +44,7 @@ test('计费入口只在大陆区', () => {
 test('区域名称走契约键且键存在', () => {
   assert.equal(regionLabelKey(AccountRegion.cn), 'login.region.cn')
   assert.equal(regionLabelKey(AccountRegion.intl), 'login.region.intl')
-  for (const k of ['login.region.cn', 'login.region.intl', 'login.region.intlHint', 'settings.region']) {
+  for (const k of ['login.region.cn', 'login.region.intl', 'settings.region']) {
     assert.ok(ContractStrings[k] !== undefined, k)
   }
 })
