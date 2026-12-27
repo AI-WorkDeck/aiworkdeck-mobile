@@ -165,7 +165,10 @@ actor ProjectFilesService: ProjectFilesServing {
             cloudQuoteHashes[projectUID + ":" + fileUID] = hash
             return quote
         }
-        return try await json("/api/mobile/transfer/quote?bytes=\(max(1, file.size))")
+        let quote: ProjectFileQuote = try await json("/api/mobile/transfer/quote?bytes=\(max(1, file.size))")
+        // 没有合法价钱就没有报价：不让人在看不到金额时确认下载。
+        guard quote.monetaryEstimate != nil || quote.amountText(currency: "CNY") != nil else { throw failure("files.error.response") }
+        return quote
     }
 
     private func validateAccess(project: RelayProject, file: RemoteProjectFile) async throws {

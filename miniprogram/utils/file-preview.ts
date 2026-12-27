@@ -1,6 +1,7 @@
 import { cloudCanRead } from './cloud-access'
 import { ApiError, fileRequest, downloadProjectContent, getSession, backupConsent, uuid, type RelayProject } from './api'
 import { previewKind, unsupportedKey, type ProjectFile } from './project-files'
+import { quoteAmount } from './money'
 import { t } from './i18n'
 
 interface Transfer { id: number; kind: string; status: string; fileSize?: number; error?: string }
@@ -22,10 +23,13 @@ function ledger(): Record<string, Pending> { return wx.getStorageSync(KEY) || {}
 export function hasPendingPull(project: RelayProject, file: ProjectFile): boolean {
   return !!ledger()[pullKey(project, file)]
 }
-export async function previewQuote(file: ProjectFile): Promise<number> {
+/** The price as text. The mini program only knows the China site, so it is always yuan. */
+export async function previewQuote(file: ProjectFile): Promise<string> {
   validatePreview(file)
-  const quote = await fileRequest<{ credits: number }>(`/api/mobile/transfer/quote?bytes=${Math.max(1, file.size)}`)
-  return quote.credits
+  const quote = await fileRequest<{ credits?: number; exactCents?: number | null }>(`/api/mobile/transfer/quote?bytes=${Math.max(1, file.size)}`)
+  const price = quoteAmount(quote, 'CNY')
+  if (!price) throw new ApiError(-1, t('files.error.response'))
+  return price.below ? t('workspace.quoteBelow', { amount: price.amount }) : price.amount
 }
 const cloudPreviews = new Map<string, string>()
 export function hasCloudPreview(project: RelayProject, file: ProjectFile): boolean { return cloudPreviews.has(pullKey(project, file)) }

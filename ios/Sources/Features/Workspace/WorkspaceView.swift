@@ -579,8 +579,8 @@ private struct FileDownloadView: View {
                                 if let amount = quote.monetaryEstimate {
                                     Text(tr("postpaid.estimate", ["amount": amount])).font(T.F.lead()).foregroundStyle(T.LD.fg)
                                     Text(tr("postpaid.partialCharge")).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
-                                } else {
-                                    Text(tr("workspace.quote", ["name": file.name, "credits": String(quote.credits)]))
+                                } else if let amount = quote.amountText(currency: AccountRegion.current.currency) {
+                                    Text(tr("workspace.quote", ["name": file.name, "amount": amount]))
                                         .font(T.F.lead()).foregroundStyle(T.LD.fg)
                                 }
                             }

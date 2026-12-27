@@ -124,5 +124,18 @@
     { "name": "IDEMPOTENCY_CONFLICT：同一把幂等键换了金额/类型，同样带 outTradeNo",
       "json": { "code": 1, "kind": "IDEMPOTENCY_CONFLICT", "outTradeNo": "RECHARGE20260904000988", "message": "该充值请求与已有订单不一致，请重新发起" },
       "expect": { "code": 1, "kind": "IDEMPOTENCY_CONFLICT", "outTradeNo": "RECHARGE20260904000988", "message": "该充值请求与已有订单不一致，请重新发起" } }
+  ],
+  "quote": [
+    {"name": "整分价：6 分是 ¥0.06，不是 6", "json": {"code": 0, "credits": 6, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.06", "below": false},
+    {"name": "国际站按美元显示", "json": {"code": 0, "credits": 6, "balanceCents": 1000}, "currency": "USD", "amount": "$0.06", "below": false},
+    {"name": "有精确价就用精确价", "json": {"code": 0, "credits": 6, "exactCents": 5.437, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.054", "below": false},
+    {"name": "一角以上两位小数", "json": {"code": 0, "credits": 13, "exactCents": 12.345, "balanceCents": 1000}, "currency": "USD", "amount": "$0.12", "below": false},
+    {"name": "进位后不留末位零", "json": {"code": 0, "credits": 10, "exactCents": 9.97, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.10", "below": false},
+    {"name": "不足一分", "json": {"code": 0, "credits": 1, "exactCents": 0.0437, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.01", "below": true},
+    {"name": "国际站不足一分", "json": {"code": 0, "credits": 1, "exactCents": 0.0437, "balanceCents": null}, "currency": "USD", "amount": "$0.01", "below": true},
+    {"name": "刚好一分", "json": {"code": 0, "credits": 1, "exactCents": 1, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.01", "below": false},
+    {"name": "免费", "json": {"code": 0, "credits": 0, "exactCents": 0, "balanceCents": 1000}, "currency": "CNY", "amount": "¥0.00", "below": false},
+    {"name": "不带千分位", "json": {"code": 0, "credits": 123456, "balanceCents": null}, "currency": "CNY", "amount": "¥1234.56", "below": false},
+    {"name": "价钱不合法：没有报价，不显示成 0", "json": {"code": 0, "credits": 6, "exactCents": -1, "balanceCents": 1000}, "currency": "CNY", "amount": null, "below": false}
   ]
 }

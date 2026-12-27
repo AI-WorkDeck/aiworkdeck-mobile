@@ -1,6 +1,8 @@
 package com.aiworkdeck.mobile
 
+import com.aiworkdeck.mobile.features.settings.QuoteAmount
 import com.aiworkdeck.mobile.features.settings.formatMoney
+import com.aiworkdeck.mobile.features.settings.quoteAmount
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.Backend
 import com.aiworkdeck.mobile.services.EnvelopeKind
@@ -77,6 +79,16 @@ class BillingFixturesTest {
             val cents = j["balanceCents"]!!.jsonPrimitive.long
             val currency = j["currency"]!!.jsonPrimitive.content
             assertEquals(name, wantDisplay, formatMoney(cents, currency))
+        }
+    }
+
+    /** quote：下载报价的金额与「不足一分」，四端共用（dev-board#2824）。 */
+    @Test fun quoteAmountMatchesFixture() {
+        for (c in fixture()["quote"]!!.jsonArray.map { it.jsonObject }) {
+            val j = c["json"]!!.jsonObject
+            val want = c["amount"]!!.jsonPrimitive.contentOrNull?.let { QuoteAmount(it, c["below"]!!.jsonPrimitive.boolean) }
+            assertEquals(c["name"]!!.jsonPrimitive.content, want,
+                quoteAmount(j["credits"]!!.jsonPrimitive.int, j["exactCents"]?.jsonPrimitive?.doubleOrNull, c["currency"]!!.jsonPrimitive.content))
         }
     }
 
