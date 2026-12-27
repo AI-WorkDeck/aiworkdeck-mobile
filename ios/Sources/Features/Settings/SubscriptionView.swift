@@ -114,7 +114,7 @@ struct SubscriptionView: View {
                     Text(tr("subscription.store.price", ["price": introOffer.displayPrice]))
                         .font(T.F.figure()).foregroundStyle(T.LD.fg)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(tr("subscription.store.intro", ["months": introOffer.periodCount, "price": introOffer.displayPrice,
+                    Text(tr("subscription.store.intro", ["months": String(introOffer.periodCount), "price": introOffer.displayPrice,
                                                          "standard": product.displayPrice]))
                         .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                         .fixedSize(horizontal: false, vertical: true)
