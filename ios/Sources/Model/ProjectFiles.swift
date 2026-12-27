@@ -105,6 +105,7 @@ struct BackupConsent: Decodable, Sendable {
     let subscriptionActive: Bool
     let consentVersion: String?
     var cloudAccess: CloudAccess? = nil
+    var billing: CloudBilling? = nil
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }
     var canReadCloud: Bool { enabled && (cloudAccess?.canRead ?? subscriptionActive) }
 }

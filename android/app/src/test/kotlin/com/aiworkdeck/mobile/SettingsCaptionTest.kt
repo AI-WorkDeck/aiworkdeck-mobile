@@ -2,20 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile
 
-import com.aiworkdeck.mobile.design.L10n
-import com.aiworkdeck.mobile.features.settings.creditsUsage
-import org.junit.After
+import com.aiworkdeck.mobile.features.settings.subscriptionUsage
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Usage captions write the unit once, on the limit (same as iOS). */
+/** Subscription use is money in the balance's own currency on every phone app (dev-board#2911). */
 class SettingsCaptionTest {
-    @After fun reset() { L10n.locale = "zh-Hans" }
-
-    @Test fun unitOnlyOnTheLimit() {
-        L10n.locale = "en"
-        assertEquals("186.00 / 200.00 credits", creditsUsage(18_600, 20_000))
-        L10n.locale = "de"
-        assertEquals("0.22 / 745.00 Credits", creditsUsage(22, 74_500))
+    @Test fun usageIsMoney() {
+        assertEquals("¥186.00 / ¥200.00", subscriptionUsage(18_600, 20_000, "CNY"))
+        assertEquals("\$0.22 / \$745.00", subscriptionUsage(22, 74_500, "USD"))
     }
 }

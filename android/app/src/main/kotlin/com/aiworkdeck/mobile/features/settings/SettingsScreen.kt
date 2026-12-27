@@ -78,6 +78,8 @@ import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.WxPayChannel
 import com.aiworkdeck.mobile.services.wxpayAppEnabled
 import com.aiworkdeck.mobile.services.BillingBalance
+import com.aiworkdeck.mobile.services.PostpaidEntry
+import com.aiworkdeck.mobile.services.postpaidEntry
 import com.aiworkdeck.mobile.services.MediaUsage
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.userFacingMessage
@@ -146,8 +148,9 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     var balanceKind by remember { mutableStateOf<EnvelopeKind?>(null) }
     // 充值确认到账后 +1：重拉余额、重建后付费段（欠款随之刷新）
     var billingReload by remember { mutableStateOf(0) }
+    val bqt = postpaidEntry(balance) == PostpaidEntry.bqt
     val canPlayRecharge = showsPlayRecharge(BuildConfig.FLAVOR, region) &&
-        balance?.billingLine != "bqt" &&
+        !bqt &&
         balanceKind != EnvelopeKind.DISABLED &&
         balanceKind != EnvelopeKind.REVIEW_ACCOUNT
     val openRecharge = {
@@ -155,7 +158,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
             playRechargeOpen = true
         } else if (BuildConfig.FLAVOR != "intl") {
             // 余额没拉到时不知道是不是包晴天律师（只能在包晴天 App 充值），宁可只给说明也不放真实扣款入口
-            if (balance != null && balance?.billingLine != "bqt" &&
+            if (balance != null && !bqt &&
                 wxpayAppEnabled(BuildConfig.FLAVOR, region, BuildConfig.WXPAY_APP_ID, WxPayChannel.serverUnavailable, balanceKind)) {
                 rechargeOpen = true
             } else {
@@ -236,26 +239,26 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 // 国际站计费未开通（dev-board#664）时整组不出现。
                 if (region.showsBilling) {
                     val showRecharge = canPlayRecharge || (
-                        balance?.billingLine != "bqt" && showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL)
+                        !bqt && showsExternalRecharge(BuildConfig.FLAVOR, region, RECHARGE_CHANNEL)
                     )
                     val amount = balance?.takeIf { !hideBalanceRow }?.let { balanceCaption(it, null) }
                     val failure = balanceErrorKey?.takeIf { !hideBalanceRow && balance == null }?.let { tr(it) }
                         ?: tr("recharge.openHint").takeIf { showRecharge && balanceNotConnected }
                     val sub = balance?.subscription?.takeIf { it.active }
+                    val currency = balance?.currency.orEmpty()
                     // 包晴天律师只在包晴天 App 充值：收起充值与后付费段，只留一句去哪里充。
-                    val bqt = balance?.billingLine == "bqt"
                     GroupedSection {
                         if (!hideBalanceRow || showRecharge) row {
                             BalanceBlock(amount, failure, if (showRecharge) openRecharge else null)
                         }
                         if (bqt) row { Text(tr("bqt.rechargeInBqt"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.s4)) }
                         sub?.let { sb ->
-                            row { ValueRow(tr("subscription.available"), creditsCaption(sb.availableCents)) }
+                            row { ValueRow(tr("subscription.available"), formatMoney(sb.availableCents, currency)) }
                             row {
                                 Column {
-                                    UsageBar(tr("subscription.weekly"), creditsUsage(sb.weeklyUsedCents, sb.weeklyLimitCents),
+                                    UsageBar(tr("subscription.weekly"), subscriptionUsage(sb.weeklyUsedCents, sb.weeklyLimitCents, currency),
                                         usageFraction(sb.weeklyUsedCents, sb.weeklyLimitCents))
-                                    UsageBar(tr("subscription.monthly"), creditsUsage(sb.monthlyUsedCents, sb.monthlyLimitCents),
+                                    UsageBar(tr("subscription.monthly"), subscriptionUsage(sb.monthlyUsedCents, sb.monthlyLimitCents, currency),
                                         usageFraction(sb.monthlyUsedCents, sb.monthlyLimitCents))
                                 }
                             }
@@ -452,14 +455,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     }
 }
 
+/** Used / limit of a subscription period, as money in the balance's currency: "¥186.00 / ¥200.00". */
+internal fun subscriptionUsage(usedCents: Long, limitCents: Long, currency: String): String =
+    "${formatMoney(usedCents, currency)} / ${formatMoney(limitCents, currency)}"
+
 /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
-private fun creditsCaption(cents: Long): String = tr("subscription.credits", mapOf("amount" to creditsNumber(cents)))
-
-private fun creditsNumber(cents: Long): String = String.format(java.util.Locale.ROOT, "%.2f", cents / 100.0)
-
-/** "186.00 / 200.00 credits": the unit once, on the limit (same as iOS). */
-internal fun creditsUsage(usedCents: Long, limitCents: Long): String = "${creditsNumber(usedCents)} / ${creditsCaption(limitCents)}"
-
 private fun usageCaption(usage: MediaUsage?): String {
     val u = usage ?: return DASH
     return tr("settings.usage", mapOf("used" to formatBytes(u.usedBytes), "quota" to formatBytes(u.quotaBytes)))

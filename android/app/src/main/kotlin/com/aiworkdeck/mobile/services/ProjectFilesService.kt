@@ -21,7 +21,7 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
 @Serializable
-data class BackupConsent(val enabled: Boolean, val decided: Boolean, val subscriptionActive: Boolean, val consentVersion: String? = null, val cloudAccess: CloudAccess? = null) {
+data class BackupConsent(val enabled: Boolean, val decided: Boolean, val subscriptionActive: Boolean, val consentVersion: String? = null, val cloudAccess: CloudAccess? = null, val billing: JsonElement? = null) {
     val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive
     val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive
 }

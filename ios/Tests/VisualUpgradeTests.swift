@@ -71,6 +71,12 @@ final class VisualUpgradeTests: XCTestCase {
         }
     }
 
+    /// Subscription use is money in the balance's own currency on every phone app (dev-board#2911).
+    @MainActor func testSubscriptionUsageIsMoney() {
+        XCTAssertEqual(SettingsView.usageCaption(used: 18_600, limit: 20_000, currency: "CNY"), "¥186.00 / ¥200.00")
+        XCTAssertEqual(SettingsView.usageCaption(used: 22, limit: 74_500, currency: "USD"), "$0.22 / $745.00")
+    }
+
     // MARK: Account after a relaunch (spec 4, code-map 5.3)
 
     @MainActor func testRestoredSessionFetchesTheAccountWithoutBlocking() async {

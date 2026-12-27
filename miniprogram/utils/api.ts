@@ -10,6 +10,7 @@
 import { listItems, pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
+import { postpaidEntry, type PostpaidEntry } from './cloud-access'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
 export const BASE_URL = 'https://addin.aiworkdeck.com'
@@ -429,6 +430,11 @@ export function billingBalance(): Promise<BillingBalance> {
   return request<BillingBalance>('/api/mobile/billing/balance', 'GET', undefined, { bare: true })
 }
 
+/** For the "no cloud access" sentence; a balance that cannot be read never fails the page. */
+export function billingEntry(): Promise<PostpaidEntry> {
+  return billingBalance().then(postpaidEntry, () => 'unknown' as const)
+}
+
 // ---------- 充值（dev-board#427，小程序走微信虚拟支付） ----------
 
 /** 充值通道。不传这个字段是第一期行为（走站点默认通道）；小程序一律传 wxvp。 */
@@ -736,6 +742,7 @@ export function downloadProjectContent(path: string, expectedSize: number): Prom
 
 export interface BackupConsent {
   cloudAccess?: import('./cloud-access').CloudAccess
+  billing?: Partial<import('./cloud-access').PostpaidBilling> | null
   enabled: boolean
   decided: boolean
   subscriptionActive: boolean

@@ -1,3 +1,9 @@
+/** Integer cents as money: symbol, two decimals, no grouping (contract/schema/billing.schema.json). */
+export function formatMoney(cents: number, currency: string): string {
+  const symbol: string = currency === 'USD' ? '$' : '¥'
+  return symbol + (cents / 100).toFixed(2)
+}
+
 /** One price as shown: `below` means "less than `amount`". */
 export interface QuoteAmount {
   amount: string
@@ -15,5 +21,5 @@ export function quoteAmount(credits: number | undefined, exactCents: number | un
   if (cents > 0 && cents < 1) return { amount: symbol + '0.01', below: true }
   const tenths: number = Math.round(cents * 10)
   if (cents < 10 && tenths % 10 !== 0) return { amount: symbol + (tenths / 1000).toFixed(3), below: false }
-  return { amount: symbol + (Math.round(cents) / 100).toFixed(2), below: false }
+  return { amount: formatMoney(Math.round(cents), currency), below: false }
 }

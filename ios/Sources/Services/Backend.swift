@@ -758,6 +758,16 @@ actor API: ArchiveMoveServing {
         return Self.decodeBillingBalance(status: status, data: data)
     }
 
+    /// For the "no cloud access" sentence; a balance that cannot be read never fails the page.
+    func billingEntry() async -> PostpaidEntry {
+#if DEBUG
+        if Shot.isOn || PersonalUITestSeed.isOn { return .unknown }
+#endif
+        guard AccountRegion.current.billingEnabled, SessionStore.current != nil,
+              case .ok(let balance)? = try? await billingBalance() else { return .unknown }
+        return postpaidEntry(balance)
+    }
+
     // MARK: 云端功能用 AI 的单独同意（dev-board#2650）
 
     struct CloudConsent: Decodable, Sendable, Equatable {

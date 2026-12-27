@@ -18,6 +18,8 @@
     </view>
   </view>
 
+  <text class="desc">{{descText}}</text>
+
   <view class="pay tappable {{paying ? 'pay--busy' : ''}}" bindtap="onPay">
     <text class="pay__text">{{payText}}</text>
   </view>

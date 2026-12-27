@@ -82,6 +82,9 @@ class Backend(
         CloudEpoch.reconnect(request, client)
     }
     suspend fun billingBalance(): BillingBalance = bare("/api/mobile/billing/balance")
+    /** For the "no cloud access" sentence; a balance that cannot be read never fails the page. */
+    suspend fun billingEntry(): PostpaidEntry = try { postpaidEntry(billingBalance()) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { PostpaidEntry.unknown }
     /** 充值建单：大陆默认 channel=wxpay-app，Play 传 channel=googleplay + productId。成功是裸对象，失败是信封（code 1 + kind）。 */
     suspend fun billingRecharge(
         amountCents: Long,

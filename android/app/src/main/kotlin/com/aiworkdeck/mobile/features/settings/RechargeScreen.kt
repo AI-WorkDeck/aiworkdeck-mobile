@@ -157,7 +157,7 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
             SheetTopBar(tr("recharge.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s4)) {
-                GroupedSection(label = tr("recharge.pick")) {
+                GroupedSection(label = tr("recharge.pick"), footnote = tr("recharge.desc")) {
                     for (cents in tiers) row {
                         CheckRow(tr("recharge.tier", mapOf("amount" to formatMoney(cents, CURRENCY))), selected = cents == selected,
                             enabled = !busy && !paid, onClick = { selected = cents })

@@ -119,6 +119,7 @@ Page({
     metrics: {} as Metrics,
     navTitle: t('recharge.title'),
     pickText: t('recharge.pick'),
+    descText: t('recharge.desc'),
     payText: t('recharge.pay'),
     tiers: tiersFor(),
     selected: 0,
@@ -134,6 +135,7 @@ Page({
       metrics: app.globalData.metrics,
       navTitle: t('recharge.title'),
       pickText: t('recharge.pick'),
+      descText: t('recharge.desc'),
       payText: t('recharge.pay'),
       tiers: tiersFor(),
     })

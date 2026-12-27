@@ -95,6 +95,8 @@ final class AppModel {
 
     private(set) var accountGeneration = UUID()
     var backupConsent: BackupConsent?
+    /// Read before a consent without cloud access is shown, for its sentence and its button.
+    private(set) var postpaidEntry = PostpaidEntry.unknown
     var backupError: String?
     var showBackupPrompt = false
 
@@ -106,7 +108,9 @@ final class AppModel {
         let generation = accountGeneration
         do {
             let consent = try await workspaceFiles().backupConsent()
+            let entry = consent.canWriteCloud ? postpaidEntry : await API.shared.billingEntry()
             guard generation == accountGeneration else { return }
+            if entry != .unknown { postpaidEntry = entry }   // a failed read keeps what is known
             backupConsent = consent; backupError = nil
             if promptIfNeeded { showBackupPrompt = !consent.decided && consent.canWriteCloud }
         } catch {
@@ -155,7 +159,7 @@ final class AppModel {
         assistantsModel?.signedOut = nil
         assistantsModel = nil
         accountGeneration = UUID()
-        backupConsent = nil; backupError = nil; showBackupPrompt = false
+        backupConsent = nil; postpaidEntry = .unknown; backupError = nil; showBackupPrompt = false
         let client = filesClient
         filesClient = nil
         Task { await client?.close() }
