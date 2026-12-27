@@ -26,8 +26,7 @@ struct SubscriptionView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Sp.s6) {
-                    // The plan, with the store's renewal terms right under it (store-required wording, unchanged).
-                    GroupedSection(footnote: tr("subscription.store.renewal")) {
+                    GroupedSection {
                         if loading {
                             LoadingSlot()
                         } else if let product {
@@ -68,6 +67,12 @@ struct SubscriptionView: View {
                         .transition(.opacity)
                 }
                 if let product {
+                    // The store's renewal terms (required wording) stand right at the button, never scrolled away.
+                    Text(tr("subscription.store.renewal")).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, T.Sp.s2)
+                        .accessibilityIdentifier("subscription.renewal")
                     Button { Task { await buy(product) } } label: {
                         BusyLabel(title: tr("subscription.store.buy", ["price": introOffer?.displayPrice ?? product.displayPrice]), busy: buying)
                     }
@@ -100,8 +105,8 @@ struct SubscriptionView: View {
         }
     }
 
-    /// The plan: its name, the price as the one large number (with the regular price struck through during an
-    /// introductory offer), and the store's own description of what it includes.
+    /// The plan: its name, the price as the one large number (with what follows an introductory offer
+    /// in one line), and the store's own description of what it includes.
     private func plan(_ product: Product) -> some View {
             VStack(alignment: .leading, spacing: T.Sp.s2) {
                 Text(product.displayName).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
@@ -109,9 +114,10 @@ struct SubscriptionView: View {
                     Text(tr("subscription.store.price", ["price": introOffer.displayPrice]))
                         .font(T.F.figure()).foregroundStyle(T.LD.fg)
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text(tr("subscription.store.price", ["price": product.displayPrice]))
-                        .font(T.F.body()).strikethrough().foregroundStyle(T.LD.fgMuted)
-                        .monospacedDigit()
+                    Text(tr("subscription.store.intro", ["months": introOffer.periodCount, "price": introOffer.displayPrice,
+                                                         "standard": product.displayPrice]))
+                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text(tr("subscription.store.price", ["price": product.displayPrice]))
                         .font(T.F.figure()).foregroundStyle(T.LD.fg)

@@ -6,10 +6,10 @@ import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { RelayProject } from '../model/Capture'
 import { SessionStore } from './SessionStore'
-import { AccountRegion, baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
+import { AccountRegion, baseUrlOf, currencyOf, currentAppLanguage } from '../model/AccountRegion'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import {
-  LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, decodeSubscriptionBalance, BillingSnapshot, decodeBillingLine,
+  LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, BillingSnapshot, decodeBillingSnapshot,
   asRecord, decodeLoginResult, decodeMediaStatuses, decodeMediaUsage, decodeCatalog, persistentCloudWritable, CloudConsent, decodeCloudConsent
 } from './ApiTypes'
 
@@ -85,9 +85,7 @@ export class Backend {
   }
 
   async billingSnapshot(): Promise<BillingSnapshot> {
-    const raw: Object | null = await this.bare('/api/mobile/billing/balance')
-    const snapshot: BillingSnapshot = { subscription: decodeSubscriptionBalance(raw), billingLine: decodeBillingLine(raw) }
-    return snapshot
+    return decodeBillingSnapshot(await this.bare('/api/mobile/billing/balance'), currencyOf(this.region()))
   }
 
   async subscriptionBalance(): Promise<SubscriptionBalance | null> {

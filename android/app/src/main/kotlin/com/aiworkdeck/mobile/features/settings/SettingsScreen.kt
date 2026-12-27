@@ -242,6 +242,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     val failure = balanceErrorKey?.takeIf { !hideBalanceRow && balance == null }?.let { tr(it) }
                         ?: tr("recharge.openHint").takeIf { showRecharge && balanceNotConnected }
                     val sub = balance?.subscription?.takeIf { it.active }
+                    val currency = balance?.currency.orEmpty()
                     // 包晴天律师只在包晴天 App 充值：收起充值与后付费段，只留一句去哪里充。
                     val bqt = balance?.billingLine == "bqt"
                     GroupedSection {
@@ -250,12 +251,12 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                         }
                         if (bqt) row { Text(tr("bqt.rechargeInBqt"), style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.padding(Tk.Sp.s4)) }
                         sub?.let { sb ->
-                            row { ValueRow(tr("subscription.available"), creditsCaption(sb.availableCents)) }
+                            row { ValueRow(tr("subscription.available"), formatMoney(sb.availableCents, currency)) }
                             row {
                                 Column {
-                                    UsageBar(tr("subscription.weekly"), creditsUsage(sb.weeklyUsedCents, sb.weeklyLimitCents),
+                                    UsageBar(tr("subscription.weekly"), subscriptionUsage(sb.weeklyUsedCents, sb.weeklyLimitCents, currency),
                                         usageFraction(sb.weeklyUsedCents, sb.weeklyLimitCents))
-                                    UsageBar(tr("subscription.monthly"), creditsUsage(sb.monthlyUsedCents, sb.monthlyLimitCents),
+                                    UsageBar(tr("subscription.monthly"), subscriptionUsage(sb.monthlyUsedCents, sb.monthlyLimitCents, currency),
                                         usageFraction(sb.monthlyUsedCents, sb.monthlyLimitCents))
                                 }
                             }
@@ -452,14 +453,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     }
 }
 
+/** Used / limit of a subscription period, as money in the balance's currency: "¥186.00 / ¥200.00". */
+internal fun subscriptionUsage(usedCents: Long, limitCents: Long, currency: String): String =
+    "${formatMoney(usedCents, currency)} / ${formatMoney(limitCents, currency)}"
+
 /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
-private fun creditsCaption(cents: Long): String = tr("subscription.credits", mapOf("amount" to creditsNumber(cents)))
-
-private fun creditsNumber(cents: Long): String = String.format(java.util.Locale.ROOT, "%.2f", cents / 100.0)
-
-/** "186.00 / 200.00 credits": the unit once, on the limit (same as iOS). */
-internal fun creditsUsage(usedCents: Long, limitCents: Long): String = "${creditsNumber(usedCents)} / ${creditsCaption(limitCents)}"
-
 private fun usageCaption(usage: MediaUsage?): String {
     val u = usage ?: return DASH
     return tr("settings.usage", mapOf("used" to formatBytes(u.usedBytes), "quota" to formatBytes(u.quotaBytes)))

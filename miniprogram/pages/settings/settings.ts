@@ -40,10 +40,6 @@ interface AppGlobal {
 const CAN_RECHARGE: boolean = (CAPS.recharge as string | false) !== false
 
 /** 金额格式化按契约统一口径（contract/schema/billing.schema.json），不在这里重写。 */
-function credits(cents: number): string {
-  return t('subscription.credits', { amount: (cents / 100).toFixed(2) })
-}
-
 function formatBalance(b: BillingBalance): string {
   return t('balance.amount', { amount: formatMoney(b.balanceCents, b.currency) })
 }
@@ -252,9 +248,9 @@ Page({
           subscriptionRows: b.billingLine === 'bqt' ? [] : [
             { label: t('subscription.store.title'), value: t(b.subscription?.active ? 'subscription.status.active' : 'subscription.status.none') },
             ...(b.subscription?.active ? [
-              { label: t('subscription.available'), value: credits(b.subscription.availableCents) },
-              { label: t('subscription.weekly'), value: `${credits(b.subscription.weeklyUsedCents)} / ${credits(b.subscription.weeklyLimitCents)}` },
-              { label: t('subscription.monthly'), value: `${credits(b.subscription.monthlyUsedCents)} / ${credits(b.subscription.monthlyLimitCents)}` },
+              { label: t('subscription.available'), value: formatMoney(b.subscription.availableCents, b.currency) },
+              { label: t('subscription.weekly'), value: `${formatMoney(b.subscription.weeklyUsedCents, b.currency)} / ${formatMoney(b.subscription.weeklyLimitCents, b.currency)}` },
+              { label: t('subscription.monthly'), value: `${formatMoney(b.subscription.monthlyUsedCents, b.currency)} / ${formatMoney(b.subscription.monthlyLimitCents, b.currency)}` },
             ] : []),
           ],
           // 包晴天律师只在包晴天 App 充值：本站充值会被服务端以 bqt_recharge_via_bqt 拒绝，

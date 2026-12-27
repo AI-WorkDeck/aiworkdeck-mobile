@@ -60,6 +60,17 @@ import kotlinx.coroutines.launch
 /** Pro is sold only on the mainland site, always in RMB. */
 private const val PRO_CURRENCY = "CNY"
 
+/** Both prices in one line while reduced payments are left; null when there is nothing (or no price) to name. */
+internal fun proIntroLine(q: ProQuote): String? {
+    if (!q.introEligible || q.introRemainingMonths <= 0 || q.standardAmountCents <= 0) return null
+    return tr("subscription.wxpay.intro", mapOf(
+        "days" to q.days,
+        "months" to q.introRemainingMonths,
+        "price" to formatMoney(q.amountCents, PRO_CURRENCY),
+        "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
+    ))
+}
+
 /** Same pause as the top-up sheet before closing on success. */
 private const val PRO_CLOSE_DELAY_MS = 900L
 
@@ -186,19 +197,11 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                     else -> GroupedSection { row {
                         Column(Modifier.fillMaxWidth().padding(Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                             Text(
-                                // The period comes from the quote: the monthly products are 30 days, the 1-fen payment test is 1 day.
-                                if (q.days == 30) tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY)))
-                                else tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
+                                // One payment, one period (no monthly plan here); the days come from the quote.
+                                tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
                                 style = Fonts.tabular(Fonts.title()), color = Tk.L.fg,
                             )
-                            if (q.introEligible && q.introRemainingMonths > 0) Text(
-                                tr("subscription.wxpay.intro", mapOf(
-                                    "months" to q.introRemainingMonths,
-                                    "price" to formatMoney(q.amountCents, PRO_CURRENCY),
-                                    "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
-                                )),
-                                style = Fonts.body(), color = Tk.L.fgMuted,
-                            )
+                            proIntroLine(q)?.let { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) }
                             Text(tr("subscription.wxpay.term", mapOf("days" to q.days)), style = Fonts.body(), color = Tk.L.fgMuted)
                         }
                     } }

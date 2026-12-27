@@ -138,7 +138,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                         LoadingLine()
                     }
                     storeUnavailable || tiers.isEmpty() -> StatusLine(tr("recharge.play.storeUnavailable"), modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
-                    else -> GroupedSection(label = tr("recharge.pick")) {
+                    else -> GroupedSection(label = tr("recharge.pick"), footnote = tr("recharge.desc")) {
                         for (tier in tiers) row {
                             CheckRow(tr("recharge.tier", mapOf("amount" to tier.formattedPrice)), selected = tier == selected, enabled = !busy,
                                 onClick = { selected = tier })

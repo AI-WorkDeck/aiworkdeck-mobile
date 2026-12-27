@@ -66,8 +66,7 @@ fun showsExternalRecharge(flavor: String, region: AccountRegion, channel: String
 
 /**
  * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
- * edition for now (WeChat pay, POLISH M3), so the Play build explains that instead of pointing at an account
- * row with nothing to buy.
+ * edition for now (WeChat pay, POLISH M3), so the Play build says so; pay as you go works in both.
  */
 fun subscriptionNoticeKey(flavor: String): String = if (flavor == "intl") "personal.subscription.mainland" else "personal.subscription"
 

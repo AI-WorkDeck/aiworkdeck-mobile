@@ -11,6 +11,7 @@ import { AppModel } from '../AppModel'
 import { L10n, LOCALE_SYSTEM, LOCALE_ZH, trIn } from '../design/L10n'
 import { Tk } from '../design/Tokens'
 import { formatBytes } from '../model/Format'
+import { formatMoney } from '../model/Money'
 import { RelayProject } from '../model/Capture'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
@@ -68,6 +69,7 @@ export struct Settings {
   @State projectName: string = DASH
   @State usage: MediaUsage | null = null
   @State subscription: SubscriptionBalance | null = null
+  @State currency: string = 'CNY'
   @State billingLoaded: boolean = false
   /** 包晴天律师（billingLine = bqt）只在包晴天 App 充值 */
   @State bqt: boolean = false
@@ -104,6 +106,7 @@ export struct Settings {
     if (billingAvailableIn(ServiceLocator.region)) {
       ServiceLocator.backend.billingSnapshot().then((b: BillingSnapshot): void => {
         if (!this.alive) return
+        this.currency = b.currency
         this.subscription = b.subscription
         this.bqt = b.billingLine === 'bqt'
         this.billingLoaded = true
@@ -305,9 +308,9 @@ export struct Settings {
       this.infoRow(this.t('subscription.store.title'), this.t(this.subscription?.active === true ? 'subscription.status.active' : 'subscription.status.none'))
     }
     if (this.subscription?.active === true) {
-      this.infoRow(this.t('subscription.available'), this.credits(this.subscription.availableCents))
-      this.infoRow(this.t('subscription.weekly'), `${this.credits(this.subscription.weeklyUsedCents)} / ${this.credits(this.subscription.weeklyLimitCents)}`)
-      this.infoRow(this.t('subscription.monthly'), `${this.credits(this.subscription.monthlyUsedCents)} / ${this.credits(this.subscription.monthlyLimitCents)}`)
+      this.infoRow(this.t('subscription.available'), this.money(this.subscription.availableCents))
+      this.infoRow(this.t('subscription.weekly'), `${this.money(this.subscription.weeklyUsedCents)} / ${this.money(this.subscription.weeklyLimitCents)}`)
+      this.infoRow(this.t('subscription.monthly'), `${this.money(this.subscription.monthlyUsedCents)} / ${this.money(this.subscription.monthlyLimitCents)}`)
     }
     // 包晴天律师只在包晴天 App 充值（本站充值会被服务端以 bqt_recharge_via_bqt 拒绝）：
     // 收起充值与后付费段，只留一句去哪里充
@@ -663,8 +666,8 @@ export struct Settings {
     ServiceLocator.setLocalePreference(pref).catch((): void => {})
   }
 
-  private credits(cents: number): string {
-    return this.t('subscription.credits', { 'amount': (cents / 100).toFixed(2) })
+  private money(cents: number): string {
+    return formatMoney(cents, this.currency)
   }
 
   private persistentCaption(): string {
