@@ -28,7 +28,7 @@ fun BackupConsentScreen(onClose: () -> Unit) {
             if (com.aiworkdeck.mobile.ScreenshotMode.demo) consent = com.aiworkdeck.mobile.ScreenshotMode.demoBackup
             else {
                 val next = backend.backupConsent()
-                if (!next.canWriteCloud) postpaidEntry = backend.billingEntry()
+                if (!next.canWriteCloud) backend.billingEntry().let { if (it != PostpaidEntry.unknown) postpaidEntry = it }   // a failed read keeps what is known
                 consent = next
             }
         }

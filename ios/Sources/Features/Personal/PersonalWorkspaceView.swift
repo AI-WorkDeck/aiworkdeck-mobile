@@ -76,15 +76,16 @@ final class PersonalWorkspaceModel {
         if !restored && status?.enabled == true { await restore() }
     }
     private func fetch() async {
+        var entry = PostpaidEntry.unknown
         do {
             let next = try await service.status()
-            if !next.canUseCloud { postpaidEntry = await readPostpaidEntry() }
+            if !next.canUseCloud { await learnEntry(&entry) }
             status = next; error = nil
             if status?.consentEnabled == false { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
         } catch is CancellationError { return } catch { self.error = userFacingMessage(for: error) }
         do {
             let next = try await service.calendar()
-            if !next.canReadCloud { postpaidEntry = await readPostpaidEntry() }
+            if !next.canReadCloud { await learnEntry(&entry) }
             calendar = next; calendarError = nil
             // Only a successful response can prove that the requested event is gone.
             if let id = pendingCalendarEventID, calendar?.events.contains(where: { $0.id == id }) == false {
@@ -96,6 +97,13 @@ final class PersonalWorkspaceModel {
             if !allowed { CalendarRemotePush.shared.clear() }
             CalendarReminders.shared.replace(allowed ? (calendar?.events ?? []) : [])
         } catch is CancellationError {} catch { calendarError = userFacingMessage(for: error) }
+    }
+    /// Reads the kind of account at most until it is known in this load. A failed read never replaces a known kind;
+    /// another account or region starts with a new model.
+    private func learnEntry(_ entry: inout PostpaidEntry) async {
+        guard entry == .unknown else { return }
+        entry = await readPostpaidEntry()
+        if entry != .unknown { postpaidEntry = entry }
     }
     /// Waiting for the answer to the question at the end of the list (drawn as the thinking line).
     var thinking: Bool { busy && pending != nil && failedRequestID == nil }
@@ -492,12 +500,11 @@ struct AssistantView: View {
     /// One sentence and one primary button, as today's logic decides: subscribe (or account) without cloud access,
     /// back up first, or turn on.
     private func gate(_ status: AssistantStatus) -> some View {
-        let frozen = status.cloudAccess?.frozen == true
         let message = status.canUseCloud ? tr("personal.assistantConsent")
             : tr(cloudNoticeKey("personal.subscription", access: status.cloudAccess, billing: status.billing, entry: model.postpaidEntry))
         return GateState(title: tr("personal.assistant"), message: message) {
             if !status.canUseCloud {
-                if AccountRegion.current.billingEnabled && !frozen && model.postpaidEntry != .bqt {
+                if offersPro(access: status.cloudAccess, entry: model.postpaidEntry) {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {
@@ -764,13 +771,12 @@ private struct PersonalCalendarView: View {
 
     /// One sentence and one primary button, decided as before: subscribe (or account) without cloud access, else turn on.
     private func gate(_ calendar: PersonalCalendar) -> some View {
-        let frozen = calendar.cloudAccess?.frozen == true
         let message = calendar.canReadCloud ? tr("personal.calendarConsent")
             : tr(cloudNoticeKey("personal.subscription", access: calendar.cloudAccess, billing: calendar.billing, entry: model.postpaidEntry))
         // No title of its own: the screen's large title already says Calendar.
         return GateState(message: message) {
             if !calendar.canReadCloud {
-                if AccountRegion.current.billingEnabled && !frozen && model.postpaidEntry != .bqt {
+                if offersPro(access: calendar.cloudAccess, entry: model.postpaidEntry) {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {

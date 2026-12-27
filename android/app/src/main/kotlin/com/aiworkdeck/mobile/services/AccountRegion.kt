@@ -80,6 +80,10 @@ fun postpaidEntry(balance: BillingBalance?): PostpaidEntry = when {
     else -> PostpaidEntry.available
 }
 
+/** Whether an account without cloud access gets the Pro button next to that sentence. [sold]: this edition sells Pro to this region. */
+fun offersPro(access: CloudAccess?, entry: PostpaidEntry, sold: Boolean): Boolean =
+    sold && access?.frozen != true && entry != PostpaidEntry.bqt
+
 /**
  * Text key for "no cloud access" ([base]: backup.subscriptionRequired or personal.subscription). Pay as you go is named
  * only where Settings of this app can turn it on: this account has the entry and the server has a switch for it. [billing]

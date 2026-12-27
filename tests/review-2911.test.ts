@@ -63,6 +63,15 @@ test('Settings and the sentence ask the same function in each app', () => {
 })
 
 const NOT_HERE = /computer|website|comput(er|adora?)|\bPC\b|Computer|ordinat(eur|or)|υπολογιστ|कंप्यूटर|komputer|パソコン|컴퓨터|компьютер|คอมพิวเตอร์|[Bb]ilgisayar|máy tính|电脑|電腦|الكمبيوتر|حاسوب/
+test('iPhone and Android: a recognised account kind is forgotten with the account or region', () => {
+  const app = read(IOS + 'App/AppModel.swift')
+  const body = (name: string): string => app.split(`func ${name}(`)[1]?.split('\n    }\n')[0] ?? ''
+  assert.match(body('closeWorkspaceFiles'), /accountGeneration = UUID\(\)[\s\S]*postpaidEntry = \.unknown/)
+  for (const name of ['switchRegion', 'signOut']) assert.match(body(name), /closeWorkspaceFiles\(\)/, name)
+  assert.match(read(IOS + 'App/WorkdeckApp.swift'), /PersonalWorkspaceView\(\)[^\n]*\.id\(model\.accountGeneration\)/)
+  assert.match(read(ANDROID + 'MainActivity.kt'), /remember\(isSignedIn\) \{ if \(isSignedIn\) PersonalWorkspaceState\(\)/)
+})
+
 test('the no-balance sentence sends nobody to a computer to pay', () => {
   assert.match(read('ios/Sources/Services/AssistantsService.swift'), /case \.noBalance: return "assistants\.chat\.noBalance"/)
   assert.equal(locales.length, 20)

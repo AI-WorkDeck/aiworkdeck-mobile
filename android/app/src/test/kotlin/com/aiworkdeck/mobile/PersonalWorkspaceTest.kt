@@ -34,6 +34,43 @@ class PersonalWorkspaceTest {
         assertEquals(20, table.size)
     }
 
+    /** dev-board#2911: a balance that cannot be read must not undo a BQT account that was recognised. */
+    @Test fun failedBalanceReadKeepsRecognisedBqtAccount() = runTest {
+        val bqt = """{"balanceCents":0,"currency":"CNY","billingLine":"bqt"}"""
+        val cases = listOf(
+            Triple("BQT, then failed", listOf(bqt, null), 1),
+            Triple("failed, then BQT", listOf(null, bqt), 1),
+            Triple("BQT, then a second load that fails", listOf(bqt, null, null, null), 2),
+        )
+        for ((name, answers, loads) in cases) {
+            val left = ArrayDeque(answers)
+            val server = MockWebServer()
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path.orEmpty()
+                    if (path.endsWith("/billing/balance")) return left.removeFirstOrNull()?.let { MockResponse().setBody(it) } ?: MockResponse().setResponseCode(500)
+                    val rest = if (path.endsWith("/status")) "\"backupEnabled\":false,\"summaryCount\":0" else "\"events\":[]"
+                    return MockResponse().setBody("""{"code":0,"data":{"enabled":false,"subscriptionActive":false,"billing":{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60}},$rest}}""")
+                }
+            }
+            server.start()
+            try {
+                val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+                val state = PersonalWorkspaceState(backend)
+                repeat(loads) { state.read({}, {}) }
+                val status = state.status!!; val calendar = state.calendar!!
+                for ((tab, access, billing) in listOf(Triple("assistant", status.cloudAccess, status.billing), Triple("calendar", calendar.cloudAccess, calendar.billing))) {
+                    assertEquals("$name: $tab", "personal.subscription.intl",
+                        cloudNoticeKey("personal.subscription", access, billing, state.postpaidEntry, "cn", AccountRegion.cn, "external"))
+                    assertFalse("$name: Pro button, $tab", offersPro(access, state.postpaidEntry, sold = true))
+                }
+                assertEquals("another account starts over", PostpaidEntry.unknown, PersonalWorkspaceState(backend).postpaidEntry)
+            } finally { server.shutdown() }
+        }
+        assertTrue(offersPro(null, PostpaidEntry.available, sold = true)); assertTrue(offersPro(null, PostpaidEntry.unknown, sold = true))
+        assertFalse(offersPro(null, PostpaidEntry.available, sold = false))
+    }
+
     @Test fun transcriptCopyUsesCloudIdAndRetainsOriginalHistory() = runTest {
         val server = MockWebServer(); server.start()
         try {

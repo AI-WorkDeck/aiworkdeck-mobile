@@ -283,26 +283,38 @@ class PersonalWorkspaceState(
     suspend fun load(context: android.content.Context) = operations.withLock { fetch(context) }
     private suspend fun fetch(context: android.content.Context) {
         loading = true
-        var restore = false
         try {
-            try {
-                val next = backend.personalStatus()
-                if (!next.canUseCloud) postpaidEntry = backend.billingEntry()
-                status = next; error = null
-                if (status?.consentEnabled == false) {
-                    PersonalConversationStore.clear(context); conversationStore = null
-                    desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
-                } else if (status?.enabled == true && status?.canUseCloud == true) restore = true
-                else { messages.clear(); sources = emptyList() }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { error = userFacingMessage(e) }
-            try {
-                val next = backend.personalCalendar()
-                if (!next.canReadCloud) postpaidEntry = backend.billingEntry()
-                calendar = next; calendarError = null
-                CalendarReminders.replace(context, calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList())
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
+            val restore = read({ PersonalConversationStore.clear(context); conversationStore = null }, { CalendarReminders.replace(context, it) })
             if (restore && !busy) restoreConversation(conversationStore ?: PersonalConversationStore.open(context, backend))
         } finally { loading = false }
+    }
+    /** Both requests of a load, without the parts that need Android. Returns whether the conversation can be restored. */
+    internal suspend fun read(clearStore: suspend () -> Unit, replaceReminders: suspend (List<PersonalCalendarEvent>) -> Unit): Boolean {
+        var restore = false
+        // The kind of account is read at most until it is known in this load. A failed read never replaces a known kind;
+        // another account or region starts with a new state.
+        var entry = PostpaidEntry.unknown
+        suspend fun learnEntry() {
+            if (entry == PostpaidEntry.unknown) entry = backend.billingEntry()
+            if (entry != PostpaidEntry.unknown) postpaidEntry = entry
+        }
+        try {
+            val next = backend.personalStatus()
+            if (!next.canUseCloud) learnEntry()
+            status = next; error = null
+            if (status?.consentEnabled == false) {
+                clearStore()
+                desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
+            } else if (status?.enabled == true && status?.canUseCloud == true) restore = true
+            else { messages.clear(); sources = emptyList() }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { error = userFacingMessage(e) }
+        try {
+            val next = backend.personalCalendar()
+            if (!next.canReadCloud) learnEntry()
+            calendar = next; calendarError = null
+            replaceReminders(calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList())
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
+        return restore
     }
     suspend fun configure(feature: String, enabled: Boolean, context: android.content.Context) = operations.withLock {
         loading = true
@@ -450,7 +462,7 @@ private fun CalendarPane(
         if (gated) {
             val actions = buildList<Pair<String, () -> Unit>> {
                 if (calendar.canWriteCloud && !calendar.enabled) add(tr("personal.turnOn") to { onConsent("calendar") })
-                if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && state.postpaidEntry != PostpaidEntry.bqt && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                if (!calendar.canReadCloud && offersPro(calendar.cloudAccess, state.postpaidEntry, wxpayPro)) add(tr("subscription.wxpay.title") to onPro)
                 if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
             }
             val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else cloudNoticeKey("personal.subscription", calendar.cloudAccess, calendar.billing, state.postpaidEntry, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
@@ -715,7 +727,7 @@ private fun AssistantPane(
                 // Same rules as before for which way out is offered; the first is the one primary button.
                 val actions = buildList<Pair<String, () -> Unit>> {
                     if (status.canUseCloud && !status.backupEnabled) add(tr("backup.title") to { onOpen(Overlay.Backup) })
-                    if (!status.canUseCloud && status.cloudAccess?.frozen != true && state.postpaidEntry != PostpaidEntry.bqt && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                    if (!status.canUseCloud && offersPro(status.cloudAccess, state.postpaidEntry, wxpayPro)) add(tr("subscription.wxpay.title") to onPro)
                     if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
                     if (status.canUseCloud && status.backupEnabled) add(tr("personal.turnOn") to { onConsent("assistant") })
                 }

@@ -110,7 +110,7 @@ final class AppModel {
             let consent = try await workspaceFiles().backupConsent()
             let entry = consent.canWriteCloud ? postpaidEntry : await API.shared.billingEntry()
             guard generation == accountGeneration else { return }
-            postpaidEntry = entry
+            if entry != .unknown { postpaidEntry = entry }   // a failed read keeps what is known
             backupConsent = consent; backupError = nil
             if promptIfNeeded { showBackupPrompt = !consent.decided && consent.canWriteCloud }
         } catch {

@@ -87,8 +87,10 @@ test('App Store test products describe the monthly amounts as money', () => {
   for (const l of pro.localizations) {
     assert.doesNotMatch(l.description, /credit/i)
     // A bare ¥ could also be yen, so the currency is written out; "included allowance", not money in the account.
-    const parts = l.locale === 'zh_CN' ? ['745 元', '200 元', '3GB', '额度'] : ['CNY 745', 'CNY 200', '3GB', 'allowance']
+    const parts = l.locale === 'zh_CN' ? ['745 元', '200 元', '3GB', '额度'] : ['CNY745', '200/wk', '3GB', 'allowance']
     for (const part of parts) assert.ok(l.description.includes(part), `${l.locale} ${part}`)
+    // Apple's two documents say 45 and 55; the stricter one is kept.
+    assert.ok([...l.description].length <= 45, `${l.locale} ${[...l.description].length} characters`)
   }
 })
 

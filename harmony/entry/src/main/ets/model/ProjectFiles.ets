@@ -114,6 +114,14 @@ export function cloudNoticeKey(base: string, state: Record<string, Object>, regi
   return entry === 'open' && billing !== null && getBoolean(billing, 'accepted') === false && getBoolean(billing, 'acceptEnabled') === true &&
     asRecord(billing['egressPrice']) !== null ? base + '.postpaid' : base
 }
+/**
+ * Text key above the assistant or the calendar, '' for none. `notice` stays '' until that tab's account state has been
+ * read, so nothing is said about access while it loads or after it failed.
+ */
+export function personalGateKey(tab: string, notice: string, enabled: boolean, allowed: boolean): string {
+  if (notice === '' || (enabled && allowed)) return ''
+  return allowed ? 'personal.' + tab + 'Consent' : notice
+}
 export function decodeBackupConsent(value: Object | null): BackupConsent {
   const o: Record<string, Object> | null = asRecord(value)
   if (o === null || getBoolean(o, 'enabled') === undefined || getBoolean(o, 'decided') === undefined ||

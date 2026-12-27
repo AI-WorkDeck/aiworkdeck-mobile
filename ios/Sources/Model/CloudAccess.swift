@@ -39,6 +39,11 @@ func postpaidEntry(_ balance: API.BillingBalance?) -> PostpaidEntry {
     return balance.billingLine == "bqt" ? .bqt : .open
 }
 
+/// Whether an account without cloud access gets the Pro button next to that sentence.
+func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion = .current) -> Bool {
+    region.billingEnabled && access?.frozen != true && entry != .bqt
+}
+
 /// Text key for "no cloud access" (`base`: backup.subscriptionRequired or personal.subscription). Pay as you go is named
 /// only where Settings of this app can turn it on: this account has the entry and the server has a switch for it.
 /// `.intl` names no way to pay; it also serves BQT accounts, who cannot buy Pro here.

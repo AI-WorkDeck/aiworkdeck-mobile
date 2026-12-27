@@ -66,7 +66,7 @@ struct BackupConsentView: View {
     /// quiet destructive button; "Not now" is a text button under the primary.
     @ViewBuilder private var actions: some View {
         if let consent = model.backupConsent {
-            if !consent.canWriteCloud && AccountRegion.current.billingEnabled && consent.cloudAccess?.frozen != true && model.postpaidEntry != .bqt {
+            if !consent.canWriteCloud && offersPro(access: consent.cloudAccess, entry: model.postpaidEntry) {
                 Button(tr("subscription.store.title")) { showSubscription = true }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(busy)
