@@ -6,7 +6,7 @@ import { tallyOf, tallyTotal, deleteWarningLevel, type QueueState } from '../min
 import { next, recover, applyStatus } from '../miniprogram/utils/transition.ts'
 import { t } from '../miniprogram/utils/i18n.ts'
 import { readEnvelope, ApiError, decodeRechargeOrder, maskPhone } from '../miniprogram/utils/api.ts'
-import { formatMoney, shouldHideBalanceRow, balanceRowForError } from '../miniprogram/utils/money.ts'
+import { formatMoney, quoteAmount, shouldHideBalanceRow, balanceRowForError } from '../miniprogram/utils/money.ts'
 
 const fx = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, '..', 'contract', 'fixtures', `${n}.json`), 'utf8'))
 
@@ -121,6 +121,12 @@ test('readEnvelope：没有数字 code 的对象体默认按解析失败处理�
 test('金额展示：formatMoney 与契约 display 字段逐条对拍（N7，不带千分位、两位小数、符号按 currency 取）', () => {
   for (const k of fx('billing').balance) {
     assert.equal(formatMoney(k.expect.balanceCents, k.expect.currency), k.display, k.name)
+  }
+})
+
+test('下载报价：quoteAmount 与契约 quote 段逐条对拍（dev-board#2824）', () => {
+  for (const k of fx('billing').quote) {
+    assert.deepEqual(quoteAmount(k.json, k.currency), k.amount === null ? null : { amount: k.amount, below: k.below }, k.name)
   }
 })
 

@@ -124,12 +124,13 @@ class WorkspaceLogicTest {
     }
 
     @Test fun monetaryQuoteWinsAndCarriesPartialChargeNotice() {
-        val money = quoteText("a.pdf", 3, 125, "CNY")!!
+        val money = quoteText("a.pdf", 125, "CNY", "¥0.03")!!
         val (estimate, notice) = money.lines()
         assertTrue(estimate, estimate.contains("1.25") || estimate.contains("1,25"))
         assertEquals(tr("postpaid.partialCharge"), notice)
-        assertEquals(tr("workspace.quote", mapOf("name" to "a.pdf", "credits" to 3)), quoteText("a.pdf", 3, null, null))
-        assertEquals(tr("workspace.quote", mapOf("name" to "a.pdf", "credits" to 3)), quoteText("a.pdf", 3, 5, "EUR"))
-        assertNull(quoteText("a.pdf", null, -1, "CNY"))
+        val plain = tr("workspace.quote", mapOf("name" to "a.pdf", "amount" to "¥0.03"))
+        assertEquals(plain, quoteText("a.pdf", null, null, "¥0.03"))
+        assertEquals(plain, quoteText("a.pdf", 5, "EUR", "¥0.03"))
+        assertNull(quoteText("a.pdf", -1, "CNY", null))
     }
 }

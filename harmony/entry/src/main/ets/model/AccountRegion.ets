@@ -40,6 +40,11 @@ export function billingAvailableIn(region: AccountRegion): boolean {
   return region === AccountRegion.cn
 }
 
+/** 账号站点收哪种钱：报价响应不带币种，由站点定（dev-board#2824）。 */
+export function currencyOf(region: AccountRegion): string {
+  return region === AccountRegion.intl ? 'USD' : 'CNY'
+}
+
 /** 区域名称的文案键（`login.region.cn` / `login.region.intl`）。 */
 export function regionLabelKey(region: AccountRegion): string {
   return region === AccountRegion.intl ? 'login.region.intl' : 'login.region.cn'

@@ -291,6 +291,20 @@ final class ContractFixturesTests: XCTestCase {
         }
     }
 
+    /// billing.json 的 quote 段：下载报价的金额与「不足一分」，四端共用（dev-board#2824）。
+    func testDownloadQuoteAmountFixtures() throws {
+        defer { L10n.locale = "zh-Hans" }
+        L10n.locale = "zh-Hans"
+        for k in try billingSection("quote") {
+            let name = k["name"] as! String
+            let quote = try JSONDecoder().decode(ProjectFileQuote.self, from: JSONSerialization.data(withJSONObject: k["json"]!))
+            let want = (k["amount"] as? String).map { (k["below"] as! Bool) ? "不到 \($0)" : $0 }
+            XCTAssertEqual(quote.amountText(currency: k["currency"] as! String), want, name)
+        }
+        XCTAssertEqual(AccountRegion.cn.currency, "CNY")
+        XCTAssertEqual(AccountRegion.intl.currency, "USD")
+    }
+
     func testL10nLocaleSwitchesToEnglish() {
         L10n.locale = "en"
         defer { L10n.locale = "zh-Hans" }

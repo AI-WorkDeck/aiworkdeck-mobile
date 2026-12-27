@@ -15,6 +15,21 @@ export function formatMoney(cents: number, currency: 'CNY' | 'USD'): string {
   return `${symbol}${(cents / 100).toFixed(2)}`
 }
 
+export interface QuoteAmount { amount: string; below: boolean }
+
+/**
+ * 下载报价的金额：exactCents 与 credits 都是「分」，不是积分（dev-board#2824）。
+ * 口径与用例见 contract/schema/billing.schema.json「下载报价」；没有合法价钱 → null。
+ */
+export function quoteAmount(quote: { credits?: number; exactCents?: number | null }, currency: 'CNY' | 'USD'): QuoteAmount | null {
+  const cents = quote.exactCents ?? quote.credits
+  if (typeof cents !== 'number' || !(cents >= 0 && cents <= 1e11)) return null
+  if (cents > 0 && cents < 1) return { amount: formatMoney(1, currency), below: true }
+  const tenths = Math.round(cents * 10)
+  if (cents < 10 && tenths % 10 !== 0) return { amount: `${currency === 'USD' ? '$' : '¥'}${(tenths / 1000).toFixed(3)}`, below: false }
+  return { amount: formatMoney(Math.round(cents), currency), below: false }
+}
+
 /**
  * 余额那一行该不该整行不渲染，一律按 Envelope.kind 分支，不匹配 message 措辞——
  * message 经服务端 LangText 在英文部署下会整条变英文（contract/schema/billing.schema.json UI 映射）。

@@ -47,6 +47,9 @@ enum AccountRegion: String, CaseIterable, Sendable {
         }
     }
 
+    /// 站点收哪种钱。报价响应不带币种，由站点定（dev-board#2824）。
+    var currency: String { self == .intl ? "USD" : "CNY" }
+
     /// 余额与充值入口。国际站计费未开通（dev-board#664），那边的余额行与入口整个不渲染。
     var billingEnabled: Bool { self == .cn }
 
