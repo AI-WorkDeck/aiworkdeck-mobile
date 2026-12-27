@@ -486,7 +486,8 @@ struct AssistantView: View {
     /// back up first, or turn on.
     private func gate(_ status: AssistantStatus) -> some View {
         let frozen = status.cloudAccess?.frozen == true
-        let message = status.canUseCloud ? tr("personal.assistantConsent") : tr(frozen ? "postpaid.restricted" : "personal.subscription")
+        let message = status.canUseCloud ? tr("personal.assistantConsent")
+            : tr(cloudNoticeKey("personal.subscription", access: status.cloudAccess, billing: status.billing))
         return GateState(title: tr("personal.assistant"), message: message) {
             if !status.canUseCloud {
                 if AccountRegion.current.billingEnabled && !frozen {
@@ -757,7 +758,8 @@ private struct PersonalCalendarView: View {
     /// One sentence and one primary button, decided as before: subscribe (or account) without cloud access, else turn on.
     private func gate(_ calendar: PersonalCalendar) -> some View {
         let frozen = calendar.cloudAccess?.frozen == true
-        let message = calendar.canReadCloud ? tr("personal.calendarConsent") : tr(frozen ? "postpaid.restricted" : "personal.subscription")
+        let message = calendar.canReadCloud ? tr("personal.calendarConsent")
+            : tr(cloudNoticeKey("personal.subscription", access: calendar.cloudAccess, billing: calendar.billing))
         // No title of its own: the screen's large title already says Calendar.
         return GateState(message: message) {
             if !calendar.canReadCloud {

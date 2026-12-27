@@ -3,6 +3,10 @@ package com.aiworkdeck.mobile.services
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.model.RelayProject
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * 账号区域（dev-board#837）：大陆站与国际站是两套独立账号体系，主机不同、账号不通。
@@ -65,10 +69,29 @@ fun showsExternalRecharge(flavor: String, region: AccountRegion, channel: String
     flavor != "intl" && region == AccountRegion.cn && channel != "false"
 
 /**
- * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
- * edition for now (WeChat pay, POLISH M3), so the Play build says so; pay as you go works in both.
+ * Text key for "no cloud access" ([base]: backup.subscriptionRequired or personal.subscription). Pay as you go is named
+ * only where Settings of this app can turn it on, because the server has a switch for it. [billing] is raw JSON: a wrong
+ * type reads as "not offered". Pro is sold only in the mainland edition, so the Play build says so to mainland accounts.
  */
-fun subscriptionNoticeKey(flavor: String): String = if (flavor == "intl") "personal.subscription.mainland" else "personal.subscription"
+fun cloudNoticeKey(
+    base: String,
+    access: CloudAccess?,
+    billing: JsonElement?,
+    flavor: String,
+    region: AccountRegion,
+    channel: String = ContractCapabilities.recharge,
+): String {
+    val offer = billing as? JsonObject
+    fun flag(name: String) = (offer?.get(name) as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    return when {
+        access?.frozen == true || flag("accepted") == true -> "postpaid.restricted"
+        showsExternalRecharge(flavor, region, channel) && flag("accepted") == false && flag("acceptEnabled") == true &&
+            offer?.get("egressPrice") is JsonObject -> "$base.postpaid"
+        region == AccountRegion.intl -> "$base.intl"
+        flavor == "intl" && base == "personal.subscription" -> "personal.subscription.mainland"
+        else -> base
+    }
+}
 
 /** The notice links to the account section only where something can be done there. */
 fun subscriptionNoticeLinksAccount(flavor: String): Boolean = flavor != "intl"

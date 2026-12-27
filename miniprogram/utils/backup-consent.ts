@@ -1,4 +1,4 @@
-import { cloudCanWrite } from './cloud-access'
+import { cloudCanWrite, cloudNoticeKey } from './cloud-access'
 import { backupConsent, setBackupConsent, getSession, type BackupConsent } from './api'
 import { t } from './i18n'
 
@@ -8,7 +8,7 @@ export async function chooseBackupConsent(current: BackupConsent): Promise<Backu
   const session = getSession()
   const { confirm } = await wx.showModal({
     title: t('backup.title'),
-    content: t('backup.message') + (cloudCanWrite(current) ? '' : '\n\n' + t(current.cloudAccess?.frozen ? 'postpaid.restricted' : 'backup.subscriptionRequired')),
+    content: t('backup.message') + (cloudCanWrite(current) ? '' : '\n\n' + t(cloudNoticeKey(current, 'backup.subscriptionRequired'))),
     showCancel: cloudCanWrite(current),
     confirmText: t(cloudCanWrite(current) ? 'backup.enable' : 'backup.decline'),
     cancelText: t('backup.decline'),

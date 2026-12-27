@@ -23,8 +23,8 @@ struct BackupConsentView: View {
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     if let consent = model.backupConsent, !consent.canWriteCloud {
-                        let frozen = consent.cloudAccess?.frozen == true
-                        StatusLine(text: tr(frozen ? "postpaid.restricted" : "backup.subscriptionRequired"), isError: frozen)
+                        let notice = cloudNoticeKey("backup.subscriptionRequired", access: consent.cloudAccess, billing: consent.billing)
+                        StatusLine(text: tr(notice), isError: notice == "postpaid.restricted")
                     }
                     if let error = model.backupError {
                         StatusLine(text: error, isError: true, retry: { Task { await model.refreshBackupConsent(promptIfNeeded: false) } })

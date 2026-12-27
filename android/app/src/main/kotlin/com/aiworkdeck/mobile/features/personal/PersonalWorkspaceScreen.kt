@@ -445,7 +445,7 @@ private fun CalendarPane(
                 if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
                 if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
             }
-            val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else if (calendar.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))
+            val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else cloudNoticeKey("personal.subscription", calendar.cloudAccess, calendar.billing, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GateState(title = tr("personal.calendar"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
                     modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
@@ -711,7 +711,7 @@ private fun AssistantPane(
                     if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
                     if (status.canUseCloud && status.backupEnabled) add(tr("personal.turnOn") to { onConsent("assistant") })
                 }
-                val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else if (status.cloudAccess?.frozen == true) "postpaid.restricted" else subscriptionNoticeKey(BuildConfig.FLAVOR))
+                val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else cloudNoticeKey("personal.subscription", status.cloudAccess, status.billing, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
                 GateState(title = tr("personal.assistant"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
                     modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
             } else Conversation(state, usable, onProject, onRetry = { scope.launch { state.retry() } },

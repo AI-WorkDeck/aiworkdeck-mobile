@@ -1,6 +1,7 @@
 import { RelayProject } from './Capture'
 import { ContractCapabilities } from 'contract'
 import { tr } from '../design/L10n'
+import { AccountRegion, DEFAULT_REGION, billingAvailableIn } from './AccountRegion'
 import { ApiError } from './Envelope'
 import { asArray, asRecord, getBoolean, getNumber, getString } from '../services/ApiTypes'
 
@@ -19,7 +20,7 @@ export interface ProjectFile {
 }
 export interface FileListing { files: ProjectFile[]; truncated: boolean }
 export interface FileEntry { key: string; name: string; path: string; folder: boolean; file?: ProjectFile }
-export interface BackupConsent { enabled: boolean; decided: boolean; subscriptionActive: boolean; canWriteCloud: boolean; canReadCloud: boolean; cloudFrozen?: boolean }
+export interface BackupConsent { enabled: boolean; decided: boolean; subscriptionActive: boolean; canWriteCloud: boolean; canReadCloud: boolean; noticeKey: string }
 
 export function fileExtension(name: string): string {
   const dot: number = name.lastIndexOf('.')
@@ -91,7 +92,17 @@ export function mergeLiveFiles(catalog: ProjectFile[], live: ProjectFile[]): Pro
   }
   return files
 }
-export function decodeBackupConsent(value: Object | null): BackupConsent {
+/** Text key for "no cloud access". Pay as you go is named only where Settings can turn it on: the server has a switch for it. */
+export function cloudNoticeKey(base: string, state: Record<string, Object>, region: AccountRegion): string {
+  const access: Record<string, Object> | null = asRecord(state['cloudAccess'])
+  const billing: Record<string, Object> | null = asRecord(state['billing'])
+  if ((access !== null && getBoolean(access, 'frozen') === true) ||
+    (billing !== null && getBoolean(billing, 'accepted') === true)) return 'postpaid.restricted'
+  if (!billingAvailableIn(region)) return base + '.intl'
+  return billing !== null && getBoolean(billing, 'accepted') === false && getBoolean(billing, 'acceptEnabled') === true &&
+    asRecord(billing['egressPrice']) !== null ? base + '.postpaid' : base
+}
+export function decodeBackupConsent(value: Object | null, region: AccountRegion = DEFAULT_REGION): BackupConsent {
   const o: Record<string, Object> | null = asRecord(value)
   if (o === null || getBoolean(o, 'enabled') === undefined || getBoolean(o, 'decided') === undefined ||
     getBoolean(o, 'subscriptionActive') === undefined) throw new ApiError(1, tr('backup.error'))
@@ -99,7 +110,7 @@ export function decodeBackupConsent(value: Object | null): BackupConsent {
   return { enabled: getBoolean(o, 'enabled')!, decided: getBoolean(o, 'decided')!, subscriptionActive: getBoolean(o, 'subscriptionActive')!,
     canWriteCloud: access === null ? getBoolean(o, 'subscriptionActive')! : getBoolean(access, 'canWrite') === true,
     canReadCloud: access === null ? getBoolean(o, 'subscriptionActive')! : getBoolean(access, 'canRead') === true,
-    cloudFrozen: access !== null && getBoolean(access, 'frozen') === true }
+    noticeKey: cloudNoticeKey('backup.subscriptionRequired', o, region) }
 }
 
 export function previewMime(name: string): string {

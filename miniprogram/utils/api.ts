@@ -736,6 +736,7 @@ export function downloadProjectContent(path: string, expectedSize: number): Prom
 
 export interface BackupConsent {
   cloudAccess?: import('./cloud-access').CloudAccess
+  billing?: Partial<import('./cloud-access').PostpaidBilling> | null
   enabled: boolean
   decided: boolean
   subscriptionActive: boolean

@@ -206,3 +206,22 @@ test('download quote: shared cases, currency from the account site', async () =>
   f.request(async () => ({ code: 0 }))
   await assert.rejects(f.service.quote(file), /files.error.response/)
 })
+
+test('the missing-access sentence names pay as you go only where Settings can turn it on', () => {
+  const { cn, intl } = regions.AccountRegion
+  const offer = { accepted: false, acceptEnabled: true, egressPrice: { cashCentsPerGiB: 60 } }
+  const none = { canRead: false, canWrite: false }
+  for (const base of ['backup.subscriptionRequired', 'personal.subscription']) {
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, cn), `${base}.postpaid`)
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, intl), `${base}.intl`)
+    for (const billing of [undefined, null, 'x', {}, { ...offer, acceptEnabled: false }, { ...offer, egressPrice: null }]) {
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, cn), base)
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, intl), `${base}.intl`)
+    }
+    assert.equal(models.cloudNoticeKey(base, { subscriptionActive: false }, cn), base, 'older server')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: { ...offer, accepted: true } }, cn), 'postpaid.restricted')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: { ...none, frozen: true } }, intl), 'postpaid.restricted')
+  }
+  const raw = { enabled: false, decided: false, subscriptionActive: false, cloudAccess: none, billing: offer }
+  assert.equal(models.decodeBackupConsent(raw, cn).noticeKey, 'backup.subscriptionRequired.postpaid')
+})

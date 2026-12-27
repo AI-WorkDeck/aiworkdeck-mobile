@@ -86,4 +86,25 @@ final class CloudEpochTests: XCTestCase {
         let repeated = try await reloadedStore.loadAll()
         XCTAssertTrue(repeated.first!.cloudResumeRequired)
     }
+    func testPayAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() throws {
+        let offer = #"{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}}"#
+        func key(_ base: String, _ billing: String?, _ region: AccountRegion, frozen: Bool = false) throws -> String {
+            let access = #""cloudAccess":{"canUse":false,"canWrite":false,"canRead":false,"reason":"policy_required","frozen":\#(frozen)}"#
+            let raw = #"{"enabled":false,"decided":false,"subscriptionActive":false,\#(access)\#(billing.map { ",\"billing\":" + $0 } ?? "")}"#
+            let value = try JSONDecoder().decode(BackupConsent.self, from: Data(raw.utf8))
+            return cloudNoticeKey(base, access: value.cloudAccess, billing: value.billing, region: region)
+        }
+        for base in ["backup.subscriptionRequired", "personal.subscription"] {
+            XCTAssertEqual(try key(base, offer, .cn), base + ".postpaid")
+            XCTAssertEqual(try key(base, offer, .intl), base + ".intl")
+            // Missing, strange or switched off: the answer still decodes, and pay as you go is not mentioned.
+            for billing in [nil, "null", "\"x\"", "{}", offer.replacingOccurrences(of: "true", with: "false"),
+                            offer.replacingOccurrences(of: "true", with: "\"true\""), offer.replacingOccurrences(of: "egressPrice", with: "other")] {
+                XCTAssertEqual(try key(base, billing, .cn), base, billing ?? "none")
+                XCTAssertEqual(try key(base, billing, .intl), base + ".intl", billing ?? "none")
+            }
+            XCTAssertEqual(try key(base, offer.replacingOccurrences(of: "\"accepted\":false", with: "\"accepted\":true"), .cn), "postpaid.restricted")
+            XCTAssertEqual(try key(base, nil, .intl, frozen: true), "postpaid.restricted")
+        }
+    }
 }

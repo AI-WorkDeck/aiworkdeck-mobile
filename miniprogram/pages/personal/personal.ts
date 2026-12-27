@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cloudCanUse, cloudCanRead, cloudCanWrite } from '../../utils/cloud-access'
+import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey } from '../../utils/cloud-access'
 import { getSession, myProjects, personalRequest, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
@@ -10,12 +10,12 @@ import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
 
 /** Everything one account's session shows; cleared on account change and when signed out. */
-const SIGNED_OUT_VIEW = { draft: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantFrozen: false, calendarAllowed: false, calendarFrozen: false, calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '' }
+const SIGNED_OUT_VIEW = { draft: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '' }
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => messages.map(m => m.role === 'assistant' ? { ...m, content: stripEmoji(m.content) } : m)
 Page({
   data: {
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
-    assistantAllowed: false, assistantFrozen: false, calendarAllowed: false, calendarFrozen: false, calendarWritable: false,
+    assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
     status: null as AssistantStatus | null, calendar: null as CalendarSnapshot | null,
     messages: [] as PersonalMessage[], sources: [] as PersonalSource[], events: [] as CalendarEvent[],
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
@@ -39,8 +39,7 @@ Page({
   onShow() {
     if (getSession() && this.session !== getSession()) { this.conversation = new PersonalConversation(); this.session = getSession(); this.setData(SIGNED_OUT_VIEW); this.restoreLocal() }
     const labels: Record<string, string> = {}
-    for (const key of ['assistant', 'calendar', 'ask', 'send', 'processing', 'newChat', 'assistantConsent', 'calendarConsent', 'subscription', 'remindersUnavailable', 'noEvents', 'today', 'sources']) labels[key] = t('personal.' + key)
-    labels.postpaidRestricted = t('postpaid.restricted')
+    for (const key of ['assistant', 'calendar', 'ask', 'send', 'processing', 'newChat', 'assistantConsent', 'calendarConsent', 'remindersUnavailable', 'noEvents', 'today', 'sources']) labels[key] = t('personal.' + key)
     Object.assign(labels, { copyTitle: t('personal.copy.title'), copyHint: t('personal.copy.hint'), copyUpgrade: t('personal.copy.upgrade'), emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'), projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'), retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'), next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files') })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
     // Guest tabs switch like the signed-in ones and explain the feature; only the sign-in button opens login.
@@ -55,7 +54,7 @@ Page({
     if (this.data.loading) return
     this.setData({ loading: true })
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (this.alive() && this.session === account) {
-      this.setData({ assistantAllowed: cloudCanUse(status), assistantFrozen: status.cloudAccess?.frozen === true, status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
+      this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription')), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
       if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
@@ -65,7 +64,7 @@ Page({
       if (this.alive() && this.session === account) {
         const seen = new Set<string>()
         const projects = [{ id: '', name: t('personal.allProjects') }, ...calendar.events.filter(e => { const key = projectIdentity(e); if (seen.has(key)) return false; seen.add(key); return true }).map(e => ({ id: projectIdentity(e), name: e.projectName }))]
-        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarFrozen: calendar.cloudAccess?.frozen === true, calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
+        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription')), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
       }
     } catch (error) { if (this.alive() && this.session === account) this.setData({ calendarError: (error as Error).message }) }
     if (this.alive() && this.session === account) { this.setData({ loading: false }); if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }

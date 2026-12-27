@@ -14,7 +14,7 @@ import com.aiworkdeck.mobile.services.RegionPrefs
 import com.aiworkdeck.mobile.services.switchAccountRegion
 import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
-import com.aiworkdeck.mobile.services.subscriptionNoticeKey
+import com.aiworkdeck.mobile.services.cloudNoticeKey
 import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
 import com.aiworkdeck.mobile.services.recoversPlayPurchases
 import com.aiworkdeck.mobile.services.showsPlayRecharge
@@ -231,9 +231,27 @@ class AccountRegionTest {
         }
     }
 
+    @Test fun payAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() {
+        fun billing(raw: String) = kotlinx.serialization.json.Json.parseToJsonElement(raw)
+        val offer = """{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60}}"""
+        fun key(base: String, raw: String?, flavor: String, region: AccountRegion, frozen: Boolean = false) = cloudNoticeKey(base,
+            com.aiworkdeck.mobile.services.CloudAccess(false, false, false, "policy_required", frozen = frozen), raw?.let(::billing), flavor, region, "external")
+        for (base in listOf("backup.subscriptionRequired", "personal.subscription")) {
+            assertEquals("$base.postpaid", key(base, offer, "cn", AccountRegion.cn))
+            for (raw in listOf(null, "null", "\"x\"", "{}", offer.replace("true", "false"), offer.replace("true", "\"true\""), offer.replace("egressPrice", "other"))) {
+                assertEquals("$raw", base, key(base, raw, "cn", AccountRegion.cn))
+                assertEquals("$raw", "$base.intl", key(base, raw, "intl", AccountRegion.intl))
+            }
+            assertEquals("no way to accept in the Play build", "$base.intl", key(base, offer, "intl", AccountRegion.intl))
+            assertEquals("postpaid.restricted", key(base, offer.replace("\"accepted\":false", "\"accepted\":true"), "cn", AccountRegion.cn))
+            assertEquals("postpaid.restricted", key(base, null, "intl", AccountRegion.intl, frozen = true))
+        }
+        assertEquals("personal.subscription.mainland", key("personal.subscription", offer, "intl", AccountRegion.cn))
+    }
+
     @Test fun playBuildExplainsProIsMainlandOnlyInsteadOfADeadEnd() {
-        assertEquals("personal.subscription.mainland", subscriptionNoticeKey("intl"))
-        assertEquals("personal.subscription", subscriptionNoticeKey("cn"))
+        assertEquals("personal.subscription.mainland", cloudNoticeKey("personal.subscription", null, null, "intl", AccountRegion.cn, "external"))
+        assertEquals("personal.subscription", cloudNoticeKey("personal.subscription", null, null, "cn", AccountRegion.cn, "external"))
         assertFalse(subscriptionNoticeLinksAccount("intl"))
         assertTrue(subscriptionNoticeLinksAccount("cn"))
         assertFalse("no read-only 'not subscribed' row in the Play build", showsSubscriptionRow("intl", active = false))

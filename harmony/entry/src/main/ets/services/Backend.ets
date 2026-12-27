@@ -126,7 +126,7 @@ export class Backend {
   }
 
   async backupConsent(): Promise<BackupConsent> {
-    return decodeBackupConsent(await this.bare('/api/mobile/backup-consent'))
+    return decodeBackupConsent(await this.bare('/api/mobile/backup-consent'), this.region())
   }
 
   async setBackupConsent(enabled: boolean, expectedSession: string): Promise<BackupConsent> {
@@ -137,7 +137,7 @@ export class Backend {
     if (o === null) throw new ApiError(1, 'Invalid backup response')
     await this.check(o)
     if (await this.session.current() !== expectedSession) throw new Unauthorized()
-    return decodeBackupConsent(o)
+    return decodeBackupConsent(o, this.region())
   }
 
   async fileRequest(path: string, body: Record<string, Object> | null = null, expectedSession: string): Promise<Record<string, Object>> {

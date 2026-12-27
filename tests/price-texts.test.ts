@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-/** What the phone apps say about prices (dev-board#2911): money instead of points, both ways to cloud services. */
+/** What the phone apps say about prices (dev-board#2911): money instead of points, and only ways that really work. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -22,12 +23,40 @@ test('no phone text counts in points or credits', () => {
   }
 })
 
-test('cloud services name both ways in: Personal Pro or pay as you go', () => {
+const CLOUD_BASES = ['backup.subscriptionRequired', 'personal.subscription']
+const namesPostpaid = (s: Record<string, string>, key: string): boolean => s[key].toLowerCase().includes(s['postpaid.title'].toLowerCase())
+
+test('pay as you go is named only in the sentence for phones that can turn it on', () => {
   for (const { code, s } of locales) {
-    for (const key of ['backup.subscriptionRequired', 'personal.subscription', 'personal.subscription.mainland',
-      'guest.assistant', 'guest.calendar', 'intro.overview']) {
+    for (const key of CLOUD_BASES.map((k) => `${k}.postpaid`)) {
       assert.match(s[key], /Pro\b/, `${code} ${key}`)
-      assert.ok(s[key].toLowerCase().includes(s['postpaid.title'].toLowerCase()), `${code} ${key}: ${s['postpaid.title']}`)
+      assert.ok(namesPostpaid(s, key), `${code} ${key}: ${s['postpaid.title']}`)
+    }
+    // The server's switch for pay as you go may be off, and before sign-in nobody can know: only Pro is certain.
+    for (const key of [...CLOUD_BASES, 'personal.subscription.mainland', 'guest.assistant', 'guest.calendar', 'intro.overview']) {
+      assert.match(s[key], /Pro\b/, `${code} ${key}`)
+      assert.ok(!namesPostpaid(s, key), `${code} ${key}`)
+    }
+  }
+})
+
+test('the international site sells no Pro: its sentence names nothing the reader cannot buy', () => {
+  for (const { code, s } of locales) {
+    for (const key of CLOUD_BASES.map((k) => `${k}.intl`)) {
+      assert.ok(s[key], `${code} ${key}`)
+      assert.doesNotMatch(s[key], /Pro\b/, `${code} ${key}`)
+      assert.ok(!namesPostpaid(s, key), `${code} ${key}`)
+    }
+  }
+})
+
+const USED_UP = /用完|耗尽|用盡|耗盡|run out|used up|empty|aufgebraucht|εξαντλη|agot|épuis|समाप्त|ख़त्म|habis|esaurit|使い切|なくな|소진|모두 사용|\bis op\b|: saldo op|acabou|esgot|закончил|หมด|bitti|tükendi|đã hết|نفد/i
+const NOT_ENOUGH = /不足|insufficient|not enough|reicht nicht|nicht ausreichend|επαρκεί|insuficiente|insuffisant|पर्याप्त|tidak mencukupi|insufficiente|부족|onvoldoende|недостаточно|ไม่เพียงพอ|yetersiz|không đủ|غير كافٍ/i
+test('a balance too small for this request is not called used up', () => {
+  for (const { code, s } of locales) {
+    for (const key of ['assistants.chat.noBalance', 'assistants.state.pausedBalance']) {
+      assert.doesNotMatch(s[key], USED_UP, `${code} ${key}`)
+      assert.match(s[key], NOT_ENOUGH, `${code} ${key}`)
     }
   }
 })
@@ -45,14 +74,20 @@ test('a price sentence carries both prices and the days; every amount is filled 
   }
 })
 
-test('money given to try things is not called a free quota', () => {
-  const by = Object.fromEntries(locales.map((l) => [l.code, l.s['postpaid.notice']]))
-  assert.match(by['zh-Hans'], /赠送的钱/)
-  assert.match(by['zh-Hant'], /贈送的錢/)
-  assert.match(by.en, /money we gave you/)
-  for (const [code, text] of Object.entries(by)) {
-    assert.doesNotMatch(text, /赠送额度|贈送額度|Freikontingent|मुफ़्त कोटे|allowance|الحصة المجانية|kuota hadiah|hediye kota/i, code)
-    for (const n of ['72', '120']) assert.ok(text.includes(n), `${code} keeps ${n} hours`)
+test('the pay-as-you-go terms stay word for word what people accepted', () => {
+  // Accepted under policyVersion 2026-11-04. New wording needs a new version on the server, not only a new digest here.
+  const all = locales.map((l) => `${l.code}\n${l.s['postpaid.notice']}`).sort().join('\n')
+  assert.equal(createHash('sha256').update(all).digest('hex'), 'd6f0ad580f1f01f4f982874106fc74773bc9bd877620d58386ad3033c460d9d0')
+})
+
+test('App Store test products describe the monthly amounts as money', () => {
+  const kit = JSON.parse(read('ios/Workdeck.storekit'))
+  const pro = kit.subscriptionGroups.flatMap((g: any) => g.subscriptions).find((p: any) => p.productID === 'pro.monthly.cny.149')
+  assert.equal(pro.localizations.length, 2)
+  for (const l of pro.localizations) {
+    assert.doesNotMatch(l.description, /credit/i)
+    for (const part of ['¥745', '¥200', '3GB']) assert.ok(l.description.includes(part), `${l.locale} ${part}`)
+    assert.ok(l.description.length <= 55, `${l.locale}: App Store Connect takes 55 characters`)
   }
 })
 

@@ -50,11 +50,11 @@ fun BackupConsentScreen(onClose: () -> Unit) {
                 Text(tr("backup.title"), style = Fonts.display(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s2))
                 Text(tr("backup.message"), style = Fonts.lead(), color = Tk.L.fg)
                 consent?.let { state ->
-                    val frozen = state.cloudAccess?.frozen == true
+                    val notice = cloudNoticeKey("backup.subscriptionRequired", state.cloudAccess, state.billing, com.aiworkdeck.mobile.BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion)
                     // The current state, and why it cannot be turned on, are what the user acts on: kept as one quiet line each.
                     Text(tr(if (state.enabled) "backup.enabled" else "backup.disabled"), style = Fonts.body(), color = Tk.L.fgMuted)
-                    if (!state.canWriteCloud) Text(tr(if (frozen) "postpaid.restricted" else "backup.subscriptionRequired"), style = Fonts.body(),
-                        color = if (frozen) Tk.L.danger else Tk.L.fgMuted)
+                    if (!state.canWriteCloud) Text(tr(notice), style = Fonts.body(),
+                        color = if (notice == "postpaid.restricted") Tk.L.danger else Tk.L.fgMuted)
                 }
                 if (consent == null && busy) LoadingLine(Modifier.padding(top = Tk.Sp.s4))
                 error?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }), actionsEnabled = !busy) }
