@@ -292,7 +292,8 @@ enum AssistantsProblem: Equatable, Sendable {
     var nothingToShow: Bool { self == .noDesktop || self == .updateDesktop }
 
     /// The one sentence for this state; `other` is what a failure means for the action at hand.
-    func key(_ other: String) -> String {
+    /// Settings shows no balance to accounts of the international site, so `.intl` does not send them there.
+    func key(_ other: String, region: AccountRegion = .current) -> String {
         switch self {
         case .offline: return "assistants.offline"
         case .noDesktop: return "assistants.noDesktop"
@@ -300,7 +301,7 @@ enum AssistantsProblem: Equatable, Sendable {
         case .busy: return "assistants.chat.busy"
         case .rateLimited: return "error.rateLimited"
         case .relayBusy: return "assistants.relayBusy"
-        case .noBalance: return "assistants.chat.noBalance"
+        case .noBalance: return "assistants.chat.noBalance" + (region.billingEnabled ? "" : ".intl")
         case .signedOut: return "assistants.chat.signedOut"
         case .unauthorized: return "error.unauthorized"
         case .gone: return "assistants.gone"

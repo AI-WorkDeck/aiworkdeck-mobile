@@ -24,14 +24,14 @@ const none = {subscriptionActive: false, cloudAccess: {...access, canUse: false,
 const offer = {accepted: false, acceptEnabled: true, egressPrice: {cashCentsPerGiB: 60, cashCurrency: 'CNY', gibBytes: 1073741824}} as const
 test('the missing-access sentence names pay as you go only while this app can turn it on', () => {
  for (const base of ['backup.subscriptionRequired', 'personal.subscription'] as const) {
-  assert.equal(cloudNoticeKey({...none, billing: offer}, base), `${base}.postpaid`)
+  assert.equal(cloudNoticeKey({...none, billing: offer}, base, 'open'), `${base}.postpaid`)
   for (const billing of [undefined, null, 'x', {}, {...offer, acceptEnabled: false}, {...offer, acceptEnabled: 'true'}, {...offer, egressPrice: undefined}] as any[]) {
-   assert.equal(cloudNoticeKey({...none, billing}, base), base, JSON.stringify(billing))
+   assert.equal(cloudNoticeKey({...none, billing}, base, 'open'), base, JSON.stringify(billing))
   }
-  assert.equal(cloudNoticeKey({subscriptionActive: false}, base), base, 'older server')
+  assert.equal(cloudNoticeKey({subscriptionActive: false}, base, 'open'), base, 'older server')
  }
 })
 test('someone who already accepted, or is frozen, is sent to the account status', () => {
- assert.equal(cloudNoticeKey({...none, billing: {...offer, accepted: true}}, 'personal.subscription'), 'postpaid.restricted')
- assert.equal(cloudNoticeKey({...none, cloudAccess: {...none.cloudAccess, frozen: true}, billing: offer}, 'personal.subscription'), 'postpaid.restricted')
+ assert.equal(cloudNoticeKey({...none, billing: {...offer, accepted: true}}, 'personal.subscription', 'open'), 'postpaid.restricted')
+ assert.equal(cloudNoticeKey({...none, cloudAccess: {...none.cloudAccess, frozen: true}, billing: offer}, 'personal.subscription', 'open'), 'postpaid.restricted')
 })

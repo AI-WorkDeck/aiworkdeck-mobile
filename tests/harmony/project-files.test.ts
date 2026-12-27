@@ -212,16 +212,16 @@ test('the missing-access sentence names pay as you go only where Settings can tu
   const offer = { accepted: false, acceptEnabled: true, egressPrice: { cashCentsPerGiB: 60 } }
   const none = { canRead: false, canWrite: false }
   for (const base of ['backup.subscriptionRequired', 'personal.subscription']) {
-    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, cn), `${base}.postpaid`)
-    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, intl), `${base}.intl`)
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, cn, 'open'), `${base}.postpaid`)
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, intl, 'unknown'), `${base}.intl`)
     for (const billing of [undefined, null, 'x', {}, { ...offer, acceptEnabled: false }, { ...offer, egressPrice: null }]) {
-      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, cn), base)
-      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, intl), `${base}.intl`)
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, cn, 'open'), base)
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, intl, 'unknown'), `${base}.intl`)
     }
-    assert.equal(models.cloudNoticeKey(base, { subscriptionActive: false }, cn), base, 'older server')
-    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: { ...offer, accepted: true } }, cn), 'postpaid.restricted')
-    assert.equal(models.cloudNoticeKey(base, { cloudAccess: { ...none, frozen: true } }, intl), 'postpaid.restricted')
+    assert.equal(models.cloudNoticeKey(base, { subscriptionActive: false }, cn, 'open'), base, 'older server')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: { ...offer, accepted: true } }, cn, 'open'), 'postpaid.restricted')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: { ...none, frozen: true } }, intl, 'unknown'), 'postpaid.restricted')
   }
   const raw = { enabled: false, decided: false, subscriptionActive: false, cloudAccess: none, billing: offer }
-  assert.equal(models.decodeBackupConsent(raw, cn).noticeKey, 'backup.subscriptionRequired.postpaid')
+  assert.equal(models.cloudNoticeKey('backup.subscriptionRequired', models.decodeBackupConsent(raw).state, cn, 'open'), 'backup.subscriptionRequired.postpaid')
 })

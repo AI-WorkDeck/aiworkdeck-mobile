@@ -10,6 +10,7 @@
 import { listItems, pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
+import { postpaidEntry, type PostpaidEntry } from './cloud-access'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
 export const BASE_URL = 'https://addin.aiworkdeck.com'
@@ -427,6 +428,11 @@ export interface BillingBalance {
  */
 export function billingBalance(): Promise<BillingBalance> {
   return request<BillingBalance>('/api/mobile/billing/balance', 'GET', undefined, { bare: true })
+}
+
+/** For the "no cloud access" sentence; a balance that cannot be read never fails the page. */
+export function billingEntry(): Promise<PostpaidEntry> {
+  return billingBalance().then(postpaidEntry, () => 'unknown' as const)
 }
 
 // ---------- 充值（dev-board#427，小程序走微信虚拟支付） ----------

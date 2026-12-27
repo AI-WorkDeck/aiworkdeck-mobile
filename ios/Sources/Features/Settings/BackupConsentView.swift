@@ -23,7 +23,7 @@ struct BackupConsentView: View {
                         .lineSpacing(3)
                         .fixedSize(horizontal: false, vertical: true)
                     if let consent = model.backupConsent, !consent.canWriteCloud {
-                        let notice = cloudNoticeKey("backup.subscriptionRequired", access: consent.cloudAccess, billing: consent.billing)
+                        let notice = cloudNoticeKey("backup.subscriptionRequired", access: consent.cloudAccess, billing: consent.billing, entry: model.postpaidEntry)
                         StatusLine(text: tr(notice), isError: notice == "postpaid.restricted")
                     }
                     if let error = model.backupError {
@@ -66,7 +66,7 @@ struct BackupConsentView: View {
     /// quiet destructive button; "Not now" is a text button under the primary.
     @ViewBuilder private var actions: some View {
         if let consent = model.backupConsent {
-            if !consent.canWriteCloud && AccountRegion.current.billingEnabled && consent.cloudAccess?.frozen != true {
+            if !consent.canWriteCloud && AccountRegion.current.billingEnabled && consent.cloudAccess?.frozen != true && model.postpaidEntry != .bqt {
                 Button(tr("subscription.store.title")) { showSubscription = true }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(busy)

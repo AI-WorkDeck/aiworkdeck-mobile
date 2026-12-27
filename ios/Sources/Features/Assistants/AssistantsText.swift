@@ -108,10 +108,10 @@ enum AssistantsText {
     }
 
     /// Why the last turn came to nothing: a sentence of ours, or the computer's own words.
-    static func failure(_ failure: AssistantChat.Failure?) -> (key: String?, text: String?)? {
+    static func failure(_ failure: AssistantChat.Failure?, region: AccountRegion = .current) -> (key: String?, text: String?)? {
         guard let failure else { return nil }
         switch failure.kind {
-        case "NO_BALANCE": return ("assistants.chat.noBalance", nil)
+        case "NO_BALANCE": return (AssistantsProblem.noBalance.key("", region: region), nil)
         case "NOT_SIGNED_IN": return ("assistants.chat.signedOut", nil)
         default:
             let message = (failure.message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

@@ -1,12 +1,12 @@
 import { cloudEpoch, requiresCloudEpoch, reconnectCloud, cloudAccountChanged } from './CloudEpoch'
 import { ContractCapabilities } from 'contract'
-import { BackupConsent, decodeBackupConsent } from '../model/ProjectFiles'
+import { BackupConsent, PostpaidEntry, decodeBackupConsent, postpaidEntry } from '../model/ProjectFiles'
 import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { RelayProject } from '../model/Capture'
 import { SessionStore } from './SessionStore'
-import { AccountRegion, baseUrlOf, currencyOf, currentAppLanguage } from '../model/AccountRegion'
+import { AccountRegion, baseUrlOf, billingAvailableIn, currencyOf, currentAppLanguage } from '../model/AccountRegion'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import {
   LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, BillingSnapshot, decodeBillingSnapshot,
@@ -88,6 +88,12 @@ export class Backend {
     return decodeBillingSnapshot(await this.bare('/api/mobile/billing/balance'), currencyOf(this.region()))
   }
 
+  /** For the "no cloud access" sentence; a balance that cannot be read never fails the page. */
+  async postpaidEntry(): Promise<PostpaidEntry> {
+    if (!billingAvailableIn(this.region())) return 'unknown'
+    try { return postpaidEntry((await this.billingSnapshot()).billingLine) } catch (_) { return 'unknown' }
+  }
+
   async subscriptionBalance(): Promise<SubscriptionBalance | null> {
     return (await this.billingSnapshot()).subscription
   }
@@ -126,7 +132,7 @@ export class Backend {
   }
 
   async backupConsent(): Promise<BackupConsent> {
-    return decodeBackupConsent(await this.bare('/api/mobile/backup-consent'), this.region())
+    return decodeBackupConsent(await this.bare('/api/mobile/backup-consent'))
   }
 
   async setBackupConsent(enabled: boolean, expectedSession: string): Promise<BackupConsent> {
@@ -137,7 +143,7 @@ export class Backend {
     if (o === null) throw new ApiError(1, 'Invalid backup response')
     await this.check(o)
     if (await this.session.current() !== expectedSession) throw new Unauthorized()
-    return decodeBackupConsent(o, this.region())
+    return decodeBackupConsent(o)
   }
 
   async fileRequest(path: string, body: Record<string, Object> | null = null, expectedSession: string): Promise<Record<string, Object>> {

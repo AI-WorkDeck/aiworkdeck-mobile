@@ -88,11 +88,11 @@ final class CloudEpochTests: XCTestCase {
     }
     func testPayAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() throws {
         let offer = #"{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}}"#
-        func key(_ base: String, _ billing: String?, _ region: AccountRegion, frozen: Bool = false) throws -> String {
+        func key(_ base: String, _ billing: String?, _ region: AccountRegion, frozen: Bool = false, entry: PostpaidEntry = .open) throws -> String {
             let access = #""cloudAccess":{"canUse":false,"canWrite":false,"canRead":false,"reason":"policy_required","frozen":\#(frozen)}"#
             let raw = #"{"enabled":false,"decided":false,"subscriptionActive":false,\#(access)\#(billing.map { ",\"billing\":" + $0 } ?? "")}"#
             let value = try JSONDecoder().decode(BackupConsent.self, from: Data(raw.utf8))
-            return cloudNoticeKey(base, access: value.cloudAccess, billing: value.billing, region: region)
+            return cloudNoticeKey(base, access: value.cloudAccess, billing: value.billing, entry: entry, region: region)
         }
         for base in ["backup.subscriptionRequired", "personal.subscription"] {
             XCTAssertEqual(try key(base, offer, .cn), base + ".postpaid")
@@ -105,6 +105,16 @@ final class CloudEpochTests: XCTestCase {
             }
             XCTAssertEqual(try key(base, offer.replacingOccurrences(of: "\"accepted\":false", with: "\"accepted\":true"), .cn), "postpaid.restricted")
             XCTAssertEqual(try key(base, nil, .intl, frozen: true), "postpaid.restricted")
+            // dev-board#2911: Settings has no entry for a BQT account, so neither pay as you go nor Pro is named.
+            XCTAssertEqual(try key(base, offer, .cn, entry: postpaidEntry(balance("bqt"))), base + ".intl")
+            XCTAssertEqual(try key(base, offer, .cn, entry: postpaidEntry(nil)), base, "account kind not known yet")
+            for line in [nil, "standard", "circle"] {
+                XCTAssertEqual(try key(base, offer, .cn, entry: postpaidEntry(balance(line))), base + ".postpaid", line ?? "older server")
+            }
+            XCTAssertEqual(try key(base, offer.replacingOccurrences(of: "\"accepted\":false", with: "\"accepted\":true"), .cn, entry: .bqt), "postpaid.restricted")
+        }
+        func balance(_ line: String?) -> API.BillingBalance {
+            API.BillingBalance(balanceCents: 0, currency: "CNY", plan: nil, billingLine: line)
         }
     }
 }

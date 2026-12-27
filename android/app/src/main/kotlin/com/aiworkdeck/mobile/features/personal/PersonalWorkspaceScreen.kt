@@ -87,6 +87,8 @@ class PersonalWorkspaceState(
     var tab by mutableStateOf("assistant")
     var status by mutableStateOf<PersonalStatus?>(null)
     var calendar by mutableStateOf<PersonalCalendar?>(null)
+    /** Read before a status or calendar without cloud access is shown, for its sentence and its buttons. */
+    var postpaidEntry by mutableStateOf(PostpaidEntry.unknown)
     var conversationId: String? = null
     var pending: PersonalQuestion? = null
     val messages = mutableStateListOf<Pair<String, String>>()
@@ -284,15 +286,21 @@ class PersonalWorkspaceState(
         var restore = false
         try {
             try {
-                status = backend.personalStatus(); error = null
+                val next = backend.personalStatus()
+                if (!next.canUseCloud) postpaidEntry = backend.billingEntry()
+                status = next; error = null
                 if (status?.consentEnabled == false) {
                     PersonalConversationStore.clear(context); conversationStore = null
                     desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
                 } else if (status?.enabled == true && status?.canUseCloud == true) restore = true
                 else { messages.clear(); sources = emptyList() }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { error = userFacingMessage(e) }
-            try { calendar = backend.personalCalendar(); calendarError = null; CalendarReminders.replace(context, calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList()) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
+            try {
+                val next = backend.personalCalendar()
+                if (!next.canReadCloud) postpaidEntry = backend.billingEntry()
+                calendar = next; calendarError = null
+                CalendarReminders.replace(context, calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList())
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
             if (restore && !busy) restoreConversation(conversationStore ?: PersonalConversationStore.open(context, backend))
         } finally { loading = false }
     }
@@ -442,10 +450,10 @@ private fun CalendarPane(
         if (gated) {
             val actions = buildList<Pair<String, () -> Unit>> {
                 if (calendar.canWriteCloud && !calendar.enabled) add(tr("personal.turnOn") to { onConsent("calendar") })
-                if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                if (!calendar.canReadCloud && calendar.cloudAccess?.frozen != true && state.postpaidEntry != PostpaidEntry.bqt && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
                 if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
             }
-            val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else cloudNoticeKey("personal.subscription", calendar.cloudAccess, calendar.billing, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
+            val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else cloudNoticeKey("personal.subscription", calendar.cloudAccess, calendar.billing, state.postpaidEntry, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 GateState(title = tr("personal.calendar"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
                     modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
@@ -707,11 +715,11 @@ private fun AssistantPane(
                 // Same rules as before for which way out is offered; the first is the one primary button.
                 val actions = buildList<Pair<String, () -> Unit>> {
                     if (status.canUseCloud && !status.backupEnabled) add(tr("backup.title") to { onOpen(Overlay.Backup) })
-                    if (!status.canUseCloud && status.cloudAccess?.frozen != true && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
+                    if (!status.canUseCloud && status.cloudAccess?.frozen != true && state.postpaidEntry != PostpaidEntry.bqt && wxpayPro) add(tr("subscription.wxpay.title") to onPro)
                     if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
                     if (status.canUseCloud && status.backupEnabled) add(tr("personal.turnOn") to { onConsent("assistant") })
                 }
-                val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else cloudNoticeKey("personal.subscription", status.cloudAccess, status.billing, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
+                val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else cloudNoticeKey("personal.subscription", status.cloudAccess, status.billing, state.postpaidEntry, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
                 GateState(title = tr("personal.assistant"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
                     modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
             } else Conversation(state, usable, onProject, onRetry = { scope.launch { state.retry() } },

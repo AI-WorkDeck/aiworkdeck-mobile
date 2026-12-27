@@ -69,14 +69,28 @@ fun showsExternalRecharge(flavor: String, region: AccountRegion, channel: String
     flavor != "intl" && region == AccountRegion.cn && channel != "false"
 
 /**
+ * Whether Settings offers pay as you go to this account: Settings hides the entry, and every sentence naming it, by this
+ * one answer. BQT accounts have no entry. [unknown]: the balance has not been read, so nothing is promised.
+ */
+enum class PostpaidEntry { available, bqt, unknown }
+
+fun postpaidEntry(balance: BillingBalance?): PostpaidEntry = when {
+    balance == null -> PostpaidEntry.unknown
+    balance.billingLine == "bqt" -> PostpaidEntry.bqt
+    else -> PostpaidEntry.available
+}
+
+/**
  * Text key for "no cloud access" ([base]: backup.subscriptionRequired or personal.subscription). Pay as you go is named
- * only where Settings of this app can turn it on, because the server has a switch for it. [billing] is raw JSON: a wrong
- * type reads as "not offered". Pro is sold only in the mainland edition, so the Play build says so to mainland accounts.
+ * only where Settings of this app can turn it on: this account has the entry and the server has a switch for it. [billing]
+ * is raw JSON: a wrong type reads as "not offered". Pro is sold only in the mainland edition, so the Play build says so to
+ * mainland accounts. `.intl` names no way to pay; it also serves BQT accounts, who cannot buy Pro here.
  */
 fun cloudNoticeKey(
     base: String,
     access: CloudAccess?,
     billing: JsonElement?,
+    entry: PostpaidEntry,
     flavor: String,
     region: AccountRegion,
     channel: String = ContractCapabilities.recharge,
@@ -85,7 +99,8 @@ fun cloudNoticeKey(
     fun flag(name: String) = (offer?.get(name) as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
     return when {
         access?.frozen == true || flag("accepted") == true -> "postpaid.restricted"
-        showsExternalRecharge(flavor, region, channel) && flag("accepted") == false && flag("acceptEnabled") == true &&
+        entry == PostpaidEntry.bqt -> "$base.intl"
+        entry == PostpaidEntry.available && showsExternalRecharge(flavor, region, channel) && flag("accepted") == false && flag("acceptEnabled") == true &&
             offer?.get("egressPrice") is JsonObject -> "$base.postpaid"
         region == AccountRegion.intl -> "$base.intl"
         flavor == "intl" && base == "personal.subscription" -> "personal.subscription.mainland"

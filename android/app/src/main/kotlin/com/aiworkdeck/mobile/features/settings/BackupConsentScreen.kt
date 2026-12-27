@@ -18,12 +18,20 @@ fun BackupConsentScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val backend = remember { ServiceLocator.backend.accountSnapshot() }
     var consent by remember { mutableStateOf<BackupConsent?>(null) }
+    var postpaidEntry by remember { mutableStateOf(PostpaidEntry.unknown) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var disable by remember { mutableStateOf(false) }
     suspend fun load() {
         busy = true; error = null
-        try { consent = if (com.aiworkdeck.mobile.ScreenshotMode.demo) com.aiworkdeck.mobile.ScreenshotMode.demoBackup else backend.backupConsent() }
+        try {
+            if (com.aiworkdeck.mobile.ScreenshotMode.demo) consent = com.aiworkdeck.mobile.ScreenshotMode.demoBackup
+            else {
+                val next = backend.backupConsent()
+                if (!next.canWriteCloud) postpaidEntry = backend.billingEntry()
+                consent = next
+            }
+        }
         catch (e: CancellationException) { throw e }
         catch (_: Exception) { error = tr("backup.error") }
         finally { busy = false }
@@ -50,7 +58,7 @@ fun BackupConsentScreen(onClose: () -> Unit) {
                 Text(tr("backup.title"), style = Fonts.display(), color = Tk.L.fg, modifier = Modifier.padding(top = Tk.Sp.s2))
                 Text(tr("backup.message"), style = Fonts.lead(), color = Tk.L.fg)
                 consent?.let { state ->
-                    val notice = cloudNoticeKey("backup.subscriptionRequired", state.cloudAccess, state.billing, com.aiworkdeck.mobile.BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion)
+                    val notice = cloudNoticeKey("backup.subscriptionRequired", state.cloudAccess, state.billing, postpaidEntry, com.aiworkdeck.mobile.BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion)
                     // The current state, and why it cannot be turned on, are what the user acts on: kept as one quiet line each.
                     Text(tr(if (state.enabled) "backup.enabled" else "backup.disabled"), style = Fonts.body(), color = Tk.L.fgMuted)
                     if (!state.canWriteCloud) Text(tr(notice), style = Fonts.body(),

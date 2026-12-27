@@ -4,7 +4,7 @@ import { Prefs } from '../services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { ContractCapabilities, ContractLocale } from 'contract'
 import { BackupConsentService } from '../services/BackupConsentService'
-import { BackupConsent } from '../model/ProjectFiles'
+import { BackupConsent, postpaidEntry } from '../model/ProjectFiles'
 import { CloudConsentQuestion, CloudConsentService } from '../services/CloudConsentService'
 import { CloudConsent } from '../services/ApiTypes'
 import { AppModel } from '../AppModel'
@@ -108,7 +108,7 @@ export struct Settings {
         if (!this.alive) return
         this.currency = b.currency
         this.subscription = b.subscription
-        this.bqt = b.billingLine === 'bqt'
+        this.bqt = postpaidEntry(b.billingLine) === 'bqt'
         this.billingLoaded = true
       }).catch((): void => { if (this.alive) { this.subscription = null; this.billingLoaded = false } })
     }

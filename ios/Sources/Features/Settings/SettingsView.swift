@@ -130,7 +130,8 @@ struct SettingsView: View {
                                 }
                             }
                             if isBqt {
-                                Text(tr("bqt.rechargeInBqt"))
+                                // App Store 3.1.1: no other place to pay is named on iPhone.
+                                Text(tr("bqt.accountManaged"))
                                     .font(T.F.body())
                                     .foregroundStyle(T.LD.fgMuted)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -563,7 +564,7 @@ struct SettingsView: View {
     }
 
     private var isBqt: Bool {
-        if case .ok(let b) = balanceState { return b.billingLine == "bqt" }
+        if case .ok(let b) = balanceState { return postpaidEntry(b) == .bqt }
         return false
     }
 

@@ -11,7 +11,7 @@ import { stripEmoji } from '../model/ReplyText'
 import { PersonalCopyTarget, PersonalDesktopCopy, DesktopCopyRequest, DesktopCopyReceipt, personalCopyTargets, copyNeedsUpgrade, PersonalEvent, PersonalSource, PersonalMessage, PersonalConversation, personalMessages, personalHistorySources, personalSourceDate, personalEvents, personalSources, stringField, upcomingEvents } from '../model/PersonalWorkspace'
 import { ProjectFilesRequest } from './ProjectFilesRequest'
 import { RelayProject } from '../model/Capture'
-import { cloudNoticeKey } from '../model/ProjectFiles'
+import { PostpaidEntry, cloudNoticeKey } from '../model/ProjectFiles'
 import { Tk } from '../design/Tokens'
 import { trIn, LOCALE_ZH, L10n } from '../design/L10n'
 import { errorText } from './Feedback'
@@ -135,12 +135,14 @@ export struct Personal {
     if (this.loading || this.busy || !this.alive || this.session.length === 0) return
     const version: number = this.version
     let restore: boolean = false
+    let entry: PostpaidEntry = 'unknown'
     this.loading = true
     try {
       try {
         const status: Record<string, Object> = await this.request('assistant/status')
+        if (!this.cloudAllowed(status, 'canUse')) entry = await ServiceLocator.backend.postpaidEntry()
         if (!this.alive || version !== this.version) return
-        this.assistantEnabled = status['enabled'] === true; this.assistantSubscribed = this.cloudAllowed(status, 'canUse'); this.assistantNotice = cloudNoticeKey('personal.subscription', status, ServiceLocator.region); this.backupEnabled = status['backupEnabled'] === true
+        this.assistantEnabled = status['enabled'] === true; this.assistantSubscribed = this.cloudAllowed(status, 'canUse'); this.assistantNotice = cloudNoticeKey('personal.subscription', status, ServiceLocator.region, entry); this.backupEnabled = status['backupEnabled'] === true
         this.summaryCount = typeof status['summaryCount'] === 'number' ? status['summaryCount'] as number : 0; this.error = ''
         if (status['consentEnabled'] === false) {
           await PersonalConversationStore.clear()
@@ -152,8 +154,9 @@ export struct Personal {
       if (!this.alive || version !== this.version) return
       try {
         const calendar: Record<string, Object> = await this.request('calendar/events')
+        if (!this.cloudAllowed(calendar, 'canRead') && entry === 'unknown') entry = await ServiceLocator.backend.postpaidEntry()
         if (!this.alive || version !== this.version) return
-        this.calendarEnabled = calendar['enabled'] === true; this.calendarSubscribed = this.cloudAllowed(calendar, 'canRead'); this.calendarNotice = cloudNoticeKey('personal.subscription', calendar, ServiceLocator.region); this.calendarWritable = this.cloudAllowed(calendar, 'canWrite')
+        this.calendarEnabled = calendar['enabled'] === true; this.calendarSubscribed = this.cloudAllowed(calendar, 'canRead'); this.calendarNotice = cloudNoticeKey('personal.subscription', calendar, ServiceLocator.region, entry); this.calendarWritable = this.cloudAllowed(calendar, 'canWrite')
         this.events = this.calendarEnabled && this.calendarSubscribed ? personalEvents(calendar['events']) : []; this.calendarError = ''
         if (this.reminders && !await CalendarReminders.replace(this.events)) this.calendarError = this.t('personal.remindersUnavailable')
         if (!this.alive || version !== this.version) return

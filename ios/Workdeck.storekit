@@ -74,12 +74,12 @@
           },
           "localizations": [
             {
-              "description": "每月 ¥745 额度，每周上限 ¥200，含 3GB 云空间。",
+              "description": "每月 745 元服务额度，每周上限 200 元，含 3GB 云空间。",
               "displayName": "个人 Pro（月付）",
               "locale": "zh_CN"
             },
             {
-              "description": "¥745 of use a month, up to ¥200 a week, 3GB cloud.",
+              "description": "CNY 745 monthly allowance; CNY 200 weekly cap; 3GB.",
               "displayName": "Personal Pro (Monthly)",
               "locale": "en_US"
             }

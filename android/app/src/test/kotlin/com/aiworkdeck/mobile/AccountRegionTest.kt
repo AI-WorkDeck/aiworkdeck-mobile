@@ -15,6 +15,8 @@ import com.aiworkdeck.mobile.services.switchAccountRegion
 import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
 import com.aiworkdeck.mobile.services.cloudNoticeKey
+import com.aiworkdeck.mobile.services.PostpaidEntry
+import com.aiworkdeck.mobile.services.postpaidEntry
 import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
 import com.aiworkdeck.mobile.services.recoversPlayPurchases
 import com.aiworkdeck.mobile.services.showsPlayRecharge
@@ -234,8 +236,8 @@ class AccountRegionTest {
     @Test fun payAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() {
         fun billing(raw: String) = kotlinx.serialization.json.Json.parseToJsonElement(raw)
         val offer = """{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60}}"""
-        fun key(base: String, raw: String?, flavor: String, region: AccountRegion, frozen: Boolean = false) = cloudNoticeKey(base,
-            com.aiworkdeck.mobile.services.CloudAccess(false, false, false, "policy_required", frozen = frozen), raw?.let(::billing), flavor, region, "external")
+        fun key(base: String, raw: String?, flavor: String, region: AccountRegion, frozen: Boolean = false, entry: PostpaidEntry = PostpaidEntry.available) = cloudNoticeKey(base,
+            com.aiworkdeck.mobile.services.CloudAccess(false, false, false, "policy_required", frozen = frozen), raw?.let(::billing), entry, flavor, region, "external")
         for (base in listOf("backup.subscriptionRequired", "personal.subscription")) {
             assertEquals("$base.postpaid", key(base, offer, "cn", AccountRegion.cn))
             for (raw in listOf(null, "null", "\"x\"", "{}", offer.replace("true", "false"), offer.replace("true", "\"true\""), offer.replace("egressPrice", "other"))) {
@@ -247,11 +249,22 @@ class AccountRegionTest {
             assertEquals("postpaid.restricted", key(base, null, "intl", AccountRegion.intl, frozen = true))
         }
         assertEquals("personal.subscription.mainland", key("personal.subscription", offer, "intl", AccountRegion.cn))
+        // dev-board#2911: Settings has no entry for a BQT account, so neither pay as you go nor Pro is named, in any build.
+        fun balance(line: String?) = com.aiworkdeck.mobile.services.BillingBalance(0, "CNY", billingLine = line)
+        val bqt = postpaidEntry(balance("bqt"))
+        assertEquals(PostpaidEntry.bqt, bqt)
+        for (line in listOf(null, "standard", "circle")) assertEquals("$line", PostpaidEntry.available, postpaidEntry(balance(line)))
+        assertEquals(PostpaidEntry.unknown, postpaidEntry(null))
+        for (base in listOf("backup.subscriptionRequired", "personal.subscription")) {
+            for (flavor in listOf("cn", "intl")) assertEquals(flavor, "$base.intl", key(base, offer, flavor, AccountRegion.cn, entry = bqt))
+            assertEquals("account kind not known yet", base, key(base, offer, "cn", AccountRegion.cn, entry = PostpaidEntry.unknown))
+            assertEquals("postpaid.restricted", key(base, offer.replace("\"accepted\":false", "\"accepted\":true"), "cn", AccountRegion.cn, entry = bqt))
+        }
     }
 
     @Test fun playBuildExplainsProIsMainlandOnlyInsteadOfADeadEnd() {
-        assertEquals("personal.subscription.mainland", cloudNoticeKey("personal.subscription", null, null, "intl", AccountRegion.cn, "external"))
-        assertEquals("personal.subscription", cloudNoticeKey("personal.subscription", null, null, "cn", AccountRegion.cn, "external"))
+        assertEquals("personal.subscription.mainland", cloudNoticeKey("personal.subscription", null, null, PostpaidEntry.available, "intl", AccountRegion.cn, "external"))
+        assertEquals("personal.subscription", cloudNoticeKey("personal.subscription", null, null, PostpaidEntry.available, "cn", AccountRegion.cn, "external"))
         assertFalse(subscriptionNoticeLinksAccount("intl"))
         assertTrue(subscriptionNoticeLinksAccount("cn"))
         assertFalse("no read-only 'not subscribed' row in the Play build", showsSubscriptionRow("intl", active = false))

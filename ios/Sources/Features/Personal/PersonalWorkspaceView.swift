@@ -40,6 +40,8 @@ final class PersonalWorkspaceModel {
 
     var status: AssistantStatus?
     var calendar: PersonalCalendar?
+    /// Read before a status or calendar without cloud access is shown, for its sentence and its buttons.
+    var postpaidEntry = PostpaidEntry.unknown
     var messages: [PersonalMessage] = []
     var sources: [AssistantSource] = []
     var conversationID: String?
@@ -56,6 +58,7 @@ final class PersonalWorkspaceModel {
     var desktopCopy: PersonalDesktopCopy?
     var copyBusy = false
     var service = PersonalWorkspaceService()
+    var readPostpaidEntry: () async -> PostpaidEntry = { await API.shared.billingEntry() }
     private let storageScope = PersonalConversationStore.scope
     private var restored = false
     init() {
@@ -74,11 +77,15 @@ final class PersonalWorkspaceModel {
     }
     private func fetch() async {
         do {
-            status = try await service.status(); error = nil
+            let next = try await service.status()
+            if !next.canUseCloud { postpaidEntry = await readPostpaidEntry() }
+            status = next; error = nil
             if status?.consentEnabled == false { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
         } catch is CancellationError { return } catch { self.error = userFacingMessage(for: error) }
         do {
-            calendar = try await service.calendar(); calendarError = nil
+            let next = try await service.calendar()
+            if !next.canReadCloud { postpaidEntry = await readPostpaidEntry() }
+            calendar = next; calendarError = nil
             // Only a successful response can prove that the requested event is gone.
             if let id = pendingCalendarEventID, calendar?.events.contains(where: { $0.id == id }) == false {
                 pendingCalendarEventID = nil
@@ -487,10 +494,10 @@ struct AssistantView: View {
     private func gate(_ status: AssistantStatus) -> some View {
         let frozen = status.cloudAccess?.frozen == true
         let message = status.canUseCloud ? tr("personal.assistantConsent")
-            : tr(cloudNoticeKey("personal.subscription", access: status.cloudAccess, billing: status.billing))
+            : tr(cloudNoticeKey("personal.subscription", access: status.cloudAccess, billing: status.billing, entry: model.postpaidEntry))
         return GateState(title: tr("personal.assistant"), message: message) {
             if !status.canUseCloud {
-                if AccountRegion.current.billingEnabled && !frozen {
+                if AccountRegion.current.billingEnabled && !frozen && model.postpaidEntry != .bqt {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {
@@ -759,11 +766,11 @@ private struct PersonalCalendarView: View {
     private func gate(_ calendar: PersonalCalendar) -> some View {
         let frozen = calendar.cloudAccess?.frozen == true
         let message = calendar.canReadCloud ? tr("personal.calendarConsent")
-            : tr(cloudNoticeKey("personal.subscription", access: calendar.cloudAccess, billing: calendar.billing))
+            : tr(cloudNoticeKey("personal.subscription", access: calendar.cloudAccess, billing: calendar.billing, entry: model.postpaidEntry))
         // No title of its own: the screen's large title already says Calendar.
         return GateState(message: message) {
             if !calendar.canReadCloud {
-                if AccountRegion.current.billingEnabled && !frozen {
+                if AccountRegion.current.billingEnabled && !frozen && model.postpaidEntry != .bqt {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
                 } else {

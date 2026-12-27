@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey } from '../../utils/cloud-access'
-import { getSession, myProjects, personalRequest, uuid, setPersonalPreview } from '../../utils/api'
+import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type PostpaidEntry } from '../../utils/cloud-access'
+import { billingEntry, getSession, myProjects, personalRequest, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation } from '../../utils/personal-storage'
@@ -53,18 +53,20 @@ Page({
     const account = this.session
     if (this.data.loading) return
     this.setData({ loading: true })
-    try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (this.alive() && this.session === account) {
-      this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription')), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
+    let entry: PostpaidEntry = 'unknown'
+    try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
+      this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
       if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     if (!this.alive() || this.session !== account) return
     try {
       const calendar = await personalRequest<CalendarSnapshot>('calendar/events')
+      if (!cloudCanRead(calendar) && entry === 'unknown') entry = await billingEntry()
       if (this.alive() && this.session === account) {
         const seen = new Set<string>()
         const projects = [{ id: '', name: t('personal.allProjects') }, ...calendar.events.filter(e => { const key = projectIdentity(e); if (seen.has(key)) return false; seen.add(key); return true }).map(e => ({ id: projectIdentity(e), name: e.projectName }))]
-        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription')), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
+        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription', entry)), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
       }
     } catch (error) { if (this.alive() && this.session === account) this.setData({ calendarError: (error as Error).message }) }
     if (this.alive() && this.session === account) { this.setData({ loading: false }); if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }

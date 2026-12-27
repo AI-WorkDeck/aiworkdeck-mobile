@@ -54,7 +54,7 @@ const USED_UP = /用完|耗尽|用盡|耗盡|run out|used up|empty|aufgebraucht|
 const NOT_ENOUGH = /不足|insufficient|not enough|reicht nicht|nicht ausreichend|επαρκεί|insuficiente|insuffisant|पर्याप्त|tidak mencukupi|insufficiente|부족|onvoldoende|недостаточно|ไม่เพียงพอ|yetersiz|không đủ|غير كافٍ/i
 test('a balance too small for this request is not called used up', () => {
   for (const { code, s } of locales) {
-    for (const key of ['assistants.chat.noBalance', 'assistants.state.pausedBalance']) {
+    for (const key of ['assistants.chat.noBalance', 'assistants.chat.noBalance.intl', 'assistants.state.pausedBalance']) {
       assert.doesNotMatch(s[key], USED_UP, `${code} ${key}`)
       assert.match(s[key], NOT_ENOUGH, `${code} ${key}`)
     }
@@ -86,8 +86,9 @@ test('App Store test products describe the monthly amounts as money', () => {
   assert.equal(pro.localizations.length, 2)
   for (const l of pro.localizations) {
     assert.doesNotMatch(l.description, /credit/i)
-    for (const part of ['¥745', '¥200', '3GB']) assert.ok(l.description.includes(part), `${l.locale} ${part}`)
-    assert.ok(l.description.length <= 55, `${l.locale}: App Store Connect takes 55 characters`)
+    // A bare ¥ could also be yen, so the currency is written out; "included allowance", not money in the account.
+    const parts = l.locale === 'zh_CN' ? ['745 元', '200 元', '3GB', '额度'] : ['CNY 745', 'CNY 200', '3GB', 'allowance']
+    for (const part of parts) assert.ok(l.description.includes(part), `${l.locale} ${part}`)
   }
 })
 

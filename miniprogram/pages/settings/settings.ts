@@ -2,6 +2,7 @@ import { cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
 import { openCloudConsent } from '../../utils/cloud-consent'
+import { postpaidEntry } from '../../utils/cloud-access'
 /**
  * 「我的」页（dev-board#535）。
  *
@@ -242,10 +243,11 @@ Page({
   loadBalance() {
     billingBalance()
       .then((b) => {
+        const bqt = postpaidEntry(b) === 'bqt'
         this.setData({
           balanceVisible: true,
           balanceText: formatBalance(b),
-          subscriptionRows: b.billingLine === 'bqt' ? [] : [
+          subscriptionRows: bqt ? [] : [
             { label: t('subscription.store.title'), value: t(b.subscription?.active ? 'subscription.status.active' : 'subscription.status.none') },
             ...(b.subscription?.active ? [
               { label: t('subscription.available'), value: formatMoney(b.subscription.availableCents, b.currency) },
@@ -255,9 +257,9 @@ Page({
           ],
           // 包晴天律师只在包晴天 App 充值：本站充值会被服务端以 bqt_recharge_via_bqt 拒绝，
           // 而虚拟支付是先扣钱后到账，所以充值、后付费还款一律收起
-          bqt: b.billingLine === 'bqt',
-          bqtHint: b.billingLine === 'bqt' ? t('bqt.rechargeInBqt') : '',
-          rechargeVisible: CAN_RECHARGE && b.billingLine !== 'bqt',
+          bqt,
+          bqtHint: bqt ? t('bqt.rechargeInBqt') : '',
+          rechargeVisible: CAN_RECHARGE && !bqt,
           openHint: '',
         })
       })
