@@ -46,7 +46,7 @@ data class QuoteAmount(val amount: String, val below: Boolean)
  * 口径与用例见 contract/schema/billing.schema.json「下载报价」；没有合法价钱 → null。
  */
 fun quoteAmount(credits: Int?, exactCents: Double?, currency: String): QuoteAmount? {
-    val cents = exactCents ?? credits?.toDouble() ?: return null
+    val cents = exactCents ?: credits?.toDouble() ?: return null
     if (!(cents >= 0.0 && cents <= 1e11)) return null
     if (cents > 0.0 && cents < 1.0) return QuoteAmount(formatMoney(1, currency), true)
     val tenths = Math.round(cents * 10)
