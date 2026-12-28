@@ -36,6 +36,11 @@ enum WatchAccountScope {
         ], forKey: "watchAccountScope")
     }
 
+    /// Identifies one session on one region without keeping the session itself (dev-board#2949).
+    static func sessionFingerprint(session: String, baseURL: URL) -> String {
+        hash("\(baseURL.absoluteString)|\(session)")
+    }
+
     private static func hash(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
     }

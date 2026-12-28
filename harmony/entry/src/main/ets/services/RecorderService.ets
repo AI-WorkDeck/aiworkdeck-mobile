@@ -11,7 +11,8 @@ import { RecordingState } from './RecordingState'
 import { PcmRecorder } from './PcmRecorder'
 import { RecordingReminder } from './RecordingReminder'
 import { ScreenshotMode } from '../ScreenshotMode'
-import { asRecord, getNumber } from './ApiTypes'
+import { asRecord, getNumber, getString } from './ApiTypes'
+import { CaptureStamp } from '../model/UploadAccount'
 import { ServiceLocator } from './ServiceLocator'
 
 const DOMAIN: number = 0x0000
@@ -42,6 +43,8 @@ export class RecorderService {
   /** 开录**时**的项目与位置快照：录到一半换项目不该改写这一件的归属。 */
   private project: RelayProject | null = null
   private loc: Loc | null = null
+  /** The account when recording started (dev-board#2949), kept in the draft metadata for recovery too. */
+  private stamp: CaptureStamp = { accountScope: null, captureSession: null }
   private bgRunning: boolean = false
   private busy: boolean = false
   private stopRequested: boolean = false
@@ -105,9 +108,12 @@ export class RecorderService {
     this.path = path
     this.project = project
     this.loc = loc
+    this.stamp = await ServiceLocator.store.stampNow()
 
     try {
       const draft: Record<string, Object> = { 'capturedAt': Date.now() }
+      if (this.stamp.accountScope !== null) draft['accountScope'] = this.stamp.accountScope
+      if (this.stamp.captureSession !== null) draft['captureSession'] = this.stamp.captureSession
       const draftFd: fs.File = fs.openSync(path + '.json', fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC)
       try { fs.writeSync(draftFd.fd, ArkJson.stringify(draft)) } finally { fs.closeSync(draftFd) }
       // Bind callbacks before starting the microphone so interruptions cannot go unnoticed.
@@ -153,6 +159,7 @@ export class RecorderService {
     const path: string = this.path
     const project: RelayProject | null = this.project
     const loc: Loc | null = this.loc
+    const stamp: CaptureStamp = this.stamp
     try {
       await this.teardown()
     } finally {
@@ -167,7 +174,7 @@ export class RecorderService {
         this.state.setMessage(tr('rec.recovery.noAudio', { 'count': 1 }))
         return null
       }
-      item = await ServiceLocator.store.save(MediaKind.audio, path, startedAt, loc, project)
+      item = await ServiceLocator.store.save(MediaKind.audio, path, startedAt, loc, project, stamp)
     } catch (e) {
       hilog.error(DOMAIN, TAG, 'save failed, source file retained: %{public}s', messageOf(e))
       this.state.setMessage(tr('rec.saveFailed'))
@@ -308,7 +315,12 @@ export class RecorderService {
           const data: Record<string, Object> | null = asRecord(ArkJson.parse(fs.readTextSync(path + '.json')))
           const capturedAt: number | undefined = data === null ? undefined : getNumber(data, 'capturedAt')
           if (capturedAt === undefined || !Number.isFinite(capturedAt) || capturedAt <= 0) { failed++; continue }
-          await ServiceLocator.store.save(MediaKind.audio, path, capturedAt, null, null)
+          // The account it was started under; a draft from before that was recorded has no account (unknown).
+          const draftStamp: CaptureStamp = {
+            accountScope: data === null ? null : (getString(data, 'accountScope') ?? null),
+            captureSession: data === null ? null : (getString(data, 'captureSession') ?? null),
+          }
+          await ServiceLocator.store.save(MediaKind.audio, path, capturedAt, null, null, draftStamp)
           this.removeDraftMetadata(path)
           recovered++
         } catch (_) { failed++ }

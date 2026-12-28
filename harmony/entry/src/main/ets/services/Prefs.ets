@@ -49,6 +49,26 @@ export class Prefs {
     return current()
   }
 
+  /**
+   * dev-board#2949: the account last verified for a session, keyed by the session fingerprint
+   * (organizationScope). One entry; a different session reads as unverified.
+   */
+  async verifiedAccount(session: string): Promise<string | null> {
+    if (session.length === 0) return null
+    const raw: string | null = await this.readString('uploadAccount.v1')
+    if (raw === null) return null
+    try {
+      const o: Record<string, Object> | null = asRecord(ArkJson.parse(raw))
+      if (o === null || o['session'] !== session || typeof o['scope'] !== 'string') return null
+      return o['scope'] as string
+    } catch (e) { return null }
+  }
+  async setVerifiedAccount(session: string, scope: string): Promise<void> {
+    if (session.length === 0 || scope.length === 0) return
+    const value: Record<string, string> = { 'session': session, 'scope': scope }
+    await this.putString('uploadAccount.v1', ArkJson.stringify(value))
+  }
+
   private async open(): Promise<preferences.Preferences> {
     const cached: preferences.Preferences | null = this.store
     if (cached !== null) return cached

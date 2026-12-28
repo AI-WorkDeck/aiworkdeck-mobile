@@ -85,6 +85,10 @@ export interface StoredRow {
   lastError?: string
   savedToAlbum?: boolean
   project?: RelayProject
+  /** Verified account the capture belongs to (dev-board#2949); absent on captures saved before 2949. */
+  accountScope?: string
+  /** Fingerprint of the capturing session, kept only while its account is not verified yet. */
+  captureSession?: string
 }
 
 export class CaptureItem {
@@ -98,6 +102,9 @@ export class CaptureItem {
   lastError: string | null
   savedToAlbum: boolean
   project: RelayProject | null
+  /** dev-board#2949: see StoredRow. Set by EvidenceStore after construction. */
+  accountScope: string | null = null
+  captureSession: string | null = null
 
   constructor(id: string, kind: MediaKind, state: TransferState, manifest: CaptureManifest,
     localPath: string, progress: number, lastError: string | null,

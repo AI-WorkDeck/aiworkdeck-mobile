@@ -42,7 +42,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; prettyPrint = true }
     private val logger = Logger.getLogger("EvidenceStore")
 
-    suspend fun save(kind: MediaKind, temp: File, capturedAt: Instant, loc: Loc?, project: RelayProject?): CaptureItem = withContext(Dispatchers.IO) {
+    suspend fun save(kind: MediaKind, temp: File, capturedAt: Instant, loc: Loc?, project: RelayProject?,
+                     accountScope: String? = null, captureSession: String? = null): CaptureItem = withContext(Dispatchers.IO) {
         mutex.withLock {
             val id = UUID.randomUUID().toString().lowercase()
             val dst = File(media, "$id.${kind.ext}")
@@ -60,6 +61,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             val row = StoredRow(
                 kind = kind, state = TransferState.waiting.raw, progress = 0.0, manifest = manifest,
                 lastError = null, savedToAlbum = false, project = project, uploadAttempted = false,
+                accountScope = accountScope, captureSession = if (accountScope == null) captureSession else null,
             )
             // 3. manifest 最后写：存在即完整
             writeRowLocked(id, row)
@@ -89,11 +91,11 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
      * 临时项目 without persistent cloud storage: hand its captures back to the phone as unassigned
      * (no error, no failure badge) so the user can file them later. Returns how many changed.
      */
-    suspend fun unassignScratch(): Int = withContext(Dispatchers.IO) {
+    suspend fun unassignScratch(ids: Set<String>): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
             var n = 0
             for (item in loadAllLocked()) {
-                if (item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
+                if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
                 writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false))
                 n++
@@ -108,6 +110,20 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             val row = readRowLocked(id) ?: return@withLock
             if (row.project != null || row.state != TransferState.waiting.raw) return@withLock
             writeRowLocked(id, row.copy(project = project))
+        }
+    }
+
+    /**
+     * Records whose capture this is (dev-board#2949). Only fills an empty account: a capture that already belongs
+     * to an account never changes hands. Returns the ids that now belong to [accountScope].
+     */
+    suspend fun claimAccount(ids: Set<String>, accountScope: String): Set<String> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            ids.filterTo(mutableSetOf()) { id ->
+                val row = readRowLocked(id) ?: return@filterTo false
+                if (row.accountScope == null) writeRowLocked(id, row.copy(accountScope = accountScope, captureSession = null))
+                (row.accountScope ?: accountScope) == accountScope
+            }
         }
     }
 
@@ -160,7 +176,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
                 if (sha256(dst) != row.manifest.sha256) throw ApiError(1, tr("queue.copyCorrupt"))
                 val copy = StoredRow(kind = row.kind, state = TransferState.waiting.raw, progress = 0.0,
                     manifest = row.manifest.copy(clientMediaId = copyId, serverReceivedAt = null),
-                    lastError = null, savedToAlbum = false, project = project, uploadAttempted = false)
+                    lastError = null, savedToAlbum = false, project = project, uploadAttempted = false,
+                    accountScope = row.accountScope, captureSession = row.captureSession)
                 writeRowLocked(copyId, copy)
                 saved = true
                 toItem(copyId, copy)
@@ -302,6 +319,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             savedToAlbum = row.savedToAlbum ?: false, project = row.project, cloudResumeRequired = row.cloudResumeRequired,
             uploadAttempted = row.uploadAttempted ?: (row.project != null), archiveMove = row.archiveMove,
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
+            accountScope = row.accountScope, captureSession = row.captureSession,
         )
     }
 

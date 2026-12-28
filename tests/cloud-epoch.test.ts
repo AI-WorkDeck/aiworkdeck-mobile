@@ -24,8 +24,11 @@ test('offline device reload preserves account epoch across session rotation and 
  await reconnectCloud()
  assert.equal((await cloudWriteHeaders('/api/mobile/media'))['X-Cloud-Epoch'],'7')
  assert.equal(load()['awd.queue'][0].cloudResumeRequired,true)
+ // A first epoch record for another account no longer pauses kept captures (dev-board#2949); whether each
+ // capture may go to this account is decided per capture in the queue, and nothing here un-pauses them.
  user=42;session='another-account';invalidateCloudEpoch()
- await assert.rejects(cloudWriteHeaders('/api/mobile/media'),'unbound legacy queue must not bootstrap')
+ assert.equal((await cloudWriteHeaders('/api/mobile/media'))['X-Cloud-Epoch'],'7')
+ assert.equal(load()['awd.queue'][0].cloudResumeRequired,true)
  rmSync(dir,{recursive:true})
 })
 test('reconnect invalidates a pending old handshake rather than authorizing its body', async () => {
@@ -39,10 +42,11 @@ test('reconnect invalidates a pending old handshake rather than authorizing its 
  await assert.rejects(old)
 })
 
-test('same-process account switch pauses newly captured tasks before any new-account write',async()=>{
+test('same-process account switch keeps captures as they were (dev-board#2949)',async()=>{
  const data=new Map<string,any>([['awd.session','account-a'],['awd.queue',[{clientMediaId:'new',createdAt:Date.now()+1000,state:'waiting',filePath:'/kept/new'}]]])
  ;(globalThis as any).wx={getStorageSync:(k:string)=>data.get(k),setStorageSync:(k:string,v:any)=>data.set(k,v),removeStorageSync:(k:string)=>data.delete(k)}
  setSession('account-b')
- assert.equal(data.get('awd.queue')[0].cloudResumeRequired,true)
+ assert.equal(data.get('awd.queue')[0].cloudResumeRequired,undefined)
+ assert.equal(data.get('awd.queue')[0].state,'waiting')
  assert.equal(data.get('awd.queue')[0].filePath,'/kept/new')
 })

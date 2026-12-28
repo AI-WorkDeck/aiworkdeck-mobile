@@ -112,6 +112,12 @@ struct CaptureItem: Identifiable, Sendable {
     var uploadAttempted = false
     /// Watch recordings and moved remote receipts must stay bound to their owner.
     var watchAccountBinding: String? = nil
+    /// The account this capture belongs to (dev-board#2949): WatchAccountScope.stableBinding, stable across sign-ins.
+    /// Nil on captures from before 1.17 and on captures taken before the session's account was verified.
+    var accountScope: String? = nil
+    /// Fingerprint of the session it was taken in, kept only while accountScope is unknown: the same session may
+    /// claim it once its account is verified; any other session needs the user's confirmation.
+    var captureSession: String? = nil
     var archiveMove: ArchiveMove? = nil
     var remoteClientMediaId: UUID? = nil
     var effectiveClientMediaId: UUID { remoteClientMediaId ?? manifest.clientMediaId }

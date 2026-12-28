@@ -18,7 +18,7 @@ test('delayed mini-program upload cannot recreate results after logout or same-u
       ['awd.session', 'session-a'], ['awd.user', { id: 71 }],
       ['awd.cloudEpoch.v1.https://addin.aiworkdeck.com:71', 'legacy'],
       ['awd.queue', [{ clientMediaId: id, filePath: '/synthetic/original.jpg', fileName: 'original.jpg', saved: true,
-        deviceId: 'desktop-a', projectKey: '1', projectName: 'Synthetic', mediaType: 'image', capturedAt: '2026-10-30T10:00:00Z', createdAt: 1, state: 'waiting' }]],
+        deviceId: 'desktop-a', projectKey: '1', projectName: 'Synthetic', accountScope: 'https://addin.aiworkdeck.com:71', mediaType: 'image', capturedAt: '2026-10-30T10:00:00Z', createdAt: 1, state: 'waiting' }]],
     ])
     let pending: any
     ;(globalThis as any).wx = {
@@ -38,7 +38,8 @@ test('delayed mini-program upload cannot recreate results after logout or same-u
     await new Promise(resolve => setImmediate(resolve))
     const item = listItems()[0]
     assert.equal(item.filePath, '/synthetic/original.jpg')
-    assert.equal(item.state, change === 'unchanged' ? 'uploaded' : 'failed')
+    // The server took it under the account it was captured with; signing in again no longer pauses it (dev-board#2949).
+    assert.equal(item.state, 'uploaded')
     if (change === 'unchanged') assert.equal(item.organization?.archiveName, 'archive.jpg')
     else assert.equal(item.organization, undefined)
   }

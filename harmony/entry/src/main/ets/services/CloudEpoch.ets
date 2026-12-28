@@ -1,22 +1,25 @@
 import { Prefs } from './Prefs'
 import { EvidenceStore } from './EvidenceStore'
-import { CaptureItem } from '../model/Capture'
 import { TransferState } from '../model/TransferState'
 import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson } from '@kit.ArkTS'
-import { asRecord } from './ApiTypes'
+import { AccountUser, asRecord, decodeAccountUser } from './ApiTypes'
 import { ApiError } from '../model/Envelope'
 import { tr } from '../design/L10n'
 
 let prefs: Prefs | null = null
 let evidence: EvidenceStore | null = null
-let launchAt: number = Date.now()
 let generation: number = 0
 export function configureCloudEpoch(p: Prefs, store: EvidenceStore): void {
-  prefs = p; evidence = store; launchAt = Date.now(); invalidateCloudEpoch()
+  prefs = p; evidence = store; invalidateCloudEpoch()
 }
 export function cloudGeneration(): number { return generation }
-export async function cloudAccountChanged(): Promise<void> { invalidateCloudEpoch(); if (evidence !== null) await pauseCloud() }
+/**
+ * Sign-in / sign-out (dev-board#2949): drop cached epochs and fail uploads already prepared (generation), but do not
+ * pause the queue. Which account a capture may go to is decided per capture (UploadAccount); pausing here also
+ * stopped a same-account sign-in and every new capture.
+ */
+export async function cloudAccountChanged(): Promise<void> { invalidateCloudEpoch() }
 export function invalidateCloudEpoch(): void { generation++; snapshots.clear() }
 async function pauseCloud(): Promise<void> {
   const store: EvidenceStore | null = evidence
@@ -50,10 +53,10 @@ export async function cloudEpoch(origin: string, sid: string, language: string, 
     const scope: string = origin + ':' + String(user)
     const old: string = await p.cloudEpochBinding(scope)
     const current: string = epoch ?? 'legacy'
-    const rows: CaptureItem[] = await store.loadAll()
-    const legacy: boolean = rows.some((item: CaptureItem): boolean => (item.state === TransferState.waiting || item.state === TransferState.uploading || item.state === TransferState.failed) && item.capturedAtMs() < launchAt)
     if (revision !== generation) throw new ApiError(1, tr('postpaid.refresh'))
-    if (!explicit && ((old !== '' && old !== current) || (old === '' && legacy))) {
+    // A changed epoch pauses everything. No epoch recorded yet (first use, or captures kept from an older app) is
+    // recorded and allowed: whose captures may go is checked per capture (dev-board#2949).
+    if (!explicit && old !== '' && old !== current) {
       await pauseCloud(); throw new ApiError(1, tr('postpaid.refresh'))
     }
     await p.setCloudEpochBinding(scope, current, (): boolean => revision === generation)
@@ -78,7 +81,12 @@ async function loadEpoch(origin: string, sid: string, language: string): Promise
   } finally { client.destroy() }
 }
 
-async function accountId(origin: string, sid: string, language: string): Promise<number> {
+export async function accountId(origin: string, sid: string, language: string): Promise<number> {
+  return (await verifiedUser(origin, sid, language)).id
+}
+
+/** The account of `sid` per /api/auth/me; throws unless it names a real user. */
+export async function verifiedUser(origin: string, sid: string, language: string): Promise<AccountUser> {
   const client: http.HttpRequest = http.createHttp()
   try {
     const response: http.HttpResponse = await client.request(origin + '/api/auth/me', {
@@ -88,7 +96,7 @@ async function accountId(origin: string, sid: string, language: string): Promise
     const root: Record<string, Object> | null = typeof response.result === 'string' ? asRecord(ArkJson.parse(response.result as string)) : null
     const data: Record<string, Object> | null = root === null ? null : asRecord(root['data'])
     const id: number = data === null ? 0 : data['id'] as number
-    if (response.responseCode !== 200 || root === null || root['code'] !== 0 || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(1, tr('error.unauthorized'))
-    return id
+    if (response.responseCode !== 200 || root === null || data === null || root['code'] !== 0 || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(1, tr('error.unauthorized'))
+    return decodeAccountUser(data)
   } finally { client.destroy() }
 }

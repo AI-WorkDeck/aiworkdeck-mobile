@@ -18,7 +18,7 @@ let usage: any = { usedBytes: 0, quotaBytes: 200, persistentUsedBytes: 9000, per
     : o.url.endsWith('/billing/cloud-state') ? o.success({ statusCode: 404, data: {} })
     : o.success({ statusCode: 200, data: {} }),
 }
-const { enqueueCapture, listItems, canAssign, retry } = await import('../miniprogram/utils/queue.ts')
+const { enqueueCapture, listItems, canAssign, retryPlan, retryWith } = await import('../miniprogram/utils/queue.ts')
 const { usageAllowsPersistentWrite } = await import('../miniprogram/utils/api.ts')
 const scratch = { deviceId: 'cloud', key: '41', name: '临时项目', deviceName: null, isDefault: true, projectType: 'SCRATCH' }
 const desktop = { deviceId: 'mac', key: '7', name: '包晴天', deviceName: 'Mac' }
@@ -42,7 +42,7 @@ test('a stuck failed scratch upload is released on retry', async () => {
     deviceId: 'cloud', projectKey: '41', projectName: '临时项目', projectScratch: true, capturedAt: new Date().toISOString(),
     state: 'failed', errorMessage: 'storage limit', attempts: 4, createdAt: 1 }] }
   uploads = []
-  retry('f')
+  retryWith((await retryPlan(['f']))!, true)
   for (let i = 0; i < 10; i++) await settle()
   const [item] = listItems()
   assert.equal(item.deviceId, ''); assert.equal(item.state, 'waiting'); assert.equal(item.errorMessage, undefined)

@@ -224,9 +224,11 @@ final class AudioRecorderService: NSObject {
             lastError = tr("rec.startFailed")
             return
         }
+        let startStamp = CaptureStamp.current
         let draft = RecordingDraft(id: UUID(), startedAt: Date(), project: project,
                                    latitude: location?.lat, longitude: location?.lon,
-                                   accuracy: location?.accuracy, device: Device.facts)
+                                   accuracy: location?.accuracy, device: Device.facts,
+                                   accountScope: startStamp.accountScope, captureSession: startStamp.captureSession)
         do {
             try draft.persist()
             let r = try AVAudioRecorder(url: draft.audioURL, settings: [

@@ -809,5 +809,18 @@
   "assistants.cost.about": "Kira-kira {amount}",
   "assistants.cost.settling": "Sedang diselesaikan",
   "assistants.cost.unknown": "Kos tidak diketahui",
-  "assistants.cost.notBilled": "Tidak dibilkan oleh AI WorkDeck"
+  "assistants.cost.notBilled": "Tidak dibilkan oleh AI WorkDeck",
+  "queue.retryAccountChanged": "Akaun yang dilog masuk telah berubah. Ketik Cuba lagi sekali lagi.",
+  "queue.accountUnverified": "Akaun yang dilog masuk tidak dapat disahkan sekarang. Sambung ke internet dan cuba lagi.",
+  "queue.accountVerifying": "Menunggu pengesahan akaun yang dilog masuk. Muat naik bermula secara automatik selepas disahkan; fail asal kekal pada telefon ini.",
+  "queue.otherAccount": "Dirakam semasa akaun lain dilog masuk. Akan dimuat naik apabila anda kembali ke akaun itu; fail asal kekal di telefon ini.",
+  "queue.confirmAccount": "Tiada akaun direkodkan semasa rakaman. Ketik Cuba lagi untuk mengesahkan akaun destinasi.",
+  "queue.confirmOne.title": "Sahkan akaun",
+  "queue.confirmOne.text": "Fail ini akan dimuat naik ke {project} dalam {account}. Tiada akaun direkodkan semasa rakaman, sila semak.",
+  "queue.confirmAll.title": "{count} fail ini akan dimuat naik ke {account}",
+  "queue.confirmAll.project": "{project}: {count} fail",
+  "queue.confirmAll.note": "Sesetengah fail ini dirakam tanpa akaun yang direkodkan. Semak sebelum memuat naik.",
+  "queue.skippedUnassigned": "{count} fail tanpa projek dilangkau: tetapkan kepada projek dahulu.",
+  "queue.skippedOtherAccount": "{count} fail daripada akaun lain dilangkau: akan dimuat naik apabila anda kembali ke akaun itu.",
+  "queue.confirmUpload": "Muat naik"
 }

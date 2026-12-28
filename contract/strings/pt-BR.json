@@ -809,5 +809,18 @@
   "assistants.cost.about": "Cerca de {amount}",
   "assistants.cost.settling": "Em apuração",
   "assistants.cost.unknown": "Custo desconhecido",
-  "assistants.cost.notBilled": "Não cobrado pelo AI WorkDeck"
+  "assistants.cost.notBilled": "Não cobrado pelo AI WorkDeck",
+  "queue.retryAccountChanged": "A conta conectada mudou. Toque em Tentar novamente outra vez.",
+  "queue.accountUnverified": "Não é possível confirmar a conta conectada agora. Conecte-se à internet e tente novamente.",
+  "queue.accountVerifying": "Aguardando a confirmação da conta conectada. O envio começa automaticamente após a confirmação; o original fica neste telefone.",
+  "queue.otherAccount": "Capturado com outra conta conectada. Será enviado quando você voltar para essa conta; o original fica neste telefone.",
+  "queue.confirmAccount": "Nenhuma conta foi registrada na captura. Toque em Tentar novamente para confirmar a conta de destino.",
+  "queue.confirmOne.title": "Confirmar a conta",
+  "queue.confirmOne.text": "Este arquivo será enviado para {project} em {account}. Nenhuma conta foi registrada na captura; confira.",
+  "queue.confirmAll.title": "Estes {count} arquivo(s) serão enviados para {account}",
+  "queue.confirmAll.project": "{project}: {count} arquivo(s)",
+  "queue.confirmAll.note": "Alguns destes arquivos foram capturados sem conta registrada. Confira antes de enviar.",
+  "queue.skippedUnassigned": "{count} arquivo(s) sem projeto ignorado(s): atribua-os primeiro a um projeto.",
+  "queue.skippedOtherAccount": "{count} arquivo(s) de outra conta ignorado(s): serão enviados quando você voltar para essa conta.",
+  "queue.confirmUpload": "Enviar"
 }

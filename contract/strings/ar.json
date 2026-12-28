@@ -809,5 +809,18 @@
   "assistants.cost.about": "نحو {amount}",
   "assistants.cost.settling": "قيد التسوية",
   "assistants.cost.unknown": "التكلفة غير معروفة",
-  "assistants.cost.notBilled": "لا تُحتسب عبر AI WorkDeck"
+  "assistants.cost.notBilled": "لا تُحتسب عبر AI WorkDeck",
+  "queue.retryAccountChanged": "تغيّر الحساب المسجَّل الدخول. اضغط إعادة المحاولة مرة أخرى.",
+  "queue.accountUnverified": "تعذّر تأكيد الحساب المسجَّل الدخول الآن. اتصل بالإنترنت وحاول مرة أخرى.",
+  "queue.accountVerifying": "بانتظار تأكيد الحساب المسجَّل الدخول. سيبدأ الرفع تلقائيًا بعد التأكيد، ويبقى الأصل على هذا الهاتف.",
+  "queue.otherAccount": "التُقط أثناء تسجيل الدخول بحساب آخر. سيُرفع عند العودة إلى ذلك الحساب، ويبقى الأصل على هذا الهاتف.",
+  "queue.confirmAccount": "لم يُسجَّل أي حساب عند الالتقاط. اضغط إعادة المحاولة لتأكيد الحساب الذي يُرفع إليه.",
+  "queue.confirmOne.title": "تأكيد الحساب",
+  "queue.confirmOne.text": "سيُرفع هذا الملف إلى {project} في {account}. لم يُسجَّل أي حساب عند التقاطه، يرجى التحقق.",
+  "queue.confirmAll.title": "سيُرفع {count} ملف إلى {account}",
+  "queue.confirmAll.project": "{project}: {count} ملف",
+  "queue.confirmAll.note": "التُقطت بعض هذه الملفات دون تسجيل حساب. يرجى التحقق قبل الرفع.",
+  "queue.skippedUnassigned": "تم تخطي {count} ملف غير مصنف: صنّفها في مشروع أولًا.",
+  "queue.skippedOtherAccount": "تم تخطي {count} ملف من حساب آخر: ستُرفع عند العودة إلى ذلك الحساب.",
+  "queue.confirmUpload": "رفع"
 }

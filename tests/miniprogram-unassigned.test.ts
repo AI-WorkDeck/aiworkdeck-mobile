@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { enqueueCapture, assignCapture, listItems, processQueue, recoverOnLaunch, tallyFor, removeItems, pauseCloudUploads, retry } from '../miniprogram/utils/queue.ts'
+import { enqueueCapture, assignCapture, listItems, processQueue, recoverOnLaunch, tallyFor, removeItems, pauseCloudUploads, retryPlan, retryWith } from '../miniprogram/utils/queue.ts'
 import { t } from '../miniprogram/utils/i18n.ts'
 
 let storage: Record<string, any> = {}
@@ -36,7 +36,8 @@ function instance(def: any) {
 async function reset() {
   await new Promise(resolve => setImmediate(resolve))
   // Every flow here is a signed-in user's: signed out, nothing may be uploaded or requested (guest-pages.test.ts).
-  storage = { 'awd.session': 'synthetic-session' }; saves = []; uploads = []; routes = []; back = 0; notices = []; removed = []
+  // Sign-in stores the account with the session; captures are stamped with it (dev-board#2949).
+  storage = { 'awd.session': 'synthetic-session', 'awd.user': { id: 71 } }; saves = []; uploads = []; routes = []; back = 0; notices = []; removed = []
 }
 function saved(index = 0) { saves[index].success({ savedFilePath: `/synthetic/saved-${index}` }) }
 
@@ -170,7 +171,7 @@ test('cloud resume pause persists, survives launch recovery and preserves origin
  assert.equal(listItems()[0].state, 'failed')
  assert.equal(listItems()[0].filePath, '/synthetic/saved-0')
  assert.equal(removed.length, 0)
- retry(item.clientMediaId)
+ retryWith((await retryPlan([item.clientMediaId]))!, false)
  await new Promise(resolve => setImmediate(resolve))
  assert.equal(uploads.length, 1)
  assert.equal(listItems()[0].cloudResumeRequired, false)

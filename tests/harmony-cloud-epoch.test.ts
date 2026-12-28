@@ -15,7 +15,7 @@ function loadGate(epoch:()=>number, files:string) {
  const require=(name:string)=>{
   if(name==='@kit.NetworkKit')return {http:{RequestMethod:{GET:'GET'},HttpDataType:{STRING:1},createHttp:()=>({destroy(){},request:async(url:string)=>({responseCode:200,result:JSON.stringify(url.endsWith('/auth/me')?{code:0,data:{id:41}}:{cloudAccess:{epoch:epoch()}})})})}}
   if(name==='@kit.ArkTS')return {JSON}
-  if(name==='./ApiTypes')return {asRecord:(v:any)=>v}
+  if(name==='./ApiTypes')return {asRecord:(v:any)=>v,decodeAccountUser:(o:any)=>o}
   if(name==='../model/Envelope')return {ApiError:class extends Error{constructor(_n:number,s:string){super(s)}}}
   if(name==='../design/L10n')return {tr:(s:string)=>s}
   if(name==='../model/TransferState')return {TransferState:{waiting:'waiting',uploading:'uploading',failed:'failed'}}
@@ -47,6 +47,28 @@ test('Harmony offline B reload uses disk account binding, pauses old records, an
  assert.equal(JSON.parse(readFileSync(file,'utf8')).rows[0].cloudResumeRequired,true)
  await c.reconnectCloud('https://addin.aiworkdeck.com','rotated-again','en')
  assert.equal(JSON.parse(readFileSync(file,'utf8')).rows[0].cloudResumeRequired,true)
+ rmSync(dir,{recursive:true})
+})
+test('Harmony captures kept from before the first epoch are recorded, not paused (dev-board#2949)',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'harmony-first-epoch-')),file=join(dir,'storage.json')
+ writeFileSync(file,JSON.stringify({bindings:{},rows:[{id:'old',state:'waiting',at:1},{id:'failed',state:'failed',at:2}]}))
+ const gate=loadGate(()=>3,file)
+ assert.equal(await gate.cloudEpoch('https://addin.aiworkdeck.com','s','en'),'3')
+ const disk=JSON.parse(readFileSync(file,'utf8'))
+ assert.equal(disk.bindings['https://addin.aiworkdeck.com:41'],'3')
+ assert.equal(disk.rows[0].cloudResumeRequired,undefined);assert.equal(disk.rows[0].state,'waiting')
+ assert.equal(disk.rows[1].cloudResumeRequired,undefined)
+ rmSync(dir,{recursive:true})
+})
+test('Harmony sign-in does not pause the queue but still fails an upload prepared before it (dev-board#2949)',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'harmony-signin-')),file=join(dir,'storage.json')
+ writeFileSync(file,JSON.stringify({bindings:{},rows:[{id:'new',state:'waiting',at:5}]}))
+ const gate=loadGate(()=>3,file)
+ const prepared=gate.cloudGeneration()
+ await gate.cloudAccountChanged()
+ assert.equal(JSON.parse(readFileSync(file,'utf8')).rows[0].cloudResumeRequired,undefined)
+ await assert.rejects(gate.cloudEpoch('https://addin.aiworkdeck.com','s','en',false,prepared))
+ assert.equal(await gate.cloudEpoch('https://addin.aiworkdeck.com','s','en'),'3')
  rmSync(dir,{recursive:true})
 })
 test('resume and persistent fence messages are present in every generated locale source',()=>{

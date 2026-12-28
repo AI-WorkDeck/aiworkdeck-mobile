@@ -57,6 +57,11 @@ data class StoredRow(
     val uploadAttempted: Boolean? = null, val archiveMove: ArchiveMove? = null, val remoteClientMediaId: String? = null,
     /** 移动完成后，新的远端回执归属的账号绑定（iOS watchAccountBinding 的对应）。 */
     val accountBinding: String? = null,
+    /** Account this capture belongs to (ArchiveMoveAccount.binding). Null: taken by an older version or before the
+     * account was verified; such a capture is sent only after the user confirms the account (dev-board#2949). */
+    val accountScope: String? = null,
+    /** Session the capture was taken in when its account was not yet verified (session fingerprint). */
+    val captureSession: String? = null,
 )
 
 data class CaptureItem(
@@ -67,6 +72,8 @@ data class CaptureItem(
     val archiveMove: ArchiveMove? = null,
     val remoteClientMediaId: String? = null,
     val accountBinding: String? = null,
+    val accountScope: String? = null,
+    val captureSession: String? = null,
 ) {
     val capturedAt: Instant get() = IsoTime.parse(manifest.capturedAt) ?: Instant.EPOCH
     /** 远端认的那个 clientMediaId：移动完成后换成目标回执，本机证据身份（[id]）不变。 */

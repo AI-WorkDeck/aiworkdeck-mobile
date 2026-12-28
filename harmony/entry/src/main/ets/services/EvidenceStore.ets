@@ -10,6 +10,7 @@ import { formatIso } from '../model/IsoTime'
 import { Loc } from '../model/Loc'
 import { DeviceFacts } from './DeviceFacts'
 import { asRecord, decodeRelayProject, getBoolean, getNumber, getString } from './ApiTypes'
+import { CaptureStamp, RetryPlan, UploadAccount, buildRetryPlan } from '../model/UploadAccount'
 
 const DOMAIN: number = 0x0000
 const TAG: string = 'EvidenceStore'
@@ -68,6 +69,8 @@ function decodeRow(o: Record<string, Object>): StoredRow | null {
     lastError: getString(o, 'lastError'),
     savedToAlbum: getBoolean(o, 'savedToAlbum'),
     project: project === null ? undefined : project,
+    accountScope: getString(o, 'accountScope'),
+    captureSession: getString(o, 'captureSession'),
   }
   return row
 }
@@ -87,6 +90,8 @@ export class EvidenceStore {
   private readonly facts: DeviceFacts
   private chain: Promise<void> = Promise.resolve()
   private dirsReady: boolean = false
+  /** dev-board#2949: whose capture a new save is. Wired by ServiceLocator; null = unknown (asks before upload). */
+  stamp: (() => Promise<CaptureStamp>) | null = null
 
   constructor(root: string, facts: DeviceFacts) {
     this.root = root
@@ -96,7 +101,9 @@ export class EvidenceStore {
   }
 
   async save(kind: MediaKind, tempPath: string, capturedAtMs: number, loc: Loc | null,
-    project: RelayProject | null): Promise<CaptureItem> {
+    project: RelayProject | null, recorded?: CaptureStamp): Promise<CaptureItem> {
+    // A recording passes the account it was started under (dev-board#2949); everything else is stamped now.
+    const stamp: CaptureStamp = recorded ?? await this.currentStamp()
     return await this.run<CaptureItem>(async (): Promise<CaptureItem> => {
       this.ensureDirs()
       const id: string = util.generateRandomUUID(false).toLowerCase()
@@ -136,6 +143,8 @@ export class EvidenceStore {
       const row: StoredRow = {
         kind: kind, state: TransferState.waiting, progress: 0, manifest: manifest,
         savedToAlbum: false, project: project === null ? undefined : project,
+        accountScope: stamp.accountScope ?? undefined,
+        captureSession: stamp.accountScope === null ? (stamp.captureSession ?? undefined) : undefined,
       }
       // 3. manifest 最后写：存在即完整
       this.writeRow(id, row)
@@ -162,6 +171,7 @@ export class EvidenceStore {
         kind: row.kind, state: paused ? TransferState.failed : to, progress: paused ? 0 : progress, manifest: row.manifest,
         lastError: paused ? tr('postpaid.uploadPaused') : to === TransferState.failed && error !== null ? error : undefined,
         savedToAlbum: row.savedToAlbum, project: row.project,
+        accountScope: row.accountScope, captureSession: row.captureSession,
       }
       this.writeRow(id, updated)
     })
@@ -171,10 +181,11 @@ export class EvidenceStore {
    * 临时项目 without persistent cloud storage: hand its captures back to the phone as unassigned
    * (no error, no failure badge) so the user can file them later. Returns how many changed.
    */
-  async unassignScratch(): Promise<number> {
+  async unassignScratch(ids: string[]): Promise<number> {
     return await this.run<number>(async (): Promise<number> => {
       let changed: number = 0
       for (const item of this.loadAllLocked()) {
+        if (!ids.includes(item.id)) continue
         const p: RelayProject | undefined = item.project ?? undefined
         if (p === undefined || !(p.isDefault === true || p.projectType === 'SCRATCH')) continue
         if (item.state !== TransferState.waiting && item.state !== TransferState.failed) continue
@@ -183,6 +194,7 @@ export class EvidenceStore {
         const updated: StoredRow = {
           cloudResumeRequired: false, kind: row.kind, state: TransferState.waiting, progress: 0, manifest: row.manifest,
           lastError: undefined, savedToAlbum: row.savedToAlbum, project: undefined,
+          accountScope: row.accountScope, captureSession: row.captureSession,
         }
         this.writeRow(item.id, updated)
         changed++
@@ -199,6 +211,7 @@ export class EvidenceStore {
       const updated: StoredRow = {
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: p,
+        accountScope: row.accountScope, captureSession: row.captureSession,
       }
       this.writeRow(id, updated)
     })
@@ -211,8 +224,57 @@ export class EvidenceStore {
       const updated: StoredRow = {
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: true, project: row.project,
+        accountScope: row.accountScope, captureSession: row.captureSession,
       }
       this.writeRow(id, updated)
+    })
+  }
+
+  /**
+   * dev-board#2949: record `scope` as the account of captures that have none yet. Never overwrites a recorded
+   * account — a capture of another account stays theirs. `ids` null = every capture of `session` (same sign-in,
+   * account verified afterwards). Returns how many changed.
+   */
+  async claimAccount(ids: string[] | null, scope: string, session: string | null = null): Promise<number> {
+    return await this.run<number>(async (): Promise<number> => this.claimLocked(ids, scope, session))
+  }
+
+  /** What a retry of `ids` (null = all) would do for `account`. */
+  async retryPlan(ids: string[] | null, account: UploadAccount | null): Promise<RetryPlan> {
+    return await this.run<RetryPlan>(async (): Promise<RetryPlan> => {
+      const items: CaptureItem[] = this.loadAllLocked().reverse()
+      return buildRetryPlan(items, ids, account)
+    })
+  }
+
+  /**
+   * Carry out `plan`: `confirmed` = the user accepted its account for the unrecorded captures, which then get it
+   * recorded. Every capture retried goes back to waiting with its pause cleared. Returns the ids queued.
+   */
+  async retry(plan: RetryPlan, confirmed: boolean): Promise<string[]> {
+    return await this.run<string[]>(async (): Promise<string[]> => {
+      const account: UploadAccount | null = plan.account
+      const ids: string[] = plan.ready.slice()
+      if (confirmed && account !== null && plan.needsConfirmation.length > 0) {
+        this.claimLocked(plan.needsConfirmation, account.scope, null)
+        for (const id of plan.needsConfirmation) ids.push(id)
+      }
+      const queued: string[] = []
+      for (const id of ids) {
+        const row: StoredRow | null = this.readRow(id)
+        if (row === null || row.project === undefined) continue
+        if (row.state !== TransferState.failed && row.state !== TransferState.waiting) continue
+        if (account !== null && row.accountScope !== account.scope &&
+          !(row.accountScope === undefined && row.captureSession === account.session)) continue
+        const updated: StoredRow = {
+          cloudResumeRequired: false, kind: row.kind, state: TransferState.waiting, progress: 0, manifest: row.manifest,
+          lastError: undefined, savedToAlbum: row.savedToAlbum, project: row.project,
+          accountScope: row.accountScope, captureSession: row.captureSession,
+        }
+        this.writeRow(id, updated)
+        queued.push(id)
+      }
+      return queued
     })
   }
 
@@ -290,6 +352,41 @@ export class EvidenceStore {
     }
   }
 
+  /** The current session's stamp, for a recording to keep from its start. */
+  async stampNow(): Promise<CaptureStamp> {
+    return await this.currentStamp()
+  }
+
+  private async currentStamp(): Promise<CaptureStamp> {
+    const provider: (() => Promise<CaptureStamp>) | null = this.stamp
+    const none: CaptureStamp = { accountScope: null, captureSession: null }
+    if (provider === null) return none
+    try {
+      return await provider()
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'capture stamp unavailable: %{public}s', (e as Error).message)
+      return none
+    }
+  }
+
+  private claimLocked(ids: string[] | null, scope: string, session: string | null): number {
+    let changed: number = 0
+    const targets: string[] = ids ?? this.loadAllLocked().map((i: CaptureItem): string => i.id)
+    for (const id of targets) {
+      const row: StoredRow | null = this.readRow(id)
+      if (row === null || row.accountScope !== undefined) continue
+      if (ids === null && (session === null || row.captureSession !== session)) continue
+      const updated: StoredRow = {
+        cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress,
+        manifest: row.manifest, lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: row.project,
+        accountScope: scope, captureSession: undefined,
+      }
+      this.writeRow(id, updated)
+      changed++
+    }
+    return changed
+  }
+
   private loadAllLocked(): CaptureItem[] {
     this.ensureDirs()
     const items: CaptureItem[] = []
@@ -348,7 +445,7 @@ export class EvidenceStore {
     const lastError: string | null = state === null
       ? `unknown state: ${row.state}`
       : (row.lastError === undefined ? null : row.lastError)
-    return new CaptureItem(
+    const item: CaptureItem = new CaptureItem(
       id,
       resolvedKind,
       state === null ? TransferState.failed : state,
@@ -360,5 +457,8 @@ export class EvidenceStore {
       row.project === undefined ? null : row.project,
       row.cloudResumeRequired === true,
     )
+    item.accountScope = row.accountScope ?? null
+    item.captureSession = row.captureSession ?? null
+    return item
   }
 }

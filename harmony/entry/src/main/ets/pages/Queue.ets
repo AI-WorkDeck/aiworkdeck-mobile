@@ -11,6 +11,12 @@ import { formatHm } from '../model/Format'
 import { EXPIRY_WARN_DAYS, expiryDaysLeft } from '../model/QueueExpiry'
 import { TransferPhase, TransferState, TransferStateOps } from '../model/TransferState'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { verifiedUser } from '../services/CloudEpoch'
+import { AccountUser } from '../services/ApiTypes'
+import { baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
+import {
+  CaptureStamp, ProjectCount, RetryPlan, UploadHold, holdMessageKey, retryPlanIsEmpty, uploadHoldOf,
+} from '../model/UploadAccount'
 
 const DOMAIN: number = 0x0000
 const TAG: string = 'Queue'
@@ -87,6 +93,11 @@ export struct Queue {
   /** 这一屏还在不在。异步回调回来时组件可能已经销毁，往里写 @State 是错误日志甚至崩溃。 */
   private alive: boolean = false
   private organizationScope: string = ''
+  /** Stamp of the current session, for the per-capture account notes (dev-board#2949). */
+  private stamp: CaptureStamp = { accountScope: null, captureSession: null }
+  /** Stamp reads are numbered: an older answer arriving late must not bring back an old note. */
+  private stampSeq: number = 0
+  private stampShown: number = 0
 
   aboutToAppear(): void {
     this.alive = true
@@ -95,7 +106,9 @@ export struct Queue {
       this.organizationScope = Prefs.organizationScope(ServiceLocator.baseUrl(), sid)
       this.syncModel()
     }).catch((): void => {})
-    this.token = AppModel.shared.subscribe((): void => this.syncModel())
+    this.refreshStamp()
+    // The account may be verified (or the session changed) while the page is open: re-read the stamp, which rebuilds.
+    this.token = AppModel.shared.subscribe((): void => this.refreshStamp())
     this.syncModel()
     // 进页面先问一次，再按 20 秒续问：用户是带着「到底传没传到」的疑问推开这一页的
     this.poll()
@@ -307,9 +320,90 @@ export struct Queue {
 
   // MARK: - 行为
 
+  /**
+   * dev-board#2949: one plan for everything retryable. Captures of this account go at once; ones with no recorded
+   * account need one confirmation naming the account and, per project, how many; unfiled ones and those of another
+   * account are skipped with the reason. (This page has no per-row retry.)
+   */
   private retryAll(): void {
-    ServiceLocator.queue.retryFailed().catch((e: Object): void => {
-      hilog.warn(DOMAIN, TAG, 'retryFailed failed: %{public}s', `${e}`)
+    ServiceLocator.queue.retryPlan(null).then(async (plan: RetryPlan): Promise<void> => {
+      const skipped: string[] = this.skippedLines(plan)
+      if (plan.needsConfirmation.length === 0) {
+        if (skipped.length > 0) this.toast(skipped.join('\n'))
+        if (!retryPlanIsEmpty(plan)) await ServiceLocator.queue.retry(plan, false)
+        this.refreshStamp()
+        return
+      }
+      const account: string = await this.accountName()
+      if (!this.alive) return
+      const lines: string[] = plan.projects.map((p: ProjectCount): string =>
+        tr('queue.confirmAll.project', { 'project': p.name, 'count': p.count }))
+      lines.push(tr('queue.confirmAll.note'))
+      for (const line of skipped) lines.push(line)
+      this.getUIContext().showAlertDialog({
+        title: tr('queue.confirmAll.title', {
+          'count': plan.ready.length + plan.needsConfirmation.length, 'account': account,
+        }),
+        message: lines.join('\n'),
+        autoCancel: true,
+        primaryButton: { value: tr('common.cancel'), action: (): void => {} },
+        secondaryButton: {
+          value: tr('queue.confirmUpload'),
+          action: (): void => {
+            ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
+          },
+        },
+      })
+    }).catch((e: Object): void => this.retryFailedWith(e))
+  }
+
+  private retryFailedWith(e: Object): void {
+    hilog.warn(DOMAIN, TAG, 'retry failed: %{public}s', `${e}`)
+    if (this.alive && e instanceof Error && (e as Error).message.length > 0) this.toast((e as Error).message)
+  }
+
+  private skippedLines(plan: RetryPlan): string[] {
+    const out: string[] = []
+    if (plan.skippedUnassigned > 0) out.push(tr('queue.skippedUnassigned', { 'count': plan.skippedUnassigned }))
+    if (plan.skippedOtherAccount > 0) out.push(tr('queue.skippedOtherAccount', { 'count': plan.skippedOtherAccount }))
+    return out
+  }
+
+  /** Name shown for the account captures go to: display name, else username, else just "signed in". */
+  private async accountName(): Promise<string> {
+    let a: AccountUser | null = AppModel.shared.account
+    if (a === null) {
+      const sid: string | null = await ServiceLocator.session.current()
+      if (sid !== null) {
+        try {
+          a = await verifiedUser(baseUrlOf(ServiceLocator.region), sid, currentAppLanguage(ServiceLocator.region))
+        } catch (e) {
+          hilog.info(DOMAIN, TAG, 'account name unavailable: %{public}s', `${e}`)
+        }
+      }
+    }
+    if (a === null) return tr('settings.signedIn')
+    const name: string = a.displayName.trim().length > 0 ? a.displayName.trim() : a.username.trim()
+    return name.length > 0 ? name : tr('settings.signedIn')
+  }
+
+  private toast(message: string): void {
+    this.getUIContext().getPromptAction().showToast({ message: message })
+  }
+
+  /** Reads the session's stamp, then rebuilds the rows. syncModel never calls back here, so there is no loop. */
+  private refreshStamp(): void {
+    const seq: number = ++this.stampSeq
+    ServiceLocator.captureStamp().then((stamp: CaptureStamp): void => {
+      if (!this.alive) return
+      if (seq > this.stampShown) {
+        this.stamp = stamp
+        this.stampShown = seq
+      }
+      this.syncModel()
+    }).catch((): void => {
+      // No stamp now: still show the model's change, with the last known stamp.
+      if (this.alive) this.syncModel()
     })
   }
 
@@ -319,7 +413,7 @@ export struct Queue {
       // 20 秒的轮询发出去之后用户随时可能退这一页，回来时组件已经销毁
       if (!this.alive) return
       this.expiry = m
-      this.syncModel()
+      this.refreshStamp()
     }).catch((e: Object): void => {
       hilog.info(DOMAIN, TAG, 'checkDelivered skipped: %{public}s', `${e}`)
     })
@@ -358,7 +452,12 @@ export struct Queue {
 
     this.sections = built
     this.total = scoped.length
-    this.canRetryAll = failed.length > 0
+    // Waiting captures that need the account confirmed can only move through a retry, so offer it for them too.
+    this.canRetryAll = failed.length > 0 ||
+      active.some((i: CaptureItem): boolean => {
+        const hold: UploadHold | null = uploadHoldOf(i, this.stamp)
+        return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount
+      })
     this.otherPending = model.otherPending()
     const p: RelayProject | null = model.selectedProject
     this.projectName = p === null ? EMPTY : p.name
@@ -383,8 +482,9 @@ export struct Queue {
   private rowOf(item: CaptureItem, now: number): QueueRowVM {
     const uploading: boolean = item.state === TransferState.uploading
     const progress: number = uploading ? this.progressOf(item) : 0
-    const error: string = item.state === TransferState.failed && item.lastError !== null
-      ? item.lastError : EMPTY
+    const hold: UploadHold | null = uploadHoldOf(item, this.stamp)
+    const error: string = hold !== null ? tr(holdMessageKey(hold))
+      : item.state === TransferState.failed && item.lastError !== null ? item.lastError : EMPTY
     const expires: string = this.expiryNotice(item, now)
     const result: CaptureOrganization | undefined = ServiceLocator.prefs.organizationResult(this.organizationScope, item.manifest.clientMediaId)
     let organization: string = ''

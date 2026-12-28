@@ -5,7 +5,9 @@ import { RelayProject } from '../model/Capture'
 import { StatusMerge, TransferEvent, TransferState, TransferStateOps } from '../model/TransferState'
 import { Backoff } from '../model/Backoff'
 import { uploadFileName } from '../model/UploadNaming'
-import { Unauthorized } from '../model/Envelope'
+import { ApiError, Unauthorized } from '../model/Envelope'
+import { RetryPlan, UploadAccount, UploadAccountChanged, sameAccount, sendableFor } from '../model/UploadAccount'
+import { tr } from '../design/L10n'
 import { EvidenceStore } from './EvidenceStore'
 import { Uploader } from './Uploader'
 import { Backend } from './Backend'
@@ -20,6 +22,11 @@ export enum KickResult {
   done = 'done',
   hasMoreWaiting = 'hasMoreWaiting',
   alreadyRunning = 'alreadyRunning',
+}
+
+interface Gate {
+  open: boolean
+  account: UploadAccount | null
 }
 
 function messageOf(e: Object): string {
@@ -53,10 +60,18 @@ export class UploadQueue {
   onChange: (() => void) | null = null
   nextAutoKickAt: number = 0
 
-  constructor(store: EvidenceStore, uploader: Uploader, backend: Backend) {
+  /**
+   * dev-board#2949: the verified account of the current session, null when it cannot be verified now. Only that
+   * account's captures are sent; null provider = no account gate (tests of unrelated behaviour).
+   */
+  private readonly account: (() => Promise<UploadAccount | null>) | null
+
+  constructor(store: EvidenceStore, uploader: Uploader, backend: Backend,
+    account: (() => Promise<UploadAccount | null>) | null = null) {
     this.store = store
     this.uploader = uploader
     this.backend = backend
+    this.account = account
   }
 
   /**
@@ -76,14 +91,20 @@ export class UploadQueue {
     try {
       await this.recoverStale()
       await this.releaseScratchWithoutStorage()
+      let account: UploadAccount | null = null
       while (true) {
+        // Generation first, then the account: a sign-in in between fails the upload (generation) instead of
+        // sending a capture checked against the old account.
         const generation: number = cloudGeneration()
-        const item: CaptureItem | null = await this.nextPending()
+        const gate: Gate = await this.gate()
+        if (!gate.open) break
+        account = gate.account
+        const item: CaptureItem | null = await this.nextPending(account)
         if (item === null) break
         const ok: boolean = await this.uploadOne(item, generation)
         if (!ok) break
       }
-      return (await this.hasActionableWaiting()) ? KickResult.hasMoreWaiting : KickResult.done
+      return (await this.hasActionableWaiting(account)) ? KickResult.hasMoreWaiting : KickResult.done
     } finally {
       this.running = false
     }
@@ -103,7 +124,7 @@ export class UploadQueue {
     if (hasWork) await this.kick()
   }
 
-  /** 把失败的重新排回待传。用户手动点「重试」时调用，不看退避、不看次数。 */
+  /** Pause every pending capture until the user retries (cloud access resumed in Settings). */
   async pauseCloudUploads(): Promise<void> {
     const items: CaptureItem[] = await this.store.loadAll()
     for (const item of items) if (item.state === TransferState.waiting || item.state === TransferState.uploading || item.state === TransferState.failed) {
@@ -112,11 +133,27 @@ export class UploadQueue {
     this.emit()
   }
 
-  async retryFailed(): Promise<void> {
-    const items: CaptureItem[] = await this.store.loadAll()
-    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => i.state === TransferState.failed)
-    for (const f of failed) await this.store.updateState(f.id, TransferState.waiting, 0, null, false)
-    if (failed.length > 0) this.emit()
+  /**
+   * What a manual retry of `ids` (null = all) would do (dev-board#2949). Throws when the account of this session
+   * cannot be verified: a retry must not send captures without knowing whose they go to.
+   */
+  async retryPlan(ids: string[] | null): Promise<RetryPlan> {
+    const gate: Gate = await this.gate()
+    if (!gate.open) throw new ApiError(1, tr('queue.accountUnverified'))
+    return await this.store.retryPlan(ids, gate.account)
+  }
+
+  /**
+   * Manual retry, regardless of backoff and attempts; clears the pause of the captures retried. `confirmed` = the
+   * user accepted `plan.account` for the captures without a recorded account. Throws if the account changed since
+   * the plan was shown.
+   */
+  async retry(plan: RetryPlan, confirmed: boolean): Promise<void> {
+    const gate: Gate = await this.gate()
+    if (!gate.open || !sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
+    const queued: string[] = await this.store.retry(plan, confirmed)
+    for (const id of queued) this.attempts.delete(id)
+    if (queued.length > 0) this.emit()
     await this.kick()
   }
 
@@ -181,31 +218,60 @@ export class UploadQueue {
   /**
    * 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those captures
    * go back to the phone instead of failing. Asked only when such an item is pending (incl. failed).
+   * Only the verified account's own captures are probed for and released (dev-board#2949): the answer is about
+   * that account, so it is dropped when the account changed while asking.
    */
   private async releaseScratchWithoutStorage(): Promise<void> {
+    const before: Gate = await this.gate()
+    if (!before.open) return
+    const owner: UploadAccount | null = before.account
     const items: CaptureItem[] = await this.store.loadAll()
-    const pending: boolean = items.some((i: CaptureItem): boolean =>
+    const ids: string[] = items.filter((i: CaptureItem): boolean =>
       i.project !== null && (i.project.isDefault === true || i.project.projectType === 'SCRATCH') &&
-      (i.state === TransferState.waiting || i.state === TransferState.failed))
-    if (!pending || await this.backend.persistentCloudWritable()) return
-    if (await this.store.unassignScratch() > 0) this.emit()
+      (i.state === TransferState.waiting || i.state === TransferState.failed) &&
+      (owner === null || sendableFor(i, owner))).map((i: CaptureItem): string => i.id)
+    if (ids.length === 0 || await this.backend.persistentCloudWritable()) return
+    if (owner !== null) {
+      const after: Gate = await this.gate()
+      if (!sameAccount(owner, after.account)) return
+    }
+    if (await this.store.unassignScratch(ids) > 0) this.emit()
   }
 
   /**
    * 目标项目按件走；没记项目的件跳过（等旧记录被用户手动归类）。
    * 先传最早拍的：loadAll 按拍摄时间降序，取最后一个即最早。
    */
-  private async nextPending(): Promise<CaptureItem | null> {
+  private async nextPending(account: UploadAccount | null): Promise<CaptureItem | null> {
     const items: CaptureItem[] = await this.store.loadAll()
     const pending: CaptureItem[] = items.filter((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null)
+      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
     return pending.length === 0 ? null : pending[pending.length - 1]
   }
 
-  private async hasActionableWaiting(): Promise<boolean> {
+  private async hasActionableWaiting(account: UploadAccount | null): Promise<boolean> {
+    if (this.account !== null && account === null) return false
     const items: CaptureItem[] = await this.store.loadAll()
     return items.some((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null)
+      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
+  }
+
+  /**
+   * The account gate. Open with null account when there is no gate. With a gate, the verified account; its
+   * captures taken in this same session before it was verified are recorded as its own first.
+   */
+  private async gate(): Promise<Gate> {
+    const provider: (() => Promise<UploadAccount | null>) | null = this.account
+    if (provider === null) return { open: true, account: null }
+    let account: UploadAccount | null = null
+    try {
+      account = await provider()
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, 'upload account unavailable: %{public}s', messageOf(e))
+    }
+    if (account === null) return { open: false, account: null }
+    if (await this.store.claimAccount(null, account.scope, account.session) > 0) this.emit()
+    return { open: true, account: account }
   }
 
   /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
@@ -229,6 +295,13 @@ export class UploadQueue {
       this.emit()
       return true
     } catch (e) {
+      if (e instanceof UploadAccountChanged) {
+        // Not a failure: the account changed after the pick. The capture waits for its own account.
+        await this.store.updateState(item.id, TransferState.waiting, 0, null)
+        this.progress.delete(item.id)
+        this.emit()
+        return false
+      }
       if (e instanceof Unauthorized) {
         this.unauthorized = true
         await this.recordFailure(item.id, messageOf(e), false)
@@ -253,11 +326,15 @@ export class UploadQueue {
 
   /**
    * 自动重排：走契约的 retry_auto 事件与 guard（attempts <= maxAutoRetries），
-   * 超过次数的件留在 failed，等用户手动 retryFailed()。
+   * 超过次数的件留在 failed，等用户手动 retry()。只动当前账号的件（dev-board#2949）。
    */
   private async autoRetryFailed(): Promise<void> {
+    const gate: Gate = await this.gate()
+    if (!gate.open) return
+    const account: UploadAccount | null = gate.account
     const items: CaptureItem[] = await this.store.loadAll()
-    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired && i.state === TransferState.failed)
+    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired &&
+      i.state === TransferState.failed && (account === null || sendableFor(i, account)))
     let any: boolean = false
     for (const f of failed) {
       const next: TransferState | null = TransferStateOps.next(f.state, TransferEvent.retryAuto, this.attemptsOf(f.id))
