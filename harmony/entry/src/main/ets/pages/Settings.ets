@@ -310,7 +310,7 @@ export struct Settings {
     if (this.subscription?.active === true) {
       this.infoRow(this.t('subscription.available'), this.money(this.subscription.availableCents))
       // 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：这一行就不显示（dev-board#2991）
-      if (!(this.subscription.weeklyLimitCents >= this.subscription.monthlyLimitCents)) {
+      if (this.subscription.weeklyLimitCents > 0 && !(this.subscription.monthlyLimitCents > 0 && this.subscription.weeklyLimitCents >= this.subscription.monthlyLimitCents)) {
         this.infoRow(this.t('subscription.weekly'), `${this.money(this.subscription.weeklyUsedCents)} / ${this.money(this.subscription.weeklyLimitCents)}`)
       }
       this.infoRow(this.t('subscription.monthly'), `${this.money(this.subscription.monthlyUsedCents)} / ${this.money(this.subscription.monthlyLimitCents)}`)

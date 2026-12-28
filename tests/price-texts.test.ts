@@ -136,9 +136,21 @@ test('mini program: subscription rows show money in the currency of the balance'
   p.loadBalance()
   await new Promise((r) => setTimeout(r, 0))
   assert.deepEqual(p.data.subscriptionRows.slice(1).map((r: any) => r.value), ['$15.00', '$5.00 / $20.00'])
+  // 少给一个数：没有周上限就不写「每周」（不能写出 $NaN），没有 30 天上限时周上限照样显示
+  for (const [limits, rows] of [
+    [{ monthlyLimitCents: 2000 }, ['$15.00', '$5.00 / $20.00']],
+    [{ monthlyLimitCents: 0, weeklyLimitCents: 2700 }, ['$15.00', '$5.00 / $27.00', '$5.00 / $0.00']],
+  ] as const) {
+    wx.request = (o: any) => o.success({ statusCode: 200, data: { balanceCents: 0, currency: 'USD', plan: 'paid',
+      subscription: { active: true, availableCents: 1500, monthlyUsedCents: 500, weeklyUsedCents: 500, ...limits } } })
+    const q = { ...page, data: structuredClone(page.data), setData(v: any) { Object.assign(this.data, v) } }
+    q.loadBalance()
+    await new Promise((r) => setTimeout(r, 0))
+    assert.deepEqual(q.data.subscriptionRows.slice(1).map((r: any) => r.value), rows)
+  }
 })
 
 test('harmony: the weekly row is shown only below the 30-day limit', () => {
   assert.match(read('harmony/entry/src/main/ets/pages/Settings.ets'),
-    /if \(!\(this\.subscription\.weeklyLimitCents >= this\.subscription\.monthlyLimitCents\)\) \{\s*this\.infoRow\(this\.t\('subscription\.weekly'\)/)
+    /if \(this\.subscription\.weeklyLimitCents > 0 && !\(this\.subscription\.monthlyLimitCents > 0 && this\.subscription\.weeklyLimitCents >= this\.subscription\.monthlyLimitCents\)\) \{\s*this\.infoRow\(this\.t\('subscription\.weekly'\)/)
 })

@@ -19,5 +19,7 @@ class SettingsCaptionTest {
         assertEquals(true, hasWeeklyLimit(74_500, 20_000))
         assertEquals(true, hasWeeklyLimit(10_000, 2_700))
         assertEquals(false, hasWeeklyLimit(2_000, 2_000))
+        assertEquals(true, hasWeeklyLimit(0, 2_700))
+        assertEquals(false, hasWeeklyLimit(2_000, 0))
     }
 }

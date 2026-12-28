@@ -79,6 +79,8 @@ final class VisualUpgradeTests: XCTestCase {
         XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 74_500, weekly: 20_000))
         XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 10_000, weekly: 2_700))
         XCTAssertFalse(SettingsView.hasWeeklyLimit(monthly: 2_000, weekly: 2_000))
+        XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 0, weekly: 2_700))
+        XCTAssertFalse(SettingsView.hasWeeklyLimit(monthly: 2_000, weekly: 0))
     }
 
     // MARK: Account after a relaunch (spec 4, code-map 5.3)

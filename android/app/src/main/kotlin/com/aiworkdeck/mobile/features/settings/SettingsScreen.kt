@@ -458,7 +458,8 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
 }
 
 /** 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：不显示「每周」那一行（dev-board#2991）。 */
-internal fun hasWeeklyLimit(monthlyCents: Long, weeklyCents: Long): Boolean = weeklyCents < monthlyCents
+internal fun hasWeeklyLimit(monthlyCents: Long, weeklyCents: Long): Boolean =
+    weeklyCents > 0 && (monthlyCents <= 0 || weeklyCents < monthlyCents)
 
 /** Used / limit of a subscription period, as money in the balance's currency: "¥186.00 / ¥200.00". */
 internal fun subscriptionUsage(usedCents: Long, limitCents: Long, currency: String): String =

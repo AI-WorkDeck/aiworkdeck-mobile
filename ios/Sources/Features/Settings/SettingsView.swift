@@ -493,7 +493,7 @@ struct SettingsView: View {
 
     /// used / limit for a usage bar; nil when there is no limit to measure against.
     /// 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：不显示「每周」那一行（dev-board#2991）。
-    static func hasWeeklyLimit(monthly: Int64, weekly: Int64) -> Bool { weekly < monthly }
+    static func hasWeeklyLimit(monthly: Int64, weekly: Int64) -> Bool { weekly > 0 && (monthly <= 0 || weekly < monthly) }
 
     static func fraction(_ used: Int64, _ limit: Int64) -> Double? {
         limit > 0 ? Double(max(used, 0)) / Double(limit) : nil
