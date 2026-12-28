@@ -38,6 +38,25 @@ fun formatMoney(cents: Long, currency: String): String {
     return "$symbol${String.format(Locale.US, "%.2f", cents / 100.0)}"
 }
 
+/** One price as shown: [below] means "less than [amount]". */
+data class QuoteAmount(val amount: String, val below: Boolean)
+
+/**
+ * 下载报价的金额：exactCents 与 credits 都是「分」，不是积分（dev-board#2824）。
+ * 口径与用例见 contract/schema/billing.schema.json「下载报价」；没有合法价钱 → null。
+ */
+fun quoteAmount(credits: Int?, exactCents: Double?, currency: String): QuoteAmount? {
+    val cents = exactCents ?: credits?.toDouble() ?: return null
+    if (!(cents >= 0.0 && cents <= 1e11)) return null
+    if (cents > 0.0 && cents < 1.0) return QuoteAmount(formatMoney(1, currency), true)
+    val tenths = Math.round(cents * 10)
+    if (cents < 10.0 && tenths % 10 != 0L) {
+        val symbol = CURRENCY_SYMBOLS[currency] ?: "$currency "
+        return QuoteAmount(symbol + String.format(Locale.US, "%.3f", tenths / 1000.0), false)
+    }
+    return QuoteAmount(formatMoney(Math.round(cents), currency), false)
+}
+
 /**
  * 余额行读取失败时怎么显示，按信封的 kind 分支——绝不匹配 message 措辞。服务端 message
  * 经 LangText 按语言产文案，英文部署下会整条变英文，历史上按中文串匹配在这种情况下必然

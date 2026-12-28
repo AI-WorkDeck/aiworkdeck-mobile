@@ -1,6 +1,8 @@
 package com.aiworkdeck.mobile
 
 import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.mobile.design.L10n
+import com.aiworkdeck.mobile.features.settings.proIntroLine
 import com.aiworkdeck.mobile.features.settings.proUnavailableKey
 import com.aiworkdeck.mobile.services.AccountRegion
 import com.aiworkdeck.mobile.services.ApiError
@@ -8,6 +10,7 @@ import com.aiworkdeck.mobile.services.Backend
 import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.MemorySessionStore
 import com.aiworkdeck.mobile.services.PendingRechargeStore
+import com.aiworkdeck.mobile.services.ProQuote
 import com.aiworkdeck.mobile.services.RechargeResult
 import com.aiworkdeck.mobile.services.WxPayOutcome
 import com.aiworkdeck.mobile.services.WxPayRecharge
@@ -62,6 +65,21 @@ class WxPayProTest {
         assertEquals("subscription.store.closed", proUnavailableKey("channel_unavailable"))
         assertEquals("subscription.store.closed", proUnavailableKey(null))
         assertEquals("recharge.openHint", proUnavailableKey("not_connected"))
+    }
+
+    // ---- the two prices (dev-board#2911) ----
+
+    @Test fun `both prices only while intro payments are left`() {
+        val saved = L10n.locale
+        L10n.locale = "zh-Hans"
+        try {
+            val fresh = ProQuote(available = true, skuId = "pro_monthly_intro", amountCents = 990, standardAmountCents = 14_900,
+                introEligible = true, introRemainingMonths = 3, days = 30)
+            assertEquals("每次 30 天，接下来 3 次 ¥9.90，之后 ¥149.00。", proIntroLine(fresh))
+            assertNull("used up", proIntroLine(fresh.copy(introEligible = false, introRemainingMonths = 0, amountCents = 14_900)))
+            assertNull("no months left", proIntroLine(fresh.copy(introRemainingMonths = 0)))
+            assertNull("older server without the standard price", proIntroLine(fresh.copy(standardAmountCents = 0)))
+        } finally { L10n.locale = saved }
     }
 
     // ---- wire shapes ----

@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { BRAND_DEFAULT_LOCALE, PLAN, RECHARGE, SITE, SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
+import { BRAND_DEFAULT_LOCALE, BRAND_TOKENS, PLAN, RECHARGE, SITE, SUPPORTED_LOCALES } from '../miniprogram/utils/contract/brand'
 import { STRINGS } from '../miniprogram/utils/contract/strings'
 import { applyRegionLocale, getLocale, normalizeLocale, resolveSystemLocale, setLocale, setLocalePreference, type Locale } from '../miniprogram/utils/i18n'
 import { L10n, tr } from '../harmony/entry/src/main/ets/design/L10n.ets'
@@ -77,7 +77,7 @@ test('HarmonyOS: billing and pay-later rows follow what the brand sells', () => 
 
 test('texts that ask for a plan or a top-up change when the account site sells none', () => {
   const before = L10n.site
-  const variant = (key: string, sold: boolean, suffix: string) => STRINGS[sold ? key : key + suffix]!['zh-Hans']
+  const variant = (key: string, sold: boolean, suffix: string) => STRINGS[sold ? key : key + suffix]!['zh-Hans']!.replace(/\[\[(.+?)\]\]/g, (_, name) => BRAND_TOKENS['zh-Hans']![name]!)
   setLocale('zh-Hans'); L10n.locale = 'zh-Hans'
   for (const key of ['personal.subscription', 'backup.subscriptionRequired', 'intro.overview', 'guest.assistant', 'guest.calendar']) {
     assert.equal(t(key), variant(key, SITE.plan, '.noPlan'), key)

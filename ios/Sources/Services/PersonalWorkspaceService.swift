@@ -6,6 +6,7 @@ struct AssistantStatus: Decodable {
     let enabled: Bool
     let subscriptionActive: Bool
     var cloudAccess: CloudAccess? = nil
+    var billing: CloudBilling? = nil
     var canUseCloud: Bool { cloudAccess?.canUse ?? subscriptionActive }
     var canReadCloud: Bool { cloudAccess?.canRead ?? subscriptionActive }
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }
@@ -125,6 +126,7 @@ struct PersonalCalendar: Decodable {
     let enabled: Bool
     let subscriptionActive: Bool
     var cloudAccess: CloudAccess? = nil
+    var billing: CloudBilling? = nil
     var canUseCloud: Bool { cloudAccess?.canUse ?? subscriptionActive }
     var canReadCloud: Bool { cloudAccess?.canRead ?? subscriptionActive }
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }

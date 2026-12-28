@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PersonalConversation, personalCopyDestinations, desktopCopyNeedsUpgrade } from '../miniprogram/utils/personal.ts'
+import { t } from '../miniprogram/utils/i18n.ts'
 let definition: any
 ;(globalThis as any).Page = (value: any) => { definition = value }
 await import('../miniprogram/pages/personal/personal.ts')
@@ -206,4 +207,22 @@ test('postpaid restriction preserves local draft and does not send a paid reques
   await page.onSend()
   assert.equal(calls.length, 0)
   assert.equal(page.data.draft, 'Synthetic question')
+})
+test('without cloud access the page shows the sentence that fits the account', async () => {
+  const offer = { accepted: false, acceptEnabled: true, egressPrice: { cashCentsPerGiB: 60, cashCurrency: 'CNY', gibBytes: 1073741824 } }
+  const show = async (billing: unknown, billingLine?: string) => {
+    const { page } = fixture()
+    const cloudAccess = { canUse: false, canWrite: false, canRead: false, reason: 'policy_required' }
+    ;(globalThis as any).wx.request = (opts: any) => billingLine === 'fail' && opts.url.endsWith('/billing/balance') ? opts.fail()
+      : opts.success({ statusCode: 200, data: { code: 0, data: { enabled: false, backupEnabled: false, subscriptionActive: false, summaryCount: 0, events: [], cloudAccess, billing, billingLine } } })
+    await page.load()
+    assert.equal(page.data.error + page.data.calendarError, '')
+    return [page.data.assistantNotice, page.data.calendarNotice]
+  }
+  assert.deepEqual(await show(undefined), [t('personal.subscription'), t('personal.subscription')])
+  assert.deepEqual(await show(offer), [t('personal.subscription.postpaid'), t('personal.subscription.postpaid')])
+  assert.deepEqual(await show({ ...offer, accepted: true }), [t('postpaid.restricted'), t('postpaid.restricted')])
+  // A BQT account has no entry in Settings; an unreadable balance promises nothing either, and never fails the page.
+  assert.deepEqual(await show(offer, 'bqt'), [t('personal.subscription.intl'), t('personal.subscription.intl')])
+  assert.deepEqual(await show(offer, 'fail'), [t('personal.subscription'), t('personal.subscription')])
 })

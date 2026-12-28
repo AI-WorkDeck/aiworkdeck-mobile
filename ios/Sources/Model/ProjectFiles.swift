@@ -49,6 +49,23 @@ struct ProjectFileQuote: Decodable, Sendable {
     var quoteCents: Int64? = nil
     var cashCurrency: String? = nil
     var estimated: Bool? = nil
+    var exactCents: Double? = nil
+
+    /// 下载报价的金额：exactCents 与 credits 都是「分」，不是积分（dev-board#2824）。
+    /// 口径与用例见 contract/schema/billing.schema.json「下载报价」；没有合法价钱 → nil。
+    func amountText(currency: String) -> String? {
+        let cents = exactCents ?? Double(credits)
+        guard cents >= 0, cents <= 1e11 else { return nil }
+        if cents > 0, cents < 1 {
+            return tr("workspace.quoteBelow", ["amount": SettingsView.formatAmount(cents: 1, currency: currency)])
+        }
+        let tenths = Int64((cents * 10).rounded())
+        if cents < 10, tenths % 10 != 0 {
+            return "\(currency == "USD" ? "$" : "¥")0.0\(tenths)"
+        }
+        return SettingsView.formatAmount(cents: Int64(cents.rounded()), currency: currency)
+    }
+
     var monetaryEstimate: String? {
         guard let cents = quoteCents, let currency = cashCurrency, ["CNY", "USD"].contains(currency), cents >= 0 else { return nil }
         return (Decimal(cents) / 100).formatted(.currency(code: currency))
@@ -88,6 +105,7 @@ struct BackupConsent: Decodable, Sendable {
     let subscriptionActive: Bool
     let consentVersion: String?
     var cloudAccess: CloudAccess? = nil
+    var billing: CloudBilling? = nil
     var canWriteCloud: Bool { cloudAccess?.canWrite ?? subscriptionActive }
     var canReadCloud: Bool { enabled && (cloudAccess?.canRead ?? subscriptionActive) }
 }

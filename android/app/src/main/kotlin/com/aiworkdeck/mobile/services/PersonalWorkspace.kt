@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-@Serializable data class PersonalStatus(val enabled: Boolean, val subscriptionActive: Boolean, val backupEnabled: Boolean, val summaryCount: Int, val reason: String? = null, val consentEnabled: Boolean? = null, val cloudAccess: CloudAccess? = null) { val canUseCloud: Boolean get() = cloudAccess?.canUse ?: subscriptionActive }
+@Serializable data class PersonalStatus(val enabled: Boolean, val subscriptionActive: Boolean, val backupEnabled: Boolean, val summaryCount: Int, val reason: String? = null, val consentEnabled: Boolean? = null, val cloudAccess: CloudAccess? = null, val billing: JsonElement? = null) { val canUseCloud: Boolean get() = cloudAccess?.canUse ?: subscriptionActive }
 @Serializable data class PersonalSettings(val enabled: Boolean, val subscriptionActive: Boolean)
 @Serializable data class AssistantReport(val id: Long, val status: String, val aiContentReport: Boolean = false,
     val reporterResponse: String? = null, val responsePublishedAt: String? = null, val resolvedAt: String? = null) {
@@ -38,7 +38,7 @@ import java.util.UUID
 }
 // truncated (R1 D8): over 5,000 tasks on a desktop the server syncs 5,000 of them and says so. Kept as raw JSON so a
 // wrong type reads as false instead of failing the whole calendar.
-@Serializable data class PersonalCalendar(val enabled: Boolean, val subscriptionActive: Boolean, val events: List<PersonalCalendarEvent> = emptyList(), val syncedAt: String? = null, val cloudAccess: CloudAccess? = null, val truncated: JsonElement? = null) { val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive; val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive
+@Serializable data class PersonalCalendar(val enabled: Boolean, val subscriptionActive: Boolean, val events: List<PersonalCalendarEvent> = emptyList(), val syncedAt: String? = null, val cloudAccess: CloudAccess? = null, val truncated: JsonElement? = null, val billing: JsonElement? = null) { val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive; val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive
     val isTruncated: Boolean get() = (truncated as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true }
 
 /** Reminder notification text: the event title, then project and due date, so it reads without opening the app. */

@@ -1,5 +1,5 @@
 import { ServiceLocator } from './ServiceLocator'
-import { BackupConsent } from '../model/ProjectFiles'
+import { BackupConsent, PostpaidEntry, cloudNoticeKey } from '../model/ProjectFiles'
 import { tr } from '../design/L10n'
 import { ScreenshotMode } from '../ScreenshotMode'
 import { ApiError } from '../model/Envelope'
@@ -22,10 +22,12 @@ export class BackupConsentService {
   }
 
   static async choose(ui: UIContext, current: BackupConsent, session: string, alive: () => boolean): Promise<BackupConsent> {
+    const postpaidEntry: PostpaidEntry = current.canWriteCloud || current.enabled ? 'unknown' : await ServiceLocator.backend.postpaidEntry()
+    if (!alive() || session !== await ServiceLocator.session.current()) throw new ApiError(1, tr('backup.error'))
     const decision: boolean | null = await new Promise<boolean | null>((resolve: (value: boolean | null) => void): void => {
       ui.showAlertDialog({ title: tr('backup.title'),
         message: current.enabled ? tr('backup.disableMessage') : tr('backup.message') +
-          (current.canWriteCloud ? '' : '\n\n' + tr(current.cloudFrozen === true ? 'postpaid.restricted' : 'backup.subscriptionRequired')),
+          (current.canWriteCloud ? '' : '\n\n' + tr(cloudNoticeKey('backup.subscriptionRequired', current.state, ServiceLocator.region, postpaidEntry))),
         autoCancel: true, cancel: (): void => resolve(null),
         primaryButton: { value: tr(current.enabled ? 'common.cancel' : 'backup.decline'), action: (): void => resolve(current.enabled ? null : false) },
         secondaryButton: { value: tr(current.enabled ? 'backup.disable' : current.canWriteCloud ? 'backup.enable' : 'backup.decline'),

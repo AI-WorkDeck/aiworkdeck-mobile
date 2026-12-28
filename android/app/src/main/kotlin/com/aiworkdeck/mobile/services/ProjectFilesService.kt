@@ -2,6 +2,7 @@ package com.aiworkdeck.mobile.services
 
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.features.settings.quoteAmount
 import com.aiworkdeck.mobile.model.RelayProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -20,7 +21,7 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
 @Serializable
-data class BackupConsent(val enabled: Boolean, val decided: Boolean, val subscriptionActive: Boolean, val consentVersion: String? = null, val cloudAccess: CloudAccess? = null) {
+data class BackupConsent(val enabled: Boolean, val decided: Boolean, val subscriptionActive: Boolean, val consentVersion: String? = null, val cloudAccess: CloudAccess? = null, val billing: JsonElement? = null) {
     val canWriteCloud: Boolean get() = cloudAccess?.canWrite ?: subscriptionActive
     val canReadCloud: Boolean get() = cloudAccess?.canRead ?: subscriptionActive
 }
@@ -48,13 +49,15 @@ fun folderEntries(files: List<ProjectFile>, folder: String = ""): List<FileEntry
     return entries.values.sortedWith(compareBy<FileEntry> { it.file != null }.thenBy { it.name.lowercase() })
 }
 /** Same wording as iOS `FileDownloadView`: a valid monetary estimate wins and carries the partial-charge notice. */
-fun quoteText(name: String, credits: Int?, cents: Long?, currency: String?): String? {
+fun quoteText(name: String, cents: Long?, currency: String?, price: String?): String? {
     if (cents != null && cents >= 0 && currency in listOf("CNY", "USD")) {
         val amount = java.text.NumberFormat.getCurrencyInstance().apply { this.currency = java.util.Currency.getInstance(currency) }.format(java.math.BigDecimal.valueOf(cents, 2))
         return tr("postpaid.estimate", mapOf("amount" to amount)) + "\n" + tr("postpaid.partialCharge")
     }
-    return credits?.let { tr("workspace.quote", mapOf("name" to name, "credits" to it)) }
+    return price?.let { tr("workspace.quote", mapOf("name" to name, "amount" to it)) }
 }
+/** The quote answer carries no currency: the account site decides it. */
+fun siteCurrency(baseURL: String): String = if (baseURL == AccountRegion.intl.baseUrl) "USD" else "CNY"
 fun validatePreview(file: ProjectFile) {
     if (file.isFolder || file.extension !in ContractCapabilities.previewExtensions) throw IllegalArgumentException(tr("files.unsupported"))
     if (file.size < 0 || file.size > ProjectFilesService.MAX_BYTES) throw IllegalArgumentException(tr("files.error.tooLarge"))
@@ -129,14 +132,16 @@ class ProjectFilesService(private val baseURL: String, private val session: Stri
         val cents = quote["quoteCents"]?.jsonPrimitive?.longOrNull ?: error(tr("files.error.response"))
         val currency = quote["cashCurrency"]?.jsonPrimitive?.content ?: error(tr("files.error.response"))
         check(cents >= 0 && currency in listOf("CNY", "USD") && quote["estimated"]?.jsonPrimitive?.booleanOrNull == true) { tr("files.error.response") }
-        return quoteText(file.name, null, cents, currency) ?: error(tr("files.error.response"))
+        return quoteText(file.name, cents, currency, null) ?: error(tr("files.error.response"))
     }
-    /** Desktop PULL quote: postpaid accounts get a monetary estimate, others the credit price. */
+    /** Desktop PULL quote: postpaid accounts get a monetary estimate, others the price in the money of the account site. */
     suspend fun desktopQuote(file: ProjectFile): String {
         validatePreview(file)
         val quote = request("/api/mobile/transfer/quote?bytes=${file.size.coerceAtLeast(1)}")
-        return quoteText(file.name, quote["credits"]?.jsonPrimitive?.intOrNull, quote["quoteCents"]?.jsonPrimitive?.longOrNull,
-            quote["cashCurrency"]?.jsonPrimitive?.contentOrNull) ?: error(tr("files.error.response"))
+        val price = quoteAmount(quote["credits"]?.jsonPrimitive?.intOrNull, quote["exactCents"]?.jsonPrimitive?.doubleOrNull, siteCurrency(baseURL))
+            ?.let { if (it.below) tr("workspace.quoteBelow", mapOf("amount" to it.amount)) else it.amount }
+        return quoteText(file.name, quote["quoteCents"]?.jsonPrimitive?.longOrNull,
+            quote["cashCurrency"]?.jsonPrimitive?.contentOrNull, price) ?: error(tr("files.error.response"))
     }
     suspend fun download(project: RelayProject, file: ProjectFile): File {
         validatePreview(file); ensureOpen()

@@ -523,7 +523,11 @@ final class AssistantsTests: XCTestCase {
         let chat = AssistantChatModel(key: mine, service: AssistantsStub.service())
         AssistantsStub.answer("GET /chat", try fixture("chat", "failed-no-balance"))
         await chat.refresh()
-        XCTAssertEqual(AssistantsText.failure(chat.failed)?.key, "assistants.chat.noBalance")
+        XCTAssertEqual(AssistantsText.failure(chat.failed, region: .cn)?.key, "assistants.chat.noBalance")
+        // Settings shows no balance to accounts of the international site, so they are not told to look there.
+        XCTAssertEqual(AssistantsText.failure(chat.failed, region: .intl)?.key, "assistants.chat.noBalance.intl")
+        XCTAssertEqual(AssistantsProblem.noBalance.key("x", region: .cn), "assistants.chat.noBalance")
+        XCTAssertEqual(AssistantsProblem.noBalance.key("x", region: .intl), "assistants.chat.noBalance.intl")
         AssistantsStub.answer("POST /chat", try fixture("send", "accepted"))
         await chat.send("x")
         XCTAssertNil(chat.failed)

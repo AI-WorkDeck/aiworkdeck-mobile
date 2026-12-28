@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { t } from '../miniprogram/utils/i18n.ts'
 import assert from 'node:assert/strict'
 import { folderEntries, mergeLiveFiles, previewKind, unsupportedKey, type ProjectFile } from '../miniprogram/utils/project-files.ts'
 import { previewQuote, pullPreview, cloudPreview } from '../miniprogram/utils/file-preview.ts'
@@ -40,15 +41,18 @@ function fakeWx() {
   let lostPull = false
   let downloads = 0
   let modals = 0
+  let modalText = ''
+  let balance: any = null
   const wx = {
     getStorageSync: (key: string) => storage.get(key),
     setStorageSync: (key: string, value: unknown) => storage.set(key, value),
     removeStorageSync: (key: string) => storage.delete(key),
     showToast: () => {},
-    showModal: async () => { modals++; return { confirm: choice, cancel: !choice } },
+    showModal: async (o: any) => { modals++; modalText = o.content; return { confirm: choice, cancel: !choice } },
     request: (opts: any) => {
       if (opts.url.endsWith('/auth/me')) { opts.success({statusCode:200,data:{code:0,data:{id:71}}}); return }
       if (opts.url.endsWith('/billing/cloud-state')) { opts.success({statusCode:404,data:{}}); return }
+      if (opts.url.endsWith('/billing/balance')) { if (balance) opts.success({ statusCode: 200, data: balance }); else opts.fail(); return }
       requests.push(opts)
       if (opts.url.endsWith('/backup-consent')) {
         if (opts.method === 'PUT') {
@@ -83,7 +87,7 @@ function fakeWx() {
   ;(globalThis as any).wx = wx
   return { storage, requests, removed, setChoice: (v: boolean) => { choice = v }, setFailPut: (v: boolean) => { failPut = v },
     setConsent: (v: Partial<typeof consent>) => { consent = { ...consent, ...v } }, losePull: () => { lostPull = true },
-    get consent() { return consent }, get downloads() { return downloads }, get modals() { return modals } }
+    get consent() { return consent }, get downloads() { return downloads }, get modals() { return modals }, get modalText() { return modalText }, setBalance: (v: any) => { balance = v } }
 }
 
 test('unsupported files never quote, create a pull or download bytes', async () => {
@@ -135,6 +139,13 @@ test('consent decline is persisted, non-subscribers cannot enable, failed writes
   assert.equal(mock.modals, 0)
   await chooseBackupConsent(mock.consent)
   assert.equal(mock.consent.enabled, false)
+  const billing = { accepted: false, acceptEnabled: true, egressPrice: { cashCentsPerGiB: 60, cashCurrency: 'CNY', gibBytes: 1073741824 } }
+  for (const [billingLine, key] of [['standard', 'backup.subscriptionRequired.postpaid'], ['bqt', 'backup.subscriptionRequired.intl'], ['', 'backup.subscriptionRequired']]) {
+    mock = fakeWx(); mock.setConsent({ subscriptionActive: false, billing })
+    if (billingLine) mock.setBalance({ code: 0, data: { billingLine } })
+    await chooseBackupConsent(mock.consent)
+    assert.equal(mock.modalText, t('backup.message') + '\n\n' + t(key), billingLine || 'balance not readable')
+  }
   mock = fakeWx(); mock.setFailPut(true)
   await assert.rejects(chooseBackupConsent(mock.consent))
   assert.equal(mock.consent.decided, false)

@@ -7,13 +7,14 @@ import com.aiworkdeck.contract.ContractStrings
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.AccountRegion
+import com.aiworkdeck.mobile.services.PostpaidEntry
+import com.aiworkdeck.mobile.services.cloudNoticeKey
 import com.aiworkdeck.mobile.services.rechargeNoticeKeys
 import com.aiworkdeck.mobile.services.recoversPlayPurchases
 import com.aiworkdeck.mobile.services.showsExternalRecharge
 import com.aiworkdeck.mobile.services.showsPlayRecharge
 import com.aiworkdeck.mobile.services.showsSubscriptionRow
 import com.aiworkdeck.mobile.services.showsWxpayPro
-import com.aiworkdeck.mobile.services.subscriptionNoticeKey
 import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -62,7 +63,8 @@ class BrandPricesTest {
         assertEquals(topUp, showsPlayRecharge("intl", AccountRegion.intl, playEnabled = true))
         assertEquals(topUp, ContractProducts.googleplay.isNotEmpty())
         assertEquals("paid purchases are collected whatever is sold", true, recoversPlayPurchases("intl", AccountRegion.intl))
-        assertEquals(if (has("cn.pro")) "personal.subscription.mainland" else "personal.subscription", subscriptionNoticeKey("intl"))
+        if (AccountRegion.cn in AccountRegion.offered) assertEquals(if (has("cn.pro")) "personal.subscription.mainland" else "personal.subscription",
+            cloudNoticeKey("personal.subscription", null, null, PostpaidEntry.unknown, "intl", AccountRegion.cn))
     }
 
     @Test fun textsFollowTheAccountSite() {

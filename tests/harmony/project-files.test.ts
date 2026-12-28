@@ -11,6 +11,10 @@ import * as capture from '../../harmony/entry/src/main/ets/model/Capture.ets'
 import * as envelope from '../../harmony/entry/src/main/ets/model/Envelope.ets'
 // @ts-ignore ArkTS pure modules.
 import * as api from '../../harmony/entry/src/main/ets/services/ApiTypes.ets'
+// @ts-ignore ArkTS pure modules.
+import * as money from '../../harmony/entry/src/main/ets/model/Money.ets'
+// @ts-ignore ArkTS pure modules.
+import * as regions from '../../harmony/entry/src/main/ets/model/AccountRegion.ets'
 
 const project = { projectUid: 'p-1', name: 'Synthetic', deviceId: 'desktop', key: 'key',
   locations: [{ kind: 'desktop', deviceId: 'desktop', key: 'key', online: true }] }
@@ -54,7 +58,7 @@ function fixture() {
     backupConsent: async () => ({ enabled: true, decided: true, subscriptionActive: true }),
     fileRequest: async (path: string, body: any) => { calls.push({ path, body: structuredClone(body) }); return request(path, body) },
   }
-  const locator = { ctx: { filesDir: '/private' }, session: { current: async () => currentSession }, baseUrl: () => 'https://synthetic.invalid', backend }
+  const locator: any = { region: 'cn', ctx: { filesDir: '/private' }, session: { current: async () => currentSession }, baseUrl: () => 'https://synthetic.invalid', backend }
   const modules: Record<string, any> = {
     '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET' }, createHttp: () => {
       const events: Record<string, Function> = {}
@@ -73,15 +77,15 @@ function fixture() {
     '@kit.PreviewKit': { filePreview: { canPreview: async () => supported, openPreview: async (_ctx: any, info: any) => previews.push(info) } },
     '@kit.ArkTS': { JSON, util: { generateRandomUUID: () => `synthetic-${++sequence}`, TextEncoder: class { encodeInto(s: string) { return new TextEncoder().encode(s) } } } },
     '@kit.CryptoArchitectureKit': { cryptoFramework: { createMd: () => { const hash = createHash('sha256'); return { updateSync: ({data}: any) => hash.update(data), digestSync: () => ({ data: hash.digest() }) } } } },
-    '../model/Envelope': envelope, '../model/Capture': capture, '../model/ProjectFiles': models,
-    './ApiTypes': api, './ServiceLocator': { ServiceLocator: locator }, '../design/L10n': { tr: (key: string) => key },
+    '../model/Envelope': envelope, '../model/Capture': capture, '../model/ProjectFiles': models, '../model/Money': money, '../model/AccountRegion': regions,
+    './ApiTypes': api, './ServiceLocator': { ServiceLocator: locator }, '../design/L10n': { tr: (key: string, args?: any) => args === undefined ? key : `${key}(${args.amount})` },
   }
   const source = readFileSync(new URL('../../harmony/entry/src/main/ets/services/ProjectFilesService.ets', import.meta.url), 'utf8')
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const exports: any = {}
   new Function('require', 'exports', output)((id: string) => { assert.ok(modules[id], id); return modules[id] }, exports)
   const service = new exports.ProjectFilesService(currentSession)
-  return { service, files, calls, previews, backend,
+  return { service, locator, files, calls, previews, backend,
     session: (s: string) => { currentSession = s }, supported: (v: boolean) => { supported = v },
     request: (fn: typeof request) => { request = fn }, catalog: (value: any[]) => { catalog = value },
     bytes: (value: Buffer) => { downloadBytes = value }, type: (value: string) => { responseType = value },
@@ -187,4 +191,37 @@ test('cloud access permissions override true and false subscription identities',
   const blocked = models.decodeBackupConsent({enabled: true, decided: true, subscriptionActive: true, cloudAccess: {canRead: false, canWrite: false}})
   assert.equal(blocked.canReadCloud, false)
   assert.equal(blocked.canWriteCloud, false)
+})
+
+test('download quote: shared cases, currency from the account site', async () => {
+  const cases = JSON.parse(readFileSync(new URL('../../contract/fixtures/billing.json', import.meta.url), 'utf8')).quote
+  for (const k of cases) {
+    const f = fixture()
+    f.locator.region = k.currency === 'USD' ? 'intl' : 'cn'
+    f.request(async () => k.json)
+    if (k.amount === null) { await assert.rejects(f.service.quote(file), /files.error.response/, k.name); continue }
+    assert.equal(await f.service.quote(file), k.below ? `workspace.quoteBelow(${k.amount})` : k.amount, k.name)
+  }
+  const f = fixture()
+  f.request(async () => ({ code: 0 }))
+  await assert.rejects(f.service.quote(file), /files.error.response/)
+})
+
+test('the missing-access sentence names pay as you go only where Settings can turn it on', () => {
+  const { cn, intl } = regions.AccountRegion
+  const offer = { accepted: false, acceptEnabled: true, egressPrice: { cashCentsPerGiB: 60 } }
+  const none = { canRead: false, canWrite: false }
+  for (const base of ['backup.subscriptionRequired', 'personal.subscription']) {
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, cn, 'open'), `${base}.postpaid`)
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: offer }, intl, 'unknown'), `${base}.intl`)
+    for (const billing of [undefined, null, 'x', {}, { ...offer, acceptEnabled: false }, { ...offer, egressPrice: null }]) {
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, cn, 'open'), base)
+      assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing }, intl, 'unknown'), `${base}.intl`)
+    }
+    assert.equal(models.cloudNoticeKey(base, { subscriptionActive: false }, cn, 'open'), base, 'older server')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: none, billing: { ...offer, accepted: true } }, cn, 'open'), 'postpaid.restricted')
+    assert.equal(models.cloudNoticeKey(base, { cloudAccess: { ...none, frozen: true } }, intl, 'unknown'), 'postpaid.restricted')
+  }
+  const raw = { enabled: false, decided: false, subscriptionActive: false, cloudAccess: none, billing: offer }
+  assert.equal(models.cloudNoticeKey('backup.subscriptionRequired', models.decodeBackupConsent(raw).state, cn, 'open'), 'backup.subscriptionRequired.postpaid')
 })

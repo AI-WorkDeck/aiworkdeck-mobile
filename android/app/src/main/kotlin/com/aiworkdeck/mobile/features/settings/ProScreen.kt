@@ -63,6 +63,17 @@ import kotlinx.coroutines.launch
 /** Pro is sold only on the mainland site, always in RMB. */
 private const val PRO_CURRENCY = "CNY"
 
+/** Both prices in one line while reduced payments are left; null when there is nothing (or no price) to name. */
+internal fun proIntroLine(q: ProQuote): String? {
+    if (!q.introEligible || q.introRemainingMonths <= 0 || q.standardAmountCents <= 0) return null
+    return tr("subscription.wxpay.intro", mapOf(
+        "days" to q.days,
+        "months" to q.introRemainingMonths,
+        "price" to formatMoney(q.amountCents, PRO_CURRENCY),
+        "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
+    ))
+}
+
 /** Same pause as the top-up sheet before closing on success. */
 private const val PRO_CLOSE_DELAY_MS = 900L
 
@@ -84,6 +95,9 @@ internal fun proHint(result: RechargeResult): String = when (result) {
     RechargeResult.ChannelUnavailable -> tr("subscription.store.closed")
     is RechargeResult.Failed -> result.message ?: tr("recharge.failed")
 }
+
+/** Name of the plan as a title or on a button. */
+internal fun planTitle(): String = if (ContractBrand.ownPlanName) withBrand("[[plan]]", L10n.locale) else tr("subscription.wxpay.title")
 
 /**
  * Personal Pro with WeChat APP pay (POLISH M3), mainland edition only. The server quotes SKU and price; each
@@ -174,7 +188,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
     // button pinned at the bottom with the result line above it; resuming a payment is a text button under the card.
     FullScreenLayer(onDismiss = { onClose(paid) }, dismissible = !busy) { close ->
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
-            SheetTopBar(if (ContractBrand.ownPlanName) withBrand("[[plan]]", L10n.locale) else tr("subscription.wxpay.title"), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
+            SheetTopBar(planTitle(), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
             val q = quote
             val skuId = q?.skuId
             val buyable = q != null && q.available && !skuId.isNullOrBlank() && q.amountCents > 0
@@ -189,19 +203,11 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                     else -> GroupedSection { row {
                         Column(Modifier.fillMaxWidth().padding(Tk.Sp.s4), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                             Text(
-                                // The period comes from the quote: the monthly products are 30 days, the 1-fen payment test is 1 day.
-                                if (q.days == 30) tr("subscription.store.price", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY)))
-                                else tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
+                                // One payment, one period (no monthly plan here); the days come from the quote.
+                                tr("subscription.wxpay.priceDays", mapOf("price" to formatMoney(q.amountCents, PRO_CURRENCY), "days" to q.days)),
                                 style = Fonts.tabular(Fonts.title()), color = Tk.L.fg,
                             )
-                            if (q.introEligible && q.introRemainingMonths > 0) Text(
-                                tr("subscription.wxpay.intro", mapOf(
-                                    "months" to q.introRemainingMonths,
-                                    "price" to formatMoney(q.amountCents, PRO_CURRENCY),
-                                    "standard" to formatMoney(q.standardAmountCents, PRO_CURRENCY),
-                                )),
-                                style = Fonts.body(), color = Tk.L.fgMuted,
-                            )
+                            proIntroLine(q)?.let { Text(it, style = Fonts.body(), color = Tk.L.fgMuted) }
                             Text(tr("subscription.wxpay.term", mapOf("days" to q.days)), style = Fonts.body(), color = Tk.L.fgMuted)
                         }
                     } }

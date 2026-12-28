@@ -375,6 +375,34 @@ final class PersonalWorkspaceTests: XCTestCase {
         XCTAssertEqual(model.selectedTab, "capture", "A deleted event cannot pull later captures back to Calendar")
     }
 
+    /// dev-board#2911: a balance that cannot be read must not undo a BQT account that was recognised.
+    @MainActor func testFailedBalanceReadKeepsRecognisedBqtAccount() async throws {
+        PersonalTestProtocol.handler = { request in
+            let rest = request.url!.path.hasSuffix("status") ? #""backupEnabled":false,"summaryCount":0"# : #""events":[]"#
+            return Data((#"{"code":0,"data":{"enabled":false,"subscriptionActive":false,"billing":{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}},"# + rest + "}}").utf8)
+        }
+        let cases: [(name: String, answers: [PostpaidEntry], loads: Int)] = [
+            ("BQT, then failed", [.bqt, .unknown], 1),
+            ("failed, then BQT", [.unknown, .bqt], 1),
+            ("BQT, then a second load that fails", [.bqt, .unknown, .unknown, .unknown], 2),
+        ]
+        for (name, answers, loads) in cases {
+            let model = PersonalWorkspaceModel(); model.service = service()
+            var left = answers
+            model.readPostpaidEntry = { left.isEmpty ? .unknown : left.removeFirst() }
+            for _ in 0..<loads { await model.load() }
+            let status = try XCTUnwrap(model.status), calendar = try XCTUnwrap(model.calendar)
+            for (tab, access, billing) in [("assistant", status.cloudAccess, status.billing), ("calendar", calendar.cloudAccess, calendar.billing)] {
+                XCTAssertEqual(cloudNoticeKey("personal.subscription", access: access, billing: billing, entry: model.postpaidEntry, region: .cn),
+                               "personal.subscription.intl", "\(name): \(tab)")
+                XCTAssertFalse(offersPro(access: access, entry: model.postpaidEntry, region: .cn), "\(name): Pro button, \(tab)")
+            }
+        }
+        XCTAssertEqual(PersonalWorkspaceModel().postpaidEntry, .unknown, "another account starts over")
+        XCTAssertTrue(offersPro(access: nil, entry: .open, region: .cn)); XCTAssertTrue(offersPro(access: nil, entry: .unknown, region: .cn))
+        XCTAssertFalse(offersPro(access: nil, entry: .open, region: .intl))
+    }
+
     @MainActor func testLocalReminderPlanFiltersStatusDateAndNext50AndCalendarUsesEventTimezone() throws {
         let now = ISO8601DateFormatter().date(from: "2026-10-27T20:00:00Z")!
         let item = try event()

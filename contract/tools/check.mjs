@@ -119,11 +119,22 @@ export function referenceMoneyDisplay(cents, currency) {
   return `${symbol}${cents < 0 ? '-' : ''}${Math.trunc(abs / 100)}.${String(abs % 100).padStart(2, '0')}`
 }
 
+/** 参考实现：下载报价（billing.schema.json 说明段「下载报价」）。返回 {amount, below}；价钱不合法 → null。 */
+export function referenceQuoteAmount(json, currency) {
+  const cents = json?.exactCents ?? json?.credits
+  if (!CURRENCY_SYMBOL[currency] || typeof cents !== 'number' || !(cents >= 0 && cents <= 1e11)) return null
+  if (cents > 0 && cents < 1) return { amount: referenceMoneyDisplay(1, currency), below: true }
+  const tenths = Math.round(cents * 10)
+  if (cents < 10 && tenths % 10 !== 0) return { amount: `${CURRENCY_SYMBOL[currency]}${(tenths / 1000).toFixed(3)}`, below: false }
+  return { amount: referenceMoneyDisplay(Math.round(cents), currency), below: false }
+}
+
 /**
- * billing 夹具的额外约束（schema 表达不了的三条）：
+ * billing 夹具的额外约束（schema 表达不了的四条）：
  * ① 八个 kind 一个不缺——少一个就意味着有一类服务端失败没有任何一端对过；
  * ② expect 就是 json 的解码结果，缺席的键解成 null，夹具不能自说自话；
- * ③ balance 的 display 由参考实现复算，夹具同样不能自说自话。
+ * ③ balance 的 display 由参考实现复算，夹具同样不能自说自话；
+ * ④ quote 的 amount / below 同样由参考实现复算。
  */
 function checkBillingFixture(c, problems) {
   const schema = JSON.parse(readFileSync(join(c.root, 'contract', 'schema', 'billing.schema.json'), 'utf8'))
@@ -149,6 +160,12 @@ function checkBillingFixture(c, problems) {
       problems.push(`fixtures/billing.json：「${k.name}」的 display 应是 ${JSON.stringify(want)}（符号按 currency 取 + 两位小数、无千分位、不跟设备 locale），夹具写的是 ${JSON.stringify(k.display)}`)
     }
   }
+  for (const k of Array.isArray(data.quote) ? data.quote : []) {
+    const want = referenceQuoteAmount(k.json, k.currency) ?? { amount: null, below: false }
+    if (k.amount !== want.amount || k.below !== want.below) {
+      problems.push(`fixtures/billing.json：「${k.name}」的 amount / below 应是 ${JSON.stringify(want)}，夹具写的是 ${JSON.stringify({ amount: k.amount, below: k.below })}`)
+    }
+  }
 }
 
 /**
@@ -165,6 +182,7 @@ const FIXTURE_CONSUMERS = {
     // API.decodeRechargeOrder / API.decodeRechargeStatus（含 present=native 与 appAccountToken）
     // 安卓微信 APP 支付（dev-board#428）起，android WxPayRechargeTest 经真实 Backend 解码路径消费（含 present=app）
     recharge: ['miniprogram', 'ios', 'android'], status: ['miniprogram', 'ios', 'android'],
+    quote: ['miniprogram', 'ios', 'android', 'harmony'],
   },
 }
 function checkFixtureConsumers(c, notes) {

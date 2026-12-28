@@ -130,7 +130,8 @@ struct SettingsView: View {
                                 }
                             }
                             if isBqt {
-                                Text(tr("bqt.rechargeInBqt"))
+                                // App Store 3.1.1: no other place to pay is named on iPhone.
+                                Text(tr("bqt.accountManaged"))
                                     .font(T.F.body())
                                     .foregroundStyle(T.LD.fgMuted)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -430,11 +431,11 @@ struct SettingsView: View {
                         .padding(.horizontal, T.Sp.s4)
                         .padding(.bottom, T.Sp.s3)
                 }
-                if let sub {
-                    ValueRow(title: tr("subscription.available"), value: credits(sub.availableCents))
-                    UsageBar(label: tr("subscription.weekly"), caption: "\(Self.creditNumber(sub.weeklyUsedCents)) / \(credits(sub.weeklyLimitCents))",
+                if let sub, case .ok(let b) = balanceState {
+                    ValueRow(title: tr("subscription.available"), value: Self.formatAmount(cents: sub.availableCents, currency: b.currency))
+                    UsageBar(label: tr("subscription.weekly"), caption: Self.usageCaption(used: sub.weeklyUsedCents, limit: sub.weeklyLimitCents, currency: b.currency),
                              fraction: Self.fraction(sub.weeklyUsedCents, sub.weeklyLimitCents))
-                    UsageBar(label: tr("subscription.monthly"), caption: "\(Self.creditNumber(sub.monthlyUsedCents)) / \(credits(sub.monthlyLimitCents))",
+                    UsageBar(label: tr("subscription.monthly"), caption: Self.usageCaption(used: sub.monthlyUsedCents, limit: sub.monthlyLimitCents, currency: b.currency),
                              fraction: Self.fraction(sub.monthlyUsedCents, sub.monthlyLimitCents))
                 }
             }
@@ -569,18 +570,13 @@ struct SettingsView: View {
     }
 
     private var isBqt: Bool {
-        if case .ok(let b) = balanceState { return ContractBrand.bqtRechargeHint && b.billingLine == "bqt" }
+        if case .ok(let b) = balanceState { return postpaidEntry(b) == .bqt }
         return false
     }
 
-    /// 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。
-    private func credits(_ cents: Int64) -> String {
-        tr("subscription.credits", ["amount": Self.creditNumber(cents)])
-    }
-
-    /// The bare number of a credit amount; a usage bar names the unit once, on the limit ("46.22 / 200.00 credits").
-    static func creditNumber(_ cents: Int64) -> String {
-        String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), Double(cents) / 100)
+    /// Used / limit of a subscription period, as money in the balance's currency: "¥186.00 / ¥200.00".
+    static func usageCaption(used: Int64, limit: Int64, currency: String) -> String {
+        "\(formatAmount(cents: used, currency: currency)) / \(formatAmount(cents: limit, currency: currency))"
     }
 
     private var persistentCaption: String? {

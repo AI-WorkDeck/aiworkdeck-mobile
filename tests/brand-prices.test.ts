@@ -169,8 +169,8 @@ test('a text that asks for a plan or a top-up has a variant for a brand that sel
   const strings = load().strings as Record<string, Record<string, string>>
   // Shown only where the plan or the top-up is sold.
   const own = /^(subscription|recharge|postpaid|balance|bqt)\.|^personal\.subscription\.mainland$/
-  const plan = /订阅|訂閱|subscri|サブスクリプション|契約|구독|สมัครสมาชิก|สมัครใช้|แพ็กเกจ|langganan|gói đăng ký|đăng ký đám mây|abonn|abbon|подписк|συνδρομ|abone|assinatura|suscrip|सदस्यता|اشتراك/i
-  const topUp = /充值|儲值|top up|チャージし|충전한|เติมเงิน|tambah nilai|isi ulang|nạp thêm|recharge[zr]|laden sie es|recarga|recarregue|ricarica|пополните|ανανεώστε το|bakiye yükle|waardeer|रिचार्ज|اشحن/i
+  const plan = /\[\[plan|订阅|訂閱|subscri|サブスクリプション|契約|구독|สมัครสมาชิก|สมัครใช้|แพ็กเกจ|langganan|gói đăng ký|đăng ký đám mây|abonn|abbon|подписк|συνδρομ|abone|assinatura|suscrip|सदस्यता|اشتراك/i
+  const topUp = /充值|儲值|查看余额|查看餘額|top up|see your balance|チャージし|충전한|เติมเงิน|tambah nilai|isi ulang|nạp thêm|recharge[zr]|laden sie es|recarga|recarregue|ricarica|пополните|ανανεώστε το|bakiye yükle|waardeer|रिचार्ज|اشحن/i
   for (const [suffix, word] of [['.noPlan', plan], ['.noTopUp', topUp]] as const) {
     let variants = 0
     for (const [key, texts] of Object.entries(strings)) {
@@ -180,6 +180,7 @@ test('a text that asks for a plan or a top-up has a variant for a brand that sel
       assert.ok(strings[key + suffix], `${key} has no ${suffix}`)
       for (const code of Object.keys(texts)) {
         assert.ok(strings[key + suffix]![code], `${key}${suffix} ${code}`)
+        assert.notEqual(strings[key + suffix]![code], texts[code], `${key}${suffix} ${code}`)
         assert.doesNotMatch(strings[key + suffix]![code]!, word, `${key}${suffix} ${code}`)
       }
     }

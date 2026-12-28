@@ -280,12 +280,31 @@ test('check：billing 夹具的 display 与展示口径对不上要红', () => {
   assert.ok(r.problems.some((m) => m.includes('billing.json') && m.includes('display')), r.problems.join('\n'))
 })
 
-test('check：billing 夹具四段都有端在消费，一段提示都不该剩', () => {
+test('check：报价夹具的金额由参考实现复算', () => {
+  const dir = tempCopy()
+  const p = join(dir, 'contract', 'fixtures', 'billing.json')
+  const f = JSON.parse(readFileSync(p, 'utf8'))
+  f.quote[0].amount = '6'
+  writeFileSync(p, JSON.stringify(f))
+  const r = runChecks(dir, { quick: true })
+  assert.ok(r.problems.some((m) => m.includes('billing.json') && m.includes('amount')), r.problems.join('\n'))
+})
+
+test('workspace.quote 各语言都写金额，不写积分', () => {
+  const c = loadContract(ROOT)
+  for (const { code: locale } of c.locales) {
+    assert.match(c.strings['workspace.quote'][locale], /\{amount\}/, locale)
+    assert.match(c.strings['workspace.quoteBelow']?.[locale] ?? '', /\{amount\}/, locale)
+    assert.doesNotMatch(c.strings['workspace.quote'][locale], /credit|积分|積分|クレジット|เครดิต/i, locale)
+  }
+})
+
+test('check：billing 夹具各段都有端在消费，一段提示都不该剩', () => {
   const r = runChecks(ROOT, { quick: true })
   assert.deepEqual(r.problems, [])
   // 小程序虚拟支付（dev-board#427）把 recharge / status 也接上了生产解码路径
   // （tests/contract.test.ts），四段都有消费方，notes 里不该再出现 billing.json 的任何一段
-  for (const section of ['balance', 'envelope', 'recharge', 'status']) {
+  for (const section of ['balance', 'envelope', 'recharge', 'status', 'quote']) {
     assert.ok(!r.notes.some((m) => m.includes(`「${section}」`)), r.notes.join('\n'))
   }
 })

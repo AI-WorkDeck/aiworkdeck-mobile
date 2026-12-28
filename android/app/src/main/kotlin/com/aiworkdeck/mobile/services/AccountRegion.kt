@@ -4,6 +4,10 @@ import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.contract.ContractCapabilities
 import com.aiworkdeck.mobile.model.RelayProject
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /**
  * 账号区域（dev-board#837）：大陆站与国际站是两套独立账号体系，主机不同、账号不通。
@@ -93,12 +97,48 @@ fun rechargeNoticeKeys(miniprogram: Boolean = ContractBrand.miniprogramTopUp): P
     if (miniprogram) "recharge.external.title" to "recharge.external.body" else "recharge.title" to "recharge.external.unavailable"
 
 /**
- * What the Assistant/Calendar notice says when there is no cloud access. Pro is sold only in the mainland
- * edition for now (WeChat pay, POLISH M3), so the Play build explains that instead of pointing at an account
- * row with nothing to buy.
+ * Whether Settings offers pay as you go to this account: Settings hides the entry, and every sentence naming it, by this
+ * one answer. BQT accounts have no entry, when the brand sends them to the BQT app. [unknown]: the balance has not been read, so nothing is promised.
  */
-fun subscriptionNoticeKey(flavor: String): String =
-    if (flavor == "intl" && ContractBrand.cn.plan) "personal.subscription.mainland" else "personal.subscription"
+enum class PostpaidEntry { available, bqt, unknown }
+
+fun postpaidEntry(balance: BillingBalance?): PostpaidEntry = when {
+    balance == null -> PostpaidEntry.unknown
+    ContractBrand.bqtRechargeHint && balance.billingLine == "bqt" -> PostpaidEntry.bqt
+    else -> PostpaidEntry.available
+}
+
+/** Whether an account without cloud access gets the Pro button next to that sentence. [sold]: this edition sells Pro to this region. */
+fun offersPro(access: CloudAccess?, entry: PostpaidEntry, sold: Boolean): Boolean =
+    sold && access?.frozen != true && entry != PostpaidEntry.bqt
+
+/**
+ * Text key for "no cloud access" ([base]: backup.subscriptionRequired or personal.subscription). Pay as you go is named
+ * only where Settings of this app can turn it on: this account has the entry and the server has a switch for it. [billing]
+ * is raw JSON: a wrong type reads as "not offered". Pro is sold only in the mainland edition, so the Play build says so to
+ * mainland accounts. `.intl` names no way to pay; it also serves BQT accounts, who cannot buy Pro here.
+ */
+fun cloudNoticeKey(
+    base: String,
+    access: CloudAccess?,
+    billing: JsonElement?,
+    entry: PostpaidEntry,
+    flavor: String,
+    region: AccountRegion,
+    channel: String = ContractCapabilities.recharge,
+): String {
+    val offer = billing as? JsonObject
+    fun flag(name: String) = (offer?.get(name) as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull
+    return when {
+        access?.frozen == true || flag("accepted") == true -> "postpaid.restricted"
+        entry == PostpaidEntry.bqt -> "$base.intl"
+        entry == PostpaidEntry.available && showsExternalRecharge(flavor, region, channel) && flag("accepted") == false && flag("acceptEnabled") == true &&
+            offer?.get("egressPrice") is JsonObject -> "$base.postpaid"
+        region == AccountRegion.intl -> "$base.intl"
+        flavor == "intl" && ContractBrand.cn.plan && base == "personal.subscription" -> "personal.subscription.mainland"
+        else -> base
+    }
+}
 
 /** The notice links to the account section only where something can be done there. */
 fun subscriptionNoticeLinksAccount(flavor: String): Boolean = sells(flavor).plan
@@ -122,9 +162,6 @@ fun showsPlayRecharge(
     region: AccountRegion,
     playEnabled: Boolean = ContractCapabilities.androidPlayRecharge,
 ): Boolean = flavor == "intl" && sells(flavor).topUp && region == AccountRegion.intl && playEnabled
-
-/** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
-fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl
 
 /** Purchases already paid in Google Play are collected here even when nothing is sold any more. */
 fun recoversPlayPurchases(flavor: String, region: AccountRegion): Boolean = flavor == "intl" && region == AccountRegion.intl

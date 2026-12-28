@@ -38,7 +38,7 @@ struct RechargeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Sp.s6) {
                     // The amounts as rows of one card with a check on the chosen one (visual upgrade round 2).
-                    GroupedSection(label: tr("recharge.pick")) {
+                    GroupedSection(label: tr("recharge.pick"), footnote: tr("recharge.desc")) {
                         if loading {
                             LoadingSlot()
                                 .accessibilityLabel(tr("recharge.ios.priceLoading"))

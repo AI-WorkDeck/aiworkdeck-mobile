@@ -1,15 +1,15 @@
 import { cloudEpoch, requiresCloudEpoch, reconnectCloud, cloudAccountChanged } from './CloudEpoch'
 import { ContractCapabilities } from 'contract'
-import { BackupConsent, decodeBackupConsent } from '../model/ProjectFiles'
+import { BackupConsent, PostpaidEntry, decodeBackupConsent, postpaidEntry } from '../model/ProjectFiles'
 import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { RelayProject } from '../model/Capture'
 import { SessionStore } from './SessionStore'
-import { AccountRegion, baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
+import { AccountRegion, baseUrlOf, billingAvailableIn, currencyOf, currentAppLanguage } from '../model/AccountRegion'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import {
-  LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, decodeSubscriptionBalance, BillingSnapshot, decodeBillingLine,
+  LoginResult, MediaStatus, MediaUsage, SubscriptionBalance, BillingSnapshot, decodeBillingSnapshot,
   asRecord, decodeLoginResult, decodeMediaStatuses, decodeMediaUsage, decodeCatalog, persistentCloudWritable, CloudConsent, decodeCloudConsent
 } from './ApiTypes'
 
@@ -85,9 +85,13 @@ export class Backend {
   }
 
   async billingSnapshot(): Promise<BillingSnapshot> {
-    const raw: Object | null = await this.bare('/api/mobile/billing/balance')
-    const snapshot: BillingSnapshot = { subscription: decodeSubscriptionBalance(raw), billingLine: decodeBillingLine(raw) }
-    return snapshot
+    return decodeBillingSnapshot(await this.bare('/api/mobile/billing/balance'), currencyOf(this.region()))
+  }
+
+  /** For the "no cloud access" sentence; a balance that cannot be read never fails the page. */
+  async postpaidEntry(): Promise<PostpaidEntry> {
+    if (!billingAvailableIn(this.region())) return 'unknown'
+    try { return postpaidEntry((await this.billingSnapshot()).billingLine) } catch (_) { return 'unknown' }
   }
 
   async subscriptionBalance(): Promise<SubscriptionBalance | null> {

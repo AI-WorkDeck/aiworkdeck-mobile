@@ -15,3 +15,40 @@ struct CloudAccess: Decodable, Sendable {
     let frozen: Bool?
     let cleanupState: String?
 }
+
+/// The part of `billing` that says whether pay as you go can be turned on. Never fails: anything strange means "not offered".
+struct CloudBilling: Decodable, Sendable {
+    let accepted: Bool?
+    let canAccept: Bool
+    private enum CodingKeys: String, CodingKey { case accepted, acceptEnabled, egressPrice }
+    init(from decoder: Decoder) throws {
+        let values = try? decoder.container(keyedBy: CodingKeys.self)
+        accepted = try? values?.decode(Bool.self, forKey: .accepted)
+        let enabled = try? values?.decode(Bool.self, forKey: .acceptEnabled)
+        let price = try? values?.decode(PostpaidBilling.EgressPrice.self, forKey: .egressPrice)
+        canAccept = accepted == false && enabled == true && price != nil
+    }
+}
+
+/// Whether Settings offers pay as you go to this account: Settings hides the entry, and every sentence naming it, by this
+/// one answer. BQT accounts have no entry, when the brand sends them to the BQT app. `unknown`: the balance has not been read, so nothing is promised.
+enum PostpaidEntry: Sendable { case open, bqt, unknown }
+
+func postpaidEntry(_ balance: API.BillingBalance?) -> PostpaidEntry {
+    guard let balance else { return .unknown }
+    return ContractBrand.bqtRechargeHint && balance.billingLine == "bqt" ? .bqt : .open
+}
+
+/// Whether an account without cloud access gets the Pro button next to that sentence.
+func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion = .current) -> Bool {
+    region.sellsPlan && access?.frozen != true && entry != .bqt
+}
+
+/// Text key for "no cloud access" (`base`: backup.subscriptionRequired or personal.subscription). Pay as you go is named
+/// only where Settings of this app can turn it on: this account has the entry and the server has a switch for it.
+/// `.intl` names no way to pay; it also serves BQT accounts, who cannot buy Pro here.
+func cloudNoticeKey(_ base: String, access: CloudAccess?, billing: CloudBilling?, entry: PostpaidEntry, region: AccountRegion = .current) -> String {
+    if access?.frozen == true || billing?.accepted == true { return "postpaid.restricted" }
+    guard entry != .bqt, region.billingEnabled else { return base + ".intl" }
+    return entry == .open && region.showsPostpaid && billing?.canAccept == true ? base + ".postpaid" : base
+}

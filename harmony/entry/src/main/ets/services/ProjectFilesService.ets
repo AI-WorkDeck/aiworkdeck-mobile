@@ -6,6 +6,8 @@ import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError } from '../model/Envelope'
 import { RelayProject, ProjectLocation, sameProject } from '../model/Capture'
 import { ProjectFile, FileListing, decodeFileListing, mergeLiveFiles, validatePreview, fileExtension, previewMime, pullIdentity } from '../model/ProjectFiles'
+import { QuoteAmount, quoteAmount } from '../model/Money'
+import { currencyOf } from '../model/AccountRegion'
 import { asRecord, getNumber, getString } from './ApiTypes'
 import { ServiceLocator } from './ServiceLocator'
 import { tr } from '../design/L10n'
@@ -130,12 +132,13 @@ export class ProjectFilesService {
     if (cents === undefined || !Number.isSafeInteger(cents) || cents < 0 || (currency !== 'CNY' && currency !== 'USD') || value['estimated'] !== true) throw new ApiError(1, tr('files.error.response'))
     return tr('postpaid.estimate', { 'amount': currency + ' ' + (cents / 100).toFixed(2) }) + '\n' + tr('postpaid.partialCharge')
   }
-  async quote(file: ProjectFile): Promise<number> {
+  /** The desktop download price as text, in the money of the account site. */
+  async quote(file: ProjectFile): Promise<string> {
     validatePreview(file)
     const quote: Record<string, Object> = await this.request(`/api/mobile/transfer/quote?bytes=${Math.max(1, file.size)}`)
-    const credits: number | undefined = getNumber(quote, 'credits')
-    if (credits === undefined || !Number.isFinite(credits) || credits < 0) throw new ApiError(1, tr('files.error.response'))
-    return credits
+    const price: QuoteAmount | null = quoteAmount(getNumber(quote, 'credits'), getNumber(quote, 'exactCents'), currencyOf(ServiceLocator.region))
+    if (price === null) throw new ApiError(1, tr('files.error.response'))
+    return price.below ? tr('workspace.quoteBelow', { 'amount': price.amount }) : price.amount
   }
 
   /** Returns whether desktop download is needed after refreshing physical source availability. */

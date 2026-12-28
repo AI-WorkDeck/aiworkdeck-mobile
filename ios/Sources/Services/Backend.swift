@@ -48,6 +48,9 @@ enum AccountRegion: String, CaseIterable, Sendable {
         }
     }
 
+    /// 站点收哪种钱。报价响应不带币种，由站点定（dev-board#2824）。
+    var currency: String { self == .intl ? "USD" : "CNY" }
+
     /// 余额与充值入口。国际站计费未开通（dev-board#664），那边的余额行与入口整个不渲染；品牌在 App Store 什么都不卖时也不渲染。
     var billingEnabled: Bool { sellsPlan || sellsTopUp }
     var sellsPlan: Bool { self == .cn && ContractBrand.sellsPlan }
@@ -763,6 +766,16 @@ actor API: ArchiveMoveServing {
         let (data, resp) = try await send(req)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? -1
         return Self.decodeBillingBalance(status: status, data: data)
+    }
+
+    /// For the "no cloud access" sentence; a balance that cannot be read never fails the page.
+    func billingEntry() async -> PostpaidEntry {
+#if DEBUG
+        if Shot.isOn || PersonalUITestSeed.isOn { return .unknown }
+#endif
+        guard AccountRegion.current.billingEnabled, SessionStore.current != nil,
+              case .ok(let balance)? = try? await billingBalance() else { return .unknown }
+        return postpaidEntry(balance)
     }
 
     // MARK: 云端功能用 AI 的单独同意（dev-board#2650）

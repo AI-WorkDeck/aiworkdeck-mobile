@@ -161,8 +161,16 @@ class ProjectFilesServiceTest {
         assertTrue(s.desktopQuote(file).endsWith(tr("postpaid.partialCharge")))
         assertEquals("/api/mobile/transfer/quote?bytes=4", server.takeRequest().path)
         body("""{"credits":2}""")
-        assertEquals(tr("workspace.quote", mapOf("name" to file.name, "credits" to 2)), s.desktopQuote(file))
+        assertEquals(tr("workspace.quote", mapOf("name" to file.name, "amount" to "¥0.02")), s.desktopQuote(file))
+        body("""{"credits":1,"exactCents":0.0437}""")
+        assertEquals(tr("workspace.quote", mapOf("name" to file.name, "amount" to tr("workspace.quoteBelow", mapOf("amount" to "¥0.01")))), s.desktopQuote(file))
+        body("""{"code":0}""")
+        rejected { s.desktopQuote(file) }
         rejected { s.desktopQuote(file.copy(name = "app.exe")) }
-        assertEquals(2, server.requestCount)
+        assertEquals(4, server.requestCount)
+    }
+    @Test fun theAccountSiteNamesTheCurrency() {
+        assertEquals("CNY", siteCurrency(AccountRegion.cn.baseUrl))
+        assertEquals("USD", siteCurrency(AccountRegion.intl.baseUrl))
     }
 }

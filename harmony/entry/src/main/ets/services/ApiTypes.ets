@@ -277,10 +277,19 @@ export function decodeCatalog(v: Object | null): RelayProject[] {
   return result
 }
 
-/** 余额接口里设置页要用的两样：订阅额度与计费线。 */
+/** 余额接口里设置页要用的三样：订阅额度、计费线与币种。 */
 export interface BillingSnapshot {
   subscription: SubscriptionBalance | null
   billingLine: string
+  currency: string
+}
+
+/** An older answer without a currency takes the one of the account's site. */
+export function decodeBillingSnapshot(v: Object | null, fallbackCurrency: string): BillingSnapshot {
+  const root: Record<string, Object> | null = asRecord(v)
+  const currency: string | undefined = root === null ? undefined : getString(root, 'currency')
+  const snapshot: BillingSnapshot = { subscription: decodeSubscriptionBalance(v), billingLine: decodeBillingLine(v), currency: currency ?? fallbackCurrency }
+  return snapshot
 }
 
 /** 计费线 standard / circle / bqt；旧服务器缺席时按 standard。 */

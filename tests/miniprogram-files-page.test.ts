@@ -8,8 +8,9 @@ const desktop = { kind: 'desktop', deviceId: 'desk', key: '1', online: true }
 const catalog = { projectUid: 'uid', name: '项目', locations: [desktop] }
 const project = { projectUid: 'uid', name: '项目', locations: [desktop], deviceId: 'desk', key: '1', deviceName: null }
 const pdf = { id: 'f', uid: 'file', name: 'a.pdf', path: '文件夹/a.pdf', size: 12 }
-function setup(online = true, enabled = false, subscriptionActive = false, listFailed = false) {
+function setup(online = true, enabled = false, subscriptionActive = false, listFailed = false, quote?: object) {
   const requests: string[] = []
+  const modals: string[] = []
   ;(globalThis as any).wx = {
     getStorageSync: (key: string) => key === 'awd.session' ? 'session' : undefined,
     setStorageSync() {},
@@ -24,13 +25,14 @@ function setup(online = true, enabled = false, subscriptionActive = false, listF
       if (opts.url.endsWith('/transfer/8')) return ok({ code: 0, transfer: { id: 8, kind: 'LIST', status: 'DONE', files: [pdf] } })
       if (opts.url.endsWith('/catalog/uid/files')) return ok({ files: [{ ...pdf, source: listFailed ? 'desktop' : 'backup', deviceId: 'desk', projectKey: '1' },
         ...(online ? [{ ...pdf, id: 'cloud-file', uid: 'cloud-uid', name: 'only-cloud.pdf', path: '云端/only-cloud.pdf', source: 'cloud' }] : [])], truncated: false })
-      if (opts.url.includes('/quote?')) return opts.fail()
+      if (opts.url.includes('/quote?')) return quote ? ok(quote) : opts.fail()
       throw Error('Unexpected request ' + opts.url)
     },
+    showModal: async (opts: any) => { modals.push(opts.content); return { confirm: false } },
   }
   const page = { ...definition, data: structuredClone(definition.data), project, active: true, session: 'session',
     setData(patch: any) { Object.assign(this.data, patch) } }
-  return { page, requests, setOnline(value: boolean) { online = value; listFailed = false } }
+  return { page, requests, modals, setOnline(value: boolean) { online = value; listFailed = false } }
 }
 
 test('online desktop lists actual directories without requiring subscription or backup consent', async () => {
@@ -103,4 +105,20 @@ test('reconnected desktop replaces an old backup route before consent or cloud c
   await page.onEntry({ currentTarget: { dataset: { index: 0 } } })
   assert.equal(requests.some(x => x.includes('/quote?')), true)
   assert.equal(requests.some(x => x.endsWith('/backup-consent')), false)
+})
+
+test('the download question names an amount in yuan, never the bare number of cents', async () => {
+  for (const [quote, amount] of [[{ code: 0, credits: 6 }, '¥0.06'], [{ code: 0, credits: 1, exactCents: 0.0437 }, '不到 ¥0.01']] as const) {
+    const { page, modals } = setup(true, false, false, false, quote)
+    page.data.entries = [{ folder: false, file: { ...pdf, source: 'desktop', deviceId: 'desk', projectKey: '1' } }]
+    await page.onEntry({ currentTarget: { dataset: { index: 0 } } })
+    assert.equal(modals.length, 1)
+    assert.ok(modals[0].includes(`需 ${amount}。`), modals[0])
+  }
+  const { page, modals, requests } = setup(true, false, false, false, { code: 0 })
+  page.data.entries = [{ folder: false, file: { ...pdf, source: 'desktop', deviceId: 'desk', projectKey: '1' } }]
+  await page.onEntry({ currentTarget: { dataset: { index: 0 } } })
+  assert.deepEqual(modals, [])
+  assert.ok(page.data.error)
+  assert.equal(requests.some(x => x.includes('/preview/pull')), false)
 })

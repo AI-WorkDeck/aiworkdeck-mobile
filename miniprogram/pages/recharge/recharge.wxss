@@ -45,6 +45,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.desc {
+  margin-top: var(--s3);
+  font-size: var(--t-small);
+  color: var(--fg-muted);
+}
+
 /* ---- 支付按钮 ------------------------------------------------------------ */
 .pay {
   margin-top: var(--s8);

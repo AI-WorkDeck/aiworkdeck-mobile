@@ -24,6 +24,8 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
   const prices = mobilePrices(loaded)
   // [[plan]]: the short name of our own plan, else the name in pricing.json. Empty when no plan is sold; no text shows it then.
   const plan = (code) => (loaded.isDefault ? 'Pro' : prices.planName?.[code.startsWith('zh') ? 'zh' : 'en'] ?? '')
+  // [[plan.full]]: the same inside a sentence, where our own plan is called by its full name.
+  const planFull = (code) => (loaded.isDefault ? ownPlanName(mobileCode(code)) : plan(code))
   return {
     loaded,
     isDefault: loaded.isDefault,
@@ -31,7 +33,7 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
     defaultLocale: offered.includes('en-US') ? 'en' : 'zh-Hans',
     // One table per language, from the default site: no phone text names the other site's address.
     // Only what the phone texts use; the kit knows more. check.mjs reports a text with any other token.
-    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), { ...Object.fromEntries(Object.entries(kit.tokenValues(loaded, code)).filter(([token]) => /^(brand|brand\.short|brand:.+|support\.email)$/.test(token))), plan: plan(code) }])),
+    tokens: Object.fromEntries(offered.map((code) => [mobileCode(code), { ...Object.fromEntries(Object.entries(kit.tokenValues(loaded, code)).filter(([token]) => /^(brand|brand\.short|brand:.+|support\.email)$/.test(token))), plan: plan(code), 'plan.full': planFull(code) }])),
     // Case library portal opened from the project page; empty when the brand has no case library.
     ddClientPortalUrl: site.hosts.caseLibrary ? site.hosts.caseLibrary + '/client/' : '',
     // The only firm review portals (host/office) that may receive the account session. None when the brand names none.
@@ -58,6 +60,12 @@ export function loadMobileBrand(env = process.env, neutralTokens = JSON.parse(re
     resolve: (text, code, site) => kit.resolveTokens(text, kit.tokenValues(loaded, code, site)),
     design: mobileDesign(loaded, neutralTokens, () => kit.loadBrand({ dir: kit.DEFAULT_BRAND_DIR })),
   }
+}
+
+/** The title of our plan card. Russian writes it with a small letter inside a sentence. */
+function ownPlanName(code) {
+  const title = JSON.parse(readFileSync(new URL(`../strings/${code}.json`, import.meta.url), 'utf8'))['subscription.wxpay.title']
+  return code === 'ru' ? title[0].toLowerCase() + title.slice(1) : title
 }
 
 /** backend: API host. web: website. shortWeb: the same without www., as the phone links have always used it. */

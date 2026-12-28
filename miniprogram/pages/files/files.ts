@@ -131,10 +131,10 @@ Page({
           throw new Error(t('files.desktopRequired'))
         }
         if (!hasPendingPull(project, file)) {
-          const credits = await previewQuote(file)
+          const amount = await previewQuote(file)
           if (!this.alive()) return
           const result = await wx.showModal({ title: t('workspace.download'),
-            content: t('workspace.quote', { name: file.name, credits }) })
+            content: t('workspace.quote', { name: file.name, amount }) })
           if (!result.confirm) return
         }
         path = await pullPreview(project, file, () => this.alive())
