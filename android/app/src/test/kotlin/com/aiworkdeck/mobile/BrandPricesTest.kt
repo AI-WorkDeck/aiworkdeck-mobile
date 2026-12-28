@@ -19,6 +19,7 @@ import com.aiworkdeck.mobile.services.subscriptionNoticeLinksAccount
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,8 +29,11 @@ import java.io.File
 class BrandPricesTest {
     private val prices: JsonElement? = File(System.getenv("AWD_BRAND_DIR") ?: "../../.brand-kit/brand/aiworkdeck", "pricing.json")
         .takeIf { it.exists() }?.let { Json.parseToJsonElement(it.readText()) }
-    private fun has(path: String): Boolean =
-        path.split('.').fold(prices) { v, key -> v?.jsonObject?.get(key) } != null
+    private fun at(path: String): JsonElement? = path.split('.').fold(prices) { v, key -> v?.jsonObject?.get(key) }
+    private fun has(path: String): Boolean = at(path) != null
+    /** Our own plan goes by the title of its card, any other by the name in the price file. */
+    private val planName: String = if ((System.getenv("AWD_BRAND_DIR") ?: "aiworkdeck").trimEnd('/').endsWith("aiworkdeck")) "Personal Pro"
+        else at("cn.pro.name.en")?.jsonPrimitive?.content.orEmpty()
 
     @After fun reset() { L10n.follow(AccountRegion.offered.first()); L10n.locale = "zh-Hans" }
 
@@ -76,7 +80,7 @@ class BrandPricesTest {
                 Triple("assistants.chat.noBalance", "topUp", ".noTopUp"),
             )) {
                 val shown = if (has("${region.raw}.$path")) key else key + suffix
-                assertEquals(ContractStrings.table.getValue(shown)["en"], tr(key))
+                assertEquals(ContractStrings.table.getValue(shown).getValue("en").replace("[[plan.full]]", planName), tr(key))
             }
         }
     }

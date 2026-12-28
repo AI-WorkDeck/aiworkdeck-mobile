@@ -14,12 +14,18 @@ const TEMPLATES = {
 
 const plain = (s) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/(\*\*|__|`)(.+?)\1/g, '$2').replace(/\s+/g, ' ').trim()
 
+function withoutComments(text) {
+  let before
+  do { before = text; text = text.replace(/<!--[\s\S]*?-->/g, '') } while (text !== before)
+  return text
+}
+
 /** Markdown to the blocks of pages/legal: headings, paragraphs, list items and table rows. */
 export function legalBlocks(markdown) {
   const out = []
   let paragraph = []
   const flush = () => { if (paragraph.length) out.push({ kind: 'text', text: plain(paragraph.join(' ')) }); paragraph = [] }
-  for (const raw of markdown.replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
+  for (const raw of withoutComments(markdown).split('\n')) {
     const line = raw.trim()
     const heading = /^(#{1,6})\s+(.*)$/.exec(line)
     const item = /^(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line)

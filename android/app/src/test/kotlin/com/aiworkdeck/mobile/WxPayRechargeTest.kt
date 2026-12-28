@@ -144,7 +144,7 @@ class WxPayRechargeTest {
     }
 
     @Test fun tiersComeFromContract() {
-        assertEquals(listOf(5000L, 10000L, 30000L), ContractProducts.wxpayApp)
+        assertEquals(listOf(1000L, 5000L, 10000L, 30000L), ContractProducts.wxpayApp)
     }
 
     @Test fun sdkErrCodeMapping() {

@@ -167,6 +167,9 @@ def check_ios_prices(root, swap=False):
     found = {tuple(line[:2]): line[2] for line in lines}
     cn, intl = prices.get("cn", {}), prices.get("intl", {})
     plan_id, top_up = cn.get("pro", {}).get("products", {}).get("appstore"), cn.get("topUp", {}).get("products", {}).get("appstore", {})
+    # Our own plan goes by the title of its card, any other by the name in the price file.
+    own_plan = json.loads((brand / "brand.json").read_text(encoding="utf-8"))["id"] == "aiworkdeck"
+    plan_name = texts["subscription.wxpay.title"] if own_plan else cn.get("pro", {}).get("name", {}).get("zh", "")
     expected = {("consumable", k): str(v) for k, v in top_up.items()}
     if plan_id:
         expected["subscription", plan_id] = str(cn["pro"]["monthly"])
@@ -178,7 +181,7 @@ def check_ios_prices(root, swap=False):
                  "postpaid": bool(top_up) if home else "topUp" in own and bool(plan_id or top_up)}
         expected |= {(site, k): str(v).lower() for k, v in flags.items()}
         for key, block, suffix in (("personal.subscription", "pro", ".noPlan"), ("backup.subscriptionRequired", "pro", ".noPlan"), ("assistants.chat.noBalance", "topUp", ".noTopUp")):
-            expected[(site, key)] = texts[key if block in own else key + suffix]
+            expected[(site, key)] = texts[key if block in own else key + suffix].replace("[[plan.full]]", plan_name)
     return [f"{' '.join(k)}: expected {expected.get(k)!r}, the app has {found.get(k)!r}" for k in sorted({*expected, *found}) if expected.get(k) != found.get(k)]
 
 
