@@ -129,4 +129,16 @@ test('mini program: subscription rows show money in the currency of the balance'
     assert.deepEqual(p.data.subscriptionRows.slice(1).map((r: any) => r.value),
       [`${sign}25.00`, `${sign}186.00 / ${sign}200.00`, `${sign}0.22 / ${sign}745.00`])
   }
+  // dev-board#2991：国际站 Pro 每 30 天 20 Credits、没有每周上限，两个数相同，「每周」那一行不显示
+  wx.request = (o: any) => o.success({ statusCode: 200, data: { balanceCents: 0, currency: 'USD', plan: 'paid',
+    subscription: { active: true, availableCents: 1500, monthlyLimitCents: 2000, monthlyUsedCents: 500, weeklyLimitCents: 2000, weeklyUsedCents: 500 } } })
+  const p = { ...page, data: structuredClone(page.data), setData(v: any) { Object.assign(this.data, v) } }
+  p.loadBalance()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.deepEqual(p.data.subscriptionRows.slice(1).map((r: any) => r.value), ['$15.00', '$5.00 / $20.00'])
+})
+
+test('harmony: the weekly row is shown only below the 30-day limit', () => {
+  assert.match(read('harmony/entry/src/main/ets/pages/Settings.ets'),
+    /if \(this\.subscription\.weeklyLimitCents < this\.subscription\.monthlyLimitCents\) \{\s*this\.infoRow\(this\.t\('subscription\.weekly'\)/)
 })

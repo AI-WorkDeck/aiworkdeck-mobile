@@ -309,7 +309,10 @@ export struct Settings {
     }
     if (this.subscription?.active === true) {
       this.infoRow(this.t('subscription.available'), this.money(this.subscription.availableCents))
-      this.infoRow(this.t('subscription.weekly'), `${this.money(this.subscription.weeklyUsedCents)} / ${this.money(this.subscription.weeklyLimitCents)}`)
+      // 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：这一行就不显示（dev-board#2991）
+      if (this.subscription.weeklyLimitCents < this.subscription.monthlyLimitCents) {
+        this.infoRow(this.t('subscription.weekly'), `${this.money(this.subscription.weeklyUsedCents)} / ${this.money(this.subscription.weeklyLimitCents)}`)
+      }
       this.infoRow(this.t('subscription.monthly'), `${this.money(this.subscription.monthlyUsedCents)} / ${this.money(this.subscription.monthlyLimitCents)}`)
     }
     // 包晴天律师只在包晴天 App 充值（本站充值会被服务端以 bqt_recharge_via_bqt 拒绝）：
