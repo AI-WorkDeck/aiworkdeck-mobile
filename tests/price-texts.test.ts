@@ -140,5 +140,5 @@ test('mini program: subscription rows show money in the currency of the balance'
 
 test('harmony: the weekly row is shown only below the 30-day limit', () => {
   assert.match(read('harmony/entry/src/main/ets/pages/Settings.ets'),
-    /if \(this\.subscription\.weeklyLimitCents < this\.subscription\.monthlyLimitCents\) \{\s*this\.infoRow\(this\.t\('subscription\.weekly'\)/)
+    /if \(!\(this\.subscription\.weeklyLimitCents >= this\.subscription\.monthlyLimitCents\)\) \{\s*this\.infoRow\(this\.t\('subscription\.weekly'\)/)
 })
