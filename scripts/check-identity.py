@@ -168,7 +168,7 @@ def check_ios_prices(root, swap=False):
     cn, intl = prices.get("cn", {}), prices.get("intl", {})
     plan_id, top_up = cn.get("pro", {}).get("products", {}).get("appstore"), cn.get("topUp", {}).get("products", {}).get("appstore", {})
     # Our own plan goes by the title of its card, any other by the name in the price file.
-    own_plan = json.loads((brand / "brand.json").read_text(encoding="utf-8"))["id"] == "aiworkdeck"
+    own_plan = json.loads((brand / "brand.json").read_text(encoding="utf-8"))["id"] == "aiworkdeck"  # brand-ok: id of the default brand
     plan_name = texts["subscription.wxpay.title"] if own_plan else cn.get("pro", {}).get("name", {}).get("zh", "")
     expected = {("consumable", k): str(v) for k, v in top_up.items()}
     if plan_id:
