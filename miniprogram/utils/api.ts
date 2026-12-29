@@ -379,6 +379,14 @@ async function request<T>(
 
 // ---------- 登录 ----------
 
+const REPORT_DRAFT_STORAGE_KEY = 'awd.personalReportDraft'
+function pruneForeignReportDraft(): void {
+  const raw = wx.getStorageSync(REPORT_DRAFT_STORAGE_KEY) as { scope?: unknown } | undefined
+  if (raw && (typeof raw !== 'object' || raw.scope !== personalAccountScope())) {
+    wx.removeStorageSync(REPORT_DRAFT_STORAGE_KEY)
+  }
+}
+
 /** Website account authority; only a complete mobile identity may be persisted. */
 export async function accountLogin(account: string, password: string): Promise<LoginResult> {
   const result = await request<LoginResult>('/api/auth/account-login', 'POST', { account, password })
@@ -389,6 +397,7 @@ export async function accountLogin(account: string, password: string): Promise<L
   }
   setSession(result.sessionId)
   setUser(result.user)
+  pruneForeignReportDraft()
   rememberPhone(account)
   return result
 }
@@ -414,6 +423,7 @@ export function wxPhoneLogin(code: string): Promise<LoginResult> {
   return request<LoginResult>('/api/auth/wx-phone-login', 'POST', { code }).then((result) => {
     setSession(result.sessionId)
     setUser(result.user)
+    pruneForeignReportDraft()
     rememberPhone(result.user ? result.user.username : null)
     return result
   })
@@ -424,6 +434,7 @@ export function wxPhoneLogin(code: string): Promise<LoginResult> {
 export function logout(): void {
   setSession(null)
   setUser(null)
+  wx.removeStorageSync(REPORT_DRAFT_STORAGE_KEY)
   setSelectedProject(null)
   rememberPhone(null)
 }
@@ -794,6 +805,99 @@ export async function personalRequest<T>(path: string, method: 'GET' | 'POST' | 
   const result = await request<T>('/api/mobile/' + path, method, data, { timeout: 240000 })
   if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
   return result
+}
+
+const REPORT_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export interface AssistantReport {
+  id: number
+  status: string
+  aiContentReport: true
+  reporterResponse: string | null
+  responsePublishedAt: string | null
+}
+
+/** Submit an AI content report via the shared /api/feedback multipart endpoint (aligned with iOS/Android/Harmony). */
+export async function reportAssistant(conversationId: string, description: string): Promise<number> {
+  const account = getSession()
+  if (!account) throw new ApiError(4010, t('error.signInRequired'))
+  const id = typeof conversationId === 'string' ? conversationId.trim().toLowerCase() : ''
+  const text = typeof description === 'string' ? description.trim() : ''
+  if (!REPORT_UUID_RE.test(id) || !text || text.length > 2000) {
+    throw new ApiError(1, t('error.badResponse'))
+  }
+  const payload = JSON.stringify({
+    kind: 'BUG',
+    text,
+    page: 'mobile/personal/assistant',
+    clientContext: { type: 'ai-content-report', platform: 'miniprogram', conversationId: id },
+  })
+  const boundary = 'awd-' + uuid()
+  const body = `--${boundary}\r\nContent-Disposition: form-data; name="payload"\r\n\r\n${payload}\r\n--${boundary}--\r\n`
+  const headers = { ...authHeader(), 'Content-Type': `multipart/form-data; boundary=${boundary}` }
+  const receipt = await new Promise<{ id?: unknown }>((resolve, reject) => {
+    wx.request({
+      url: BASE_URL + '/api/feedback',
+      method: 'POST',
+      timeout: 30000,
+      data: body,
+      header: headers,
+      success: (res) => {
+        try {
+          if (res.statusCode === 401) {
+            const error = new ApiError(4010, t('error.signInRequired'))
+            error.httpStatus = 401
+            reject(error)
+            return
+          }
+          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data))
+        } catch (e) {
+          reject(e)
+        }
+      },
+      fail: () => reject(new ApiError(-1, t('error.unreachable'))),
+    })
+  })
+  if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
+  const reportId = receipt?.id
+  if (typeof reportId !== 'number' || !Number.isSafeInteger(reportId) || reportId <= 0) {
+    throw new ApiError(-1, t('error.badResponse'))
+  }
+  return reportId
+}
+
+/** Query the current account's AI content report progress via /api/feedback/mine. */
+export async function assistantReport(id: number): Promise<AssistantReport | null> {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new ApiError(1, t('error.badResponse'))
+  const account = getSession()
+  if (!account) throw new ApiError(4010, t('error.signInRequired'))
+  let data: { items?: unknown }
+  try {
+    data = await request<{ items?: unknown }>('/api/feedback/mine', 'GET')
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 401) {
+      const error = new ApiError(4010, t('error.signInRequired'))
+      error.httpStatus = 401
+      throw error
+    }
+    throw e
+  }
+  if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
+  if (!Array.isArray(data?.items)) throw new ApiError(-1, t('error.badResponse'))
+  for (const raw of data.items) {
+    if (!raw || typeof raw !== 'object') continue
+    const item = raw as Record<string, unknown>
+    if (item.id === id && item.aiContentReport === true && typeof item.status === 'string') {
+      return {
+        id,
+        status: item.status,
+        aiContentReport: true,
+        reporterResponse: typeof item.reporterResponse === 'string' ? item.reporterResponse : null,
+        responsePublishedAt: typeof item.responsePublishedAt === 'string' ? item.responsePublishedAt : null,
+      }
+    }
+  }
+  return null
 }
 
 // A preview target is not an archive destination. Consume once when opening the file page.
