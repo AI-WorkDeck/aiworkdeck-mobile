@@ -59,6 +59,41 @@ class UploadQueueTest {
 
     private fun scratch() = RelayProject(deviceId = "cloud", key = "41", name = "临时项目", projectUid = "scratch", isDefault = true, projectType = "SCRATCH")
 
+    @Test fun attemptedScratchCaptureFilesACopyWithoutReusingTheReceipt() = runTest {
+        val store = newStore()
+        val original = store.save(MediaKind.photo, tempFile("attempted.jpg"), Instant.now(), null, scratch())
+        store.updateState(original.id, TransferState.uploading)
+        store.updateState(original.id, TransferState.failed, error = "synthetic refusal")
+        val uploader = FakeUploader().apply { cloudWritable = false }
+        val queue = UploadQueue(store, uploader)
+        queue.kick()
+        store.assignToProject(original.id, project())
+        queue.kick()
+        val sent = store.loadAll().single { it.state == TransferState.uploaded }
+        assertNotEquals(original.id, sent.id)
+        assertEquals(original.manifest.sha256, sent.manifest.sha256)
+        assertTrue(store.loadAll().single { it.id == original.id }.isUnassignedWaiting)
+        assertNull(sent.unassignedHint)
+        assertEquals(listOf(sent.id), uploader.calls.map { it.itemId })
+    }
+
+    @Test fun releasedPhotoCanBeFiledToDesktopAndUploaded() = runTest {
+        val store = newStore()
+        val original = store.save(MediaKind.photo, tempFile("file-later.jpg"), Instant.now(), null, scratch())
+        val uploader = FakeUploader().apply { cloudWritable = false }
+        val queue = UploadQueue(store, uploader)
+        queue.kick()
+        val local = store.loadAll().single()
+        assertEquals(com.aiworkdeck.mobile.design.tr("queue.unassigned"), local.queueCaption)
+        assertTrue(uploader.calls.isEmpty())
+        assertEquals(com.aiworkdeck.mobile.design.tr("queue.scratchUnavailable"), local.unassignedHint)
+        store.assignToProject(original.id, project())
+        queue.kick()
+        assertEquals(listOf(original.id), uploader.calls.map { it.itemId })
+        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+        assertEquals(original.manifest.sha256, store.loadAll().single().manifest.sha256)
+    }
+
     // 临时项目 without persistent cloud storage: captures return to the phone, desktop uploads untouched.
     @Test fun scratchCapturesStayLocalWithoutCloudStorage() = runTest {
         val store = newStore()

@@ -171,8 +171,10 @@ final class AppModel {
     /// 存 UserDefaults 就够——项目条目不是凭据，泄露它没有意义。
     /// （旧版存的是 Int 型云端项目 id，键 selectedProjectId；目录镜像的 key 是
     /// 桌面机本地 id，两个命名空间不通，升级后旧选择一律作废、回到选择页。）
+    private var selectionGeneration = 0
     var selectedProject: RelayProject? {
         didSet {
+            selectionGeneration += 1
             if let p = selectedProject, let data = try? JSONEncoder().encode(p) {
                 UserDefaults.standard.set(data, forKey: "selectedRelayProject")
             } else {
@@ -355,6 +357,21 @@ final class AppModel {
         removedProjectName = nil
         resetDesktopLink()
         project = FieldProject(id: "local", name: tr("project.none"),
+                               archivePath: tr("archive.path", ["date": AppModel.today]))
+    }
+
+    /// Until storage is confirmed, a restored scratch project never becomes the camera's destination.
+    func restoreCaptureProject(_ saved: RelayProject, cloudWritable: () async -> Bool) async {
+        let generation = accountGeneration
+        let selection = selectionGeneration
+        let session = currentSession()
+        if saved.isScratch {
+            let writable = await cloudWritable()
+            guard generation == accountGeneration, selection == selectionGeneration, currentSession() == session else { return }
+            guard writable else { captureWithoutProject(); return }
+        }
+        selectedProject = saved
+        project = FieldProject(id: saved.id, name: saved.name,
                                archivePath: tr("archive.path", ["date": AppModel.today]))
     }
 
@@ -545,9 +562,8 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: "selectedProjectId")
         if let data = UserDefaults.standard.data(forKey: "selectedRelayProject"),
            let saved = try? JSONDecoder().decode(RelayProject.self, from: data) {
-            selectedProject = saved
-            project = FieldProject(id: saved.id, name: saved.name,
-                                   archivePath: tr("archive.path", ["date": AppModel.today]))
+            let files = workspaceFiles()
+            Task { await restoreCaptureProject(saved, cloudWritable: { await files.persistentCloudWritable() }) }
         }
         await UploadQueue.shared.configure() { [weak self] in await self?.refresh() }
         await ArchiveMoveQueue.shared.configure() { [weak self] in await self?.refresh() }

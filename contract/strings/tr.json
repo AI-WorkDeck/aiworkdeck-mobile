@@ -830,5 +830,6 @@
   "queue.confirmAll.note": "Bu dosyaların bazıları kayıtlı bir hesap olmadan çekildi. Yüklemeden önce kontrol edin.",
   "queue.skippedUnassigned": "Projesi olmayan {count} dosya atlandı: önce bir projeye atayın.",
   "queue.skippedOtherAccount": "Başka bir hesaba ait {count} dosya atlandı: o hesaba geri döndüğünüzde yüklenir.",
-  "queue.confirmUpload": "Yükle"
+  "queue.confirmUpload": "Yükle",
+  "queue.scratchUnavailable": "Bu hesapta şu anda kullanılabilir bulut depolama alanı bulunmadığından kayıtlar geçici projede saklanamaz. Yüklemek için bilgisayardaki bir projeyi seçin."
 }

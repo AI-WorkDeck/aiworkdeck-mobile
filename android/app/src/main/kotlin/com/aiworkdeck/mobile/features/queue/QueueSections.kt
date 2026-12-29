@@ -20,7 +20,7 @@ data class QueueSections(
             fun moveFailed(it: CaptureItem) = it.archiveMove?.status == ArchiveMoveStatus.failed
             return QueueSections(
                 failed = items.filter { moveFailed(it) || (!it.moveBlocksMutation && it.state == TransferState.failed) },
-                unassigned = items.filter { it.project == null && it.state == TransferState.waiting },
+                unassigned = items.filter { it.isUnassignedWaiting },
                 active = items.filter {
                     !moveFailed(it) && (it.moveBlocksMutation ||
                         (it.state == TransferState.waiting && it.project != null) || it.state == TransferState.uploading)

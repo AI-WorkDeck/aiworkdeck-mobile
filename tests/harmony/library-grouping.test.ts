@@ -6,6 +6,8 @@ import { CaptureItem, MediaKind } from '../../harmony/entry/src/main/ets/model/C
 import type { CaptureManifest, RelayProject } from '../../harmony/entry/src/main/ets/model/Capture.ets'
 import { TransferState } from '../../harmony/entry/src/main/ets/model/TransferState.ets'
 import { groupByDay, deleteWarningLevel, deleteWarning, projectsIn, itemsIn, UNKNOWN_PROJECT } from '../../harmony/entry/src/main/ets/model/LibraryGrouping.ets'
+import { tallyForItems } from '../../harmony/entry/src/main/ets/model/TransferTally.ets'
+import { tr } from '../../harmony/entry/src/main/ets/design/L10n.ets'
 import { formatIso } from '../../harmony/entry/src/main/ets/model/IsoTime.ets'
 
 let seq = 0
@@ -106,4 +108,18 @@ test('itemsIn 按项目标识过滤，未知项目取没记项目的件', () => 
   assert.deepEqual(itemsIn(items, 'd1:k1').map((i) => i.id), [withProject.id])
   assert.deepEqual(itemsIn(items, UNKNOWN_PROJECT).map((i) => i.id), [orphan.id])
   assert.deepEqual(itemsIn(items, 'd1:zzz'), [])
+})
+
+test('未归类等待的展示、原因和计数与上传分开', () => {
+  const capture = item(Date.now(), TransferState.waiting)
+  capture.scratchReleased = true
+  assert.equal(capture.isUnassignedWaiting, true)
+  assert.equal(capture.queueCaption, tr('queue.unassigned'))
+  assert.equal(capture.unassignedHint, tr('queue.scratchUnavailable'))
+  assert.equal(tallyForItems([capture]).uploading, 0)
+  assert.equal(tallyForItems([capture]).total, 1)
+  capture.project = proj('desktop', 'project', 'synthetic')
+  assert.equal(capture.isUnassignedWaiting, false)
+  assert.equal(capture.unassignedHint, '')
+  assert.equal(tallyForItems([capture]).uploading, 1)
 })

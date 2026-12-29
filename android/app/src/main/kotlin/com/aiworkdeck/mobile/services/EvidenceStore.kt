@@ -97,7 +97,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             for (item in loadAllLocked()) {
                 if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
-                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false))
+                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true))
                 n++
             }
             n
@@ -109,8 +109,14 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
         mutex.withLock {
             val row = readRowLocked(id) ?: return@withLock
             if (row.project != null || row.state != TransferState.waiting.raw) return@withLock
-            writeRowLocked(id, row.copy(project = project))
+            writeRowLocked(id, row.copy(project = project, scratchReleased = false))
         }
+    }
+
+    /** Filing an old attempted capture uses a fresh upload identity and keeps the original receipt. */
+    suspend fun assignToProject(id: String, project: RelayProject) {
+        val item = loadAll().firstOrNull { it.id == id && it.isUnassignedWaiting } ?: return
+        if (item.canMoveToProject) moveToProject(id, project) else copyToProject(id, project)
     }
 
     /**
@@ -157,7 +163,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             val row = readRowLocked(id) ?: throw ApiError(1, tr("library.moveMissing"))
             if (!toItem(id, row).canMoveToProject) throw ApiError(1, tr("library.moveSynced"))
             writeRowLocked(id, row.copy(project = project, state = TransferState.waiting.raw, progress = 0.0,
-                lastError = null, cloudResumeRequired = false))
+                lastError = null, cloudResumeRequired = false, scratchReleased = false))
         }
     }
 
@@ -320,6 +326,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             uploadAttempted = row.uploadAttempted ?: (row.project != null), archiveMove = row.archiveMove,
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
             accountScope = row.accountScope, captureSession = row.captureSession,
+            scratchReleased = row.scratchReleased,
         )
     }
 

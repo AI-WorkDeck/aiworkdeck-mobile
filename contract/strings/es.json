@@ -830,5 +830,6 @@
   "queue.confirmAll.note": "Algunos de estos archivos se capturaron sin cuenta registrada. Compruébalo antes de subir.",
   "queue.skippedUnassigned": "Se omitieron {count} archivo(s) sin asignar: asígnalos primero a un proyecto.",
   "queue.skippedOtherAccount": "Se omitieron {count} archivo(s) de otra cuenta: se subirán cuando vuelvas a esa cuenta.",
-  "queue.confirmUpload": "Subir"
+  "queue.confirmUpload": "Subir",
+  "queue.scratchUnavailable": "Esta cuenta no tiene almacenamiento en la nube disponible actualmente, por lo que las capturas no se pueden guardar en el proyecto temporal. Elige un proyecto de escritorio para subirlas."
 }

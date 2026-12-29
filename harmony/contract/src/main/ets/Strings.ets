@@ -18311,5 +18311,27 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "nl": "Uploaden",
     "hi": "अपलोड करें",
     "ar": "رفع"
+  },
+  "queue.scratchUnavailable": {
+    "zh-Hans": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
+    "zh-Hant": "此帳號目前沒有可用的雲端儲存空間，資料無法放入臨時專案。請選擇電腦端專案後上傳。",
+    "en": "This account currently has no available cloud storage, so captures cannot be stored in the temporary project. Choose a desktop project to upload.",
+    "ja": "このアカウントでは現在クラウドストレージを利用できないため、撮影した資料を一時プロジェクトに保存できません。パソコン側のプロジェクトを選択してアップロードしてください。",
+    "ko": "현재 이 계정에는 사용 가능한 클라우드 저장 공간이 없어 촬영한 자료를 임시 프로젝트에 저장할 수 없습니다. 업로드하려면 컴퓨터의 프로젝트를 선택하세요.",
+    "th": "ขณะนี้บัญชีนี้ไม่มีพื้นที่จัดเก็บบนคลาวด์ที่ใช้งานได้ จึงไม่สามารถเก็บข้อมูลที่บันทึกไว้ในโปรเจกต์ชั่วคราวได้ โปรดเลือกโปรเจกต์บนคอมพิวเตอร์เพื่ออัปโหลด",
+    "ms": "Akaun ini tiada storan awan yang tersedia buat masa ini, jadi rakaman tidak dapat disimpan dalam projek sementara. Pilih projek komputer untuk memuat naik.",
+    "id": "Akun ini saat ini tidak memiliki penyimpanan cloud yang tersedia, sehingga hasil pengambilan tidak dapat disimpan dalam proyek sementara. Pilih proyek desktop untuk mengunggah.",
+    "vi": "Tài khoản này hiện không có dung lượng lưu trữ đám mây khả dụng nên không thể lưu nội dung đã ghi vào dự án tạm thời. Hãy chọn một dự án trên máy tính để tải lên.",
+    "fr": "Ce compte ne dispose actuellement d’aucun stockage cloud disponible. Les captures ne peuvent donc pas être conservées dans le projet temporaire. Choisissez un projet sur ordinateur pour les envoyer.",
+    "de": "Für dieses Konto ist derzeit kein Cloud-Speicher verfügbar. Aufnahmen können daher nicht im temporären Projekt gespeichert werden. Wählen Sie zum Hochladen ein Desktop-Projekt.",
+    "es": "Esta cuenta no tiene almacenamiento en la nube disponible actualmente, por lo que las capturas no se pueden guardar en el proyecto temporal. Elige un proyecto de escritorio para subirlas.",
+    "pt-BR": "Esta conta não tem armazenamento em nuvem disponível no momento, por isso as capturas não podem ser salvas no projeto temporário. Escolha um projeto no computador para enviá-las.",
+    "it": "Questo account non dispone al momento di spazio cloud disponibile, quindi le acquisizioni non possono essere salvate nel progetto temporaneo. Scegli un progetto sul computer per caricarle.",
+    "ru": "Сейчас для этого аккаунта недоступно облачное хранилище, поэтому материалы нельзя сохранить во временном проекте. Выберите проект на компьютере для загрузки.",
+    "el": "Αυτός ο λογαριασμός δεν διαθέτει αυτήν τη στιγμή διαθέσιμο χώρο στο cloud, οπότε οι λήψεις δεν μπορούν να αποθηκευτούν στο προσωρινό έργο. Επιλέξτε ένα έργο υπολογιστή για μεταφόρτωση.",
+    "tr": "Bu hesapta şu anda kullanılabilir bulut depolama alanı bulunmadığından kayıtlar geçici projede saklanamaz. Yüklemek için bilgisayardaki bir projeyi seçin.",
+    "nl": "Dit account heeft momenteel geen beschikbare cloudopslag. Opnamen kunnen daarom niet in het tijdelijke project worden opgeslagen. Kies een desktopproject om te uploaden.",
+    "hi": "इस खाते में अभी क्लाउड स्टोरेज उपलब्ध नहीं है, इसलिए कैप्चर अस्थायी प्रोजेक्ट में नहीं रखे जा सकते। अपलोड करने के लिए कंप्यूटर का कोई प्रोजेक्ट चुनें।",
+    "ar": "لا تتوفر حاليًا مساحة تخزين سحابي لهذا الحساب، لذلك لا يمكن حفظ الملفات في المشروع المؤقت. اختر مشروعًا على الكمبيوتر لرفعها."
   }
 }

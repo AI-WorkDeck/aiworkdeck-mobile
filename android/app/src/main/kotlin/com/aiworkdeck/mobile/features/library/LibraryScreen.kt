@@ -286,7 +286,8 @@ fun LibraryScreen(
         assigning?.let { ids ->
             // The picker is a normal page over the dark library: it follows the phone's appearance like everywhere else.
             WorkdeckTheme(dark = false) {
-                ProjectPickerScreen(model, onClose = { assigning = null }, markCurrent = false, onNone = { assigning = null }, onSelect = { target ->
+                ProjectPickerScreen(model, onClose = { assigning = null }, markCurrent = false, onNone = { assigning = null },
+                    titleKey = "library.assign", hintKey = if (all.any { it.id in ids && it.uploadAttempted }) "queue.copyHint" else "library.moveHint", onSelect = { target ->
                     scope.launch {
                         try { model.assignCaptures(ids, target); assigning = null }
                         catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -581,7 +582,7 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
             ) {
                 StatusDot(item.state, onDark = onDark)
-                Text(item.state.caption, style = Fonts.small(), color = Tk.L.fg)
+                Text(item.queueCaption, style = Fonts.small(), color = Tk.L.fg)
                 Text(
                     LibraryTime.precise(item.capturedAt), style = Fonts.mono(Tk.Ty.small),
                     color = Tk.L.fgMuted,
@@ -591,7 +592,8 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
             if (item.state == TransferState.failed) item.lastError?.takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = Fonts.small(), color = Tk.L.danger)
             }
-            if (item.project == null && item.state == TransferState.waiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.L.accentText, small = true)
+            item.unassignedHint?.let { Text(it, style = Fonts.small(), color = Tk.L.fgMuted) }
+            if (item.isUnassignedWaiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.L.accentText, small = true)
         }
     }
 }
@@ -600,7 +602,7 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
 private fun canMove(item: CaptureItem) = item.canMoveToProject || item.canRequestArchiveMove
 
 /** 读屏标签：类型、时刻、状态（同 iOS 的 accessibilityLabel 顺序）。 */
-private fun cellLabel(item: CaptureItem) = listOf(kindLabel(item.kind), LibraryTime.clock(item.capturedAt), item.state.caption).joinToString(", ")
+internal fun cellLabel(item: CaptureItem) = listOfNotNull(kindLabel(item.kind), LibraryTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint).joinToString(", ")
 
 @Composable
 private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Unit) {

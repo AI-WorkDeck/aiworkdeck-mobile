@@ -2,7 +2,7 @@ import { Prefs } from './services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, RelayProject, ProjectLocation, sameProject } from './model/Capture'
 import { TransferState } from './model/TransferState'
-import { Tally, tallyOf } from './model/TransferTally'
+import { Tally, tallyForItems } from './model/TransferTally'
 import { isDesktopOnline, otherPendingCount } from './model/AppModelLogic'
 import { Unauthorized } from './model/Envelope'
 import { AlbumSaver } from './services/AlbumSaver'
@@ -292,7 +292,7 @@ export class AppModel {
 
   /** 三段计数只数当前项目——进度跟着项目走。 */
   tally(): Tally {
-    return tallyOf(this.currentItems().map((i: CaptureItem): TransferState => i.state))
+    return tallyForItems(this.currentItems())
   }
 
   currentItems(): CaptureItem[] {

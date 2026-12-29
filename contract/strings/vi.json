@@ -830,5 +830,6 @@
   "queue.confirmAll.note": "Một số tệp được chụp mà không ghi lại tài khoản. Hãy kiểm tra trước khi tải lên.",
   "queue.skippedUnassigned": "Đã bỏ qua {count} tệp chưa phân loại: hãy phân loại vào dự án trước.",
   "queue.skippedOtherAccount": "Đã bỏ qua {count} tệp của tài khoản khác: sẽ tải lên khi bạn chuyển lại tài khoản đó.",
-  "queue.confirmUpload": "Tải lên"
+  "queue.confirmUpload": "Tải lên",
+  "queue.scratchUnavailable": "Tài khoản này hiện không có dung lượng lưu trữ đám mây khả dụng nên không thể lưu nội dung đã ghi vào dự án tạm thời. Hãy chọn một dự án trên máy tính để tải lên."
 }

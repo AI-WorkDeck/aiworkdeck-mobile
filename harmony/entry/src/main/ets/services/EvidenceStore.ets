@@ -66,6 +66,7 @@ function decodeRow(o: Record<string, Object>): StoredRow | null {
     progress: getNumber(o, 'progress') ?? 0,
     manifest: manifest,
     cloudResumeRequired: getBoolean(o, 'cloudResumeRequired'),
+    scratchReleased: getBoolean(o, 'scratchReleased'),
     lastError: getString(o, 'lastError'),
     savedToAlbum: getBoolean(o, 'savedToAlbum'),
     project: project === null ? undefined : project,
@@ -167,6 +168,7 @@ export class EvidenceStore {
       // 成功时清掉旧的失败原因，否则界面会一直挂着上次那条已经不成立的错
       const paused: boolean = cloudResumeRequired === null ? row.cloudResumeRequired === true : cloudResumeRequired
       const updated: StoredRow = {
+        scratchReleased: row.scratchReleased,
         cloudResumeRequired: paused,
         kind: row.kind, state: paused ? TransferState.failed : to, progress: paused ? 0 : progress, manifest: row.manifest,
         lastError: paused ? tr('postpaid.uploadPaused') : to === TransferState.failed && error !== null ? error : undefined,
@@ -192,6 +194,7 @@ export class EvidenceStore {
         const row: StoredRow | null = this.readRow(item.id)
         if (row === null) continue
         const updated: StoredRow = {
+          scratchReleased: true,
           cloudResumeRequired: false, kind: row.kind, state: TransferState.waiting, progress: 0, manifest: row.manifest,
           lastError: undefined, savedToAlbum: row.savedToAlbum, project: undefined,
           accountScope: row.accountScope, captureSession: row.captureSession,
@@ -209,6 +212,7 @@ export class EvidenceStore {
       const row: StoredRow | null = this.readRow(id)
       if (row === null || row.project !== undefined || row.state !== TransferState.waiting) return
       const updated: StoredRow = {
+        scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: p,
         accountScope: row.accountScope, captureSession: row.captureSession,
@@ -222,6 +226,7 @@ export class EvidenceStore {
       const row: StoredRow | null = this.readRow(id)
       if (row === null) return
       const updated: StoredRow = {
+        scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: true, project: row.project,
         accountScope: row.accountScope, captureSession: row.captureSession,
@@ -267,6 +272,7 @@ export class EvidenceStore {
         if (account !== null && row.accountScope !== account.scope &&
           !(row.accountScope === undefined && row.captureSession === account.session)) continue
         const updated: StoredRow = {
+          scratchReleased: row.scratchReleased,
           cloudResumeRequired: false, kind: row.kind, state: TransferState.waiting, progress: 0, manifest: row.manifest,
           lastError: undefined, savedToAlbum: row.savedToAlbum, project: row.project,
           accountScope: row.accountScope, captureSession: row.captureSession,
@@ -377,6 +383,7 @@ export class EvidenceStore {
       if (row === null || row.accountScope !== undefined) continue
       if (ids === null && (session === null || row.captureSession !== session)) continue
       const updated: StoredRow = {
+        scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress,
         manifest: row.manifest, lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: row.project,
         accountScope: scope, captureSession: undefined,
@@ -459,6 +466,7 @@ export class EvidenceStore {
     )
     item.accountScope = row.accountScope ?? null
     item.captureSession = row.captureSession ?? null
+    item.scratchReleased = row.scratchReleased === true
     return item
   }
 }

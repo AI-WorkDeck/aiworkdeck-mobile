@@ -161,6 +161,7 @@ struct ViewerView: View {
                         ? tr("queue.unassigned")
                         : item.state.detail + " · " + item.state.whereItIs
                     Text(statusLine).font(T.F.body()).foregroundStyle(T.D.fgMuted)
+                    if let hint = item.unassignedHint { Text(hint).font(T.F.body()).foregroundStyle(T.D.fgMuted) }
                 }
                 detailRow(tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                           item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))

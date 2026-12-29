@@ -118,6 +118,7 @@ struct CaptureItem: Identifiable, Sendable {
     /// Fingerprint of the session it was taken in, kept only while accountScope is unknown: the same session may
     /// claim it once its account is verified; any other session needs the user's confirmation.
     var captureSession: String? = nil
+    var scratchReleased = false
     var archiveMove: ArchiveMove? = nil
     var remoteClientMediaId: UUID? = nil
     var effectiveClientMediaId: UUID { remoteClientMediaId ?? manifest.clientMediaId }
@@ -129,9 +130,10 @@ struct CaptureItem: Identifiable, Sendable {
         return move.status == .failed ? .failed : .uploading
     }
     var isUnassignedWaiting: Bool { project == nil && state == .waiting }
+    var unassignedHint: String? { isUnassignedWaiting && scratchReleased ? tr("queue.scratchUnavailable") : nil }
     var queueCaption: String {
         if let move = archiveMove, move.status != .done { return move.status.caption }
-        if isUnassignedWaiting { return tr("library.unknownProject") }
+        if isUnassignedWaiting { return tr("queue.unassigned") }
         return state.caption
     }
     var queueError: String? {

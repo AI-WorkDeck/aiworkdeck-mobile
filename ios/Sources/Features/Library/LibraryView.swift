@@ -129,11 +129,14 @@ struct LibraryView: View {
         }
         .sheet(item: $movingItem) { item in
             ProjectPickerView(onClose: { movingItem = nil }, onSelect: { target in
-                try await model.move(item, to: target)
+                if item.isUnassignedWaiting && !item.canMoveToProject { _ = try await model.copy(item, to: target) }
+                else { try await model.move(item, to: target) }
                 selected = []
                 selecting = false
                 if fixedProject == nil { viewingID = target.id }
-            }).environment(model).followsSystemAppearance()
+            }, titleKey: item.isUnassignedWaiting ? "library.assign" : "library.move",
+               hintKey: item.isUnassignedWaiting && !item.canMoveToProject ? "queue.copyHint" : "library.moveHint")
+                .environment(model).followsSystemAppearance()
         }
         .alert(tr("library.delete"), isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button(tr("common.ok"), role: .cancel) { deleteError = nil }
@@ -310,7 +313,7 @@ struct LibraryView: View {
         .accessibilityElement()
         .accessibilityIdentifier("library.item.\(item.id)")
         .accessibilityLabel(
-            "\(kindLabel(item.kind))，\(RelativeTime.clock(item.capturedAt))，\(item.queueCaption)"
+            [kindLabel(item.kind), RelativeTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint].compactMap { $0 }.joined(separator: "，")
         )
         .accessibilityAddTraits(selecting && checked ? [.isButton, .isSelected] : .isButton)
     }
@@ -385,6 +388,14 @@ struct LibraryView: View {
                         .foregroundStyle(T.LD.danger)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if let hint = item.unassignedHint {
+                    Text(hint).font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                }
+                if item.isUnassignedWaiting && !item.moveBlocksMutation && !selecting {
+                    Button(tr("library.assign")) { movingItem = item }
+                        .font(T.F.body()).foregroundStyle(T.LD.accentText)
+                        .buttonStyle(.plain)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -404,8 +415,8 @@ struct LibraryView: View {
     /// 只在真能移动时出现（规则与队列页一致：未上传的直接改目标，已落盘的走桌面端移动请求）。
     @ViewBuilder
     private func moveButton(_ item: CaptureItem) -> some View {
-        if item.canMoveToProject || item.canRequestArchiveMove {
-            Button { movingItem = item } label: { Label(tr("library.move"), systemImage: "folder") }
+        if item.canMoveToProject || item.canRequestArchiveMove || (item.isUnassignedWaiting && !item.moveBlocksMutation) {
+            Button { movingItem = item } label: { Label(tr(item.isUnassignedWaiting ? "library.assign" : "library.move"), systemImage: "folder") }
         }
     }
 
@@ -513,7 +524,7 @@ struct LibraryView: View {
     }
 
     private var tallyRow: some View {
-        let activeUploading = items.filter { $0.state == .uploading || ($0.state == .waiting && $0.project != nil) }.count
+        let activeUploading = items.filter { $0.state == .uploading || ($0.state == .waiting && !$0.isUnassignedWaiting) }.count
         let unassignedCount = items.filter(\.isUnassignedWaiting).count
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
             if unassignedCount > 0 { pill(unassignedCount, tr("library.unknownProject"), T.LD.fgMuted) }

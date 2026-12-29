@@ -32,7 +32,16 @@ final class ScratchUploadTests: XCTestCase {
         XCTAssertNil(local.project)
         XCTAssertEqual(local.state, .waiting)
         XCTAssertNil(local.lastError)
+        XCTAssertTrue(local.isUnassignedWaiting)
+        XCTAssertEqual(local.queueCaption, tr("queue.unassigned"))
+        XCTAssertEqual(local.unassignedHint, tr("queue.scratchUnavailable"))
         XCTAssertTrue(local.canMoveToProject, "never attempted, so it can still be filed directly")
+        try await store.moveToProject(photo.id, desktop)
+        let filed = try await store.claimNextUpload(scratchWritable: false)
+        XCTAssertEqual(filed?.id, photo.id)
+        XCTAssertEqual(filed?.project?.id, desktop.id)
+        XCTAssertEqual(filed?.manifest.sha256, photo.manifest.sha256)
+        XCTAssertNil(filed?.unassignedHint)
     }
 
     func testStuckFailedScratchUploadBecomesUnassignedOnRetry() async throws {
@@ -52,6 +61,11 @@ final class ScratchUploadTests: XCTestCase {
         XCTAssertNil(local.lastError)
         XCTAssertTrue(local.uploadAttempted, "an attempted idempotency key is never silently rerouted")
         XCTAssertFalse(local.canMoveToProject)
+        let copy = try await store.copyToProject(item.id, desktop)
+        let claimed = try await store.claimNextUpload(scratchWritable: false)
+        XCTAssertEqual(claimed?.id, copy.id)
+        XCTAssertNotEqual(copy.id, item.id)
+        XCTAssertEqual(copy.manifest.sha256, item.manifest.sha256)
     }
 
     func testSubscriberScratchUploadsStillClaimed() async throws {
@@ -61,6 +75,30 @@ final class ScratchUploadTests: XCTestCase {
         let claimed = try await store.claimNextUpload(scratchWritable: true)
         XCTAssertEqual(claimed?.id, item.id)
         XCTAssertEqual(claimed?.project?.isScratch, true)
+    }
+
+    @MainActor func testRestoredScratchSelectionRequiresStorage() async {
+        let defaults = UserDefaults.standard
+        let saved = defaults.object(forKey: "selectedRelayProject")
+        let removed = defaults.object(forKey: "removedProjectName")
+        defer {
+            defaults.set(saved, forKey: "selectedRelayProject")
+            defaults.set(removed, forKey: "removedProjectName")
+        }
+        let model = AppModel()
+        model.currentSession = { "synthetic" }
+        await model.restoreCaptureProject(scratch, cloudWritable: { false })
+        XCTAssertNil(model.selectedProject)
+        await model.restoreCaptureProject(scratch, cloudWritable: { true })
+        XCTAssertEqual(model.selectedProject?.id, scratch.id)
+        await model.restoreCaptureProject(desktop, cloudWritable: { XCTFail("desktop must not query cloud storage"); return false })
+        XCTAssertEqual(model.selectedProject?.id, desktop.id)
+        // A selection made while the quota request is in flight wins over its late answer.
+        await model.restoreCaptureProject(scratch, cloudWritable: {
+            model.captureWithoutProject()
+            return true
+        })
+        XCTAssertNil(model.selectedProject)
     }
 
     func testPersistentWritableNeedsKnownFreeQuota() {

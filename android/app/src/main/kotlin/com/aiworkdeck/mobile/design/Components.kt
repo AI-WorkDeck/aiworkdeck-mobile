@@ -87,6 +87,7 @@ fun Pill(count: Int, label: String, color: Color, modifier: Modifier = Modifier)
 fun TallyRow(tally: TransferTally, onDark: Boolean = LocalOnDark.current, modifier: Modifier = Modifier, hideZero: Boolean = false) {
     CompositionLocalProvider(LocalOnDark provides onDark) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
+            if (tally.unassigned > 0) Pill(tally.unassigned, tr("library.unknownProject"), if (onDark) Tk.D.fgMuted else Tk.L.fgMuted)
             // hideZero：图集顶栏只说有的，「0 上传中」是噪音；已落盘一桶始终在，作为总数的锚
             if (!hideZero || tally.uploading > 0) Pill(tally.uploading, TransferPhase.uploading.caption, dotColor(TransferState.uploading, onDark))
             if (!hideZero || tally.staged > 0) Pill(tally.staged, TransferPhase.staged.caption, dotColor(TransferState.uploaded, onDark))

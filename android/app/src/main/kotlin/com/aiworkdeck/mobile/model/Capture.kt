@@ -1,6 +1,7 @@
 package com.aiworkdeck.mobile.model
 
 import kotlinx.serialization.Serializable
+import com.aiworkdeck.mobile.design.tr
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -62,6 +63,7 @@ data class StoredRow(
     val accountScope: String? = null,
     /** Session the capture was taken in when its account was not yet verified (session fingerprint). */
     val captureSession: String? = null,
+    val scratchReleased: Boolean = false,
 )
 
 data class CaptureItem(
@@ -74,7 +76,10 @@ data class CaptureItem(
     val accountBinding: String? = null,
     val accountScope: String? = null,
     val captureSession: String? = null,
+    val scratchReleased: Boolean = false,
 ) {
+    val isUnassignedWaiting: Boolean get() = project == null && state == TransferState.waiting
+    val unassignedHint: String? get() = if (isUnassignedWaiting && scratchReleased) tr("queue.scratchUnavailable") else null
     val capturedAt: Instant get() = IsoTime.parse(manifest.capturedAt) ?: Instant.EPOCH
     /** 远端认的那个 clientMediaId：移动完成后换成目标回执，本机证据身份（[id]）不变。 */
     val effectiveClientMediaId: String get() = remoteClientMediaId ?: manifest.clientMediaId
@@ -87,7 +92,8 @@ data class CaptureItem(
         if (move.status == ArchiveMoveStatus.done) return state
         return if (move.status == ArchiveMoveStatus.failed) TransferState.failed else TransferState.uploading
     }
-    val queueCaption: String get() = archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }?.status?.caption ?: state.caption
+    val queueCaption: String get() = archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }?.status?.caption
+        ?: if (isUnassignedWaiting) tr("queue.unassigned") else state.caption
     val queueError: String? get() {
         val move = archiveMove
         return if (move != null && move.status != ArchiveMoveStatus.done) move.lastError else lastError

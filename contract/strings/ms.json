@@ -830,5 +830,6 @@
   "queue.confirmAll.note": "Sesetengah fail ini dirakam tanpa akaun yang direkodkan. Semak sebelum memuat naik.",
   "queue.skippedUnassigned": "{count} fail tanpa projek dilangkau: tetapkan kepada projek dahulu.",
   "queue.skippedOtherAccount": "{count} fail daripada akaun lain dilangkau: akan dimuat naik apabila anda kembali ke akaun itu.",
-  "queue.confirmUpload": "Muat naik"
+  "queue.confirmUpload": "Muat naik",
+  "queue.scratchUnavailable": "Akaun ini tiada storan awan yang tersedia buat masa ini, jadi rakaman tidak dapat disimpan dalam projek sementara. Pilih projek komputer untuk memuat naik."
 }

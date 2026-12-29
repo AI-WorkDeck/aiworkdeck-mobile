@@ -1,5 +1,6 @@
-import { TransferState } from './TransferState'
+import { TransferState, TransferStateOps } from './TransferState'
 import { parseIso } from './IsoTime'
+import { tr } from '../design/L10n'
 
 export enum MediaKind {
   photo = 'photo',
@@ -77,6 +78,7 @@ export function sameProject(a: RelayProject, b: RelayProject): boolean {
 
 /** 落盘行，与 iOS StoredRow 同形。state 存正式名字符串。 */
 export interface StoredRow {
+  scratchReleased?: boolean
   cloudResumeRequired?: boolean
   kind: string
   state: string
@@ -105,6 +107,11 @@ export class CaptureItem {
   /** dev-board#2949: see StoredRow. Set by EvidenceStore after construction. */
   accountScope: string | null = null
   captureSession: string | null = null
+  scratchReleased: boolean = false
+
+  get isUnassignedWaiting(): boolean { return this.project === null && this.state === TransferState.waiting }
+  get queueCaption(): string { return this.isUnassignedWaiting ? tr('queue.unassigned') : TransferStateOps.caption(this.state) }
+  get unassignedHint(): string { return this.isUnassignedWaiting && this.scratchReleased ? tr('queue.scratchUnavailable') : '' }
 
   constructor(id: string, kind: MediaKind, state: TransferState, manifest: CaptureManifest,
     localPath: string, progress: number, lastError: string | null,

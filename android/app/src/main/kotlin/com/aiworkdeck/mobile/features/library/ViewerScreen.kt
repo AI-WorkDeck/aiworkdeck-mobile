@@ -130,7 +130,7 @@ private fun TopBar(item: CaptureItem, index: Int, total: Int, onDetails: () -> U
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 StatusDot(item.state, onDark = true)
-                Text(item.state.caption, style = Fonts.small(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(item.queueCaption, style = Fonts.small(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(LibraryTime.precise(item.capturedAt), style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted, maxLines = 1, softWrap = false)
             }
             // 第二行写明类型（照片 / 录像 / 录音）：录音没有画面，播放器是一整片黑，靠这里说清它是声音
@@ -151,7 +151,8 @@ private fun Details(item: CaptureItem) {
             verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
         ) {
             Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.heading(), color = Tk.D.fg)
-            Text(item.state.detail + " · " + item.state.whereItIs, style = Fonts.small(), color = Tk.D.fgMuted)
+            Text(if (item.isUnassignedWaiting) item.queueCaption else item.state.detail + " · " + item.state.whereItIs, style = Fonts.small(), color = Tk.D.fgMuted)
+            item.unassignedHint?.let { Text(it, style = Fonts.small(), color = Tk.D.fgMuted) }
             DetailRow(tr(if (item.kind == MediaKind.audio) "details.recordedAt" else "details.capturedAt"), LibraryTime.full(item.capturedAt))
             val m = item.manifest
             if (m.latitude != null && m.longitude != null) {

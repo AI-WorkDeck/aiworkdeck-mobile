@@ -42,6 +42,10 @@ fun selectionRemoved(selected: RelayProject?, catalog: List<RelayProject>): Bool
 fun workspaceProjects(loaded: List<RelayProject>, capture: RelayProject?): List<RelayProject> =
     loaded + listOfNotNull(capture?.takeIf { c -> loaded.none { it.matches(c) } })
 
+/** A saved scratch selection needs current storage; desktop projects stay usable offline. */
+suspend fun restoredCaptureProject(saved: RelayProject?, cloudWritable: suspend () -> Boolean): RelayProject? =
+    if (saved?.isScratch == true && !cloudWritable()) null else saved
+
 /**
  * 桌面端是否在线。[lastSeenMs] 是最近一次 `myProjects()` 成功、且返回里含当前项目所在
  * 设备的时刻；从没见过（null）一律离线。

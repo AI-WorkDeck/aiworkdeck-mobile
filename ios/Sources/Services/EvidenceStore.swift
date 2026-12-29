@@ -148,6 +148,7 @@ actor EvidenceStore {
                 item.progress = 0
                 item.lastError = nil
                 item.cloudResumeRequired = false
+                item.scratchReleased = true
                 try writeManifest(item)
             }
         }
@@ -439,6 +440,7 @@ actor EvidenceStore {
             uploadAttempted: row.uploadAttempted ?? (row.project != nil),
             watchAccountBinding: row.watchAccountBinding,
             accountScope: row.accountScope, captureSession: row.captureSession,
+            scratchReleased: row.scratchReleased ?? false,
             archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId
         )
     }
@@ -449,6 +451,7 @@ actor EvidenceStore {
                             savedToAlbum: item.savedToAlbum, project: item.project,
                             cloudResumeRequired: item.cloudResumeRequired, uploadAttempted: item.uploadAttempted, watchAccountBinding: item.watchAccountBinding,
                             accountScope: item.accountScope, captureSession: item.captureSession,
+                            scratchReleased: item.scratchReleased,
                             archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId)
         let u = manifestDir.appendingPathComponent("\(item.id.uuidString).json")
         try JSONEncoder.iso.encode(row).write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -490,6 +493,7 @@ private struct StoredRow: Codable {
     var watchAccountBinding: String?
     var accountScope: String?
     var captureSession: String?
+    var scratchReleased: Bool?
     var archiveMove: ArchiveMove?
     var remoteClientMediaId: UUID?
 }

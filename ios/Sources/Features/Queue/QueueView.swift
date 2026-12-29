@@ -23,7 +23,7 @@ struct QueueView: View {
     }
 
     private var scoped: [CaptureItem] { model.items }
-    private var unassigned: [CaptureItem] { scoped.filter { $0.project == nil && $0.state == .waiting } }
+    private var unassigned: [CaptureItem] { scoped.filter(\.isUnassignedWaiting) }
     private var failed: [CaptureItem] { scoped.filter { $0.archiveMove?.status == .failed || (!$0.moveBlocksMutation && $0.state == .failed) } }
     private var active: [CaptureItem] { scoped.filter { $0.archiveMove?.status != .failed && ($0.moveBlocksMutation || ($0.state == .waiting && $0.project != nil) || $0.state == .uploading) } }
     private var staged: [CaptureItem] { scoped.filter { !$0.moveBlocksMutation && $0.archiveMove?.status != .failed && $0.state == .uploaded } }
@@ -143,11 +143,12 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: T.Sp.s6) {
                 preview(item)
                 VStack(alignment: .leading, spacing: T.Sp.s1) {
-                    Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : (item.project == nil && item.state == .waiting ? tr("library.unknownProject") : item.state.detail))
+                    Text((item.archiveMove?.status != .done && item.archiveMove != nil) || item.isUnassignedWaiting ? item.queueCaption : item.state.detail)
                         .font(T.F.title()).foregroundStyle(T.LD.fg)
                         .accessibilityIdentifier("queue.selectedStatus")
                     Text(item.project == nil ? tr("queue.unassigned") : item.state.whereItIs)
                         .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    if let hint = item.unassignedHint { Text(hint).font(T.F.body()).foregroundStyle(T.LD.fgMuted) }
                     if item.state == .uploading {
                         Group {
                             if item.progress < 1 {
@@ -298,7 +299,7 @@ struct QueueView: View {
             }
             GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
                 if item.canMoveToProject || item.canRequestArchiveMove {
-                    NavRow(title: tr("library.move")) { projectAction = ProjectAction(item: item, copy: false) }
+                    NavRow(title: tr(item.isUnassignedWaiting ? "library.assign" : "library.move")) { projectAction = ProjectAction(item: item, copy: false) }
                         .accessibilityIdentifier("queue.move")
                 }
                 NavRow(title: tr("queue.copy")) { projectAction = ProjectAction(item: item, copy: true) }
@@ -322,7 +323,11 @@ struct QueueView: View {
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("queue.item." + item.id.uuidString)
                     .accessibilityAddTraits(selectedID == item.id ? .isSelected : [])
-                    if canRetry(item, model.uploadHold(item)) {
+                    if item.isUnassignedWaiting && !item.moveBlocksMutation {
+                        Button(tr("library.assign")) { projectAction = ProjectAction(item: item, copy: !item.canMoveToProject) }
+                            .buttonStyle(TextButtonStyle(font: T.F.body()))
+                            .padding(.trailing, T.Sp.s5)
+                    } else if canRetry(item, model.uploadHold(item)) {
                         Button(tr("project.retry")) { model.retry(item) }
                             .buttonStyle(TextButtonStyle(font: T.F.body()))
                             .padding(.trailing, T.Sp.s5)
@@ -355,18 +360,13 @@ struct QueueView: View {
                         .foregroundStyle(T.LD.fgMuted)
                 }
 
-                let projectSubtitle: String = {
-                    if let name = item.project?.name { return name }
-                    guard item.isUnassignedWaiting else { return tr("library.unknownProject") }
-                    let prefix = tr("library.unknownProject") + " · "
-                    let full = tr("queue.unassigned")
-                    return full.hasPrefix(prefix) ? String(full.dropFirst(prefix.count)) : full
-                }()
+                let projectSubtitle = item.project?.name ?? tr("library.unknownProject")
                 Text(projectSubtitle)
                     .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
                     .accessibilityLabel(item.project?.name ?? tr("library.unknownProject"))
                     .accessibilityIdentifier("queue.project." + item.id.uuidString)
+                if let hint = item.unassignedHint { Text(hint).font(T.F.small()).foregroundStyle(T.LD.fgMuted) }
 
                 if item.state == .uploading {
                     ProgressView(value: max(item.progress, 0.05))

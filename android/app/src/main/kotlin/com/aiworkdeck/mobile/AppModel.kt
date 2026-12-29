@@ -156,7 +156,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // 本地有会话就直接进主界面。这里只判断「有没有」，会话是否还有效交给第一次真实
             // 请求的 401——启动多打一次网络请求会让离线开 App 卡住，而离线拍照正是主场景。
             _isSignedIn.value = backend.hasSession()
-            _selectedProject.value = prefs.selectedProject
+            val savedProject = prefs.selectedProject
+            _selectedProject.value = savedProject?.takeUnless { it.isScratch }
+            if (savedProject?.isScratch == true && _isSignedIn.value) {
+                val snapshot = backend.accountSnapshot()
+                viewModelScope.launch {
+                    val restored = restoredCaptureProject(savedProject) { snapshot.persistentCloudWritable() }
+                    if (_isSignedIn.value && snapshot.personalAccountScope() != null &&
+                        backend.personalAccountScope() == snapshot.personalAccountScope() &&
+                        _selectedProject.value == null && prefs.selectedProject == savedProject) {
+                        if (restored == null) captureWithoutProject() else selectProject(restored)
+                    }
+                }
+            }
             _removedProjectName.value = prefs.removedProjectName
             if (!RecordingState.isRecording && !RecordingState.isSaving) {
                 RecordingState.applyRecovery(recordingDrafts().recover(evidence))
@@ -326,7 +338,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     suspend fun assignCaptures(ids: Set<String>, project: RelayProject) {
-        for (id in ids) evidence.setProject(id, project)
+        for (id in ids) evidence.assignToProject(id, project)
         refresh()
         UploadWorker.enqueue(getApplication<Application>())
         queue.kick()

@@ -335,6 +335,7 @@ private fun QueueRow(
                     }
                     Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    item.unassignedHint?.let { Text(it, style = Fonts.small(), color = Tk.L.fgMuted) }
                     if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress)
                     else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) {
                         IndeterminateProgressLine()
@@ -356,7 +357,8 @@ private fun QueueRow(
                 ProjectMenuItems(item) { copy -> menuOpen = false; onAction(copy) }
             }
         }
-        if (canRetry(item, hold)) TextLinkButton(tr("project.retry"), onRetry)
+        if (item.isUnassignedWaiting && !item.moveBlocksMutation) TextLinkButton(tr("library.assign"), { onAction(!item.canMoveToProject) })
+        else if (canRetry(item, hold)) TextLinkButton(tr("project.retry"), onRetry)
     }
 }
 
@@ -433,10 +435,11 @@ private fun Details(
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
-            Text(if (move != null) item.queueCaption else if (item.project == null && item.state == TransferState.waiting) tr("library.unknownProject") else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
+            Text(if (move != null || item.isUnassignedWaiting) item.queueCaption else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
             Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))
+            item.unassignedHint?.let { StatusLine(it, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
             hold?.let { StatusLine(tr(it.messageKey), error = it == UploadHold.otherAccount, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
             if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
                 if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress) else IndeterminateProgressLine()
