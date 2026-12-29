@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type PostpaidEntry } from '../../utils/cloud-access'
-import { billingEntry, getSession, myProjects, personalRequest, uuid, setPersonalPreview } from '../../utils/api'
+import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation } from '../../utils/personal-storage'
@@ -9,17 +9,28 @@ import { t, getLocale, isRtl } from '../../utils/i18n'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
 
+interface ReportProgressView { resolved: boolean; statusText: string; response: string; publishedAtText: string }
+const REPORT_RESET = {
+  reportOpen: false, reportConversationId: '', reportDescription: '', reportCanSubmit: false,
+  reporting: false, reportSubmitted: false, reportId: 0, reportError: '',
+  reportProgress: null as ReportProgressView | null, reportRefreshing: false, reportProgressError: '',
+}
 /** Everything one account's session shows; cleared on account change and when signed out. */
-const SIGNED_OUT_VIEW = { draft: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '' }
+const SIGNED_OUT_VIEW = { draft: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => messages.map(m => m.role === 'assistant' ? { ...m, content: stripEmoji(m.content) } : m)
+const formatDateTime = (iso?: string | null): string => {
+  const date = new Date(iso ?? '')
+  return Number.isFinite(date.getTime()) ? date.toLocaleString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
+}
 Page({
   data: {
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
     assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
     status: null as AssistantStatus | null, calendar: null as CalendarSnapshot | null,
-    messages: [] as PersonalMessage[], sources: [] as PersonalSource[], events: [] as CalendarEvent[],
+    conversationId: '', messages: [] as PersonalMessage[], sources: [] as PersonalSource[], events: [] as CalendarEvent[],
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
     copyTargets: [] as PersonalCopyDestination[], copyReady: false, copyUpgrade: false, copyStatus: '', copyCanRetry: false, copySuccess: '',
+    ...REPORT_RESET,
     draft: '', busy: false, loading: false, error: '', calendarError: '', summary: '',
     guest: false, guestTitle: '', guestText: '', loginText: '', guestTexts: {} as Record<string, string>,
   },
@@ -27,9 +38,12 @@ Page({
   session: null as string | null,
   active: true,
   restored: false,
+  reportedConversationId: '',
+  resetReport() { this.reportedConversationId = ''; return REPORT_RESET },
   onLoad() {
     this.active = true
     this.conversation = new PersonalConversation()
+    this.reportedConversationId = ''
     this.session = getSession()
     if (this.session) this.restoreLocal()
     // WeChat review 1.12.3: a signed-out visitor lands on 采集, the feature that works without an account.
@@ -37,13 +51,24 @@ Page({
     this.setData({ metrics: getApp<{ globalData: { metrics: Metrics } }>().globalData.metrics })
   },
   onShow() {
-    if (getSession() && this.session !== getSession()) { this.conversation = new PersonalConversation(); this.session = getSession(); this.setData(SIGNED_OUT_VIEW); this.restoreLocal() }
+    if (getSession() && this.session !== getSession()) { this.conversation = new PersonalConversation(); this.reportedConversationId = ''; this.session = getSession(); this.setData(SIGNED_OUT_VIEW); this.restoreLocal() }
     const labels: Record<string, string> = {}
-    for (const key of ['assistant', 'calendar', 'ask', 'send', 'processing', 'newChat', 'assistantConsent', 'calendarConsent', 'remindersUnavailable', 'noEvents', 'today', 'sources']) labels[key] = t('personal.' + key)
-    Object.assign(labels, { copyTitle: t('personal.copy.title'), copyHint: t('personal.copy.hint'), copyUpgrade: t('personal.copy.upgrade'), emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'), projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'), retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'), next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files') })
+    for (const key of ['assistant', 'calendar', 'ask', 'send', 'processing', 'newChat', 'assistantConsent', 'calendarConsent', 'remindersUnavailable', 'noEvents', 'today', 'sources', 'aiGenerated']) labels[key] = t('personal.' + key)
+    Object.assign(labels, {
+      copyTitle: t('personal.copy.title'), copyHint: t('personal.copy.hint'), copyUpgrade: t('personal.copy.upgrade'),
+      reportTitle: t('personal.report.title'), reportConversation: t('personal.report.conversation'), reportReason: t('personal.report.reason'),
+      reportPrivacy: t('personal.report.privacy'), reportSent: t('personal.report.sent'), reportRefreshProgress: t('personal.report.refreshProgress'),
+      reportProcessing: t('personal.report.processing'), reportResolved: t('personal.report.resolved'),
+      reportResponse: t('personal.report.response'), reportNoResponse: t('personal.report.noResponse'),
+      cancel: t('common.cancel'), close: t('common.close'),
+      emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'),
+      projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'),
+      retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'),
+      next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files'),
+    })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
     // Guest tabs switch like the signed-in ones and explain the feature; only the sign-in button opens login.
-    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
+    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.reportedConversationId = ''; this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
     this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
     this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
@@ -56,7 +81,7 @@ Page({
     let entry: PostpaidEntry = 'unknown'
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
       this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
-      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false }) }
+      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ conversationId: '', messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     if (!this.alive() || this.session !== account) return
@@ -74,10 +99,10 @@ Page({
   restoreLocal() {
     this.restored = false
     const saved = readPersonalConversation()
-    if (saved) { this.conversation.conversationId = saved.conversationId; this.conversation.pending = saved.pending; this.conversation.desktopCopy = saved.desktopCopy; this.setData({ draft: saved.pending?.message ?? '' }); this.renderCopy() }
+    if (saved) { this.conversation.conversationId = saved.conversationId; this.conversation.pending = saved.pending; this.conversation.desktopCopy = saved.desktopCopy; this.setData({ draft: saved.pending?.message ?? '', conversationId: saved.conversationId ?? '' }); this.renderCopy() }
   },
   displaySources(sources: PersonalSource[]): PersonalSource[] {
-    return sources.map(source => { const date = new Date(source.sourceUpdatedAt ?? ''); return { ...source, sourceUpdatedAt: Number.isFinite(date.getTime()) ? date.toLocaleString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '' } })
+    return sources.map(source => ({ ...source, sourceUpdatedAt: formatDateTime(source.sourceUpdatedAt) }))
   },
   saveRecent() { savePersonalConversation({ conversationId: this.conversation.conversationId, pending: this.conversation.pending, desktopCopy: this.conversation.desktopCopy }) },
   async restoreRemote() {
@@ -105,7 +130,8 @@ Page({
         if (history.conversationId !== id) throw new Error(t('error.badResponse'))
         this.conversation.conversationId = id; this.conversation.messages = history.messages
         this.conversation.sources = reply?.sources ?? []; this.conversation.pending = undefined; this.saveRecent()
-        this.setData({ messages: displayMessages(history.messages), sources: this.displaySources(this.conversation.sources), draft: '', error: '' })
+        const reportPatch = this.reportedConversationId && this.reportedConversationId !== id ? this.resetReport() : {}
+        this.setData({ ...reportPatch, conversationId: id, messages: displayMessages(history.messages), sources: this.displaySources(this.conversation.sources), draft: '', error: '' })
         if (!this.conversation.desktopCopy) {
           try {
             const receipts = await personalRequest<DesktopCopyReceipt[]>('assistant/conversations/' + encodeURIComponent(id) + '/desktop-copies')
@@ -143,7 +169,9 @@ Page({
       if (reply.status !== 'completed') throw new Error(t('error.network'))
       if (!this.conversation.accept(reply)) throw new Error(t('error.badResponse'))
       this.saveRecent()
-      this.setData({ draft: '', messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
+      const nextId = this.conversation.conversationId ?? ''
+      const reportPatch = this.reportedConversationId && this.reportedConversationId !== nextId ? this.resetReport() : {}
+      this.setData({ ...reportPatch, draft: '', conversationId: nextId, messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
     } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
@@ -235,7 +263,77 @@ Page({
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
   },
   onRetry() { if (this.conversation.pending) this.onSend(); else this.load() },
-  onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); this.setData({ messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '' }) },
+  onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); this.setData({ conversationId: '', messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', ...this.resetReport() }) },
+  onNoop() {},
+  onOpenReport() {
+    if (this.data.reporting || !this.alive()) return
+    const id = this.conversation.conversationId || this.data.conversationId
+    if (!id || !this.data.messages.some(m => m.role === 'assistant')) return
+    if (this.reportedConversationId !== id) {
+      this.setData({ ...this.resetReport(), reportOpen: true, reportConversationId: id })
+      return
+    }
+    this.setData({ reportOpen: true, reportConversationId: id, reportSubmitted: this.data.reportId > 0, reportError: '', reportProgressError: '' })
+    if (this.data.reportId > 0) void this.onRefreshReportProgress()
+  },
+  onCloseReport() {
+    if (this.data.reporting) return
+    this.setData({ reportOpen: false })
+  },
+  onReportInput(e: { detail: { value: string } }) {
+    const value = String(e.detail?.value ?? '').slice(0, 2000)
+    this.setData({ reportDescription: value, reportCanSubmit: value.trim().length > 0, reportError: '' })
+  },
+  async onSubmitReport() {
+    const account = this.session
+    const id = this.data.reportConversationId
+    const text = this.data.reportDescription.trim()
+    if (this.data.reporting || this.data.reportSubmitted || !id || !text || !this.alive()) return
+    this.setData({ reporting: true, reportError: '' })
+    try {
+      const submittedId = await reportAssistant(id, text)
+      if (!this.alive() || this.session !== account || this.data.reportConversationId !== id) return
+      this.reportedConversationId = id
+      this.setData({ reportId: submittedId, reportSubmitted: true, reportProgress: null, reportProgressError: '', reporting: false })
+      await this.onRefreshReportProgress()
+    } catch (error) {
+      if (this.alive() && this.session === account && this.data.reportConversationId === id) {
+        this.setData({ reportError: (error as Error).message || t('error.network') })
+      }
+    } finally {
+      if (this.data.reporting) this.setData({ reporting: false })
+    }
+  },
+  async onRefreshReportProgress() {
+    const account = this.session
+    const id = this.data.reportId
+    const convId = this.data.reportConversationId
+    if (!id || this.data.reportRefreshing || !this.alive()) return
+    this.setData({ reportRefreshing: true, reportProgressError: '' })
+    try {
+      const item = await assistantReport(id)
+      if (!this.alive() || this.session !== account || this.data.reportId !== id || this.data.reportConversationId !== convId) return
+      if (!item) throw new ApiError(-1, t('error.badResponse'))
+      const resolved = item.status === 'RESOLVED'
+      const response = (item.reporterResponse ?? '').trim()
+      const published = item.responsePublishedAt ? (formatDateTime(item.responsePublishedAt) || item.responsePublishedAt) : ''
+      this.setData({
+        reportProgress: {
+          resolved,
+          statusText: t(resolved ? 'personal.report.resolved' : 'personal.report.processing'),
+          response,
+          publishedAtText: published ? t('personal.report.responsePublishedAt', { time: published }) : '',
+        },
+        reportProgressError: '',
+      })
+    } catch (error) {
+      if (this.alive() && this.session === account && this.data.reportId === id) {
+        this.setData({ reportProgressError: (error as Error).message || t('error.network') })
+      }
+    } finally {
+      if (this.data.reportRefreshing) this.setData({ reportRefreshing: false })
+    }
+  },
   async onConsent(e: { currentTarget: { dataset: { feature: string; enabled: boolean } } }) {
     if (this.data.loading || this.data.busy) return
     const account = this.session
@@ -249,7 +347,7 @@ Page({
     try {
       await personalRequest(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
       if (this.alive() && this.session === account) {
-        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ draft: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false }) }
+        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ conversationId: '', draft: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
         this.setData({ loading: false }); await this.load()
       }
     }
