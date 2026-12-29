@@ -549,7 +549,7 @@ struct HomeView: View {
                         EvidenceThumb(item: last, onDark: onDark)
                             .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                             .overlay(alignment: .topTrailing) {
-                                StatusDot(item: last, size: 5, onDark: true)
+                                StatusDot(item: last, hold: model.uploadHold(last), size: 5, onDark: true)
                                     .padding(1.5)
                                     .background(.black.opacity(0.55), in: Circle())
                                     .padding(3)
@@ -834,7 +834,7 @@ struct HomeView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(RelativeTime.clock(item.capturedAt)).font(T.F.lead()).monospacedDigit()
-                                    Text(item.queueCaption).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                    Text(queueTitle(item, hold: model.uploadHold(item))).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                                 }
                                 Spacer()
                                 Chevron()
@@ -867,7 +867,7 @@ struct HomeView: View {
                                     .frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
-                                        StatusDot(item: item, size: 5, onDark: true)
+                                        StatusDot(item: item, hold: model.uploadHold(item), size: 5, onDark: true)
                                             .padding(1.5)
                                             .background(.black.opacity(0.55), in: Circle())
                                             .padding(4)

@@ -6,6 +6,7 @@ import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.AccountUser
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.RetryPlan
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +39,14 @@ class RetryGate(
 
     suspend fun retry(ids: Set<String>?, say: (String) -> Unit) {
         val asked = ++request
+        try { prepare(asked, ids, say) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { if (asked == request) throw e } // nobody is waiting for this one any more
+    }
+
+    private suspend fun prepare(asked: Int, ids: Set<String>?, say: (String) -> Unit) {
         val plan = plan(ids)
+        if (asked != request) return
         if (plan.needsConfirmation.isNotEmpty()) {
             val name = accountName(account()) ?: accountName(fetchAccount())
             if (asked != request) return

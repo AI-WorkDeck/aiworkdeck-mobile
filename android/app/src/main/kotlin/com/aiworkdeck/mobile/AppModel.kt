@@ -503,9 +503,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return item
     }
 
-    /** Why the queue page shows a capture as held (dev-board#2949); no network. */
-    fun uploadHold(item: CaptureItem): com.aiworkdeck.mobile.services.UploadHold? =
-        com.aiworkdeck.mobile.services.UploadAccounts.hold(item, com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs))
+    private val _uploadHolds = MutableStateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?>({ null })
+    /** Why a capture is not being sent (dev-board#2949); no network. Renewed by every [refresh], with the session read once. */
+    val uploadHolds: StateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?> = _uploadHolds.asStateFlow()
 
     /** Retries of the upload queue; asks the user to confirm the account by name when a capture has none recorded (dev-board#2949). */
     private val retryGate = RetryGate(
@@ -579,9 +579,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
         val all = try { evidence.loadAll() } catch (_: Exception) { return }
         val selected = _selectedProject.value
+        val now = com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs)
+        val hold = { item: CaptureItem -> com.aiworkdeck.mobile.services.UploadAccounts.hold(item, now) }
+        _uploadHolds.value = hold
         _items.value = all
         _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
-        _tally.value = TransferTally.of(_currentItems.value)
+        _tally.value = TransferTally.of(_currentItems.value, hold)
         _otherPendingCount.value = otherPendingCount(all, selected)
         val scope = backend.personalAccountScope()
         _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->

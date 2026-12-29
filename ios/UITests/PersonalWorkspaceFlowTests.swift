@@ -253,6 +253,57 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         capture("Queue list after filing from its row", app)
     }
 
+    /// A retry that fails says so on the queue page itself: on the list and on the open capture, from the camera page
+    /// and from the workspace; closed, it is gone everywhere (dev-board#2949).
+    @MainActor func testAFailedRetryIsSaidOnTheQueuePage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
+        launchReady(app)
+        defer { app.terminate() }
+        startAudioRecordingWithOneTap(app)
+        app.buttons["capture.shutter"].tap()
+        XCTAssertTrue(app.buttons["Recording saved · Open library to play"].waitForExistence(timeout: 15))
+        app.buttons["capture.queue"].tap()
+        let assign = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.assign.'")).firstMatch
+        XCTAssertTrue(assign.waitForExistence(timeout: 10)); assign.tap()
+        let alpha = app.buttons["projectPicker.project.alpha"]
+        XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
+        XCTAssertTrue(alpha.waitForNonExistence(timeout: 10))
+        failedRetries(app, from: "camera page")
+        app.buttons["queue.close"].tap()
+        XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.alerts.count, 0, "the closed message came back on the camera page")
+
+        openPersonalProjects(app)
+        let project = app.buttons["workspace.project.alpha"]
+        XCTAssertTrue(project.waitForExistence(timeout: 10)); project.tap()
+        let queue = app.buttons["Upload queue"].firstMatch
+        XCTAssertTrue(queue.waitForExistence(timeout: 10)); queue.tap()
+        failedRetries(app, from: "workspace")
+    }
+
+    @MainActor private func failedRetries(_ app: XCUIApplication, from entry: String) {
+        let error = app.descendants(matching: .any).matching(identifier: "queue.error").firstMatch
+        let all = app.buttons["Retry all"]
+        XCTAssertTrue(all.waitForExistence(timeout: 10)); all.tap()
+        XCTAssertTrue(error.waitForExistence(timeout: 5), "nothing said after Retry all, \(entry)")
+        XCTAssertTrue(error.isHittable)
+        capture("Retry all failed, \(entry)", app)
+        app.buttons["queue.error.close"].firstMatch.tap()
+        XCTAssertTrue(error.waitForNonExistence(timeout: 5))
+
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.item.'")).firstMatch.tap()
+        let one = app.buttons["queue.retrySelected"]
+        XCTAssertTrue(one.waitForExistence(timeout: 10)); one.tap()
+        XCTAssertTrue(error.waitForExistence(timeout: 5), "nothing said after Retry, \(entry)")
+        XCTAssertTrue(error.isHittable)
+        capture("Retry failed on the open capture, \(entry)", app)
+        app.buttons["queue.error.close"].firstMatch.tap()
+        XCTAssertTrue(error.waitForNonExistence(timeout: 5))
+        if app.buttons["queue.back"].exists { app.buttons["queue.back"].tap() }
+    }
+
     @MainActor private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }

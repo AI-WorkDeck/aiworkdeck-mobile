@@ -32,7 +32,7 @@ struct QueueView: View {
     }
 
     private var scoped: [CaptureItem] { model.items }
-    private var sections: QueueSections { QueueSections.of(scoped) }
+    private var sections: QueueSections { QueueSections.of(scoped, hold: model.uploadHolds()) }
 
     @Environment(\.colorScheme) private var colorScheme
     private var onDark: Bool { colorScheme == .dark }
@@ -43,11 +43,12 @@ struct QueueView: View {
                 geometry.size.width > geometry.size.height && !dynamicTypeSize.isAccessibilitySize
             NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
                 let sections = sections
-                let isEmpty = [sections.failed, sections.unassigned, sections.active, sections.staged, sections.landed].allSatisfy(\.isEmpty)
+                let isEmpty = [sections.failed, sections.unassigned, sections.held, sections.active, sections.staged, sections.landed].allSatisfy(\.isEmpty)
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         if !sections.failed.isEmpty { section(tr("queue.section.failed"), sections.failed, tint: T.LD.danger) }
                         if !sections.unassigned.isEmpty { section(tr("library.unknownProject"), sections.unassigned, tint: T.LD.fgMuted) }
+                        if !sections.held.isEmpty { section(tr("where.waiting"), sections.held, tint: T.LD.fgMuted) }
                         if !sections.active.isEmpty { section(tr("queue.section.uploading"), sections.active, tint: T.LD.warning) }
                         if !sections.staged.isEmpty { section(tr("queue.section.staged"), sections.staged, tint: T.LD.moving) }
                         if !sections.landed.isEmpty { section(tr("queue.section.landed"), sections.landed, tint: T.LD.arrived) }
@@ -55,6 +56,7 @@ struct QueueView: View {
                     .padding(.bottom, T.Sp.s6)
                 }
                 .overlay { if isEmpty { empty } }
+                .safeAreaInset(edge: .top, spacing: 0) { errorLine }
                 .background(T.LD.page.ignoresSafeArea())
                 .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 340)
                 .navigationBarTitleDisplayMode(.inline)
@@ -71,7 +73,7 @@ struct QueueView: View {
                         SheetCloseButton(action: onClose).accessibilityIdentifier("queue.close")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        if sections.failed.contains(where: { $0.archiveMove == nil }) || scoped.contains(where: { model.uploadHold($0) == .confirmAccount }) {
+                        if sections.failed.contains(where: { $0.archiveMove == nil }) || sections.held.contains(where: { canRetry($0, model.uploadHold($0)) }) {
                             Button(tr("queue.retryAll")) { model.retryFailedUploads() }
                         }
                     }
@@ -87,6 +89,8 @@ struct QueueView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // Beside the list one line is enough; the narrow page covers the list, so it needs its own.
+                .safeAreaInset(edge: .top, spacing: 0) { if !wide || columnVisibility == .detailOnly { errorLine } }
                 .background(T.LD.groupedPage.ignoresSafeArea())
                 .onChange(of: selectedID, initial: true) { _, id in if let id { lastDisplayedID = id } }
                 .navigationBarBackButtonHidden()
@@ -131,20 +135,38 @@ struct QueueView: View {
                 .environment(model)
         }
         .alert(model.retryPrompt?.title ?? "", isPresented: Binding(
-            get: { model.retryPrompt != nil }, set: { if !$0 { model.retryPrompt = nil } }
+            get: { model.retryPrompt != nil }, set: { if !$0 { model.dismissRetryPrompt() } }
         ), presenting: model.retryPrompt) { prompt in
-            Button(tr("queue.confirmUpload")) { model.retryPrompt = nil; Task { await model.confirmRetry(prompt) } }
-            Button(tr("common.cancel"), role: .cancel) { model.retryPrompt = nil }
+            Button(tr("queue.confirmUpload")) { Task { await model.confirmRetry(prompt) } }
+            Button(tr("common.cancel"), role: .cancel) { model.dismissRetryPrompt() }
         } message: { prompt in
             Text(prompt.text)
         }
         .cloudOpeningSheet($opening, model: model)
+        .onAppear { model.showsQueue = true }
+        .onDisappear { model.leaveQueue() }
         .task { await model.refreshBackupConsent(promptIfNeeded: false) }
         .task {
             while !Task.isCancelled {
                 model.checkDelivered()
                 try? await Task.sleep(for: .seconds(20))
             }
+        }
+    }
+
+    /// What went wrong with a retry, on the page itself: nothing else is visible while the queue is open.
+    @ViewBuilder
+    private var errorLine: some View {
+        if let error = model.lastError {
+            HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                StatusLine(text: error, isError: true).accessibilityIdentifier("queue.error")
+                Button(tr("common.close")) { model.lastError = nil }
+                    .buttonStyle(TextButtonStyle(font: T.F.body()))
+                    .accessibilityIdentifier("queue.error.close")
+            }
+            .padding(.horizontal, T.Sp.s5)
+            .padding(.vertical, T.Sp.s2)
+            .background(T.LD.raised)
         }
     }
 
@@ -368,7 +390,7 @@ struct QueueView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
-                    StatusDot(item: item, state: item.queueState, size: 6, onDark: onDark)
+                    StatusDot(item: item, hold: model.uploadHold(item), state: item.queueState, size: 6, onDark: onDark)
                     Text(queueTitle(item, hold: model.uploadHold(item)))
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)

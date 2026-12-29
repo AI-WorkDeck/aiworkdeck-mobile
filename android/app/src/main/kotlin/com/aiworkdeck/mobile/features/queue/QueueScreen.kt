@@ -140,12 +140,12 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
         }
     }
 
-    val sections = QueueSections.of(all)
+    val hold by model.uploadHolds.collectAsStateWithLifecycle()
+    val sections = QueueSections.of(all, hold)
     val selected = all.firstOrNull { it.id == selectedId }
     val actionItem = all.firstOrNull { it.id == actionId }
     fun startAction(item: CaptureItem, what: ProjectAction) { actionId = item.id; action = what }
     val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }) }
-    val hold: (CaptureItem) -> UploadHold? = { model.uploadHold(it) }
 
     LightStatusBar()
     WorkdeckTheme(dark = false) {
@@ -162,20 +162,18 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     // LazyColumn's content isn't composable: read the theme-aware colours here
                     val onDark = LocalOnDark.current
                     val unassignedTint = Tk.L.fgMuted
-                    error?.let { message ->
-                        StatusLine(message, error = true, actions = listOf(tr("common.ok") to { error = null }),
-                            modifier = Modifier.padding(horizontal = Tk.Sp.s5))
-                    }
+                    if (wide || selected == null) error?.let { ErrorLine(it) { error = null } }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4),
                     ) {
                         val rows = RowCallbacks(
                             selectedId = selectedId, expiry = expiry, progress = progress,
-                            onSelect = { selectedId = it.id }, onRetry = retry, onAction = ::startAction, hold = hold,
+                            onSelect = { selectedId = it.id; error = null }, onRetry = retry, onAction = ::startAction, hold = hold,
                         )
                         section(tr("queue.section.failed"), sections.failed, if (onDark) Tk.S.failedOnDark else Tk.S.failed, rows)
                         section(tr("library.unknownProject"), sections.unassigned, unassignedTint, rows)
+                        section(tr("where.waiting"), sections.held, unassignedTint, rows)
                         section(tr("queue.section.uploading"), sections.active, if (onDark) Tk.S.waitingOnDark else Tk.S.waiting, rows)
                         section(tr("queue.section.staged"), sections.staged, if (onDark) Tk.S.movingOnDark else Tk.S.moving, rows)
                         section(tr("queue.section.landed"), sections.landed, if (onDark) Tk.S.arrivedOnDark else Tk.S.arrived, rows)
@@ -224,6 +222,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                         val detailScroll = rememberScrollState()
                         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
                             DetailBar(showBack = true, onBack = { selectedId = null })
+                            // On a phone this page covers the list, so it has to say it itself (dev-board#2949).
+                            error?.let { ErrorLine(it) { error = null } }
                             if (detailScroll.value > 0) Hairline(color = Tk.L.rule)
                             Details(
                                 item = item,
@@ -282,6 +282,12 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             )
         } }
     }
+}
+
+/** What went wrong with the last action on this page, until the user closes it. */
+@Composable
+private fun ErrorLine(message: String, onDismiss: () -> Unit) {
+    StatusLine(message, error = true, actions = listOf(tr("common.ok") to onDismiss), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
 }
 
 /** What choosing a project does with the item. */

@@ -20,7 +20,7 @@ final class AppModel {
     var currentProjectID: String { selectedProject?.id ?? LibraryProject.unknownID }
     var currentItems: [CaptureItem] { LibraryGrouping.items(items, in: currentProjectID, project: selectedProject) }
     /// 三段计数，只数当前项目——进度跟着项目走。
-    var tally: TransferTally { TransferTally.of(currentItems) }
+    var tally: TransferTally { TransferTally.of(currentItems, hold: uploadHolds()) }
     /// 别的项目里还没落盘的件数。队列页末尾提一句，免得它们被完全藏起来。
     var otherPendingCount: Int {
         let currentIDs = Set(currentItems.map(\.id))
@@ -159,7 +159,7 @@ final class AppModel {
         assistantsModel?.signedOut = nil
         assistantsModel = nil
         accountGeneration = UUID()
-        retryPrompt = nil
+        dismissRetryPrompt()
         backupConsent = nil; postpaidEntry = .unknown; backupError = nil; showBackupPrompt = false
         let client = filesClient
         filesClient = nil
@@ -269,12 +269,33 @@ final class AppModel {
         let text: String
     }
     var retryPrompt: RetryPrompt?
+    /// The queue page is open and shows `lastError` itself; an alert below it would not be seen.
+    var showsQueue = false
+    /// The retry being prepared; only the last one asked for may answer.
+    @ObservationIgnored private var retryRequest = 0
+
+    /// The question is closed or the page left: a retry still being prepared must not ask, send or report any more.
+    func dismissRetryPrompt() {
+        retryRequest += 1
+        retryPrompt = nil
+    }
+
+    func leaveQueue() {
+        dismissRetryPrompt()
+        lastError = nil
+        showsQueue = false
+    }
     /// The upload queue; tests replace both.
     @ObservationIgnored var planRetry: (Set<UUID>?) async throws -> RetryPlan = { try await UploadQueue.shared.retryPlan($0) }
     @ObservationIgnored var sendRetry: (RetryPlan, Bool) async throws -> Void = { try await UploadQueue.shared.retry($0, confirmed: $1) }
 
     /// Why the queue page shows a capture as held (dev-board#2949); no network.
     func uploadHold(_ item: CaptureItem) -> UploadHold? { UploadHold.of(item, now: .current) }
+    /// The same for a whole list, reading the session once.
+    func uploadHolds() -> (CaptureItem) -> UploadHold? {
+        let now = CaptureStamp.current
+        return { UploadHold.of($0, now: now) }
+    }
 
     /// The name a person recognises the account by, or nil when there is none to show.
     private var accountName: String? {
@@ -303,6 +324,7 @@ final class AppModel {
 
     /// Sends the captures of `prompt` to the account it names; refused without a name, and once somebody signed in or out.
     func confirmRetry(_ prompt: RetryPrompt) async {
+        dismissRetryPrompt()
         do {
             guard !prompt.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw APIError(message: tr("queue.accountUnverified"))
@@ -314,14 +336,17 @@ final class AppModel {
     }
 
     /// Retries `ids` (nil: every failed capture). One confirmation for every capture without a recorded account;
-    /// skipped captures are said, not hidden.
+    /// skipped captures are said, not hidden. Nothing happens once the account, the page or the request changed.
     func retryUploads(_ ids: Set<UUID>?) async {
-        let generation = accountGeneration
+        dismissRetryPrompt()
+        lastError = nil
+        let generation = accountGeneration, asked = retryRequest
         do {
             let plan = try await planRetry(ids)
+            guard asked == retryRequest else { return }
             if !plan.needsConfirmation.isEmpty {
                 if accountName == nil { await refreshAccount() }
-                guard generation == accountGeneration else { return }
+                guard asked == retryRequest else { return }
                 guard let name = accountName else { throw APIError(message: tr("queue.accountUnverified")) }
                 retryPrompt = makeRetryPrompt(for: plan, account: name, generation: generation, single: ids != nil)
                 return
@@ -332,7 +357,10 @@ final class AppModel {
                 try await sendRetry(plan, false)
                 await refresh()
             }
-        } catch { lastError = userFacingMessage(for: error) }
+        } catch {
+            guard asked == retryRequest else { return }
+            lastError = userFacingMessage(for: error)
+        }
     }
 
     func retryFailedUploads() { Task { await retryUploads(nil) } }

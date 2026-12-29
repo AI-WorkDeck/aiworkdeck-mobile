@@ -1,8 +1,9 @@
 import { Prefs } from './services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, RelayProject, ProjectLocation, sameProject } from './model/Capture'
-import { TransferState } from './model/TransferState'
+import { TransferState, TransferStateOps } from './model/TransferState'
 import { Tally, tallyForItems } from './model/TransferTally'
+import { CaptureStamp, isHeldOnPhone } from './model/UploadAccount'
 import { isDesktopOnline, otherPendingCount } from './model/AppModelLogic'
 import { Unauthorized } from './model/Envelope'
 import { AlbumSaver } from './services/AlbumSaver'
@@ -52,6 +53,8 @@ export class AppModel {
   account: AccountUser | null = null
   /** Goes up with every sign-in and sign-out: a question asked before that is void (dev-board#2949). */
   accountGeneration: number = 0
+  /** The session's account as of the last refresh; tells which captures wait for theirs. */
+  private stamp: CaptureStamp = { accountScope: null, captureSession: null }
 
   private signedIn: boolean = false
   private booted: boolean = false
@@ -216,6 +219,8 @@ export class AppModel {
    * 登出就删是灾难性的默认。
    */
   async signOut(): Promise<void> {
+    // At once, not after the requests below: a question asked while signing out is void too.
+    this.accountGeneration++
     const organizationScope: string = Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())
     await ServiceLocator.backend.logout()
     await ServiceLocator.prefs.clearOrganization(organizationScope)
@@ -285,6 +290,13 @@ export class AppModel {
 
   /** 从磁盘重读一遍。读不出来不清空界面——宁可显示上一次的状态。 */
   async refresh(): Promise<void> {
+    const generation: number = this.accountGeneration
+    try {
+      const stamp: CaptureStamp = await ServiceLocator.captureStamp()
+      if (generation === this.accountGeneration) this.stamp = stamp
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'captureStamp failed: %{public}s', messageOf(e))
+    }
     try {
       this.items = await ServiceLocator.store.loadAll()
     } catch (e) {
@@ -296,7 +308,17 @@ export class AppModel {
 
   /** 三段计数只数当前项目——进度跟着项目走。 */
   tally(): Tally {
-    return tallyForItems(this.currentItems())
+    return tallyForItems(this.currentItems(), this.stamp)
+  }
+
+  /** Waiting for its account, so not on its way (dev-board#2949). */
+  isHeld(item: CaptureItem): boolean {
+    return isHeldOnPhone(item, this.stamp)
+  }
+
+  /** The status word of a capture in the library and the viewer. */
+  statusOf(item: CaptureItem): string {
+    return this.isHeld(item) ? TransferStateOps.whereItIs(item.state) : item.queueCaption
   }
 
   currentItems(): CaptureItem[] {

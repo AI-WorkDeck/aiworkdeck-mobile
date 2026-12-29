@@ -43,7 +43,8 @@ function harness(options = {}) {
     '../model/TransferState': {
       TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
       TransferEvent: {retryAuto: 'retryAuto'},
-      TransferStateOps: {caption: s => s, fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
+      TransferPhase: {uploading: 'uploading', staged: 'staged', landed: 'landed'},
+      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', whereItIs: s => 'where.' + s, caption: s => s, fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
     },
     './TransferState': null,
     './DeviceFacts': {},
@@ -99,7 +100,7 @@ function harness(options = {}) {
     return (await store.save('photo', '/tmp/' + clock, Date.UTC(2026, 11, 1, 0, clock), null, project)).id
   }
   const row = id => JSON.parse(files.get('/root/manifest/' + id + '.json'))
-  return {store, queue, state, sent, capture, row, files, account, UploadQueue}
+  return {store, queue, state, sent, capture, row, files, account, UploadQueue, load, mocks}
 }
 
 const A = {scope: 'https://addin.aiworkdeck.com:user:41', session: 'fp-a'}
@@ -345,7 +346,7 @@ function queuePage(h, page) {
     session: {current: async () => page.sid ?? 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', region: 'cn',
     captureStamp: async () => { page.stampAsks++; return page.stamp },
     prefs: {organizationResult: () => undefined},
-    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.plan, retry: async (_plan, confirmed) => { page.retries++; page.confirmed = confirmed }},
+    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.gate === undefined ? page.plan : await page.gate(), retry: async (_plan, confirmed) => { page.retries++; page.confirmed = confirmed }},
   }
   const mocks = {
     '@kit.CoreFileKit': {fileUri: {}}, '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
@@ -455,4 +456,91 @@ test('Harmony: another account voids a question that is open or on its way', asy
 test('Harmony: a held capture is not titled uploading', async () => {
   const q = await askingPage()
   assert.deepEqual(q.p.sections.flatMap(s => s.rows).map(r => [r.detail, r.error]), [['where.waiting', 'queue.confirmAccount']])
+})
+
+// Round four (dev-board#2949 review S1, S2, S4).
+test('Harmony: a plan that arrives after the account changed or the page closed says and sends nothing', async () => {
+  const ready = {account: A.scope, ready: ['x'], needsConfirmation: [], projects: [], skippedUnassigned: 0, skippedOtherAccount: 1}
+  for (const leave of [q => { q.model.accountGeneration++ }, q => q.p.aboutToDisappear()]) {
+    for (const answer of [r => r.done(ready), r => r.fail(new Error('boom'))]) {
+      let reply
+      const q = await askingPage({account: named('林嘉禾'), gate: () => new Promise((done, fail) => { reply = {done, fail} })})
+      q.p.retryAll(); await settle()
+      leave(q)
+      answer(reply); await settle()
+      assert.deepEqual([q.toasts, q.dialogs.length, q.page.retries], [[], 0, 0])
+    }
+  }
+})
+
+test('Harmony: tapping twice asks once; the next question comes only after this one is answered', async () => {
+  const q = await askingPage({user: async () => named('林嘉禾')})
+  q.p.retryAll(); q.p.retryAll(); await settle()
+  assert.equal(q.dialogs.length, 1)
+  q.p.retryAll(); await settle()
+  assert.equal(q.dialogs.length, 1)
+  for (const close of [d => d.primaryButton.action(), d => d.cancel()]) {
+    const before = q.dialogs.length
+    close(q.dialogs[before - 1])
+    q.p.retryAll(); await settle()
+    assert.equal(q.dialogs.length, before + 1)
+  }
+  assert.equal(q.page.retries, 0)
+})
+
+test('Harmony: a capture held for its account has its own section and is not counted as uploading', async () => {
+  const h = harness()
+  const own = await h.capture(P1, stampOf(A))
+  const old = await h.capture(P1, legacy)
+  const items = await h.store.loadAll()
+  const {p} = queuePage(h, {items, stamp: stampOf(A), stampAsks: 0})
+  p.aboutToAppear(); await settle()
+  assert.deepEqual(p.sections.map(s => [s.title, s.rows.map(r => r.id)]), [['where.waiting', [old]], ['queue.section.uploading', [own]]])
+  assert.equal(p.canRetryAll, true)
+
+  const {tallyForItems} = h.load(ETS + '/model/TransferTally.ets')
+  const t = tallyForItems(items, stampOf(A))
+  assert.deepEqual([t.uploading, t.held, t.total], [1, 1, 2])
+})
+
+/** The real AppModel over stand-ins for everything it talks to. */
+function appModel(h, over) {
+  const no = async () => {}
+  const locator = {session: {current: async () => 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', backend: {logout: no},
+    prefs: {clearOrganization: no, setSelectedProject: no}, store: {loadAll: async () => []}, captureStamp: async () => stampOf(A), ...over}
+  const mocks = {
+    './services/Prefs': {Prefs: {organizationScope: () => 'scope'}}, './services/ServiceLocator': {ServiceLocator: locator},
+    '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}}, './model/AppModelLogic': {otherPendingCount: () => 0},
+    './services/AlbumSaver': {AlbumSaver: class {}}, './services/PersonalConversationStore': {PersonalConversationStore: {clear: no}},
+    './services/CalendarReminders': {CalendarReminders: {clear: no}}, './model/TransferState': h.mocks['./TransferState'],
+    './model/Envelope': {}, './services/ApiTypes': {}, './model/Loc': {}, './services/RecorderService': {}, './ScreenshotMode': {},
+  }
+  const code = ts.transpileModule(read('/AppModel.ets'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
+  const exports = {}
+  new Function('require', 'exports', code)(name => name in mocks ? mocks[name] : h.load(resolve(ETS, name) + '.ets'), exports)
+  return exports.AppModel.shared
+}
+
+test('Harmony: signing out voids an open question at once, not after its requests', async () => {
+  let answer
+  const model = appModel(harness(), {backend: {logout: () => new Promise(r => { answer = r })}})
+  const before = model.accountGeneration
+  const leaving = model.signOut()
+  assert.notEqual(model.accountGeneration, before)
+  await settle()
+  const during = model.accountGeneration
+  answer(); await leaving
+  assert.notEqual(model.accountGeneration, during, 'a question asked while signing out is void as well')
+})
+
+test('Harmony: the library and the viewer say a held capture is on the phone', async () => {
+  const h = harness()
+  const old = await h.capture(P1, legacy)
+  const own = await h.capture(P1, stampOf(A))
+  const model = appModel(h, {store: h.store})
+  await model.refresh()
+  const word = id => model.statusOf?.(model.items.find(i => i.id === id))
+  assert.equal(word(old), 'where.waiting')
+  assert.notEqual(word(own), 'where.waiting')
+  for (const page of ['/pages/Library.ets', '/pages/Viewer.ets']) assert.match(read(page), /AppModel\.shared\.statusOf\(/)
 })

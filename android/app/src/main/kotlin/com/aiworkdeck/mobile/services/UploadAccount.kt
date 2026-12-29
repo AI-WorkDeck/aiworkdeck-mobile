@@ -24,6 +24,9 @@ enum class UploadHold { otherAccount, confirmAccount, verifyingAccount }
 /** The session changed between choosing a capture and sending it: the capture is left waiting, not failed. */
 class UploadAccountChanged : Exception()
 
+/** Waiting for the account, not for its turn: "uploading" would be untrue, the capture rests on the phone. */
+fun isHeld(item: CaptureItem, hold: UploadHold?): Boolean = hold != null && item.state == TransferState.waiting
+
 object UploadAccounts {
     /** At capture time: no network, just what this session is already known to be. */
     fun stamp(backend: Backend, prefs: Prefs): CaptureStamp {

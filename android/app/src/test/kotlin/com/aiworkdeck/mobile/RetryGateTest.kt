@@ -33,9 +33,10 @@ class RetryGateTest {
     private var answer: suspend () -> AccountUser? = { null }
     private var fetches = 0
     private var next = legacy
+    private var planning: suspend () -> RetryPlan = { next }
     private val sent = mutableListOf<Pair<RetryPlan, Boolean>>()
     private val said = mutableListOf<String>()
-    private val gate = RetryGate({ account }, { fetches++; answer() }, { next }, { plan, confirmed -> sent += plan to confirmed })
+    private val gate = RetryGate({ account }, { fetches++; answer() }, { planning() }, { plan, confirmed -> sent += plan to confirmed })
 
     private suspend fun retry(ids: Set<String>? = setOf("old")): Throwable? =
         runCatching { gate.retry(ids) { said += it } }.exceptionOrNull()
@@ -116,6 +117,48 @@ class RetryGateTest {
         name.complete(user("林嘉禾"))
         asking.join()
         assertNull(gate.prompt.value)
+    }
+
+    /** Review S1: the account changed, or the page closed, while the captures were being chosen. */
+    @Test fun aPlanThatArrivesAfterTheAccountOrThePageIsGoneSaysAndSendsNothing() = runBlocking {
+        for (gone in listOf<() -> Unit>({ gate.accountChanged() }, { gate.dismiss() })) for (late in listOf(own.copy(skippedOtherAccount = 1), legacy)) {
+            account = user("林嘉禾")
+            val chosen = CompletableDeferred<RetryPlan>()
+            planning = { chosen.await() }
+            var error: Throwable? = null
+            val asking = launch(start = CoroutineStart.UNDISPATCHED) { error = retry(null) }
+            gone()
+            chosen.complete(late)
+            asking.join()
+            assertEquals(emptyList<String>(), said)
+            assertTrue("sent $sent", sent.isEmpty())
+            assertNull(gate.prompt.value)
+            assertNull(error)
+        }
+    }
+
+    @Test fun aFailureNobodyWaitsForIsNotReported() = runBlocking {
+        val chosen = CompletableDeferred<RetryPlan>()
+        planning = { chosen.await() }
+        var error: Throwable? = null
+        val asking = launch(start = CoroutineStart.UNDISPATCHED) { error = retry(null) }
+        gate.dismiss()
+        chosen.completeExceptionally(ApiError(1, "offline"))
+        asking.join()
+        assertNull(error)
+    }
+
+    @Test fun twoTapsAskOnce() = runBlocking {
+        account = user("林嘉禾")
+        val first = CompletableDeferred<RetryPlan>()
+        planning = { first.await() }
+        val asking = launch(start = CoroutineStart.UNDISPATCHED) { retry(null) }
+        planning = { own }
+        retry(null)
+        first.complete(legacy)
+        asking.join()
+        assertNull(gate.prompt.value)
+        assertEquals(listOf(own to false), sent)
     }
 
     @Test fun ownCapturesGoOutWithoutAsking() = runBlocking {
