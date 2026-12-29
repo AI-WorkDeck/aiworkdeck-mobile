@@ -251,7 +251,10 @@ Page({
             { label: t('subscription.store.title'), value: t(b.subscription?.active ? 'subscription.status.active' : 'subscription.status.none') },
             ...(b.subscription?.active ? [
               { label: t('subscription.available'), value: formatMoney(b.subscription.availableCents, b.currency) },
-              { label: t('subscription.weekly'), value: `${formatMoney(b.subscription.weeklyUsedCents, b.currency)} / ${formatMoney(b.subscription.weeklyLimitCents, b.currency)}` },
+              // 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：这一行就不显示（dev-board#2991）
+              ...(b.subscription.weeklyLimitCents > 0 && !(b.subscription.monthlyLimitCents > 0 && b.subscription.weeklyLimitCents >= b.subscription.monthlyLimitCents) ? [
+                { label: t('subscription.weekly'), value: `${formatMoney(b.subscription.weeklyUsedCents, b.currency)} / ${formatMoney(b.subscription.weeklyLimitCents, b.currency)}` },
+              ] : []),
               { label: t('subscription.monthly'), value: `${formatMoney(b.subscription.monthlyUsedCents, b.currency)} / ${formatMoney(b.subscription.monthlyLimitCents, b.currency)}` },
             ] : []),
           ],
