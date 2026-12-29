@@ -82,3 +82,11 @@ jobs:
           fi
           # 2026-09-05 起 iOS 只剩这一个 App（另一条 App 记录已删，dev-board#445/#446）
           fastlane ios ci_appstore
+
+      - name: 保留正式签名 IPA 供核对与走查
+        uses: actions/upload-artifact@v4
+        with:
+          name: appstore-release-ipa
+          path: ios/build/Workdeck.ipa
+          if-no-files-found: error
+          retention-days: 7
