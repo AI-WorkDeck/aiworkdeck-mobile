@@ -6,6 +6,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const CHANNELS = { appstore: 'fastlane/metadata', googleplay: 'android/store/listing', harmony: 'harmony/store/listing' }
+/** Folder of the store texts inside the brand folder; store.dir may be left out. */
+const storeDir = (store) => store?.dir ?? 'store'
 export const STORE_FOLDERS = Object.values(CHANNELS)
 
 const TEXTS = {
@@ -18,7 +20,7 @@ const TEXTS = {
 export function missingListings(c) {
   const { ids, store } = c.brand.loaded.brand
   const apps = { appstore: ids.ios?.bundleId, googleplay: ids.android?.applicationIdIntl, harmony: ids.harmony?.bundleName }
-  const dir = store?.dir ?? 'store'
+  const dir = storeDir(store)
   return Object.keys(CHANNELS).filter((channel) => {
     if (!apps[channel]) return false
     const source = join(c.brand.loaded.dir, dir, channel)
@@ -31,10 +33,9 @@ export function missingListings(c) {
 export function storeFiles(c) {
   const { brand, root } = c
   const { store } = brand.loaded.brand
-  if (!store?.dir) return []
   const out = new Map()
   for (const [channel, target] of Object.entries(CHANNELS)) {
-    const source = join(brand.loaded.dir, store.dir, channel)
+    const source = join(brand.loaded.dir, storeDir(store), channel)
     if (!existsSync(source)) continue
     for (const entry of readdirSync(source, { withFileTypes: true })) {
       if (entry.isFile() && entry.name.endsWith('.txt')) out.set(`${target}/${entry.name}`, readFileSync(join(source, entry.name), 'utf8'))
@@ -62,6 +63,6 @@ function addAppStoreFields(out, brand, store) {
     set(`${locale}/support_url.txt`, `${page}/faq`)
   }
   set('copyright.txt', `${new Date().getFullYear()} ${brand.loaded.brand.company.legalName.zh}`)
-  if (store.primaryCategory) set('primary_category.txt', store.primaryCategory)
-  if (store.secondaryCategory) set('secondary_category.txt', store.secondaryCategory)
+  if (store?.primaryCategory) set('primary_category.txt', store.primaryCategory)
+  if (store?.secondaryCategory) set('secondary_category.txt', store.secondaryCategory)
 }

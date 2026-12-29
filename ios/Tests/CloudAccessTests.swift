@@ -86,6 +86,12 @@ final class CloudEpochTests: XCTestCase {
         let repeated = try await reloadedStore.loadAll()
         XCTAssertTrue(repeated.first!.cloudResumeRequired)
     }
+    func testTheNoticeLinksToTheAccountOnlyWhereSomethingIsSold() {
+        func site(_ plan: Bool, _ topUp: Bool) -> ContractBrand.Site { .init(backend: "", web: "", shortWeb: "", plan: plan, topUp: topUp) }
+        XCTAssertTrue(subscriptionNoticeLinksAccount(site(true, false)))
+        XCTAssertTrue(subscriptionNoticeLinksAccount(site(false, true)))
+        XCTAssertFalse(subscriptionNoticeLinksAccount(site(false, false)))
+    }
     func testPayAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() throws {
         let offer = #"{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}}"#
         func key(_ base: String, _ billing: String?, _ region: AccountRegion, frozen: Bool = false, entry: PostpaidEntry = .open) throws -> String {

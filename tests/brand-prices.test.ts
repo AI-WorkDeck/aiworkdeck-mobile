@@ -114,6 +114,7 @@ test('every block and shop counts by itself', (t) => {
   assert.deepEqual(play.androidIntl, [false, true])
   const off = switches(priced(t, () => {}, ACME, (b) => { b.features.mobileAssistantUpsell = false }))
   assert.deepEqual([off.ios, off.androidCn, off.androidIntl], [[false, false], [false, false], [false, false]])
+  assert.deepEqual(off.sites, { cn: [false, false], intl: [false, false] }, 'texts and links follow the site: with the switch off they name no plan')
   const noMainland = switches(priced(t, () => {}, ACME, (b) => { b.sites.default = 'intl'; b.sites.cn.enabled = false }))
   assert.deepEqual([noMainland.ios, noMainland.androidCn, Object.keys(noMainland.sites)], [[false, false], [false, false], ['intl']])
   const unset = switches(priced(t, () => {}, ACME, (b) => { delete b.features.mobileAssistantUpsell }))

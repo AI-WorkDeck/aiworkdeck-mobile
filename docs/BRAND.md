@@ -41,7 +41,8 @@ Before every release compare each id and price by hand with the shop consoles (A
 Nothing else does it: your server credits the amount in `pricing.json`, whatever the shop took. `npm run brand:check` prints
 them all. An id has at most 40 small letters, digits, dots and underscores (WeChat: no dots, at most 100 yuan an item).
 A purchase someone already paid is still collected and sent to your server after you change or remove a product. The phone apps
-have no limits that an unlock would lift. `features.mobileAssistantUpsell: false` hides all of this even when there are prices.
+have no limits that an unlock would lift. `features.mobileAssistantUpsell: false` hides all of this even when there are prices,
+and the apps then say only that a feature is not available for the account, without naming a plan or a way to pay.
 
 ## 2. Choose it
 
@@ -117,7 +118,7 @@ token. Start without any secret: you get unsigned packages that prove the brand 
 | `APPSTORE_PROFILE_B64`, `LA_PROFILE_B64`, `WATCH_PROFILE_B64` | the three App Store profiles from step 3 as base64 |
 
 Make base64 with `base64 -i file | tr -d '\n'`. The run gives three downloads: `android` (.apk and .aab per edition), `ios`
-(archive, and the .ipa when signed) and `miniprogram` (open it in WeChat DevTools). It checks every package for values of
+(`App.xcarchive.zip`, and the .ipa when signed) and `miniprogram` (open it in WeChat DevTools). It checks every package for values of
 our brand and never sends anything to a store; you upload it yourself.
 
 ## 5. Check before you publish

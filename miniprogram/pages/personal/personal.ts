@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type PostpaidEntry } from '../../utils/cloud-access'
+import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
 import { billingEntry, getSession, myProjects, personalRequest, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
@@ -14,6 +14,7 @@ const SIGNED_OUT_VIEW = { draft: '', messages: [], sources: [], status: null, ca
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => messages.map(m => m.role === 'assistant' ? { ...m, content: stripEmoji(m.content) } : m)
 Page({
   data: {
+    accountLink: NOTICE_LINKS_ACCOUNT,
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
     assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
     status: null as AssistantStatus | null, calendar: null as CalendarSnapshot | null,

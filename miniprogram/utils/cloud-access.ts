@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { BQT_RECHARGE_HINT, RECHARGE } from './contract/brand'
+import { BQT_RECHARGE_HINT, RECHARGE, SITE } from './contract/brand'
 
 /** Capability responses are authoritative; legacy fallback is only for older servers. */
 export interface CloudAccess { canUse: boolean; canWrite: boolean; canRead: boolean; reason: string; epoch?: number; includedStorageBytes?: number; caseId?: string | null; cleanupEligible?: boolean; notificationStatus?: string; frozen?: boolean; cleanupState?: string }
@@ -27,6 +27,8 @@ export function cloudNoticeKey(state: CloudState, base: 'backup.subscriptionRequ
   if (entry === 'bqt') return `${base}.intl`
   return entry === 'open' && RECHARGE && billing?.accepted === false && billing.acceptEnabled === true && !!billing.egressPrice ? `${base}.postpaid` : base
 }
+/** The notice links to the account settings only where the account site sells something that opens cloud access. */
+export const NOTICE_LINKS_ACCOUNT: boolean = SITE.plan || SITE.topUp
 
 export interface PostpaidBilling {
   policyVersion: string; accepted: boolean; acceptEnabled: boolean; unit: string; cashCurrency: 'CNY' | 'USD';
