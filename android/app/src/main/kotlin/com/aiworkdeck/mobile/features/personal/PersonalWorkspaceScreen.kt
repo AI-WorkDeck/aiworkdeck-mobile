@@ -75,6 +75,7 @@ import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.services.*
 import com.aiworkdeck.mobile.BuildConfig
 import com.aiworkdeck.mobile.features.settings.ProScreen
+import com.aiworkdeck.mobile.features.settings.planTitle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -462,7 +463,7 @@ private fun CalendarPane(
         if (gated) {
             val actions = buildList<Pair<String, () -> Unit>> {
                 if (calendar.canWriteCloud && !calendar.enabled) add(tr("personal.turnOn") to { onConsent("calendar") })
-                if (!calendar.canReadCloud && offersPro(calendar.cloudAccess, state.postpaidEntry, wxpayPro)) add(tr("subscription.wxpay.title") to onPro)
+                if (!calendar.canReadCloud && offersPro(calendar.cloudAccess, state.postpaidEntry, wxpayPro)) add(planTitle() to onPro)
                 if (!calendar.canReadCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
             }
             val sentence = tr(if (calendar.canReadCloud) "personal.calendarConsent" else cloudNoticeKey("personal.subscription", calendar.cloudAccess, calendar.billing, state.postpaidEntry, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
@@ -727,7 +728,7 @@ private fun AssistantPane(
                 // Same rules as before for which way out is offered; the first is the one primary button.
                 val actions = buildList<Pair<String, () -> Unit>> {
                     if (status.canUseCloud && !status.backupEnabled) add(tr("backup.title") to { onOpen(Overlay.Backup) })
-                    if (!status.canUseCloud && offersPro(status.cloudAccess, state.postpaidEntry, wxpayPro)) add(tr("subscription.wxpay.title") to onPro)
+                    if (!status.canUseCloud && offersPro(status.cloudAccess, state.postpaidEntry, wxpayPro)) add(planTitle() to onPro)
                     if (!status.canUseCloud && subscriptionNoticeLinksAccount(BuildConfig.FLAVOR)) add(tr("settings.account") to { onOpen(Overlay.Settings) })
                     if (status.canUseCloud && status.backupEnabled) add(tr("personal.turnOn") to { onConsent("assistant") })
                 }

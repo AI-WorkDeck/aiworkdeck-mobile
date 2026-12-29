@@ -22,6 +22,7 @@
   <!-- 费用：余额、充值、订阅、后付费放一起。
        显隐规则在 contract/schema/billing.schema.json，页面只按 kind 分支的结果渲染。
        充值入口与余额行**分开判**：NOT_CONNECTED 时行在、入口也在（dev-board#535） -->
+  <block wx:if="{{billingVisible}}">
   <text class="label group__head">{{billingLabel}}</text>
   <view wx:if="{{balanceVisible}}" class="row">
     <text class="row__label">{{balanceTitle}}</text>
@@ -46,6 +47,7 @@
     <text class="row__value {{postpaidStatusFailed ? 'row__value--failed' : ''}}">{{postpaidStatus}}</text>
   </view>
   <view class="rule"></view>
+  </block>
 
   <!-- 云端存储：备份 -->
   <text class="label group__head">{{cloudLabel}}</text>

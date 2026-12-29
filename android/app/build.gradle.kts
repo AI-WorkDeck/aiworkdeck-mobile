@@ -18,12 +18,19 @@ fun prop(name: String): String? = localProps.getProperty(name) ?: System.getenv(
 val versionProps = Properties().apply {
     rootProject.file("version.properties").inputStream().use { load(it) }
 }
-// 微信开放平台「移动应用」AppID（dev-board#428），已在商户号 1111407785 下关联（2026-11-13 用户确认开启）。
-// 只给大陆版用。可用 -Pwxpay.appId= / local.properties 的 wxpay.appId / 环境变量 WXPAY_APPID 覆盖；
+// Application ids, app name and key alias of the brand, written by settings.gradle.kts (contract/tools/gen.mjs --brand).
+val brandFile = rootProject.layout.projectDirectory.file("generated/brand.properties")
+val brandProps = Properties().apply {
+    val text = providers.fileContents(brandFile).asText.orNull
+        ?: throw GradleException("This brand has no Android app: set ids.android.applicationIdCn or applicationIdIntl in its brand.json")
+    load(text.reader())
+}
+fun brand(name: String): String = brandProps.getProperty(name).orEmpty()
+
+// 微信开放平台「移动应用」AppID（dev-board#428），取自品牌文件夹。只给大陆版用。可用 -Pwxpay.appId= / local.properties 的 wxpay.appId / 环境变量 WXPAY_APPID 覆盖；
 // 传空串（-Pwxpay.appId=）= 关闭微信 APP 支付，充值入口退回只弹「去小程序充值」说明。
 // AppID 是公开标识，不是密钥。
-private val DEFAULT_WXPAY_APP_ID = "wx1dcd3c3bc2db3fe1"
-val wxpayAppId: String = ((project.findProperty("wxpay.appId") as String?) ?: prop("wxpay.appId") ?: DEFAULT_WXPAY_APP_ID).trim().also {
+val wxpayAppId: String = ((project.findProperty("wxpay.appId") as String?) ?: prop("wxpay.appId") ?: brand("wxpayAppId")).trim().also {
     require(it.isEmpty() || Regex("^wx[0-9A-Za-z]{16}$").matches(it)) { "wxpay.appId 形状不对（应为 wx + 16 位）：$it" }
 }
 
@@ -48,19 +55,20 @@ android {
         // signed test build (android-release workflow, artifact only, short retention). Normal builds: false.
         buildConfigField("boolean", "WXPAY_PRO_TEST", (project.findProperty("awd.wxpayProTest") == "true").toString())
     }
+    sourceSets.getByName("main").res.srcDir("../generated/res")
     sourceSets.getByName("androidTest").assets.srcDir("../../third_party/libfvad/tests/data")
     flavorDimensions += "market"
     productFlavors {
         create("intl") {
             dimension = "market"
-            applicationId = "com.aiworkdeck.mobile"
+            applicationId = brand("applicationIdIntl")
             // 缺省账号区域（dev-board#837）：没在登录页选过区域时用它。主机由 AccountRegion 映射。
             buildConfigField("String", "DEFAULT_REGION", "\"intl\"")
             buildConfigField("String", "WXPAY_APP_ID", "\"\"")
         }
         create("cn") {
             dimension = "market"
-            applicationId = "com.aiworkdeck.mobile.cn"
+            applicationId = brand("applicationIdCn")
             buildConfigField("String", "DEFAULT_REGION", "\"cn\"")
             buildConfigField("String", "WXPAY_APP_ID", "\"$wxpayAppId\"")
         }
@@ -73,7 +81,7 @@ android {
             create("release-$fl") {
                 storeFile = file(store)
                 storePassword = prop("signing.$fl.storePassword")
-                keyAlias = prop("signing.$fl.keyAlias") ?: "aiworkdeck-$fl"
+                keyAlias = prop("signing.$fl.keyAlias") ?: "${brand("signingKeyAlias")}-$fl"
                 keyPassword = prop("signing.$fl.keyPassword")
             }
         }
@@ -81,7 +89,6 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            resValue("string", "app_label", "AI WorkDeck")
             // Firm review is being ported in steps (readiness/qa/M1-android-firm/plan.md); on in release from the sign-off PR.
             buildConfigField("boolean", "FIRM_REVIEW", "false")
             productFlavors.getByName("cn").signingConfig = signingConfigs.findByName("release-cn")
@@ -92,9 +99,9 @@ android {
             // store apps on a real phone instead of replacing them. WeChat Pay/Open SDK won't work in it.
             if (project.findProperty("awdDev") == "true") {
                 applicationIdSuffix = ".dev"
-                resValue("string", "app_label", "AWD Dev")
+                resValue("string", "app_label", brand("devLabel"))
             } else {
-                resValue("string", "app_label", "AI WorkDeck Dev")
+                resValue("string", "app_label", brand("appLabel") + " Dev")
             }
             buildConfigField("boolean", "FIRM_REVIEW", "true")
         }
@@ -105,6 +112,12 @@ android {
     testOptions.unitTests.isIncludeAndroidResources = false
     // CI: only calls that are newer than minSdk. Without the property lint is as it comes.
     if (project.findProperty("awd.lintNewApi") == "true") lint { checkOnly += "NewApi"; error += "NewApi" }
+}
+
+// A brand ships only the editions it has an application id for.
+androidComponents.beforeVariants { variant ->
+    val edition = variant.productFlavors.first { it.first == "market" }.second
+    variant.enable = brand(if (edition == "intl") "applicationIdIntl" else "applicationIdCn").isNotEmpty()
 }
 
 dependencies {

@@ -1,3 +1,4 @@
+import { DD_CLIENT_PORTAL_URL } from '../../utils/contract/brand'
 import { defaultProject, getSession, getSelectedProject, myProjects, persistentCloudWritable, setSelectedProject } from '../../utils/api'
 import type { ApiError, RelayProject } from '../../utils/api'
 import type { Metrics } from '../../utils/layout'
@@ -62,6 +63,7 @@ function buildGroups(list: RelayProject[], query: string, assigning: boolean): P
 Page({
   data: {
     Icon,
+    ddVisible: DD_CLIENT_PORTAL_URL !== '',
     ddTitle: t('dd.title'),
     ddOpen: t('dd.open'),
     emptyText: t('empty.projects'),

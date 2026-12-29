@@ -1,6 +1,6 @@
 {
   "modelVersion": "6.0.6",
-  "description": "AI WorkDeck 现场取证（HarmonyOS）",
+  "description": "现场取证（HarmonyOS）",
   "dependencies": {
   },
   "devDependencies": {

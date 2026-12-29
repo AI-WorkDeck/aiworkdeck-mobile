@@ -1,0 +1,36 @@
+{
+  "pages": [
+    "pages/personal/personal",
+    "pages/index/index",
+    "pages/gallery/gallery",
+    "pages/login/login",
+    "pages/project/project",
+    "pages/files/files",
+    "pages/dd-client/dd-client",
+    "pages/queue/queue",
+    "pages/recharge/recharge",
+    "pages/settings/settings",
+    "pages/postpaid/postpaid",
+    "pages/start/start",
+    "pages/legal/legal",
+    "pages/cloud-consent/cloud-consent"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "backgroundColor": "{{L.sunken}}",
+    "navigationStyle": "custom",
+    "navigationBarBackgroundColor": "{{L.sunken}}",
+    "navigationBarTextStyle": "black"
+  },
+  "permission": {
+    "scope.writePhotosAlbum": {
+      "desc": "开启「存相册」后，将拍摄的照片和录像同时保存一份到系统相册"
+    }
+  },
+  "requiredBackgroundModes": [
+    "audio"
+  ],
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

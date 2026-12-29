@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // dev-board#2256: what may be shown as a person's name. From desktop personalName() (digits wider here: dev-board#2267)
-// (aiworkdeck #2206): emails, phone numbers (masked or not) and the desktop sign-in placeholder
+// (main repo #2206): emails, phone numbers (masked or not) and the desktop sign-in placeholder
 // are not names. Cases: contract/fixtures/personal-name.json.
 import { STRINGS } from './contract/strings'
 

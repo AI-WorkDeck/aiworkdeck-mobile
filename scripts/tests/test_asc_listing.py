@@ -21,6 +21,27 @@ LIVE = info("live", appStoreState="READY_FOR_SALE", state="READY_FOR_DISTRIBUTIO
 REJECTED = info("editable", appStoreState="DEVELOPER_REJECTED", state="DEVELOPER_REJECTED")
 
 
+class VersionTests(unittest.TestCase):
+    def test_version_of_the_build_is_used_for_the_store_record(self):
+        with patch.dict(asc.os.environ, {"AWD_IOS_VERSION": "9.8.7"}):
+            self.assertEqual(asc.marketing_version(), "9.8.7")
+        with patch.dict(asc.os.environ, {"AWD_IOS_VERSION": "9.8-beta"}), self.assertRaises(SystemExit):
+            asc.marketing_version()
+
+    def test_a_build_of_another_version_is_not_attached(self):
+        calls = []
+
+        def call(_tok, method, path, body=None):
+            calls.append(method)
+            if path.startswith("/apps/"):
+                return {"data": [{"id": "b", "attributes": {"version": "7", "processingState": "VALID"}}]}
+            return {"data": {"attributes": {"version": "9.8.7"}}}
+        with patch.object(asc, "call", call), patch.object(asc, "version", lambda *_: {"id": "v", "attributes": {"versionString": "1.15.0"}}):
+            with self.assertRaisesRegex(SystemExit, "9.8.7"):
+                asc.cmd_attach("t", "a", 7)
+        self.assertNotIn("PATCH", calls)
+
+
 class AppInfoTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.object(asc.urllib.request, "urlopen",

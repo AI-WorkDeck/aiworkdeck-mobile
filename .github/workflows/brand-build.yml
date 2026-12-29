@@ -1,0 +1,191 @@
+# Builds the phone apps under another brand. Called from a short workflow in the licensee's own repo, see docs/BRAND.md.
+# It builds and uploads artefacts; it never publishes to a store. Without signing secrets the packages are unsigned.
+name: brand-build
+on:
+  workflow_call:
+    inputs:
+      brand_repo: { description: "Repo with the brand folder, owner/name", required: true, type: string }
+      brand_ref: { description: "Branch, tag or commit of that repo", default: "", type: string }
+      brand_path: { description: "Brand folder inside that repo", default: ".", type: string }
+      version: { description: "Version shown to users, for example 1.2.0", required: true, type: string }
+      build_number: { description: "Whole number that grows with every upload; default: the run number", default: "", type: string }
+    secrets:
+      BRAND_REPO_TOKEN: { description: "Read access, only when brand_repo is private and is not the calling repo", required: false }
+      ANDROID_CN_KEYSTORE_B64: { required: false }
+      ANDROID_CN_STORE_PASSWORD: { required: false }
+      ANDROID_CN_KEY_PASSWORD: { required: false }
+      ANDROID_INTL_KEYSTORE_B64: { required: false }
+      ANDROID_INTL_STORE_PASSWORD: { required: false }
+      ANDROID_INTL_KEY_PASSWORD: { required: false }
+      DIST_P12_B64: { required: false }
+      DIST_P12_PASSWORD: { required: false }
+      APPSTORE_PROFILE_B64: { required: false }
+      LA_PROFILE_B64: { required: false }
+      WATCH_PROFILE_B64: { required: false }
+permissions:
+  contents: read
+env:
+  VERSION: ${{ inputs.version }}
+  BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.apps.outputs.android }}
+      ios: ${{ steps.apps.outputs.ios }}
+      miniprogram: ${{ steps.apps.outputs.miniprogram }}
+    steps:
+      - &source
+        name: Get the source of the apps
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: app
+      - &brand
+        name: Get the brand folder
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.brand_repo }}
+          ref: ${{ inputs.brand_ref }}
+          path: brand
+          token: ${{ secrets.BRAND_REPO_TOKEN || github.token }}
+      - &select
+        name: Choose the brand
+        env:
+          BRAND_PATH: ${{ inputs.brand_path }}
+        run: |
+          dir=$(realpath "brand/$BRAND_PATH")
+          [ -f "$dir/brand.json" ] || { echo "::error::no brand.json in '$BRAND_PATH' of the brand repo; set the input brand_path"; exit 1; }
+          echo "AWD_BRAND_DIR=$dir" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Check the inputs and the brand
+        working-directory: app
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "::error::version must look like 1.2.0"; exit 1; }
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "::error::build_number must be a whole number"; exit 1; }
+          node scripts/brand-check.mjs
+      - id: apps
+        name: Which apps does this brand have
+        run: |
+          jq -r '.ids | "android=\((.android.applicationIdCn // .android.applicationIdIntl) != null)", "ios=\(.ios.bundleId != null)", "miniprogram=\(.miniprogram.appId != null)"' "$AWD_BRAND_DIR/brand.json" | tee -a "$GITHUB_OUTPUT"
+      - name: Mini program folder
+        if: steps.apps.outputs.miniprogram == 'true'
+        working-directory: app
+        run: |
+          node .brand-kit/brand/tools/check-output.mjs miniprogram project.config.json
+          mkdir ../out && cp -R miniprogram project.config.json tsconfig.json package.json ../out/
+      - uses: actions/upload-artifact@v4
+        if: steps.apps.outputs.miniprogram == 'true'
+        with: { name: miniprogram, path: out, if-no-files-found: error }
+
+  android:
+    needs: check
+    if: needs.check.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - *source
+      - *brand
+      - *select
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v3
+        with: { packages: platform-tools }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Put the signing keys in place
+        env:
+          CN_KEYSTORE: ${{ secrets.ANDROID_CN_KEYSTORE_B64 }}
+          CN_STORE_PASSWORD: ${{ secrets.ANDROID_CN_STORE_PASSWORD }}
+          CN_KEY_PASSWORD: ${{ secrets.ANDROID_CN_KEY_PASSWORD }}
+          INTL_KEYSTORE: ${{ secrets.ANDROID_INTL_KEYSTORE_B64 }}
+          INTL_STORE_PASSWORD: ${{ secrets.ANDROID_INTL_STORE_PASSWORD }}
+          INTL_KEY_PASSWORD: ${{ secrets.ANDROID_INTL_KEY_PASSWORD }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > app/android/local.properties
+          for edition in CN INTL; do
+            store="${edition}_KEYSTORE" pass="${edition}_STORE_PASSWORD" key="${edition}_KEY_PASSWORD" name=${edition,,}
+            [ -n "${!store}" ] || { echo "::notice::no ANDROID_${edition}_KEYSTORE_B64: the ${name} package is unsigned"; continue; }
+            printf '%s' "${!store}" | base64 --decode > "$RUNNER_TEMP/$name.jks"
+            printf 'signing.%s.storeFile=%s\nsigning.%s.storePassword=%s\nsigning.%s.keyPassword=%s\n' "$name" "$RUNNER_TEMP/$name.jks" "$name" "${!pass}" "$name" "${!key}" >> app/android/local.properties
+          done
+      - name: Build
+        working-directory: app/android
+        run: |
+          has() { jq -e ".ids.android.$1 // empty" "$AWD_BRAND_DIR/brand.json" >/dev/null; }
+          tasks=()
+          if has applicationIdCn; then tasks+=(:app:assembleCnRelease :app:bundleCnRelease); fi
+          if has applicationIdIntl; then tasks+=(:app:assembleIntlRelease :app:bundleIntlRelease); fi
+          ./gradlew "${tasks[@]}" "-PversionName=$VERSION" "-PversionCode=$BUILD_NUMBER" --console=plain
+          mkdir ../../out && find app/build/outputs \( -name '*.apk' -o -name '*.aab' \) -exec cp {} ../../out/ \;
+          node ../.brand-kit/brand/tools/check-output.mjs ../../out
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: out, if-no-files-found: error }
+
+  ios:
+    needs: check
+    if: needs.check.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      HAS_SIGNING: ${{ secrets.DIST_P12_B64 != '' }}
+    steps:
+      - *source
+      - *brand
+      - *select
+      - run: brew install xcodegen
+      - name: Generate the project
+        working-directory: app/ios
+        run: xcodegen generate
+      - name: Put the certificate and profiles in place
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.DIST_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE_APP: ${{ secrets.APPSTORE_PROFILE_B64 }}
+          PROFILE_LA: ${{ secrets.LA_PROFILE_B64 }}
+          PROFILE_WATCH: ${{ secrets.WATCH_PROFILE_B64 }}
+        run: |
+          keychain="$RUNNER_TEMP/build.keychain-db" password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/dist.p12"
+          for name in APP LA WATCH; do
+            value="PROFILE_$name"
+            [ -n "${!value}" ] || { echo "::error::signing needs all three profiles; the one for $name is empty (APPSTORE_PROFILE_B64, LA_PROFILE_B64, WATCH_PROFILE_B64)"; exit 1; }
+            for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$dir" && printf '%s' "${!value}" | base64 --decode > "$dir/brand-$name.mobileprovision"
+            done
+          done
+      - name: Archive
+        working-directory: app/ios
+        run: |
+          sign=(); [ "$HAS_SIGNING" = true ] || { sign=(CODE_SIGNING_ALLOWED=NO); echo "::notice::no DIST_P12_B64: the archive is unsigned and there is no .ipa"; }
+          xcodebuild archive -scheme Workdeck -configuration Release -destination 'generic/platform=iOS' -archivePath "$GITHUB_WORKSPACE/out/App.xcarchive" \
+            "MARKETING_VERSION=$VERSION" "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" "${sign[@]}" -quiet
+          node ../.brand-kit/brand/tools/check-output.mjs "$GITHUB_WORKSPACE/out/App.xcarchive/Products"
+      - name: Export the .ipa
+        if: env.HAS_SIGNING == 'true'
+        working-directory: app/ios
+        run: |
+          python3 - "$RUNNER_TEMP/export.plist" <<'PY'
+          import json, plistlib, sys
+          ios = json.load(open("Generated/ios.json"))
+          plistlib.dump({"method": "app-store-connect", "destination": "export", "signingStyle": "manual", "teamID": ios["teamId"],
+                         "provisioningProfiles": ios["profiles"], "manageAppVersionAndBuildNumber": False}, open(sys.argv[1], "wb"))
+          PY
+          xcodebuild -exportArchive -archivePath "$GITHUB_WORKSPACE/out/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$GITHUB_WORKSPACE/out"
+      - name: Pack the archive
+        run: ditto -c -k --keepParent out/App.xcarchive out/App.xcarchive.zip && rm -rf out/App.xcarchive
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: out, if-no-files-found: error }
+      - name: Remove the certificate
+        if: always() && env.HAS_SIGNING == 'true'
+        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db"

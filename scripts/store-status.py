@@ -34,7 +34,8 @@ def appstore():
             a = sub["attributes"]
             print(f"| {sub['id'][:8]} | {a.get('state')} | {(a.get('submittedDate') or '')[:16]} |")
 
-def play(pkg="com.aiworkdeck.mobile"):
+def play(pkg=None):
+    pkg = pkg or asc.brand.need("android", "applicationIdIntl")
     raw = os.environ.get("PLAY_SERVICE_ACCOUNT_JSON")
     if not raw:
         print("\n## Google Play\n\nPLAY_SERVICE_ACCOUNT_JSON not set"); return

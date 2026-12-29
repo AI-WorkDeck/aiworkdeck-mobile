@@ -38,7 +38,7 @@ export default class EntryAbility extends UIAbility {
    * iOS 用启动参数 `-AWDScreenshotMode`、安卓用 `run-as` 往 prefs 里灌一条同值的假项目；
    * 鸿蒙的 `hdc shell` 是 uid 2000，写不进应用沙盒，所以这一端改从启动参数进来：
    *
-   *   hdc shell aa start -a EntryAbility -b com.aiworkdeck.mobile.huawei --ps awdSeed 1
+   *   hdc shell aa start -a EntryAbility -b <bundleName> --ps awdSeed 1
    *
    * 只写「当前项目」这一个偏好，不碰会话——登录仍然是真实的服务端会话。
    */

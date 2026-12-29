@@ -2,7 +2,7 @@
 import Foundation
 import UIKit
 
-private let audioSessionQueue = DispatchQueue(label: "com.aiworkdeck.mobile.audiosession")
+private let audioSessionQueue = DispatchQueue(label: "workdeck.audiosession")
 
 /// All session changes use one queue so stopping cannot deactivate a newer recording.
 func configureAudioSession(active: Bool, playback: Bool = false) async -> Bool {

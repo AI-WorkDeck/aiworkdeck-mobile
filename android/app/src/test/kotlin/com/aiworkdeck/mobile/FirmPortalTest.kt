@@ -54,6 +54,17 @@ class FirmPortalTest {
         assertEquals("bad_response", (runCatching { client("ai-firm.aiworkdeck.com/sv").matters() }.exceptionOrNull() as FirmPortalError).code)
     }
 
+    /** A brand without sites.<id>.hosts.firmPortals: no link resolves and no request leaves, so no host ever gets the session. */
+    @Test fun aBrandWithoutPortalsNeverSendsTheSession() = runTest {
+        for (portal in com.aiworkdeck.contract.ContractBrand.firmPortals + "evil.example/all") {
+            assertNull(FirmPortalLink.portal("https://$portal", emptyList()))
+            assertFalse(FirmPortalLink.isPortalUrl("https://$portal/1.pdf", emptyList()))
+            val client = FirmPortalClient(portal, "session", OkHttpFirmTransport(), server.url("/"), emptyList())
+            assertEquals("host_not_allowed", (runCatching { client.me() }.exceptionOrNull() as FirmPortalError).code)
+        }
+        assertEquals(0, server.requestCount)
+    }
+
     @Test fun clientRefusesPortalsOutsideTheContract() = runTest {
         val e = runCatching { client("evil.example").me() }.exceptionOrNull() as FirmPortalError
         assertEquals("host_not_allowed", e.code)

@@ -12,14 +12,17 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { loadMobileBrand } from "../../contract/tools/brand.mjs";
 import { stripAlpha, pngSize } from "./png-rgb.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "../..");
 const TEMPLATE = path.join(HERE, "templates", "frame.html");
 const FLOW_TEMPLATE = path.join(HERE, "templates", "flow.html");
-const CAPTIONS = JSON.parse(fs.readFileSync(path.join(HERE, "captions.json"), "utf8"));
-const ICON = path.join(REPO, "docs/design/app-icon-1024-dark-green.png");
+const BRAND = loadMobileBrand();
+const BRAND_NAME = BRAND.loaded.brand.name.full;
+const CAPTIONS = JSON.parse(fs.readFileSync(path.join(HERE, "captions.json"), "utf8").replaceAll("[[brand]]", JSON.stringify(BRAND_NAME).slice(1, -1)));
+const ICON = BRAND.asset("appIcon.mobile");
 
 // 鸿蒙尺寸：AGC 手机竖版截图规格 1080×1920（9:16），查证记录见 harmony/store/README.md「竖向截图」一行。
 // 原始屏是模拟器原生 1256×2760，会等比缩进设备边框里，不按原始屏尺寸出图。
@@ -312,6 +315,7 @@ async function runFlow(args) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: W, height: 800 }, deviceScaleFactor: SCALE });
   await page.goto("file://" + FLOW_TEMPLATE);
+  await page.evaluate((name) => { document.querySelector("#head b").textContent = name; }, BRAND_NAME);
   const box = await page.evaluate((p) => window.renderFlow(p), {
     shotW, shotH, arrowW,
     steps: FLOW_STEPS.map((s) => ({ text: s.text, src: dataUrl(raws[s.n]) })),

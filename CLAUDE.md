@@ -21,6 +21,7 @@ Android 国际版对应 Google Play，大陆版对应应用宝；鸿蒙原生端
    - 新增或修改文案必须先写入 `contract/strings/<locale>.json`（或 `contract/strings.json`），运行 `node contract/tools/gen.mjs` 生成四端代码后再引用。
    - **RTL 与区域/国家默认语言映射**：`ar`（阿拉伯语）为 `dir: "rtl"`，四端根容器与页面均按 `isRtl` / `isRTL` 切换方向，等宽哈希/坐标/手机号等保持 `ltr`；国家代码映射使用 `matchCountryToLocale`。
    - **每次提交或合并 PR 前必须运行 `node contract/tools/check.mjs` 并检查 diff**：`check.mjs` 会扫描四端源码中的裸中文、校验多语言词条与 `{placeholder}` 占位符对齐；若发现未令牌化文案或漏译词条，**必须先补齐令牌与多语种词条、跑过 `check.mjs` 后再提交/合并**。
+   - 产品名、公司、邮箱、域名不写进文案与源码：文案用 `[[brand]]`、`[[support.email]]` 等记号，值在品牌文件夹（见 `contract/README.md`「品牌」）。
 4. 提交前 `node contract/tools/check.mjs` 必须绿（pre-commit 与 CI 都会再跑）。
 5. API 变更先改服务端仓 `backend/src/main/resources/openapi/mobile-v1.yaml` 并过
    `MobileApiContractTest`，再在本仓 `node contract/tools/pull-api.mjs` 刷新副本。

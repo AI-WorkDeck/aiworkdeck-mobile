@@ -25,7 +25,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 DEVICE="${AWD_SIM_DEVICE:-iPhone 17 Pro Max}"
-BUNDLE_ID="com.aiworkdeck.mobile.cn"
+BUNDLE_ID="$(python3 "$(dirname "$0")/../brand.py" ios.bundleId)"
 APP="$ROOT/ios/DerivedData/Build/Products/Debug-iphonesimulator/Workdeck.app"
 SCENES="$ROOT/scripts/store-shots/assets/scenes"
 # 取景水印固定在 2026-09-12 14:07:32，状态栏跟着它走，两处对不上一眼就看出来

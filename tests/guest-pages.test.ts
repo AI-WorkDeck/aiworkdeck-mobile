@@ -148,7 +148,7 @@ test('settings signed out: language, version and legal links only; sign-in opens
   page.onSignIn()
   assert.deepEqual(log, ['navigateTo /pages/login/login'])
   const wxml = readFileSync(new URL('../miniprogram/pages/settings/settings.wxml', import.meta.url), 'utf8')
-  const accountOnly = wxml.slice(wxml.indexOf('<block wx:else>'), wxml.indexOf('</block>'))
+  const accountOnly = wxml.slice(wxml.indexOf('<block wx:else>'), wxml.lastIndexOf('</block>'))
   for (const handler of ['onRecharge', 'onPostpaid', 'onBackup', 'onOrganizeChange']) assert.ok(accountOnly.includes(handler), handler + ' must be hidden signed out')
   assert.match(wxml, /wx:if="\{\{!guest\}\}" class="footer"/)
 })

@@ -168,15 +168,15 @@
   "feature": {
     "_note": "安卓宣传图 1024×500（Google Play feature graphic）",
     "zh-Hans": {
-      "title": "AI WorkDeck",
+      "title": "[[brand]]",
       "subtitle": "出现场，拍完就归档到项目里"
     },
     "en-US": {
-      "title": "AI WorkDeck",
+      "title": "[[brand]]",
       "subtitle": "Field capture, filed for you"
     },
     "zh-Hant": {
-      "title": "AI WorkDeck",
+      "title": "[[brand]]",
       "subtitle": "出現場，拍完就歸檔到專案裡"
     }
   },

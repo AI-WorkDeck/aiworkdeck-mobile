@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   status:
+    if: github.repository_owner == 'AI-WorkDeck' # our stores; a fork uses brand-build.yml
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

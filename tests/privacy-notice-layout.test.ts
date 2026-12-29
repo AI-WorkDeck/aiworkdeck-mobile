@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // dev-board#2341: the first-run privacy notice is shown in short paragraphs. Layout only: with the line breaks taken
 // out, every language is byte-identical to the text published before the change (sha256 of main at e46a10d).
+import { trIn } from '../harmony/entry/src/main/ets/design/L10n.ets'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -30,7 +31,7 @@ const PUBLISHED: Record<string, string> = {
   'zh-Hant': '7a44199e0d28b6d56cae482ce220f6108d91104fc4d8f2ebea71dcff63765e6a',
 }
 const dir = new URL('../contract/strings/', import.meta.url)
-const summary = (locale: string): string => JSON.parse(readFileSync(new URL(locale + '.json', dir), 'utf8'))['privacy.summary']
+const summary = (locale: string): string => trIn(locale, 'privacy.summary')
 
 test('privacy notice: not one character of the text changed in any language, only paragraph breaks were added', () => {
   assert.deepEqual(readdirSync(dir).map(f => f.replace('.json', '')).sort(), Object.keys(PUBLISHED).sort())

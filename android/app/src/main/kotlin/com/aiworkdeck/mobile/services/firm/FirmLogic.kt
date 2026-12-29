@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile.services.firm
 
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import java.net.URI
 import java.security.MessageDigest
 import java.time.Instant
@@ -236,7 +236,7 @@ object FirmPortalLink {
      * A firm link (`https://host/office/...`) or bare `host/office` → the allowlisted portal id. Only https; the office
      * is the whole first path segment. The site root resolves to `host/all` when listed; anything else unlisted is refused.
      */
-    fun portal(input: String, allowed: List<String> = ContractCapabilities.firmPortals): String? {
+    fun portal(input: String, allowed: List<String> = ContractBrand.firmPortals): String? {
         val text = input.trim()
         if (text.isEmpty()) return null
         val uri = runCatching { URI(if ("://" in text) text else "https://$text") }.getOrNull() ?: return null
@@ -261,7 +261,7 @@ object FirmPortalLink {
      * Seed mode only: a portal URL (the server writes absolute https://<portal host>/... links) is fetched from the
      * local seed portal instead, so nothing reaches production. Outside seed mode the URL is returned unchanged.
      */
-    fun localize(url: String, allowed: List<String> = ContractCapabilities.firmPortals): String {
+    fun localize(url: String, allowed: List<String> = ContractBrand.firmPortals): String {
         val b = debugBase ?: return url
         val uri = runCatching { URI(url) }.getOrNull() ?: return url
         if (uri.scheme != "https" || uri.host !in allowed.map { parts(it).first }) return url
@@ -269,7 +269,7 @@ object FirmPortalLink {
     }
 
     /** PDFs and other portal links open only when they point at an allowlisted https host. */
-    fun isPortalUrl(url: String, allowed: List<String> = ContractCapabilities.firmPortals): Boolean {
+    fun isPortalUrl(url: String, allowed: List<String> = ContractBrand.firmPortals): Boolean {
         val uri = runCatching { URI(url) }.getOrNull() ?: return false
         debugBase?.let { b -> if (uri.host == b.host && uri.port == b.port && uri.rawUserInfo == null) return true }
         return uri.scheme == "https" && uri.rawUserInfo == null && allowed.map { parts(it).first }.contains(uri.host)

@@ -85,6 +85,8 @@ private final class LoginStubProtocol: URLProtocol {
 final class SessionStoreTests: XCTestCase {
     override func tearDown() {
         SessionStore.addItem = { SecItemAdd($0, nil) }
+        SessionStore.copyItem = { SecItemCopyMatching($0, $1) }
+        SessionStore.deleteItem = { SecItemDelete($0) }
         SessionStore.clear()
         super.tearDown()
     }
@@ -112,6 +114,22 @@ final class SessionStoreTests: XCTestCase {
             XCTAssertEqual(error.localizedDescription, tr("error.sessionSaveFailed"))
         }
         XCTAssertNil(SessionStore.current)
+    }
+
+    /// The names in the queries themselves, against the released app: a wrong one signs every user out with the update.
+    func testSavedSessionIsLookedForWhereTheReleasedAppPutIt() throws {
+        nonisolated(unsafe) var names: [[String]] = []
+        func note(_ q: CFDictionary) {
+            let d = q as! [String: Any]
+            names.append([d[kSecAttrService as String] as? String ?? "", d[kSecAttrAccount as String] as? String ?? ""])
+        }
+        SessionStore.addItem = { note($0); return errSecSuccess }
+        SessionStore.copyItem = { q, out in note(q); out.pointee = Data("saved".utf8) as CFData; return errSecSuccess }
+        SessionStore.deleteItem = { note($0); return errSecSuccess }
+        try SessionStore.save("saved")
+        XCTAssertEqual(SessionStore.current, "saved")
+        XCTAssertEqual(names.count, 3, "delete, save, read")
+        for pair in names { XCTAssertEqual(pair, ["com.aiworkdeck.mobile.session", "sessionId"]) }
     }
 
     func testSuccessfulSaveIsReadable() throws {

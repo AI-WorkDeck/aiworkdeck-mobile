@@ -1,7 +1,8 @@
 # iOS 只有一个 App：AI WorkDeck（北京京微资易，Team 8WKHZVR2W8），2026-09-05 起全球上架。
-# bundle id 里的 .cn 后缀与 App 备案绑定，不可改。
+# 品牌值取自品牌文件夹（fastlane/brand.rb）。默认品牌的 bundle id 里 .cn 后缀与 App 备案绑定，不可改。
 # 凭据走 ASC API Key（见 Fastfile 的 asc_key），apple_id 只有走 Apple ID
 # 交互登录的动作才用得上，平时留空。
-app_identifier "com.aiworkdeck.mobile.cn"
+require_relative "brand"
+app_identifier brand_ios["bundleId"]
 apple_id       ENV["APPLE_ID"]
-team_id        ENV["APPLE_TEAM_ID"] || "8WKHZVR2W8"
+team_id        ENV["APPLE_TEAM_ID"] || brand_ios["teamId"]

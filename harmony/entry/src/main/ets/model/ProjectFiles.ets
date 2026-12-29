@@ -1,7 +1,7 @@
 import { RelayProject } from './Capture'
-import { ContractCapabilities } from 'contract'
+import { BQT_RECHARGE_HINT, ContractCapabilities } from 'contract'
 import { tr } from '../design/L10n'
-import { AccountRegion, billingAvailableIn } from './AccountRegion'
+import { AccountRegion, billingAvailableIn, postpaidShownIn } from './AccountRegion'
 import { ApiError } from './Envelope'
 import { asArray, asRecord, getBoolean, getNumber, getString } from '../services/ApiTypes'
 
@@ -94,12 +94,12 @@ export function mergeLiveFiles(catalog: ProjectFile[], live: ProjectFile[]): Pro
 }
 /**
  * Whether Settings offers pay as you go to this account: Settings hides the entry, and every sentence naming it, by this
- * one answer. BQT accounts have no entry. null: the balance has not been read, so nothing is promised.
+ * one answer. BQT accounts have no entry, when the brand sends them to the BQT app. null: the balance has not been read, so nothing is promised.
  */
 export type PostpaidEntry = 'open' | 'bqt' | 'unknown'
 export function postpaidEntry(billingLine: string | null): PostpaidEntry {
   if (billingLine === null) return 'unknown'
-  return billingLine === 'bqt' ? 'bqt' : 'open'
+  return BQT_RECHARGE_HINT && billingLine === 'bqt' ? 'bqt' : 'open'
 }
 /**
  * Text key for "no cloud access". Pay as you go is named only where Settings can turn it on: this account has the entry
@@ -111,7 +111,7 @@ export function cloudNoticeKey(base: string, state: Record<string, Object>, regi
   if ((access !== null && getBoolean(access, 'frozen') === true) ||
     (billing !== null && getBoolean(billing, 'accepted') === true)) return 'postpaid.restricted'
   if (entry === 'bqt' || !billingAvailableIn(region)) return base + '.intl'
-  return entry === 'open' && billing !== null && getBoolean(billing, 'accepted') === false && getBoolean(billing, 'acceptEnabled') === true &&
+  return entry === 'open' && postpaidShownIn(region) && billing !== null && getBoolean(billing, 'accepted') === false && getBoolean(billing, 'acceptEnabled') === true &&
     asRecord(billing['egressPrice']) !== null ? base + '.postpaid' : base
 }
 /**

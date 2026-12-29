@@ -98,6 +98,17 @@ class LocalSigningTest < Minitest::Test
     assert_equal "delete-keychain", @commands.last.first
   end
 
+  def test_version_from_outside_wins_and_must_be_a_number
+    ENV["AWD_IOS_VERSION"] = "9.8.7"
+    assert_equal "9.8.7", @h.marketing_version
+    ENV["AWD_IOS_VERSION"] = "9.8-beta"
+    assert_raises(RuntimeError) { @h.marketing_version }
+    ENV.delete("AWD_IOS_VERSION")
+    assert_match(/\A\d+\.\d+/, @h.marketing_version)
+  ensure
+    ENV.delete("AWD_IOS_VERSION")
+  end
+
   def test_missing_asset_path_fails_before_creating_keychain
     ENV.delete("DIST_P12_PASSWORD_FILE")
     assert_raises(RuntimeError) { @h.with_local_signing_keychain { flunk } }
@@ -181,9 +192,11 @@ class LocalSigningTest < Minitest::Test
     workflow = YAML.load_file(File.join(root, ".github/workflows/appstore-build.yml"))
     compatibility = workflow.fetch("jobs").fetch("compatibility")
     upload = workflow.fetch("jobs").fetch("build-upload")
-    trigger = "contains(github.event.head_commit.message, '[appstore]')"
-    assert_equal trigger, compatibility.fetch("if")
-    assert_equal trigger, upload.fetch("if")
+    # Both conditions on both jobs: only our organisation, and only a commit marked for the store.
+    [compatibility, upload].each do |job|
+      conditions = job.fetch("if").split("&&").map(&:strip)
+      assert_equal ["contains(github.event.head_commit.message, '[appstore]')", "github.repository_owner == 'AI-WorkDeck'"], conditions.sort
+    end
     assert_equal "compatibility", upload.fetch("needs")
     assert_equal "./.github/workflows/ios-auth-check.yml", compatibility.fetch("uses")
   end

@@ -3,7 +3,7 @@
 import { webview } from '@kit.ArkWeb'
 import { camera, cameraPicker } from '@kit.CameraKit'
 import { picker } from '@kit.CoreFileKit'
-import { ContractCapabilities } from 'contract'
+import { DD_CLIENT_PORTAL_URL } from 'contract'
 import { tr } from '../design/L10n'
 import { Tk } from '../design/Tokens'
 
@@ -13,7 +13,7 @@ export struct DdClient {
   private controller: webview.WebviewController = new webview.WebviewController()
   build() {
     NavDestination() {
-      Web({ src: ContractCapabilities.ddClientPortalUrl, controller: this.controller })
+      Web({ src: DD_CLIENT_PORTAL_URL, controller: this.controller })
         .javaScriptAccess(true)
         .domStorageAccess(true)
         .onShowFileSelector((event): boolean => {

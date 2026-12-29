@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ContextWrapper
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import com.aiworkdeck.contract.ContractBrand
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -34,7 +35,7 @@ val LocalNightPaper = staticCompositionLocalOf { false }
 @Composable
 fun WorkdeckTheme(dark: Boolean, content: @Composable () -> Unit) {
     // dark = true is the functional dark (always dark); dark = false follows the system dark mode.
-    val night = !dark && isSystemInDarkTheme()
+    val night = !dark && systemDark()
     CompositionLocalProvider(LocalOnDark provides (dark || night), LocalNightPaper provides night) {
         // 每个 Material 槽位都接到令牌上：漏接的槽会回落到 Material 默认的紫色（11-12 实测满屏淡紫）。
         val scheme = if (dark) {
@@ -80,7 +81,7 @@ fun WorkdeckTheme(dark: Boolean, content: @Composable () -> Unit) {
 @Composable
 fun LightStatusBar() {
     val view = LocalView.current
-    val night = isSystemInDarkTheme()
+    val night = systemDark()
     DisposableEffect(view, night) {
         val window = (view.parent as? DialogWindowProvider)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -89,3 +90,7 @@ fun LightStatusBar() {
         onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
     }
 }
+
+/** The phone's dark setting; always false for a brand without a dark theme. */
+@Composable
+fun systemDark(): Boolean = ContractBrand.darkMode && isSystemInDarkTheme()

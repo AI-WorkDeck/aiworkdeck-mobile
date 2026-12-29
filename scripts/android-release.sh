@@ -1,25 +1,33 @@
 #!/usr/bin/env bash
 # 出安卓正式签名包（cn APK + intl AAB），校验签名指纹与备案登记的是否一致，产物归档到
-# ~/.aiworkdeck/android/releases/。口令只读进变量，绝不回显、绝不打印。
+# <数据目录>/android/releases/。口令只读进变量，绝不回显、绝不打印。
 #
-# 前置：~/.aiworkdeck/android/ 下要有 aiworkdeck-cn.keystore、aiworkdeck-intl.keystore、
-# keystore-passwords.txt、beian-android.txt、aiworkdeck-intl.cer（发版机器一次性放好）。
+# 品牌取自 AWD_BRAND_DIR（不设就是默认品牌）：<数据目录> = ~/<ids.dataDirName>，<别名> = ids.android.signingKeyAlias。
+# 前置：<数据目录>/android/ 下要有 <别名>-cn.keystore、<别名>-intl.keystore、
+# keystore-passwords.txt、beian-android.txt、<别名>-intl.cer（发版机器一次性放好）。
 #
 # 用法：scripts/android-release.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT/android"
-KS_DIR="$HOME/.aiworkdeck/android"
+node "$ROOT/contract/tools/gen.mjs" --brand >/dev/null
+brand() { awk -F= -v k="$1" '$1==k{print substr($0, length(k)+2)}' "$ANDROID_DIR/generated/brand.properties"; }
+KEY=$(brand signingKeyAlias)
+[ -n "$KEY" ] || { echo "品牌文件夹 brand.json 缺 ids.android.signingKeyAlias" >&2; exit 1; }
+for id in applicationIdCn applicationIdIntl; do
+  [ -n "$(brand $id)" ] || { echo "品牌文件夹 brand.json 缺 ids.android.$id；本脚本一次出国内与国际两个包，只出一个时直接用 gradlew（见 android/README.md）" >&2; exit 1; }
+done
+KS_DIR="$HOME/$(brand keyFolder)"
 PW_FILE="$KS_DIR/keystore-passwords.txt"
 BEIAN_FILE="$KS_DIR/beian-android.txt"
-INTL_CER="$KS_DIR/aiworkdeck-intl.cer"
+INTL_CER="$KS_DIR/$KEY-intl.cer"
 LOCAL_PROPS="$ANDROID_DIR/local.properties"
 VERSION_PROPS="$ANDROID_DIR/version.properties"
 APKSIGNER="$(brew --prefix)/share/android-commandlinetools/build-tools/37.0.0/apksigner"
 
 for f in "$PW_FILE" "$BEIAN_FILE" "$INTL_CER"; do
-  [ -f "$f" ] || { echo "缺文件：$f（先按 README「出签名包」把 ~/.aiworkdeck/android/ 备齐）" >&2; exit 1; }
+  [ -f "$f" ] || { echo "缺文件：$f（先按 README「出签名包」把 $KS_DIR 备齐）" >&2; exit 1; }
 done
 command -v keytool >/dev/null || { echo "需要 keytool（随 JDK）" >&2; exit 1; }
 [ -x "$APKSIGNER" ] || { echo "缺 apksigner：$APKSIGNER" >&2; exit 1; }
@@ -57,18 +65,18 @@ pw_field() {
     }' "$PW_FILE"
 }
 
-cn_alias=$(pw_field "aiworkdeck-cn" alias)
-cn_pass=$(pw_field "aiworkdeck-cn" pass)
-intl_alias=$(pw_field "aiworkdeck-intl" alias)
-intl_pass=$(pw_field "aiworkdeck-intl" pass)
+cn_alias=$(pw_field "$KEY-cn" alias)
+cn_pass=$(pw_field "$KEY-cn" pass)
+intl_alias=$(pw_field "$KEY-intl" alias)
+intl_pass=$(pw_field "$KEY-intl" pass)
 [ -n "$cn_alias" ] && [ -n "$cn_pass" ] && [ -n "$intl_alias" ] && [ -n "$intl_pass" ] \
   || { echo "keystore-passwords.txt 里缺 alias 或口令字段，格式对不上，检查一下" >&2; exit 1; }
 
-upsert_prop "$LOCAL_PROPS" "signing.cn.storeFile" "$KS_DIR/aiworkdeck-cn.keystore"
+upsert_prop "$LOCAL_PROPS" "signing.cn.storeFile" "$KS_DIR/$KEY-cn.keystore"
 upsert_prop "$LOCAL_PROPS" "signing.cn.storePassword" "$cn_pass"
 upsert_prop "$LOCAL_PROPS" "signing.cn.keyAlias" "$cn_alias"
 upsert_prop "$LOCAL_PROPS" "signing.cn.keyPassword" "$cn_pass"
-upsert_prop "$LOCAL_PROPS" "signing.intl.storeFile" "$KS_DIR/aiworkdeck-intl.keystore"
+upsert_prop "$LOCAL_PROPS" "signing.intl.storeFile" "$KS_DIR/$KEY-intl.keystore"
 upsert_prop "$LOCAL_PROPS" "signing.intl.storePassword" "$intl_pass"
 upsert_prop "$LOCAL_PROPS" "signing.intl.keyAlias" "$intl_alias"
 upsert_prop "$LOCAL_PROPS" "signing.intl.keyPassword" "$intl_pass"
@@ -108,7 +116,7 @@ cn_md5_expected=$(norm "$(echo "$cn_section" | grep -oE '^[[:space:]]*[0-9A-Fa-f
 cn_sha1_expected=$(norm "$(echo "$cn_section" | grep -oE '([0-9A-Fa-f]{2}:){19}[0-9A-Fa-f]{2}' | head -1)")
 [ -n "$cn_md5_expected" ] && [ -n "$cn_sha1_expected" ] || { echo "beian-android.txt 解析不出国内版指纹，检查文件格式" >&2; exit 1; }
 
-# intl：keytool -printcert -jarfile 取 SHA1；预期值来自 aiworkdeck-intl.cer 本身（动态算，不写死）。
+# intl：keytool -printcert -jarfile 取 SHA1；预期值来自 $KEY-intl.cer 本身（动态算，不写死）。
 intl_certs_out=$(keytool -printcert -jarfile "$INTL_AAB")
 intl_sha1_actual=$(norm "$(echo "$intl_certs_out" | grep -m1 'SHA1:' | sed 's/.*SHA1: //')")
 intl_sha1_expected=$(norm "$(keytool -printcert -file "$INTL_CER" | grep -m1 'SHA1:' | sed 's/.*SHA1: //')")

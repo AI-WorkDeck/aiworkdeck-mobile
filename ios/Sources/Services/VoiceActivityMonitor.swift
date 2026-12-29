@@ -5,7 +5,7 @@ import Foundation
 /// Independent best-effort analysis: recording and its durable file stay with AVAudioRecorder.
 /// All analyzer work is confined to this queue. No audio leaves the device.
 final class VoiceActivityMonitor: NSObject, SNResultsObserving, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.aiworkdeck.mobile.voice-analysis")
+    private let queue = DispatchQueue(label: "workdeck.voice-analysis")
     private let engine = AVAudioEngine()
     private let available = DispatchSemaphore(value: 1)
     private var analyzer: SNAudioStreamAnalyzer?

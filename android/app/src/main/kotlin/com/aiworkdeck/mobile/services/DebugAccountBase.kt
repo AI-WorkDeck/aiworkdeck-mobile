@@ -22,7 +22,7 @@ import java.net.Socket
  * Debug builds only: point account traffic at a staging server on this device's loopback instead of production
  * (POLISH M38). On a real phone, `adb reverse tcp:18044 tcp:18044` carries it to the lane Mac's tunnel to staging:
  *
- *   adb shell am start -n <pkg>/com.aiworkdeck.mobile.MainActivity --es awdAccountBase https://localhost:18044
+ *   adb shell am start -n <pkg>/com.aiworkdeck.mobile.MainActivity --es awdAccountBase https://localhost:18044  (brand-ok: code namespace)
  *
  * `--es awdAccountBase ""` goes back to the region's host. Only https on localhost / 127.0.0.1 is accepted, so the
  * override can never send a session anywhere else. The staging CA is not in the repo: copy it to

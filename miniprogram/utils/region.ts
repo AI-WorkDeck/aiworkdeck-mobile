@@ -18,7 +18,7 @@ export function localeFor(region: LoginRegion): Locale {
 
 /**
  * 区域 → 登录页该显示什么。能力开关 intlAccount 由调用方传 CAPS.intlAccount，
- * 不在这里写死：小程序因请求域名须 ICP 备案（workdeck.ai 备不了）当前为 false。
+ * 不在这里写死：小程序因请求域名须 ICP 备案（国际站域名备不了）当前为 false。
  * notice 按调用时的语言取词，调用方先 setLocale(localeFor(region)) 再调本函数。
  */
 export function regionView(region: LoginRegion, intlAccount: boolean): RegionView {

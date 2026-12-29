@@ -1,0 +1,29 @@
+# Runs brand-build.yml the way a licensee does, with the test brand acme and without signing secrets.
+name: brand-build-test
+on:
+  pull_request:
+    paths: [".github/workflows/brand-build.yml", ".github/workflows/brand-build-test.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  kit:
+    if: github.repository_owner == 'AI-WorkDeck'
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.pin.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pin
+        run: jq -r '"commit=\(.commit)"' brand-kit.lock >> "$GITHUB_OUTPUT"
+  acme:
+    needs: kit
+    uses: ./.github/workflows/brand-build.yml
+    with:
+      brand_repo: AI-WorkDeck/aiworkdeck
+      brand_ref: ${{ needs.kit.outputs.commit }}
+      brand_path: brand/fixtures/acme
+      version: 9.8.7

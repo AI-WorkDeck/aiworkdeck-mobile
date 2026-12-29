@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // dev-board#2338: in the transfer detail, the line that says what the file fingerprint is for must be readable
 // (WCAG 4.5:1 on the page background), and where the file is comes before the fingerprint.
+import { loadContract } from '../contract/tools/lib.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
-const tokens = JSON.parse(read('contract/tokens.json'))
+const tokens = loadContract(new URL('..', import.meta.url).pathname).tokens
 const luminance = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!

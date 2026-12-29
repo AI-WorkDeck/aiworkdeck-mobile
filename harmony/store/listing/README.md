@@ -1,8 +1,7 @@
 # AGC（AppGallery Connect）文案字段映射
 
 来源：iOS `fastlane/metadata/zh-Hans/*.txt` 的定稿文案，按 AGC 上传应用时的
-「可本地化基础信息」字段结构拆分落地。改动顺序照抄 iOS/安卓那份：先改 iOS
-`fastlane/metadata/`，再回来同步这里——不要在这里单独改词。
+「可本地化基础信息」字段结构拆分落地。这里的 `.txt` 是生成物，不入库：改主仓 `brand/aiworkdeck/store/`（各渠道一份，iOS 先改），更新说明改本仓 `release-notes/`，再跑 `npm run brand:gen`。
 
 ## 字段映射与上限
 

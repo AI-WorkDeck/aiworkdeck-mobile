@@ -60,7 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.mobile.AppModel
 import com.aiworkdeck.mobile.selectionRemoved
 import com.aiworkdeck.mobile.workspaceProjects
@@ -81,7 +81,7 @@ import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.features.settings.SettingsScreen
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.RelayProject
-import com.aiworkdeck.mobile.services.AccountRegion
+import com.aiworkdeck.mobile.services.showsCaseLibrary
 import com.aiworkdeck.mobile.services.RecordingState
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.Unauthorized
@@ -163,7 +163,7 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
                 StatusLine(tr("files.error.closed"), error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s5))
             } else if (project == null) {
                 ProjectList(projects, search, { search = it }, loading, error,
-                    showsDueDiligence = BuildConfig.FLAVOR == "cn" && ServiceLocator.prefs.accountRegion == AccountRegion.cn,
+                    showsDueDiligence = showsCaseLibrary(BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion),
                     onRefresh = { scope.launch { load() } }, onClose = onClose,
                     onSettings = { route = Route.Settings }, onSelect = { selected = it },
                     onQuickCapture = { if (!RecordingState.isRecording) model.captureWithoutProject(); onClose() },
@@ -223,7 +223,7 @@ private fun ProjectList(
                     RowItem(onClick = {
                         // 受邀尽调在独立的浏览器页里打开，不碰本机会话与采集目标（与 iOS 同）。
                         androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
-                            .launchUrl(context, android.net.Uri.parse(ContractCapabilities.ddClientPortalUrl))
+                            .launchUrl(context, android.net.Uri.parse(ContractBrand.ddClientPortalUrl))
                     }, leading = { Icon(painterResource(R.drawable.ic_checklist), null, tint = Tk.L.accentText, modifier = Modifier.size(20.dp)) }) {
                         Text(tr("dd.title"), style = Fonts.lead(), color = Tk.L.accentText)
                     }

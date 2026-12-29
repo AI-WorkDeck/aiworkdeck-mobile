@@ -20,7 +20,7 @@ import java.util.logging.Logger
  * 一条对相册不可见的挂起记录，不会在相册里出现一张打不开的破图。
  */
 object AlbumSaver {
-    private const val FOLDER = "AI WorkDeck"
+    private const val FOLDER = com.aiworkdeck.contract.ContractBrand.name
     private val logger = Logger.getLogger("AlbumSaver")
 
     fun save(context: Context, file: File, kind: MediaKind): Boolean {

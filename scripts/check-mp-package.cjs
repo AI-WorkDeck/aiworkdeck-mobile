@@ -5,17 +5,17 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const os = require('node:os');
 const ci = require('miniprogram-ci');
+const { root, mpProject } = require('./mp-project');
 
 async function main() {
-  const root = path.resolve(__dirname, '..');
+  const { appid, keyPath } = mpProject();
   const project = new ci.Project({
-    appid: JSON.parse(fs.readFileSync(path.join(root, 'project.config.json'), 'utf8')).appid,
+    appid,
     type: 'miniProgram',
     projectPath: root,
-    privateKeyPath: process.env.MP_UPLOAD_KEY || path.join(os.homedir(), '.aiworkdeck', 'mp-upload-key.pem'),
-    ignores: ['node_modules/**/*', 'ios/**/*', 'docs/**/*', 'scripts/**/*', 'fastlane/**/*'],
+    privateKeyPath: keyPath,
+    ignores: ['node_modules/**/*', '.brand-kit/**/*', 'ios/**/*', 'docs/**/*', 'scripts/**/*', 'fastlane/**/*'],
   });
   const files = await ci.getCompiledResult({
     project,

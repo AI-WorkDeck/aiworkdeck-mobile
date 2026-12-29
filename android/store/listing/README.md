@@ -5,7 +5,7 @@
 
 来源：`fastlane/metadata/zh-Hans/*.txt`（中文）与
 `fastlane/metadata/en-US/*.txt`（英文），按 Android 各商店的字段结构拆分、核对字数上限后落地。
-改动顺序照抄 iOS 那份：先改 iOS `fastlane/metadata/`，再回来同步这里——不要在这里单独改词。
+这里的 `.txt` 是生成物，不入库：改主仓 `brand/aiworkdeck/store/`（各渠道一份，iOS 先改），更新说明改本仓 `release-notes/`，再跑 `npm run brand:gen`。
 
 ## Google Play Console
 

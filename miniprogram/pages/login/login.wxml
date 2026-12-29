@@ -4,7 +4,7 @@
     <picker mode="selector" range="{{languageOptions}}" range-key="label" value="{{languageIndex}}" bindchange="onLanguageChange">
       <view class="lang-pill tappable"><text class="lang-pill__text">{{languageValue}}</text></view>
     </picker>
-    <view class="region tappable" bindtap="onToggleRegion" aria-role="switch" aria-label="{{regionA11y}}">
+    <view wx:if="{{regionChoice}}" class="region tappable" bindtap="onToggleRegion" aria-role="switch" aria-label="{{regionA11y}}">
       <view class="region__track region__track--{{region}}"><view class="region__thumb"></view>
         <text class="region__label region__label--cn">{{regionCnText}}</text>
         <text class="region__label region__label--intl">{{regionIntlText}}</text>

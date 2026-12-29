@@ -8,7 +8,7 @@ import Photos
 /// 现在做成开关，把这个权衡摆在设置页上让用户每次都是知情选择。
 ///
 /// **只做「添加」，不建、不找自定义相册。** 旧实现想把影像归进一个自建的
-/// 「AI WorkDeck」相册，但 `PHAssetCollection.fetchAssetCollections` 与
+/// 应用自己的相册，但 `PHAssetCollection.fetchAssetCollections` 与
 /// `creationRequestForAssetCollection` 都是读写级操作：在只拿到 addOnly 授权的
 /// 情况下调用，系统会再弹一次「完整访问」授权，而这个 App 从来没有声明
 /// `NSPhotoLibraryUsageDescription`——TCC 对缺少用途说明的授权请求的处理是

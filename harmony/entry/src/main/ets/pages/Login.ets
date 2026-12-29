@@ -1,5 +1,5 @@
 import { common, Want } from '@kit.AbilityKit'
-import { ContractCapabilities, ContractLocale } from 'contract'
+import { ContractCapabilities, ContractLocale, SITES } from 'contract'
 import { AppModel } from '../AppModel'
 import { Pill, PrimaryButton, SegmentToggle } from '../design/Components'
 import { L10n, LOCALE_SYSTEM, LOCALE_ZH, trIn } from '../design/L10n'
@@ -31,7 +31,7 @@ export struct Login {
       Scroll() {
         Column({ space: Tk.Sp.s4 }) {
           Row({ space: Tk.Sp.s2 }) {
-            if (ContractCapabilities.intlAccount) {
+            if (ContractCapabilities.intlAccount && SITES.length > 1) {
               SegmentToggle({
                 leftLabel: this.t('login.region.cn'), rightLabel: this.t('login.region.intl'),
                 rightOn: this.region === AccountRegion.intl, a11yLabel: this.t('login.region.a11y'),

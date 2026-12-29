@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package com.aiworkdeck.mobile
 
-import com.aiworkdeck.contract.ContractCapabilities
+import com.aiworkdeck.contract.ContractBrand
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.services.firm.*
 import com.aiworkdeck.mobile.services.firm.FirmDiff.Change.Added
@@ -137,7 +137,7 @@ class FirmReviewTest {
         assertNull(p("https://evil.example/aifirm.aiworkdeck.com/tw"))
         assertNull(p("https://aifirm.aiworkdeck.com@evil.example/sv/"))
         assertNull(p(""))
-        for (office in listOf("all", "sv", "tw", "jp", "sg")) assertTrue(office, "aifirm.aiworkdeck.com/$office" in ContractCapabilities.firmPortals)
+        for (office in listOf("all", "sv", "tw", "jp", "sg")) assertTrue(office, "aifirm.aiworkdeck.com/$office" in ContractBrand.firmPortals)
         assertTrue(FirmPortalLink.isPortalUrl("https://aifirm.aiworkdeck.com/tw/m/abc/1.pdf"))
         assertFalse(FirmPortalLink.isPortalUrl("http://aifirm.aiworkdeck.com/m/abc/1.pdf"))
         assertFalse(FirmPortalLink.isPortalUrl("https://evil.example/m/abc/1.pdf"))

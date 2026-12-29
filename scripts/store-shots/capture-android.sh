@@ -36,8 +36,8 @@ HERE="$ROOT/scripts/store-shots"
 SCENES="$HERE/assets/scenes"
 STAGE="${TMPDIR:-/tmp}/awd-android-seed"
 
-PKG="com.aiworkdeck.mobile.cn"
-ACT="$PKG/com.aiworkdeck.mobile.MainActivity"
+PKG="$(python3 "$(dirname "$0")/../brand.py" android.applicationIdCn)"
+ACT="$PKG/com.aiworkdeck.mobile.MainActivity"  # brand-ok: Kotlin namespace, the same in every brand
 : "${ANDROID_HOME:="$(brew --prefix)/share/android-commandlinetools"}"
 export ANDROID_HOME
 ADB="$ANDROID_HOME/platform-tools/adb"
@@ -213,7 +213,7 @@ if want 06; then
   # 按文案找「开始录音」按钮再点，不用坐标（首页改版后旧坐标点空了）
   tap_label home.shutter.startAudio
   sleep 25                          # 让计时器走到两位数
-  # 拍应用内的录音态，不拉通知栏：debug 包通知上写的是「AI WorkDeck Dev」，模拟器还常驻一条系统通知
+  # 拍应用内的录音态，不拉通知栏：debug 包通知上写的是「<应用名> Dev」，模拟器还常驻一条系统通知
   shot 06
   "$ADB" shell am force-stop "$PKG"  # 录音服务跟着停，别把这一件也传出去
 fi

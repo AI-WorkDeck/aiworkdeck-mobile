@@ -31,17 +31,17 @@ struct CloudBilling: Decodable, Sendable {
 }
 
 /// Whether Settings offers pay as you go to this account: Settings hides the entry, and every sentence naming it, by this
-/// one answer. BQT accounts have no entry. `unknown`: the balance has not been read, so nothing is promised.
+/// one answer. BQT accounts have no entry, when the brand sends them to the BQT app. `unknown`: the balance has not been read, so nothing is promised.
 enum PostpaidEntry: Sendable { case open, bqt, unknown }
 
 func postpaidEntry(_ balance: API.BillingBalance?) -> PostpaidEntry {
     guard let balance else { return .unknown }
-    return balance.billingLine == "bqt" ? .bqt : .open
+    return ContractBrand.bqtRechargeHint && balance.billingLine == "bqt" ? .bqt : .open
 }
 
 /// Whether an account without cloud access gets the Pro button next to that sentence.
 func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion = .current) -> Bool {
-    region.billingEnabled && access?.frozen != true && entry != .bqt
+    region.sellsPlan && access?.frozen != true && entry != .bqt
 }
 
 /// Text key for "no cloud access" (`base`: backup.subscriptionRequired or personal.subscription). Pay as you go is named
@@ -50,5 +50,5 @@ func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion
 func cloudNoticeKey(_ base: String, access: CloudAccess?, billing: CloudBilling?, entry: PostpaidEntry, region: AccountRegion = .current) -> String {
     if access?.frozen == true || billing?.accepted == true { return "postpaid.restricted" }
     guard entry != .bqt, region.billingEnabled else { return base + ".intl" }
-    return entry == .open && billing?.canAccept == true ? base + ".postpaid" : base
+    return entry == .open && region.showsPostpaid && billing?.canAccept == true ? base + ".postpaid" : base
 }

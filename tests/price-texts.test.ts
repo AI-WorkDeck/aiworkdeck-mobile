@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { BRAND_TOKENS } from '../miniprogram/utils/contract/brand.ts'
 
 const root = join(import.meta.dirname, '..')
 const read = (p: string): string => readFileSync(join(root, p), 'utf8')
 const locales = readdirSync(join(root, 'contract/strings')).filter((f) => f.endsWith('.json'))
-  .map((f) => ({ code: f.slice(0, -5), s: JSON.parse(read(`contract/strings/${f}`)) as Record<string, string> }))
+  // The name of the plan is filled in as a reader sees it; the other tokens stay.
+  .map((f) => ({ code: f.slice(0, -5), s: JSON.parse(read(`contract/strings/${f}`).replace(/\[\[(plan(?:\.full)?)\]\]/g, (_, name) => BRAND_TOKENS[f.slice(0, -5)]![name]!)) as Record<string, string> }))
 const holes = (text: string | undefined): string[] => [...(text ?? '').matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
 test('no phone text counts in points or credits', () => {

@@ -1,3 +1,4 @@
+import { COLOR } from '../../utils/contract/brand'
 import { isRecording } from '../../utils/recorder'
 /**
  * 图集 —— 影像浏览走深色（D7）。只看一个项目：默认当前项目，点标题切换看别的项目
@@ -407,7 +408,7 @@ Page({
       title: t('delete.title', { n: ids.length }),
       content: deleteWarning(states),
       confirmText: t('library.delete'),
-      confirmColor: '#B5483C', // danger（dev-board#731 #732 #733；原生 API 参数无法用 CSS 变量）
+      confirmColor: COLOR.danger, // 原生 API 参数无法用 CSS 变量
       success: (res) => {
         if (!res.confirm) return
         removeItems(ids)

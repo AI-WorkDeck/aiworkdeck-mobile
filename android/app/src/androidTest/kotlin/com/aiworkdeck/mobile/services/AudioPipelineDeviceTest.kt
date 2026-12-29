@@ -1,5 +1,6 @@
 package com.aiworkdeck.mobile.services
 
+import com.aiworkdeck.mobile.MainActivity
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -49,7 +50,7 @@ class AudioPipelineDeviceTest {
     /** Controlled classified input to the actual running service callback; not a microphone-silence test. */
     @Test fun testClassifiedSilenceReachesDialogNotificationAndContinue() {
         val context = instrumentation.targetContext
-        val intent = android.content.Intent(context, com.aiworkdeck.mobile.MainActivity::class.java)
+        val intent = android.content.Intent(context, MainActivity::class.java)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("awdScreenshot", true).putExtra("awdScreen", "home")
         val activity = instrumentation.startActivitySync(intent)

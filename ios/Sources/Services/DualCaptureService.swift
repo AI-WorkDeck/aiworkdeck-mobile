@@ -122,7 +122,7 @@ private final class DualCaptureEngine: NSObject, AVCaptureDataOutputSynchronizer
         case running(String), preview(Data, Data), saved(URL, String), failed(String, stopped: Bool)
     }
 
-    private let queue = DispatchQueue(label: "com.aiworkdeck.debug.dual-capture")
+    private let queue = DispatchQueue(label: "workdeck.debug.dual-capture")
     private let session = AVCaptureMultiCamSession()
     private let rearOutput = AVCaptureVideoDataOutput()
     private let frontOutput = AVCaptureVideoDataOutput()
