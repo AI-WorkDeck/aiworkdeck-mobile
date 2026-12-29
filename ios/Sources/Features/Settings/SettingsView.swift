@@ -433,8 +433,10 @@ struct SettingsView: View {
                 }
                 if let sub, case .ok(let b) = balanceState {
                     ValueRow(title: tr("subscription.available"), value: Self.formatAmount(cents: sub.availableCents, currency: b.currency))
-                    UsageBar(label: tr("subscription.weekly"), caption: Self.usageCaption(used: sub.weeklyUsedCents, limit: sub.weeklyLimitCents, currency: b.currency),
-                             fraction: Self.fraction(sub.weeklyUsedCents, sub.weeklyLimitCents))
+                    if Self.hasWeeklyLimit(monthly: sub.monthlyLimitCents, weekly: sub.weeklyLimitCents) {
+                        UsageBar(label: tr("subscription.weekly"), caption: Self.usageCaption(used: sub.weeklyUsedCents, limit: sub.weeklyLimitCents, currency: b.currency),
+                                 fraction: Self.fraction(sub.weeklyUsedCents, sub.weeklyLimitCents))
+                    }
                     UsageBar(label: tr("subscription.monthly"), caption: Self.usageCaption(used: sub.monthlyUsedCents, limit: sub.monthlyLimitCents, currency: b.currency),
                              fraction: Self.fraction(sub.monthlyUsedCents, sub.monthlyLimitCents))
                 }
@@ -496,6 +498,9 @@ struct SettingsView: View {
     }
 
     /// used / limit for a usage bar; nil when there is no limit to measure against.
+    /// 国际站 Pro 没有每周上限，官网把周上限写成与每 30 天相同：不显示「每周」那一行（dev-board#2991）。
+    static func hasWeeklyLimit(monthly: Int64, weekly: Int64) -> Bool { weekly > 0 && (monthly <= 0 || weekly < monthly) }
+
     static func fraction(_ used: Int64, _ limit: Int64) -> Double? {
         limit > 0 ? Double(max(used, 0)) / Double(limit) : nil
     }

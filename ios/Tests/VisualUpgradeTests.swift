@@ -75,6 +75,12 @@ final class VisualUpgradeTests: XCTestCase {
     @MainActor func testSubscriptionUsageIsMoney() {
         XCTAssertEqual(SettingsView.usageCaption(used: 18_600, limit: 20_000, currency: "CNY"), "¥186.00 / ¥200.00")
         XCTAssertEqual(SettingsView.usageCaption(used: 22, limit: 74_500, currency: "USD"), "$0.22 / $745.00")
+        // dev-board#2991：国际站 Pro 没有每周上限，两个数相同，「每周」那一行不显示
+        XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 74_500, weekly: 20_000))
+        XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 10_000, weekly: 2_700))
+        XCTAssertFalse(SettingsView.hasWeeklyLimit(monthly: 2_000, weekly: 2_000))
+        XCTAssertTrue(SettingsView.hasWeeklyLimit(monthly: 0, weekly: 2_700))
+        XCTAssertFalse(SettingsView.hasWeeklyLimit(monthly: 2_000, weekly: 0))
     }
 
     // MARK: Account after a relaunch (spec 4, code-map 5.3)

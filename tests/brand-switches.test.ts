@@ -58,7 +58,7 @@ test('recharge switch: on keeps the group and its loads', { skip: !RECHARGE && '
 test('the state of a plan is shown only when the site sells one', { skip: !RECHARGE && 'no billing in this brand' }, async () => {
   const settings = await pageOf('settings')
   signedIn()
-  const balance = { balanceCents: 100, currency: 'CNY', subscription: { active: true, availableCents: 1, weeklyUsedCents: 1, weeklyLimitCents: 2, monthlyUsedCents: 1, monthlyLimitCents: 2 } }
+  const balance = { balanceCents: 100, currency: 'CNY', subscription: { active: true, availableCents: 1, weeklyUsedCents: 1, weeklyLimitCents: 2, monthlyUsedCents: 1, monthlyLimitCents: 8 } }
   g.wx.request = (r: any) => r.success({ statusCode: 200, data: balance, header: {} })
   settings.loadBalance()
   await new Promise((done) => setTimeout(done, 20))
