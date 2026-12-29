@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PersonalConversation } from '../miniprogram/utils/personal.ts'
-import { reportAssistant, assistantReport } from '../miniprogram/utils/api.ts'
+import { accountLogin, logout, reportAssistant, assistantReport } from '../miniprogram/utils/api.ts'
 import { setLocale, t } from '../miniprogram/utils/i18n.ts'
 
 let definition: any
@@ -12,16 +12,25 @@ let definition: any
 await import('../miniprogram/pages/personal/personal.ts')
 
 const CONV_ID = '65ef7d42-15a8-4c26-a781-12b146662a5b'
+const REQ_1 = '11111111-1111-4111-8111-111111111101'
+const REQ_2 = '11111111-1111-4111-8111-111111111102'
+const REQ_3 = '11111111-1111-4111-8111-111111111103'
 
 function createFixture() {
-  let session: string | null = 'synthetic-session'
+  const storage: Record<string, unknown> = {
+    'awd.session': 'synthetic-session',
+    'awd.user': { id: 71, username: 'user71', displayName: 'User 71' },
+  }
   const calls: any[] = []
+  const navLog: string[] = []
   let handler: (opts: any) => void = (opts) => opts.fail()
   ;(globalThis as any).wx = {
-    getStorageSync: (key: string) => key === 'awd.session' ? session : key === 'awd.user' ? { id: 71 } : undefined,
-    setStorageSync() {},
-    removeStorageSync() {},
-    reLaunch() {},
+    getStorageSync: (key: string) => storage[key],
+    setStorageSync: (key: string, value: unknown) => { storage[key] = structuredClone(value) },
+    removeStorageSync: (key: string) => { delete storage[key] },
+    reLaunch: (opts: { url: string }) => { navLog.push('reLaunch ' + opts.url) },
+    navigateTo: (opts: { url: string }) => { navLog.push('navigateTo ' + opts.url) },
+    getFileSystemManager: () => ({ unlink() {} }),
     getSystemInfoSync: () => ({ language: 'zh_CN', windowWidth: 375, windowHeight: 812 }),
     getAppBaseInfo: () => ({ language: 'zh_CN' }),
     request(opts: any) {
@@ -30,30 +39,46 @@ function createFixture() {
     },
   }
   ;(globalThis as any).getApp = () => ({ globalData: { metrics: { navTotalHeight: 64, statusBarHeight: 20, navContentHeight: 44, bottomInset: 0 } } })
-  const page = {
-    ...definition,
-    data: structuredClone(definition.data),
-    conversation: new PersonalConversation(),
-    active: true,
-    session,
-    reportedConversationId: '',
-    reportConversationScope: '',
-    answerReports: {},
-    setData(value: any) { Object.assign(this.data, value) },
+  const makePage = () => {
+    const page: any = {
+      ...definition,
+      data: structuredClone(definition.data),
+      conversation: new PersonalConversation(),
+      active: true,
+      session: (storage['awd.session'] as string | undefined) ?? null,
+      reportConversationScope: '',
+      reportRefreshingKey: '',
+      returningFromReportLogin: false,
+      pendingReportRestore: null,
+      answerReports: {},
+      setData(value: any) { Object.assign(this.data, value) },
+    }
+    return page
   }
+  const page = makePage()
   page.conversation.conversationId = CONV_ID
   page.conversation.messages = [
-    { role: 'user', content: 'Synthetic question' },
-    { role: 'assistant', content: 'PRIVATE CHAT MUST NOT BE SENT' },
+    { role: 'user', content: 'Synthetic question', requestId: REQ_1 },
+    { role: 'assistant', content: 'PRIVATE CHAT MUST NOT BE SENT', requestId: REQ_1 },
   ]
   page.data.conversationId = CONV_ID
   page.data.messages = structuredClone(page.conversation.messages)
   page.data.status = { enabled: true, subscriptionActive: true, backupEnabled: true, summaryCount: 1 }
   return {
     page,
+    makePage,
+    storage,
     calls,
+    navLog,
     setHandler(fn: (opts: any) => void) { handler = fn },
-    setSession(next: string | null) { session = next },
+    setSession(next: string | null) {
+      if (next) storage['awd.session'] = next
+      else delete storage['awd.session']
+    },
+    setUser(id: number | null) {
+      if (id == null) delete storage['awd.user']
+      else storage['awd.user'] = { id, username: 'user' + id, displayName: 'User ' + id }
+    },
   }
 }
 
@@ -68,7 +93,7 @@ function parseMultipartPayload(body: string, contentType: string): any {
   return JSON.parse(jsonText)
 }
 
-test('personal.wxml renders per-answer AI label and report button on every assistant message without native text selection', () => {
+test('personal.wxml renders per-answer AI label and requestId-based report button without native text selection', () => {
   const wxml = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
   const assistantBlockMatch = /<block wx:if="\{\{item\.role === 'assistant'\}\}">([\s\S]*?)<\/block>/.exec(wxml)
   assert.ok(assistantBlockMatch, 'expected dedicated assistant message block inside messages loop')
@@ -76,8 +101,9 @@ test('personal.wxml renders per-answer AI label and report button on every assis
 
   // Must fail if the AI-generated label is removed.
   assert.match(assistantBlock, /class="ai-label"[^>]*>\{\{labels\.aiGenerated\}\}<\/text>/)
-  // Must fail if the per-answer report button is removed or stops passing data-index.
-  assert.match(assistantBlock, /data-index="\{\{index\}\}"[^>]*bindtap="onOpenReport"[^>]*>[\s\S]*?\{\{labels\.reportTitle\}\}[\s\S]*?<\/button>/)
+  // Must fail if the per-answer report button is removed or uses positional data-index instead of data-request-id.
+  assert.match(assistantBlock, /data-request-id="\{\{item\.requestId \|\| ''\}\}"[^>]*bindtap="onOpenReport"[^>]*>[\s\S]*?\{\{labels\.reportTitle\}\}[\s\S]*?<\/button>/)
+  assert.doesNotMatch(assistantBlock, /data-index=/)
   // Assistant reply text must not be natively selectable (prevents copying without the AI notice, matching iOS/Android/Harmony).
   const assistantTextTag = /<text[^>]*>\{\{item\.content\}\}<\/text>/.exec(assistantBlock)
   assert.ok(assistantTextTag, 'expected assistant text element')
@@ -86,15 +112,24 @@ test('personal.wxml renders per-answer AI label and report button on every assis
   // User messages stay selectable.
   assert.match(wxml, /<text wx:else[^>]*selectable[^>]*>\{\{item\.content\}\}<\/text>/)
 
-  // Report sheet contains privacy notice, fixed textarea, submit, login fallback, error retry, sent confirmation and progress refresh.
+  // Report sheet contains privacy notice, fixed textarea, submit, login fallback on BOTH form error and progress error, sent confirmation and progress refresh.
   assert.match(wxml, /wx:if="\{\{reportOpen\}\}"/)
   assert.match(wxml, /\{\{labels\.reportConversation\}\}/)
   assert.match(wxml, /\{\{labels\.reportPrivacy\}\}/)
   assert.match(wxml, /<textarea[^>]*class="report-input"[^>]*\bfixed\b[^>]*bindinput="onReportInput"/)
   assert.match(wxml, /bindtap="onSubmitReport"/)
-  assert.match(wxml, /bindtap="onGuestLogin"[^>]*>[\s\S]*?\{\{labels\.login\}\}/)
   assert.match(wxml, /\{\{labels\.reportSent\}\}/)
   assert.match(wxml, /bindtap="onRefreshReportProgress"/)
+
+  const formErrorBlock = /<view wx:if="\{\{reportError\}\}"[^>]*>([\s\S]*?)<\/view>/.exec(wxml)
+  assert.ok(formErrorBlock, 'expected form error block')
+  assert.match(formErrorBlock[1], /wx:if="\{\{reportNeedsLogin\}\}"[^>]*bindtap="onReportLogin"[^>]*>[\s\S]*?\{\{labels\.login\}\}/)
+  assert.match(formErrorBlock[1], /bindtap="onSubmitReport"[^>]*>[\s\S]*?\{\{labels\.retry\}\}/)
+
+  const progressErrorBlock = /<view wx:if="\{\{reportProgressError\}\}"[^>]*>([\s\S]*?)<\/view>/.exec(wxml)
+  assert.ok(progressErrorBlock, 'expected progress error block')
+  assert.match(progressErrorBlock[1], /wx:if="\{\{reportProgressNeedsLogin\}\}"[^>]*bindtap="onReportLogin"[^>]*>[\s\S]*?\{\{labels\.login\}\}/)
+  assert.match(progressErrorBlock[1], /bindtap="onRefreshReportProgress"[^>]*>[\s\S]*?\{\{labels\.retry\}\}/)
 
   // style: "v2" overrides and >= 44px touch target height on report buttons.
   const wxss = readFileSync(new URL('../miniprogram/pages/personal/personal.wxss', import.meta.url), 'utf8')
@@ -120,6 +155,7 @@ test('onShow populates shared contract labels for AI notice and report in zh-Han
   assert.equal(page.data.labels.reportConversation, t('personal.report.conversation'))
   assert.equal(page.data.labels.reportPrivacy, t('personal.report.privacy'))
   assert.equal(page.data.labels.reportSent, t('personal.report.sent'))
+  assert.equal(page.data.labels.login, t('login.title'))
 
   setLocale('en')
   page.onShow()
@@ -153,7 +189,7 @@ test('report submission sends multipart payload matching iOS/Android/Harmony wit
     }
   })
 
-  page.onOpenReport()
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   assert.equal(page.data.reportOpen, true)
   assert.equal(page.data.reportConversationId, CONV_ID)
   page.onReportInput({ detail: { value: '  Synthetic issue  \n' } })
@@ -190,7 +226,7 @@ test('report submission sends multipart payload matching iOS/Android/Harmony wit
 
 test('blank input, invalid conversation ID and signed-out state never send feedback', async () => {
   const { page, calls, setSession } = createFixture()
-  page.onOpenReport()
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: '   ' } })
   assert.equal(page.data.reportCanSubmit, false)
   await page.onSubmitReport()
@@ -221,7 +257,7 @@ test('HTTP, network, business error and missing/zero receipt never claim success
   for (const makeBad of badResponses) {
     const { page, calls, setHandler } = createFixture()
     setHandler(makeBad())
-    page.onOpenReport()
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
     page.onReportInput({ detail: { value: 'Reported concern' } })
     await page.onSubmitReport()
 
@@ -266,7 +302,7 @@ test('refresh failure after accepted report retries progress only without submit
     }
   })
 
-  page.onOpenReport()
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Synthetic issue' } })
   await page.onSubmitReport()
 
@@ -286,16 +322,15 @@ test('refresh failure after accepted report retries progress only without submit
   assert.ok(page.data.reportProgressError.length > 0)
 })
 
-test('account change during in-flight report discards late response and new chat resets report state', async () => {
+test('account change during in-flight report discards late response and new chat / sign-out reset report state', async () => {
   const { page, calls, setHandler, setSession } = createFixture()
   let hold: any
   setHandler(opts => { hold = opts })
 
-  page.onOpenReport()
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Synthetic issue' } })
   const pending = page.onSubmitReport()
   assert.equal(page.data.reporting, true)
-  // Duplicate tap while in flight does not send a second POST.
   await page.onSubmitReport()
   assert.equal(calls.length, 1)
 
@@ -311,12 +346,25 @@ test('account change during in-flight report discards late response and new chat
   page.data.reportSubmitted = true
   page.data.reportId = 300
   page.reportConversationScope = CONV_ID
-  page.answerReports = { [`${CONV_ID}:1`]: { description: 'Draft', reportId: 300, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false } }
+  page.answerReports = { [`${CONV_ID}:${REQ_1}`]: { description: 'Draft', reportId: 300, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false } }
   page.onNewChat()
   assert.equal(page.data.reportOpen, false)
   assert.equal(page.data.reportSubmitted, false)
   assert.equal(page.data.reportId, 0)
   assert.equal(page.data.conversationId, '')
+  assert.equal(page.reportConversationScope, '')
+  assert.deepEqual(page.answerReports, {})
+
+  // Sign-out clears in-memory report records when onShow sees no session (mutation guard #1).
+  page.data.reportOpen = true
+  page.data.reportDescription = 'Should clear on sign-out'
+  page.reportConversationScope = CONV_ID
+  page.answerReports = { [`${CONV_ID}:${REQ_1}`]: { description: 'Should clear', reportId: 0, submitted: false, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false } }
+  setSession(null)
+  page.onShow()
+  assert.equal(page.data.guest, true)
+  assert.equal(page.data.reportOpen, false)
+  assert.equal(page.data.reportDescription, '')
   assert.equal(page.reportConversationScope, '')
   assert.deepEqual(page.answerReports, {})
 })
@@ -325,25 +373,22 @@ test('closing and reopening report sheet preserves unsent draft for the same acc
   const { page, setHandler, setSession } = createFixture()
   setHandler(opts => opts.fail())
 
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Unsent draft text' } })
-  // Close via cancel / mask before submitting.
   page.onCloseReport()
   assert.equal(page.data.reportOpen, false)
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   assert.equal(page.data.reportDescription, 'Unsent draft text')
   assert.equal(page.data.reportCanSubmit, true)
 
-  // Fail submission, close, reopen -> text still preserved.
   await page.onSubmitReport()
   assert.equal(page.data.reportSubmitted, false)
   assert.ok(page.data.reportError.length > 0)
   page.onCloseReport()
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   assert.equal(page.data.reportDescription, 'Unsent draft text')
   assert.equal(page.data.reportCanSubmit, true)
 
-  // Succeed -> draft cleared; changing conversation or account clears state.
   setHandler(opts => {
     if (opts.url.endsWith('/api/feedback')) opts.success({ statusCode: 200, data: { code: 0, data: { id: 401 } } })
     else opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 401, status: 'NEW', aiContentReport: true }] } } })
@@ -352,17 +397,15 @@ test('closing and reopening report sheet preserves unsent draft for the same acc
   assert.equal(page.data.reportSubmitted, true)
   assert.equal(page.data.reportDescription, '')
 
-  // Switching to another conversation opens a blank form.
-  const OTHER_CONV = '11111111-1111-4111-8111-111111111111'
+  const OTHER_CONV = '22222222-2222-4222-8222-222222222222'
   page.conversation.conversationId = OTHER_CONV
   page.data.conversationId = OTHER_CONV
   page.onCloseReport()
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   assert.equal(page.data.reportSubmitted, false)
   assert.equal(page.data.reportId, 0)
   assert.equal(page.data.reportDescription, '')
 
-  // Switching account via onShow clears unsent draft.
   page.onReportInput({ detail: { value: 'Account A draft' } })
   page.onCloseReport()
   setSession('account-b')
@@ -373,13 +416,13 @@ test('closing and reopening report sheet preserves unsent draft for the same acc
   page.onUnload()
 })
 
-test('each assistant answer in the same conversation tracks its own report state independently', async () => {
+test('each assistant answer in the same conversation tracks its own report state independently by requestId', async () => {
   const { page, calls, setHandler } = createFixture()
   page.conversation.messages = [
-    { role: 'user', content: 'Q1' },
-    { role: 'assistant', content: 'A1' },
-    { role: 'user', content: 'Q2' },
-    { role: 'assistant', content: 'A2' },
+    { role: 'user', content: 'Q1', requestId: REQ_1 },
+    { role: 'assistant', content: 'A1', requestId: REQ_1 },
+    { role: 'user', content: 'Q2', requestId: REQ_2 },
+    { role: 'assistant', content: 'A2', requestId: REQ_2 },
   ]
   page.data.messages = structuredClone(page.conversation.messages)
 
@@ -404,22 +447,19 @@ test('each assistant answer in the same conversation tracks its own report state
     })
   })
 
-  // Report answer #1 (index 1).
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Issue with answer 1' } })
   await page.onSubmitReport()
   assert.equal(page.data.reportSubmitted, true)
   assert.equal(page.data.reportId, 501)
   page.onCloseReport()
 
-  // Open report on answer #2 (index 3) -> MUST open a blank form, NOT show submitted!
-  page.onOpenReport({ currentTarget: { dataset: { index: 3 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
   assert.equal(page.data.reportSubmitted, false)
   assert.equal(page.data.reportId, 0)
   assert.equal(page.data.reportDescription, '')
   assert.equal(page.data.reportCanSubmit, false)
 
-  // Submit report on answer #2 -> sends a new POST /api/feedback.
   page.onReportInput({ detail: { value: 'Issue with answer 2' } })
   await page.onSubmitReport()
   assert.equal(page.data.reportSubmitted, true)
@@ -427,11 +467,306 @@ test('each assistant answer in the same conversation tracks its own report state
   assert.equal(page.data.reportProgress?.response, 'Second handled')
   assert.equal(calls.filter(c => c.url.endsWith('/api/feedback')).length, 2)
 
-  // Reopen answer #1 -> still remembers its own id 501.
   page.onCloseReport()
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   assert.equal(page.data.reportSubmitted, true)
   assert.equal(page.data.reportId, 501)
+})
+
+test('history reload prepending older messages keeps report status and drafts bound to requestId, and legacy unnumbered messages never share state', async () => {
+  const { page, calls, setHandler } = createFixture()
+  // Simulate opening while offline (no history restored yet), then asking Q3 -> receives A3 with REQ_3.
+  page.conversation = new PersonalConversation()
+  page.conversation.conversationId = CONV_ID
+  page.data.conversationId = CONV_ID
+  page.data.messages = []
+  page.data.draft = 'Question 3'
+  setHandler(opts => {
+    if (opts.url.endsWith('/auth/me')) { opts.success({ statusCode: 200, data: { code: 0, data: { id: 71 } } }); return }
+    if (opts.url.endsWith('/billing/cloud-state')) { opts.success({ statusCode: 404, data: {} }); return }
+    if (opts.url.endsWith('/assistant/chat')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { status: 'completed', requestId: opts.data.requestId, conversationId: CONV_ID, answer: 'Answer 3', sources: [] } } })
+      return
+    }
+    if (opts.url.endsWith('/api/feedback')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { id: 803 } } })
+      return
+    }
+    if (opts.url.endsWith('/api/feedback/mine')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 803, status: 'NEW', aiContentReport: true }] } } })
+      return
+    }
+    if (opts.url.endsWith('/desktop-copies')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: [] } })
+      return
+    }
+  })
+
+  await page.onSend()
+  const req3 = page.data.messages[1].requestId
+  assert.ok(req3, 'newly received assistant message must carry requestId')
+
+  // Report A3 (submitted) while it sits at index 1.
+  page.onOpenReport({ currentTarget: { dataset: { requestId: req3 } } })
+  page.onReportInput({ detail: { value: 'Report for A3' } })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 803)
+  page.onCloseReport()
+
+  // Also test unsent draft on another message (REQ_2) before full history shifts indices.
+  page.answerReports[`${CONV_ID}:${REQ_2}`] = { description: 'Draft for A2', reportId: 0, submitted: false, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false }
+
+  // Now full history loads from backend (matching MobileAssistantService.java:535-536 where requestId is on user message, paired with assistant message).
+  setHandler(opts => {
+    if (opts.url.includes('/assistant/conversations/')) {
+      opts.success({
+        statusCode: 200,
+        data: {
+          code: 0,
+          data: {
+            conversationId: CONV_ID,
+            messages: [
+              { role: 'user', content: 'Q1', createdAt: '2026-12-29T01:00:00Z', requestId: REQ_1 },
+              { role: 'assistant', content: 'A1', createdAt: '2026-12-29T01:00:00Z' },
+              { role: 'user', content: 'Q2', createdAt: '2026-12-29T02:00:00Z', requestId: REQ_2 },
+              { role: 'assistant', content: 'A2', createdAt: '2026-12-29T02:00:00Z' },
+              { role: 'user', content: 'Question 3', createdAt: '2026-12-29T03:00:00Z', requestId: req3 },
+              { role: 'assistant', content: 'Answer 3', createdAt: '2026-12-29T03:00:00Z' },
+            ],
+          },
+        },
+      })
+      return
+    }
+    if (opts.url.endsWith('/desktop-copies')) { opts.success({ statusCode: 200, data: { code: 0, data: [] } }); return }
+    if (opts.url.endsWith('/api/feedback/mine')) { opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 803, status: 'NEW', aiContentReport: true }] } } }); return }
+  })
+  await page.restoreRemote()
+
+  assert.equal(page.data.messages.length, 6)
+  assert.equal(page.data.messages[1].requestId, REQ_1)
+  assert.equal(page.data.messages[3].requestId, REQ_2)
+  assert.equal(page.data.messages[5].requestId, req3)
+
+  // A1 (now index 1) MUST open blank, NOT inherit A3's submitted status!
+  page.onOpenReport({ currentTarget: { dataset: { requestId: page.data.messages[1].requestId } } })
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportId, 0)
+  assert.equal(page.data.reportDescription, '')
+  page.onCloseReport()
+
+  // A2 (now index 3) keeps its own draft!
+  page.onOpenReport({ currentTarget: { dataset: { requestId: page.data.messages[3].requestId } } })
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportDescription, 'Draft for A2')
+  page.onCloseReport()
+
+  // A3 (now index 5) STILL has its submitted report #803!
+  page.onOpenReport({ currentTarget: { dataset: { requestId: page.data.messages[5].requestId } } })
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 803)
+  page.onCloseReport()
+
+  // History reload for a DIFFERENT conversation MUST clear prior conversation's report records (mutation guard #2).
+  const OTHER_CONV = '33333333-3333-4333-8333-333333333333'
+  page.conversation.conversationId = OTHER_CONV
+  setHandler(opts => {
+    if (opts.url.includes('/assistant/conversations/')) {
+      opts.success({
+        statusCode: 200,
+        data: {
+          code: 0,
+          data: {
+            conversationId: OTHER_CONV,
+            messages: [
+              { role: 'user', content: 'Other Q', requestId: REQ_1 },
+              { role: 'assistant', content: 'Other A' },
+            ],
+          },
+        },
+      })
+      return
+    }
+    opts.success({ statusCode: 200, data: { code: 0, data: [] } })
+  })
+  await page.restoreRemote()
+  assert.deepEqual(page.answerReports, {})
+  assert.equal(page.reportConversationScope, '')
+
+  // Legacy unnumbered messages (no requestId) must NEVER guess by position or leak state between messages.
+  page.conversation.conversationId = CONV_ID
+  page.data.conversationId = CONV_ID
+  page.data.messages = [
+    { role: 'user', content: 'Legacy Q1' },
+    { role: 'assistant', content: 'Legacy A1' },
+    { role: 'user', content: 'Legacy Q2' },
+    { role: 'assistant', content: 'Legacy A2' },
+  ]
+  setHandler(opts => {
+    if (opts.url.endsWith('/api/feedback')) opts.success({ statusCode: 200, data: { code: 0, data: { id: 810 } } })
+    else opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 810, status: 'NEW', aiContentReport: true }] } } })
+  })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: '' } } })
+  page.onReportInput({ detail: { value: 'Legacy report' } })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 810)
+  page.onCloseReport()
+
+  // Opening another legacy unnumbered message opens a clean blank form and never shows 810.
+  page.onOpenReport({ currentTarget: { dataset: { requestId: '' } } })
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportId, 0)
+  assert.equal(page.data.reportDescription, '')
+  assert.equal(calls.filter(c => c.url.endsWith('/api/feedback')).length, 2)
+})
+
+test('expired login saves draft locally for same-account re-login, survives back without login, and deletes on account switch / expiry / clear / logout / success', async () => {
+  const { page, makePage, storage, calls, navLog, setHandler } = createFixture()
+  setLocale('zh-Hans')
+
+  // Direct API 401 checks (mutation guards #4 and #5).
+  setHandler(opts => opts.success({ statusCode: 401, data: { code: 1, message: '请先登录', data: {} } }))
+  await assert.rejects(() => reportAssistant(CONV_ID, 'Keep text'), (e: any) => e.code === 4010 && e.httpStatus === 401 && e.message === t('error.signInRequired'))
+  await assert.rejects(() => assistantReport(701), (e: any) => e.code === 4010 && e.httpStatus === 401 && e.message === t('error.signInRequired'))
+
+  // Submit report -> 401 -> shows friendly sign-in prompt and keeps typed text.
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+  page.onReportInput({ detail: { value: 'Expired session report text' } })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportError, t('error.signInRequired'))
+  assert.equal(page.data.reportError.includes('401'), false)
+  assert.equal(page.data.reportNeedsLogin, true)
+  assert.equal(page.data.reportDescription, 'Expired session report text')
+
+  // Tap Login button -> saves pending draft locally (without session token) and navigates to login.
+  page.onReportLogin()
+  assert.equal(navLog[navLog.length - 1], 'navigateTo /pages/login/login')
+  const storedRaw = JSON.stringify(storage['awd.personalReportDraft'] ?? null)
+  assert.ok(storedRaw.includes('Expired session report text'))
+  assert.equal(storedRaw.includes('synthetic-session'), false, 'never persist session token')
+
+  // Path B: User presses Back WITHOUT logging in -> onShow MUST NOT fire assistant/status (which would 4010 -> reLaunch login) and keeps draft visible!
+  const callsBeforeBack = calls.length
+  const navBeforeBack = navLog.length
+  page.onShow()
+  assert.equal(calls.length, callsBeforeBack, 'returning without login must not kick off a background load that triggers 4010 reLaunch')
+  assert.equal(navLog.length, navBeforeBack, 'returning without login must not bounce back to login')
+  assert.equal(page.data.reportOpen, true)
+  assert.equal(page.data.reportDescription, 'Expired session report text')
+
+  // Path A: User logs back in with the SAME account (id 71) -> fresh personal page reLaunched -> restores conversation AND opens report sheet with preserved draft!
+  page.onReportLogin()
+  setHandler(opts => {
+    if (opts.url.endsWith('/api/auth/account-login')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { sessionId: 'fresh-session-71', isNewUser: false, user: { id: 71, username: 'user71', displayName: 'User 71' } } } })
+      return
+    }
+    if (opts.url.endsWith('/assistant/status')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { enabled: true, backupEnabled: true, subscriptionActive: true, summaryCount: 1 } } })
+      return
+    }
+    if (opts.url.endsWith('/calendar/events')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { enabled: false, subscriptionActive: true, events: [] } } })
+      return
+    }
+    if (opts.url.includes('/assistant/conversations/' + CONV_ID)) {
+      opts.success({
+        statusCode: 200,
+        data: {
+          code: 0,
+          data: {
+            conversationId: CONV_ID,
+            messages: [
+              { role: 'user', content: 'Synthetic question', requestId: REQ_1 },
+              { role: 'assistant', content: 'Answer 1' },
+            ],
+          },
+        },
+      })
+      return
+    }
+    if (opts.url.endsWith('/desktop-copies')) { opts.success({ statusCode: 200, data: { code: 0, data: [] } }); return }
+    if (opts.url.endsWith('/api/feedback')) { opts.success({ statusCode: 200, data: { code: 0, data: { id: 901 } } }); return }
+    if (opts.url.endsWith('/api/feedback/mine')) { opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 901, status: 'NEW', aiContentReport: true }] } } }); return }
+  })
+  await accountLogin('13800000071', 'pass')
+  const reopened = makePage()
+  reopened.onLoad()
+  reopened.onShow()
+  await new Promise(r => setTimeout(r, 20))
+  assert.equal(reopened.data.conversationId, CONV_ID)
+  assert.equal(reopened.data.messages.length, 2)
+  assert.equal(reopened.data.reportOpen, true)
+  assert.equal(reopened.data.reportDescription, 'Expired session report text')
+  assert.equal(reopened.data.reportCanSubmit, true)
+
+  // Sending succeeds -> deletes stored local draft!
+  await reopened.onSubmitReport()
+  assert.equal(reopened.data.reportSubmitted, true)
+  assert.equal(reopened.data.reportId, 901)
+  assert.equal(storage['awd.personalReportDraft'], undefined)
+
+  // Boundary 1: User logs in as a DIFFERENT account (id 72) -> deletes Account 71's saved draft immediately and never shows it!
+  reopened.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+  reopened.data.reportConversationId = CONV_ID
+  reopened.data.reportTargetKey = `${CONV_ID}:${REQ_2}`
+  reopened.onReportInput({ detail: { value: 'Secret draft of account 71' } })
+  reopened.onReportLogin()
+  assert.ok(storage['awd.personalReportDraft'])
+  setHandler(opts => {
+    if (opts.url.endsWith('/api/auth/account-login')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { sessionId: 'fresh-session-72', isNewUser: false, user: { id: 72, username: 'user72', displayName: 'User 72' } } } })
+      return
+    }
+    opts.success({ statusCode: 200, data: { code: 0, data: { enabled: true, backupEnabled: true, subscriptionActive: true, summaryCount: 0, events: [] } } })
+  })
+  await accountLogin('13800000072', 'pass')
+  assert.equal(storage['awd.personalReportDraft'], undefined)
+  const pageB = makePage()
+  pageB.onLoad()
+  pageB.onShow()
+  await new Promise(r => setTimeout(r, 20))
+  assert.equal(pageB.data.reportOpen, false)
+  assert.equal(pageB.data.reportDescription, '')
+
+  // Boundary 2: Draft older than 24 hours is deleted and ignored!
+  storage['awd.personalReportDraft'] = {
+    scope: 'https://addin.aiworkdeck.com:72',
+    conversationId: CONV_ID,
+    requestId: REQ_1,
+    description: 'Expired 24h draft',
+    savedAt: Date.now() - 25 * 60 * 60 * 1000,
+  }
+  const pageExpired = makePage()
+  pageExpired.onLoad()
+  assert.equal(storage['awd.personalReportDraft'], undefined)
+  assert.equal(pageExpired.data.conversationId, '')
+
+  // Boundary 3: User actively clears text -> deletes saved local draft!
+  storage['awd.personalReportDraft'] = {
+    scope: 'https://addin.aiworkdeck.com:72',
+    conversationId: CONV_ID,
+    requestId: REQ_1,
+    description: 'Will be cleared',
+    savedAt: Date.now(),
+  }
+  pageB.data.reportTargetKey = `${CONV_ID}:${REQ_1}`
+  pageB.onReportInput({ detail: { value: '' } })
+  assert.equal(storage['awd.personalReportDraft'], undefined)
+
+  // Boundary 4: Explicit logout deletes saved local draft!
+  storage['awd.personalReportDraft'] = {
+    scope: 'https://addin.aiworkdeck.com:72',
+    conversationId: CONV_ID,
+    requestId: REQ_1,
+    description: 'Cleared on logout',
+    savedAt: Date.now(),
+  }
+  logout()
+  assert.equal(storage['awd.personalReportDraft'], undefined)
 })
 
 test('late response from previous account cannot clear current account reporting or refreshing lock', async () => {
@@ -440,7 +775,7 @@ test('late response from previous account cannot clear current account reporting
   setHandler(opts => { held.push(opts) })
 
   // Account A starts submitting.
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Account A issue' } })
   const pendingA = page.onSubmitReport()
   assert.equal(page.data.reporting, true)
@@ -450,48 +785,95 @@ test('late response from previous account cannot clear current account reporting
   page.session = 'account-b'
   page.data.reporting = false
   page.data.reportSubmitted = false
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
   page.onReportInput({ detail: { value: 'Account B issue' } })
   const pendingB = page.onSubmitReport()
   assert.equal(page.data.reporting, true)
   assert.equal(held.length, 2)
 
-  // Account A finishes late -> MUST NOT clear Account B's reporting lock!
   held[0].success({ statusCode: 200, data: { code: 0, data: { id: 601 } } })
   await pendingA
   assert.equal(page.data.reporting, true)
   assert.equal(page.data.reportSubmitted, false)
 
-  // Account B finishes cleanly.
   setHandler(opts => opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 602, status: 'NEW', aiContentReport: true }] } } }))
   held[1].success({ statusCode: 200, data: { code: 0, data: { id: 602 } } })
   await pendingB
   assert.equal(page.data.reporting, false)
   assert.equal(page.data.reportSubmitted, true)
   assert.equal(page.data.reportId, 602)
+
+  // Same for onRefreshReportProgress finally account guard (mutation guard #3).
+  const refreshHeld: any[] = []
+  setHandler(opts => { refreshHeld.push(opts) })
+  setSession('account-a')
+  page.session = 'account-a'
+  page.data.reportId = 601
+  page.data.reportConversationId = CONV_ID
+  page.data.reportTargetKey = `${CONV_ID}:${REQ_1}`
+  page.data.reportRefreshing = false
+  page.reportRefreshingKey = ''
+  const refreshA = page.onRefreshReportProgress()
+  assert.equal(page.data.reportRefreshing, true)
+
+  setSession('account-b')
+  page.session = 'account-b'
+  page.data.reportId = 602
+  page.data.reportRefreshing = false
+  page.reportRefreshingKey = ''
+  const refreshB = page.onRefreshReportProgress()
+  assert.equal(page.data.reportRefreshing, true)
+  assert.equal(refreshHeld.length, 2)
+
+  // Account A's refresh resolves late -> MUST NOT clear Account B's reportRefreshing lock!
+  refreshHeld[0].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 601, status: 'NEW', aiContentReport: true }] } } })
+  await refreshA
+  assert.equal(page.data.reportRefreshing, true)
+
+  refreshHeld[1].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 602, status: 'RESOLVED', aiContentReport: true }] } } })
+  await refreshB
+  assert.equal(page.data.reportRefreshing, false)
+  assert.equal(page.data.reportProgress?.resolved, true)
 })
 
-test('HTTP 401 shows user-facing sign-in prompt with login entry while preserving typed text', async () => {
+test('opening answer 2 while answer 1 progress refresh is in flight still auto-refreshes answer 2', async () => {
   const { page, setHandler } = createFixture()
-  setLocale('zh-Hans')
-  setHandler(opts => {
-    opts.success({ statusCode: 401, data: { code: 1, message: '请先登录', data: {} } })
-  })
+  page.conversation.messages = [
+    { role: 'user', content: 'Q1', requestId: REQ_1 },
+    { role: 'assistant', content: 'A1', requestId: REQ_1 },
+    { role: 'user', content: 'Q2', requestId: REQ_2 },
+    { role: 'assistant', content: 'A2', requestId: REQ_2 },
+  ]
+  page.data.messages = structuredClone(page.conversation.messages)
+  page.reportConversationScope = CONV_ID
+  page.answerReports = {
+    [`${CONV_ID}:${REQ_1}`]: { description: '', reportId: 701, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false },
+    [`${CONV_ID}:${REQ_2}`]: { description: '', reportId: 702, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false },
+  }
 
-  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
-  page.onReportInput({ detail: { value: 'Keep my report text' } })
-  await page.onSubmitReport()
+  const held: any[] = []
+  setHandler(opts => { held.push(opts) })
 
-  assert.equal(page.data.reportSubmitted, false)
-  assert.equal(page.data.reportError, t('error.signInRequired'))
-  assert.equal(page.data.reportError.includes('401'), false)
-  assert.equal(page.data.reportNeedsLogin, true)
-  assert.equal(page.data.reportDescription, 'Keep my report text')
+  // Open answer 1 -> starts refresh 1 (held in flight).
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+  assert.equal(page.data.reportRefreshing, true)
+  assert.equal(held.length, 1)
 
-  // Same for expired session on progress refresh.
-  page.data.reportSubmitted = true
-  page.data.reportId = 701
-  await page.onRefreshReportProgress()
-  assert.equal(page.data.reportProgressError, t('error.signInRequired'))
-  assert.equal(page.data.reportProgressNeedsLogin, true)
+  // Close answer 1 while refresh 1 is still in flight, and immediately open answer 2.
+  page.onCloseReport()
+  page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+  assert.equal(held.length, 2, 'answer 2 must start its own refresh immediately without being blocked by answer 1')
+  assert.equal(page.data.reportRefreshing, true)
+
+  // Answer 1's stale refresh arrives late -> discarded and must not clear answer 2's refreshing flag.
+  held[0].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 701, status: 'NEW', aiContentReport: true }] } } })
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(page.data.reportRefreshing, true)
+  assert.equal(page.data.reportProgress, null)
+
+  // Answer 2's refresh completes.
+  held[1].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 702, status: 'RESOLVED', aiContentReport: true, reporterResponse: 'Answer 2 handled' }] } } })
+  await new Promise(r => setTimeout(r, 10))
+  assert.equal(page.data.reportRefreshing, false)
+  assert.equal(page.data.reportProgress?.response, 'Answer 2 handled')
 })

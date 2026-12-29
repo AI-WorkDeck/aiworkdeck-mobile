@@ -9,7 +9,7 @@ export interface CalendarEvent extends PersonalSource {
   remindAt?: string; status: 'OPEN' | 'DONE'; updatedAt?: string; files: { fileId: string | number; fileName: string }[]
 }
 export interface CalendarSnapshot { cloudAccess?: import('./cloud-access').CloudAccess; billing?: Partial<import('./cloud-access').PostpaidBilling> | null; enabled: boolean; subscriptionActive: boolean; events: CalendarEvent[]; syncedAt?: string }
-export interface PersonalMessage { role: string; content: string }
+export interface PersonalMessage { role: string; content: string; createdAt?: string; requestId?: string }
 export function projectIdentity(event: CalendarEvent): string { return event.projectUid ?? `${event.deviceId}:${event.projectKey}` }
 export function upcoming(events: CalendarEvent[], days: number, project = '', now = new Date()): CalendarEvent[] {
   return events.filter(event => {
@@ -37,7 +37,10 @@ export class PersonalConversation {
   }
   accept(reply: PersonalReply): boolean {
     if (reply.status !== 'completed' || !this.pending || reply.requestId !== this.pending.requestId) return false
-    this.messages.push({ role: 'user', content: this.pending.message }, { role: 'assistant', content: reply.answer })
+    this.messages.push(
+      { role: 'user', content: this.pending.message, requestId: reply.requestId },
+      { role: 'assistant', content: reply.answer, requestId: reply.requestId },
+    )
     this.conversationId = reply.conversationId; this.sources = reply.sources; this.pending = undefined
     return true
   }

@@ -379,6 +379,14 @@ async function request<T>(
 
 // ---------- 登录 ----------
 
+const REPORT_DRAFT_STORAGE_KEY = 'awd.personalReportDraft'
+function pruneForeignReportDraft(): void {
+  const raw = wx.getStorageSync(REPORT_DRAFT_STORAGE_KEY) as { scope?: unknown } | undefined
+  if (raw && (typeof raw !== 'object' || raw.scope !== personalAccountScope())) {
+    wx.removeStorageSync(REPORT_DRAFT_STORAGE_KEY)
+  }
+}
+
 /** Website account authority; only a complete mobile identity may be persisted. */
 export async function accountLogin(account: string, password: string): Promise<LoginResult> {
   const result = await request<LoginResult>('/api/auth/account-login', 'POST', { account, password })
@@ -389,6 +397,7 @@ export async function accountLogin(account: string, password: string): Promise<L
   }
   setSession(result.sessionId)
   setUser(result.user)
+  pruneForeignReportDraft()
   rememberPhone(account)
   return result
 }
@@ -414,6 +423,7 @@ export function wxPhoneLogin(code: string): Promise<LoginResult> {
   return request<LoginResult>('/api/auth/wx-phone-login', 'POST', { code }).then((result) => {
     setSession(result.sessionId)
     setUser(result.user)
+    pruneForeignReportDraft()
     rememberPhone(result.user ? result.user.username : null)
     return result
   })
@@ -424,6 +434,7 @@ export function wxPhoneLogin(code: string): Promise<LoginResult> {
 export function logout(): void {
   setSession(null)
   setUser(null)
+  wx.removeStorageSync(REPORT_DRAFT_STORAGE_KEY)
   setSelectedProject(null)
   rememberPhone(null)
 }

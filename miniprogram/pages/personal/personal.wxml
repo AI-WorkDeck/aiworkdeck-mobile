@@ -21,7 +21,7 @@
           <text class="message__text">{{item.content}}</text>
           <view class="message__footer">
             <text class="ai-label">{{labels.aiGenerated}}</text>
-            <button wx:if="{{conversationId}}" class="report-btn tappable" disabled="{{reporting}}" data-index="{{index}}" bindtap="onOpenReport" aria-role="button" aria-label="{{labels.reportTitle}}"><text class="report-btn__text">{{labels.reportTitle}}</text></button>
+            <button wx:if="{{conversationId}}" class="report-btn tappable" disabled="{{reporting}}" data-request-id="{{item.requestId || ''}}" bindtap="onOpenReport" aria-role="button" aria-label="{{labels.reportTitle}}"><text class="report-btn__text">{{labels.reportTitle}}</text></button>
           </view>
         </block>
         <text wx:else class="message__text" selectable>{{item.content}}</text>
@@ -55,7 +55,7 @@
           </block>
           <view wx:if="{{reportProgressError}}" class="report-error">
             <text class="error report-error__text">{{reportProgressError}}</text>
-            <button wx:if="{{reportProgressNeedsLogin}}" class="report-inline-action tappable" bindtap="onGuestLogin"><text class="report-inline-action__text">{{labels.login}}</text></button>
+            <button wx:if="{{reportProgressNeedsLogin}}" class="report-inline-action tappable" bindtap="onReportLogin"><text class="report-inline-action__text">{{labels.login}}</text></button>
             <button wx:else class="report-inline-action tappable" disabled="{{reportRefreshing}}" bindtap="onRefreshReportProgress"><text class="report-inline-action__text">{{labels.retry}}</text></button>
           </view>
           <button class="report-secondary tappable" disabled="{{reportRefreshing}}" bindtap="onRefreshReportProgress"><text class="report-secondary__text">{{labels.reportRefreshProgress}}</text></button>
@@ -65,7 +65,7 @@
           <textarea class="report-input" fixed value="{{reportDescription}}" placeholder="{{labels.reportReason}}" maxlength="2000" disabled="{{reporting}}" show-confirm-bar="{{false}}" bindinput="onReportInput" />
           <view wx:if="{{reportError}}" class="report-error">
             <text class="error report-error__text">{{reportError}}</text>
-            <button wx:if="{{reportNeedsLogin}}" class="report-inline-action tappable" bindtap="onGuestLogin"><text class="report-inline-action__text">{{labels.login}}</text></button>
+            <button wx:if="{{reportNeedsLogin}}" class="report-inline-action tappable" bindtap="onReportLogin"><text class="report-inline-action__text">{{labels.login}}</text></button>
             <button wx:else class="report-inline-action tappable" disabled="{{reporting}}" bindtap="onSubmitReport"><text class="report-inline-action__text">{{labels.retry}}</text></button>
           </view>
           <button class="report-submit tappable {{reporting || !reportCanSubmit ? 'report-submit--disabled' : ''}}" disabled="{{reporting || !reportCanSubmit}}" bindtap="onSubmitReport"><text class="report-submit__text">{{labels.send}}</text></button>

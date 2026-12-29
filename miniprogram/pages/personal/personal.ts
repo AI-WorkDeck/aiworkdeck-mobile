@@ -4,7 +4,7 @@ import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type Postpaid
 import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
-import { readPersonalConversation, savePersonalConversation, clearPersonalConversation } from '../../utils/personal-storage'
+import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, clearPendingReportDraft, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
@@ -27,7 +27,29 @@ const REPORT_RESET = {
 }
 /** Everything one account's session shows; cleared on account change and when signed out. */
 const SIGNED_OUT_VIEW = { draft: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
-const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => messages.map(m => m.role === 'assistant' ? { ...m, content: stripEmoji(m.content) } : m)
+const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => {
+  let turnRequestId = ''
+  return messages.map(m => {
+    if (m.role === 'user') {
+      turnRequestId = typeof m.requestId === 'string' ? m.requestId.trim() : ''
+      return m
+    }
+    if (m.role === 'assistant') {
+      const ownId = typeof m.requestId === 'string' ? m.requestId.trim() : ''
+      const requestId = ownId || turnRequestId
+      turnRequestId = ''
+      return { ...m, content: stripEmoji(m.content), ...(requestId ? { requestId } : {}) }
+    }
+    turnRequestId = ''
+    return m
+  })
+}
+const reportKeyFor = (conversationId: string, requestId: string): string => `${conversationId}:${requestId}`
+const isEphemeralReportKey = (key: string): boolean => !key || key.startsWith('ephemeral:')
+const requestIdFromReportKey = (key: string, conversationId: string): string => {
+  const prefix = conversationId + ':'
+  return !isEphemeralReportKey(key) && key.startsWith(prefix) ? key.slice(prefix.length) : ''
+}
 const formatDateTime = (iso?: string | null): string => {
   const date = new Date(iso ?? '')
   return Number.isFinite(date.getTime()) ? date.toLocaleString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
@@ -49,10 +71,13 @@ Page({
   active: true,
   restored: false,
   reportConversationScope: '',
+  reportRefreshingKey: '',
+  returningFromReportLogin: false,
+  pendingReportRestore: null as SavedReportDraft | null,
   answerReports: {} as Record<string, AnswerReportState>,
-  resetReport() { this.reportConversationScope = ''; this.answerReports = {}; return REPORT_RESET },
+  resetReport() { this.reportConversationScope = ''; this.reportRefreshingKey = ''; this.answerReports = {}; return REPORT_RESET },
   saveAnswerReport(key: string, patch: Partial<AnswerReportState>) {
-    if (!key) return
+    if (isEphemeralReportKey(key)) return
     const prev: AnswerReportState = this.answerReports[key] ?? {
       description: '', reportId: 0, submitted: false, progress: null,
       error: '', needsLogin: false, progressError: '', progressNeedsLogin: false,
@@ -63,6 +88,9 @@ Page({
     this.active = true
     this.conversation = new PersonalConversation()
     this.reportConversationScope = ''
+    this.reportRefreshingKey = ''
+    this.returningFromReportLogin = false
+    this.pendingReportRestore = null
     this.answerReports = {}
     this.session = getSession()
     if (this.session) this.restoreLocal()
@@ -71,7 +99,7 @@ Page({
     this.setData({ metrics: getApp<{ globalData: { metrics: Metrics } }>().globalData.metrics })
   },
   onShow() {
-    if (getSession() && this.session !== getSession()) { this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.answerReports = {}; this.session = getSession(); this.setData(SIGNED_OUT_VIEW); this.restoreLocal() }
+    if (getSession() && this.session !== getSession()) { this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.reportRefreshingKey = ''; this.returningFromReportLogin = false; this.pendingReportRestore = null; this.answerReports = {}; this.session = getSession(); this.setData(SIGNED_OUT_VIEW); this.restoreLocal() }
     const labels: Record<string, string> = {}
     for (const key of ['assistant', 'calendar', 'ask', 'send', 'processing', 'newChat', 'assistantConsent', 'calendarConsent', 'remindersUnavailable', 'noEvents', 'today', 'sources', 'aiGenerated']) labels[key] = t('personal.' + key)
     Object.assign(labels, {
@@ -88,7 +116,13 @@ Page({
     })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
     // Guest tabs switch like the signed-in ones and explain the feature; only the sign-in button opens login.
-    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.answerReports = {}; this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
+    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.reportRefreshingKey = ''; this.returningFromReportLogin = false; this.pendingReportRestore = null; this.answerReports = {}; this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
+    if (this.returningFromReportLogin && this.session === getSession()) {
+      this.returningFromReportLogin = false
+      this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr' })
+      return
+    }
+    this.returningFromReportLogin = false
     this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
     this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
@@ -101,7 +135,7 @@ Page({
     let entry: PostpaidEntry = 'unknown'
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
       this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
-      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ conversationId: '', messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     if (!this.alive() || this.session !== account) return
@@ -119,7 +153,19 @@ Page({
   restoreLocal() {
     this.restored = false
     const saved = readPersonalConversation()
-    if (saved) { this.conversation.conversationId = saved.conversationId; this.conversation.pending = saved.pending; this.conversation.desktopCopy = saved.desktopCopy; this.setData({ draft: saved.pending?.message ?? '', conversationId: saved.conversationId ?? '' }); this.renderCopy() }
+    const pendingDraft = readPendingReportDraft()
+    this.pendingReportRestore = pendingDraft ?? null
+    if (saved) {
+      this.conversation.conversationId = saved.conversationId
+      this.conversation.pending = saved.pending
+      this.conversation.desktopCopy = saved.desktopCopy
+      this.setData({ draft: saved.pending?.message ?? '', conversationId: saved.conversationId ?? '' })
+      this.renderCopy()
+    }
+    if (pendingDraft && !this.conversation.conversationId) {
+      this.conversation.conversationId = pendingDraft.conversationId
+      this.setData({ conversationId: pendingDraft.conversationId })
+    }
   },
   displaySources(sources: PersonalSource[]): PersonalSource[] {
     return sources.map(source => ({ ...source, sourceUpdatedAt: formatDateTime(source.sourceUpdatedAt) }))
@@ -150,8 +196,27 @@ Page({
         if (history.conversationId !== id) throw new Error(t('error.badResponse'))
         this.conversation.conversationId = id; this.conversation.messages = history.messages
         this.conversation.sources = reply?.sources ?? []; this.conversation.pending = undefined; this.saveRecent()
-        const reportPatch = this.reportConversationScope && this.reportConversationScope !== id ? this.resetReport() : {}
-        this.setData({ ...reportPatch, conversationId: id, messages: displayMessages(history.messages), sources: this.displaySources(this.conversation.sources), draft: '', error: '' })
+        const shown = displayMessages(history.messages)
+        const reportPatch: Record<string, unknown> = this.reportConversationScope && this.reportConversationScope !== id ? { ...this.resetReport() } : {}
+        if (this.pendingReportRestore && this.pendingReportRestore.conversationId === id) {
+          const restoredDraft = this.pendingReportRestore
+          this.pendingReportRestore = null
+          const matched = shown.some(m => m.role === 'assistant' && m.requestId === restoredDraft.requestId)
+          if (matched) {
+            const targetKey = reportKeyFor(id, restoredDraft.requestId)
+            this.reportConversationScope = id
+            this.saveAnswerReport(targetKey, { description: restoredDraft.description, submitted: false, reportId: 0, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false })
+            Object.assign(reportPatch, {
+              reportOpen: true, reportConversationId: id, reportTargetKey: targetKey,
+              reportDescription: restoredDraft.description, reportCanSubmit: restoredDraft.description.trim().length > 0,
+              reportSubmitted: false, reportId: 0, reportProgress: null,
+              reportError: '', reportNeedsLogin: false, reportProgressError: '', reportProgressNeedsLogin: false,
+            })
+          } else {
+            clearPendingReportDraft()
+          }
+        }
+        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft: '', error: '' })
         if (!this.conversation.desktopCopy) {
           try {
             const receipts = await personalRequest<DesktopCopyReceipt[]>('assistant/conversations/' + encodeURIComponent(id) + '/desktop-copies')
@@ -283,25 +348,21 @@ Page({
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
   },
   onRetry() { if (this.conversation.pending) this.onSend(); else this.load() },
-  onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); this.setData({ conversationId: '', messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', ...this.resetReport() }) },
+  onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', ...this.resetReport() }) },
   onNoop() {},
-  onOpenReport(e?: { currentTarget?: { dataset?: { index?: number | string } } }) {
+  onOpenReport(e?: { currentTarget?: { dataset?: { requestId?: string } } }) {
     if (this.data.reporting || !this.alive()) return
     const id = this.conversation.conversationId || this.data.conversationId
     if (!id || !this.data.messages.some(m => m.role === 'assistant')) return
     if (this.reportConversationScope && this.reportConversationScope !== id) this.resetReport()
     this.reportConversationScope = id
-    const rawIndex = e?.currentTarget?.dataset?.index
-    let index = typeof rawIndex === 'number' ? rawIndex : (typeof rawIndex === 'string' && rawIndex !== '' ? Number(rawIndex) : -1)
-    if (!Number.isInteger(index) || index < 0 || index >= this.data.messages.length || this.data.messages[index]?.role !== 'assistant') {
-      index = this.data.messages.map(m => m.role).lastIndexOf('assistant')
-    }
-    if (index < 0) return
-    const targetKey = `${id}:${index}`
-    const saved = this.answerReports[targetKey]
+    const requestId = String(e?.currentTarget?.dataset?.requestId ?? '').trim()
+    const targetKey = requestId ? reportKeyFor(id, requestId) : `ephemeral:${uuid()}`
+    const saved = isEphemeralReportKey(targetKey) ? undefined : this.answerReports[targetKey]
     const submitted = Boolean(saved?.submitted && saved.reportId > 0)
     const reportId = submitted ? saved!.reportId : 0
     const description = !submitted && saved ? saved.description : ''
+    const stillRefreshingThis = this.data.reportRefreshing && this.reportRefreshingKey === targetKey
     this.setData({
       reportOpen: true,
       reportConversationId: id,
@@ -311,6 +372,7 @@ Page({
       reportSubmitted: submitted,
       reportId,
       reportProgress: submitted ? (saved?.progress ?? null) : null,
+      reportRefreshing: stillRefreshingThis,
       reportError: '',
       reportNeedsLogin: false,
       reportProgressError: '',
@@ -322,9 +384,19 @@ Page({
     if (this.data.reporting) return
     this.setData({ reportOpen: false })
   },
+  onReportLogin() {
+    const id = this.data.reportConversationId
+    const requestId = requestIdFromReportKey(this.data.reportTargetKey, id)
+    if (!this.data.reportSubmitted && id && requestId && this.data.reportDescription.trim()) {
+      savePendingReportDraft({ conversationId: id, requestId, description: this.data.reportDescription })
+    }
+    this.returningFromReportLogin = true
+    wx.navigateTo({ url: '/pages/login/login' })
+  },
   onReportInput(e: { detail: { value: string } }) {
     const value = String(e.detail?.value ?? '').slice(0, 2000)
     this.saveAnswerReport(this.data.reportTargetKey, { description: value, error: '', needsLogin: false })
+    if (!value.trim()) clearPendingReportDraft()
     this.setData({ reportDescription: value, reportCanSubmit: value.trim().length > 0, reportError: '', reportNeedsLogin: false })
   },
   async onSubmitReport() {
@@ -338,6 +410,7 @@ Page({
       const submittedId = await reportAssistant(id, text)
       if (!this.alive() || this.session !== account || this.data.reportConversationId !== id || this.data.reportTargetKey !== targetKey) return
       this.reportConversationScope = id
+      clearPendingReportDraft()
       this.saveAnswerReport(targetKey, { description: '', reportId: submittedId, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false })
       this.setData({ reportId: submittedId, reportDescription: '', reportCanSubmit: false, reportSubmitted: true, reportProgress: null, reportProgressError: '', reportProgressNeedsLogin: false, reporting: false })
       await this.onRefreshReportProgress()
@@ -357,7 +430,8 @@ Page({
     const id = this.data.reportId
     const convId = this.data.reportConversationId
     const targetKey = this.data.reportTargetKey
-    if (!id || this.data.reportRefreshing || !this.alive()) return
+    if (!id || !targetKey || (this.data.reportRefreshing && this.reportRefreshingKey === targetKey) || !this.alive()) return
+    this.reportRefreshingKey = targetKey
     this.setData({ reportRefreshing: true, reportProgressError: '', reportProgressNeedsLogin: false })
     try {
       const item = await assistantReport(id)
@@ -382,7 +456,10 @@ Page({
         this.setData({ reportProgressError: message, reportProgressNeedsLogin: needsLogin })
       }
     } finally {
-      if (this.alive() && this.session === account && this.data.reportRefreshing) this.setData({ reportRefreshing: false })
+      if (this.alive() && this.session === account && this.reportRefreshingKey === targetKey) {
+        this.reportRefreshingKey = ''
+        if (this.data.reportTargetKey === targetKey && this.data.reportRefreshing) this.setData({ reportRefreshing: false })
+      }
     }
   },
   async onConsent(e: { currentTarget: { dataset: { feature: string; enabled: boolean } } }) {
@@ -398,7 +475,7 @@ Page({
     try {
       await personalRequest(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
       if (this.alive() && this.session === account) {
-        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); this.setData({ conversationId: '', draft: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', draft: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
         this.setData({ loading: false }); await this.load()
       }
     }
