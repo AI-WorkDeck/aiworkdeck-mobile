@@ -179,7 +179,7 @@ fun LibraryScreen(
                                 onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
-                                onMove = { movingId = item.id },
+                                onMove = { if (item.isUnassignedWaiting) assigning = setOf(item.id) else movingId = item.id },
                                 onTap = {
                                     if (selecting) {
                                         selected = if (selected.contains(item.id)) selected - item.id else selected + item.id
@@ -214,7 +214,7 @@ fun LibraryScreen(
                                 onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
-                                onMove = { movingId = item.id },
+                                onMove = { if (item.isUnassignedWaiting) assigning = setOf(item.id) else movingId = item.id },
                                 onAssign = { assigning = setOf(item.id) },
                                 onTap = {
                                     if (selecting) {
@@ -509,7 +509,7 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
                 if (selecting) selected = checked
             },
     ) {
-        MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
+        MoveMenu(menuOpen, labelKey = if (item.isUnassignedWaiting) "library.assign" else "library.move", onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
         EvidenceThumb(item, onDark = onDark, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp)
@@ -526,11 +526,13 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
             )
         }
-        Text(
-            LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
-            color = if (isAudio) Tk.L.fgMuted else Color.White.copy(alpha = 0.92f),
-            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp, vertical = 5.dp),
-        )
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .background(if (item.isUnassignedWaiting && !isAudio) Color.Black.copy(alpha = 0.65f) else Color.Transparent)
+            .padding(horizontal = 6.dp, vertical = 5.dp)) {
+            if (item.isUnassignedWaiting) Text(item.queueCaption, style = Fonts.small(), color = if (isAudio) Tk.L.fg else Color.White)
+            Text(LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
+                color = if (isAudio) Tk.L.fgMuted else Color.White.copy(alpha = 0.92f))
+        }
         if (item.state == TransferState.uploading) {
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(if (isAudio && !onDark) Tk.L.track else Color.Black.copy(alpha = 0.45f))) {
                 Box(
@@ -562,7 +564,7 @@ private fun SelectionTick(checked: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onAssign: () -> Unit, onTap: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
-    MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
+    MoveMenu(menuOpen, labelKey = if (item.isUnassignedWaiting) "library.assign" else "library.move", onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
     RowItem(
         modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = { if (!selecting && canMove(item)) menuOpen = true })
             .semantics { if (selecting) selected = checked },
@@ -599,13 +601,13 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
 }
 
 /** 只在真能移动时给（规则同队列页：未上传的直接改目标，已发出的走远端移动）。 */
-private fun canMove(item: CaptureItem) = item.canMoveToProject || item.canRequestArchiveMove
+private fun canMove(item: CaptureItem) = item.canMoveToProject || item.canRequestArchiveMove || (item.isUnassignedWaiting && !item.moveBlocksMutation)
 
 /** 读屏标签：类型、时刻、状态（同 iOS 的 accessibilityLabel 顺序）。 */
 internal fun cellLabel(item: CaptureItem) = listOfNotNull(kindLabel(item.kind), LibraryTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint).joinToString(", ")
 
 @Composable
-private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Unit) {
+private fun MoveMenu(expanded: Boolean, labelKey: String, onDismiss: () -> Unit, onMove: () -> Unit) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -616,7 +618,7 @@ private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Uni
         shadowElevation = 8.dp,
     ) {
         DropdownMenuItem(
-            text = { Text(tr("library.move"), style = Fonts.body(), color = Tk.L.fg) },
+            text = { Text(tr(labelKey), style = Fonts.body(), color = Tk.L.fg) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Tk.L.fg) },
             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = onMove,

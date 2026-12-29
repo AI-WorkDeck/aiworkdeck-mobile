@@ -323,8 +323,13 @@ export struct Library {
       .width('100%')
       .height('100%')
 
-      StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
-        .margin(CELL_INSET)
+      if (item.isUnassignedWaiting) {
+        Text(item.queueCaption).fontSize(Tk.Ty.nano).fontColor(Tk.D.fg)
+          .padding(CELL_INSET).backgroundColor(Tk.D.bg).width('100%')
+      } else {
+        StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
+          .margin(CELL_INSET)
+      }
     }
     .width('100%')
     .aspectRatio(1)

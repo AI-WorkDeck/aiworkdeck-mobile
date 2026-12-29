@@ -275,12 +275,17 @@ struct LibraryView: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
-                        .font(T.F.small())
-                        .monospacedDigit()
-                        .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
-                        .shadow(color: isAudio ? .clear : .black.opacity(0.6), radius: 2, y: 1)
-                        .padding(T.Sp.s2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if item.isUnassignedWaiting {
+                            Text(item.queueCaption).font(T.F.small()).foregroundStyle(isAudio ? T.LD.fg : .white)
+                        }
+                        Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
+                            .font(T.F.small()).monospacedDigit()
+                            .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
+                    }
+                    .padding(T.Sp.s2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(item.isUnassignedWaiting && !isAudio ? Color.black.opacity(0.65) : .clear)
                 }
                 .task(id: isAudio ? item.id : nil) {
                     guard isAudio, audioDurations[item.id] == nil else { return }
