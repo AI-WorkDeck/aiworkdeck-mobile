@@ -833,6 +833,12 @@ export async function reportAssistant(conversationId: string, description: strin
       header: headers,
       success: (res) => {
         try {
+          if (res.statusCode === 401) {
+            const error = new ApiError(4010, t('error.signInRequired'))
+            error.httpStatus = 401
+            reject(error)
+            return
+          }
           resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data))
         } catch (e) {
           reject(e)
@@ -854,7 +860,17 @@ export async function assistantReport(id: number): Promise<AssistantReport | nul
   if (!Number.isSafeInteger(id) || id <= 0) throw new ApiError(1, t('error.badResponse'))
   const account = getSession()
   if (!account) throw new ApiError(4010, t('error.signInRequired'))
-  const data = await request<{ items?: unknown }>('/api/feedback/mine', 'GET')
+  let data: { items?: unknown }
+  try {
+    data = await request<{ items?: unknown }>('/api/feedback/mine', 'GET')
+  } catch (e) {
+    if (e instanceof ApiError && e.httpStatus === 401) {
+      const error = new ApiError(4010, t('error.signInRequired'))
+      error.httpStatus = 401
+      throw error
+    }
+    throw e
+  }
   if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
   if (!Array.isArray(data?.items)) throw new ApiError(-1, t('error.badResponse'))
   for (const raw of data.items) {

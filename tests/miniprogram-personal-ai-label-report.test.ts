@@ -37,6 +37,8 @@ function createFixture() {
     active: true,
     session,
     reportedConversationId: '',
+    reportConversationScope: '',
+    answerReports: {},
     setData(value: any) { Object.assign(this.data, value) },
   }
   page.conversation.conversationId = CONV_ID
@@ -74,8 +76,8 @@ test('personal.wxml renders per-answer AI label and report button on every assis
 
   // Must fail if the AI-generated label is removed.
   assert.match(assistantBlock, /class="ai-label"[^>]*>\{\{labels\.aiGenerated\}\}<\/text>/)
-  // Must fail if the per-answer report button is removed.
-  assert.match(assistantBlock, /bindtap="onOpenReport"[^>]*>\{\{labels\.reportTitle\}\}<\/button>/)
+  // Must fail if the per-answer report button is removed or stops passing data-index.
+  assert.match(assistantBlock, /data-index="\{\{index\}\}"[^>]*bindtap="onOpenReport"[^>]*>[\s\S]*?\{\{labels\.reportTitle\}\}[\s\S]*?<\/button>/)
   // Assistant reply text must not be natively selectable (prevents copying without the AI notice, matching iOS/Android/Harmony).
   const assistantTextTag = /<text[^>]*>\{\{item\.content\}\}<\/text>/.exec(assistantBlock)
   assert.ok(assistantTextTag, 'expected assistant text element')
@@ -84,14 +86,22 @@ test('personal.wxml renders per-answer AI label and report button on every assis
   // User messages stay selectable.
   assert.match(wxml, /<text wx:else[^>]*selectable[^>]*>\{\{item\.content\}\}<\/text>/)
 
-  // Report sheet contains privacy notice, input, submit, error retry, sent confirmation and progress refresh.
+  // Report sheet contains privacy notice, fixed textarea, submit, login fallback, error retry, sent confirmation and progress refresh.
   assert.match(wxml, /wx:if="\{\{reportOpen\}\}"/)
   assert.match(wxml, /\{\{labels\.reportConversation\}\}/)
   assert.match(wxml, /\{\{labels\.reportPrivacy\}\}/)
-  assert.match(wxml, /bindinput="onReportInput"/)
+  assert.match(wxml, /<textarea[^>]*class="report-input"[^>]*\bfixed\b[^>]*bindinput="onReportInput"/)
   assert.match(wxml, /bindtap="onSubmitReport"/)
+  assert.match(wxml, /bindtap="onGuestLogin"[^>]*>[\s\S]*?\{\{labels\.login\}\}/)
   assert.match(wxml, /\{\{labels\.reportSent\}\}/)
   assert.match(wxml, /bindtap="onRefreshReportProgress"/)
+
+  // style: "v2" overrides and >= 44px touch target height on report buttons.
+  const wxss = readFileSync(new URL('../miniprogram/pages/personal/personal.wxss', import.meta.url), 'utf8')
+  assert.match(wxss, /button\.report-btn\s*\{[^}]*min-height:\s*44px/)
+  assert.match(wxss, /button\.report-submit\s*\{[^}]*width:\s*100%/)
+  assert.match(wxss, /button\.report-secondary\s*\{[^}]*width:\s*100%/)
+  assert.match(wxss, /button\.report-sheet__close\s*\{[^}]*min-height:\s*44px/)
 })
 
 test('onShow populates shared contract labels for AI notice and report in zh-Hans and en', () => {
@@ -297,13 +307,191 @@ test('account change during in-flight report discards late response and new chat
 
   // Reset on new chat.
   setSession('synthetic-session')
+  page.session = 'synthetic-session'
   page.data.reportSubmitted = true
   page.data.reportId = 300
-  page.reportedConversationId = CONV_ID
+  page.reportConversationScope = CONV_ID
+  page.answerReports = { [`${CONV_ID}:1`]: { description: 'Draft', reportId: 300, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false } }
   page.onNewChat()
   assert.equal(page.data.reportOpen, false)
   assert.equal(page.data.reportSubmitted, false)
   assert.equal(page.data.reportId, 0)
   assert.equal(page.data.conversationId, '')
-  assert.equal(page.reportedConversationId, '')
+  assert.equal(page.reportConversationScope, '')
+  assert.deepEqual(page.answerReports, {})
+})
+
+test('closing and reopening report sheet preserves unsent draft for the same account and conversation; clears on success or switch', async () => {
+  const { page, setHandler, setSession } = createFixture()
+  setHandler(opts => opts.fail())
+
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onReportInput({ detail: { value: 'Unsent draft text' } })
+  // Close via cancel / mask before submitting.
+  page.onCloseReport()
+  assert.equal(page.data.reportOpen, false)
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(page.data.reportDescription, 'Unsent draft text')
+  assert.equal(page.data.reportCanSubmit, true)
+
+  // Fail submission, close, reopen -> text still preserved.
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, false)
+  assert.ok(page.data.reportError.length > 0)
+  page.onCloseReport()
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(page.data.reportDescription, 'Unsent draft text')
+  assert.equal(page.data.reportCanSubmit, true)
+
+  // Succeed -> draft cleared; changing conversation or account clears state.
+  setHandler(opts => {
+    if (opts.url.endsWith('/api/feedback')) opts.success({ statusCode: 200, data: { code: 0, data: { id: 401 } } })
+    else opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 401, status: 'NEW', aiContentReport: true }] } } })
+  })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportDescription, '')
+
+  // Switching to another conversation opens a blank form.
+  const OTHER_CONV = '11111111-1111-4111-8111-111111111111'
+  page.conversation.conversationId = OTHER_CONV
+  page.data.conversationId = OTHER_CONV
+  page.onCloseReport()
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportId, 0)
+  assert.equal(page.data.reportDescription, '')
+
+  // Switching account via onShow clears unsent draft.
+  page.onReportInput({ detail: { value: 'Account A draft' } })
+  page.onCloseReport()
+  setSession('account-b')
+  setHandler(opts => opts.success({ statusCode: 200, data: { code: 0, data: { enabled: false, backupEnabled: false, subscriptionActive: false, summaryCount: 0, events: [] } } }))
+  page.onShow()
+  assert.equal(page.data.reportDescription, '')
+  assert.deepEqual(page.answerReports, {})
+  page.onUnload()
+})
+
+test('each assistant answer in the same conversation tracks its own report state independently', async () => {
+  const { page, calls, setHandler } = createFixture()
+  page.conversation.messages = [
+    { role: 'user', content: 'Q1' },
+    { role: 'assistant', content: 'A1' },
+    { role: 'user', content: 'Q2' },
+    { role: 'assistant', content: 'A2' },
+  ]
+  page.data.messages = structuredClone(page.conversation.messages)
+
+  let nextId = 500
+  setHandler(opts => {
+    if (opts.url.endsWith('/api/feedback')) {
+      const id = ++nextId
+      opts.success({ statusCode: 200, data: { code: 0, data: { id } } })
+      return
+    }
+    opts.success({
+      statusCode: 200,
+      data: {
+        code: 0,
+        data: {
+          items: [
+            { id: 501, status: 'NEW', aiContentReport: true },
+            { id: 502, status: 'RESOLVED', aiContentReport: true, reporterResponse: 'Second handled' },
+          ],
+        },
+      },
+    })
+  })
+
+  // Report answer #1 (index 1).
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onReportInput({ detail: { value: 'Issue with answer 1' } })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 501)
+  page.onCloseReport()
+
+  // Open report on answer #2 (index 3) -> MUST open a blank form, NOT show submitted!
+  page.onOpenReport({ currentTarget: { dataset: { index: 3 } } })
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportId, 0)
+  assert.equal(page.data.reportDescription, '')
+  assert.equal(page.data.reportCanSubmit, false)
+
+  // Submit report on answer #2 -> sends a new POST /api/feedback.
+  page.onReportInput({ detail: { value: 'Issue with answer 2' } })
+  await page.onSubmitReport()
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 502)
+  assert.equal(page.data.reportProgress?.response, 'Second handled')
+  assert.equal(calls.filter(c => c.url.endsWith('/api/feedback')).length, 2)
+
+  // Reopen answer #1 -> still remembers its own id 501.
+  page.onCloseReport()
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 501)
+})
+
+test('late response from previous account cannot clear current account reporting or refreshing lock', async () => {
+  const { page, setHandler, setSession } = createFixture()
+  const held: any[] = []
+  setHandler(opts => { held.push(opts) })
+
+  // Account A starts submitting.
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onReportInput({ detail: { value: 'Account A issue' } })
+  const pendingA = page.onSubmitReport()
+  assert.equal(page.data.reporting, true)
+
+  // Account B takes over the same page instance and starts its own submit.
+  setSession('account-b')
+  page.session = 'account-b'
+  page.data.reporting = false
+  page.data.reportSubmitted = false
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onReportInput({ detail: { value: 'Account B issue' } })
+  const pendingB = page.onSubmitReport()
+  assert.equal(page.data.reporting, true)
+  assert.equal(held.length, 2)
+
+  // Account A finishes late -> MUST NOT clear Account B's reporting lock!
+  held[0].success({ statusCode: 200, data: { code: 0, data: { id: 601 } } })
+  await pendingA
+  assert.equal(page.data.reporting, true)
+  assert.equal(page.data.reportSubmitted, false)
+
+  // Account B finishes cleanly.
+  setHandler(opts => opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 602, status: 'NEW', aiContentReport: true }] } } }))
+  held[1].success({ statusCode: 200, data: { code: 0, data: { id: 602 } } })
+  await pendingB
+  assert.equal(page.data.reporting, false)
+  assert.equal(page.data.reportSubmitted, true)
+  assert.equal(page.data.reportId, 602)
+})
+
+test('HTTP 401 shows user-facing sign-in prompt with login entry while preserving typed text', async () => {
+  const { page, setHandler } = createFixture()
+  setLocale('zh-Hans')
+  setHandler(opts => {
+    opts.success({ statusCode: 401, data: { code: 1, message: '请先登录', data: {} } })
+  })
+
+  page.onOpenReport({ currentTarget: { dataset: { index: 1 } } })
+  page.onReportInput({ detail: { value: 'Keep my report text' } })
+  await page.onSubmitReport()
+
+  assert.equal(page.data.reportSubmitted, false)
+  assert.equal(page.data.reportError, t('error.signInRequired'))
+  assert.equal(page.data.reportError.includes('401'), false)
+  assert.equal(page.data.reportNeedsLogin, true)
+  assert.equal(page.data.reportDescription, 'Keep my report text')
+
+  // Same for expired session on progress refresh.
+  page.data.reportSubmitted = true
+  page.data.reportId = 701
+  await page.onRefreshReportProgress()
+  assert.equal(page.data.reportProgressError, t('error.signInRequired'))
+  assert.equal(page.data.reportProgressNeedsLogin, true)
 })

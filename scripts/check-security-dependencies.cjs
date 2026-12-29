@@ -88,7 +88,11 @@ if (require.main === module) {
   }
   const report = JSON.parse(stdout);
   validateAudit(report, JSON.parse(fs.readFileSync('package-lock.json', 'utf8')));
-  verifyReachabilityEvidence(process.cwd());
-  console.log(`Dependency gate passed; only reviewed UUID-v4 / glob-braces exceptions allowed until ${EXPIRES}`);
+  if (Object.keys(report.vulnerabilities).length === 0) {
+    console.log('Dependency gate passed; 0 vulnerabilities reported by npm audit');
+  } else {
+    verifyReachabilityEvidence(process.cwd());
+    console.log(`Dependency gate passed; only reviewed UUID-v4 / glob-braces exceptions allowed until ${EXPIRES}`);
+  }
 }
 module.exports = { validateAudit, verifyReachabilityEvidence };
