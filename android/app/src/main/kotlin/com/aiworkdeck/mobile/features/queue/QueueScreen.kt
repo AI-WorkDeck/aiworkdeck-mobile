@@ -266,9 +266,11 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     scope.launch {
                         try {
                             when (what) {
-                                ProjectAction.copy -> selectedId = model.copy(item, target).id
+                                ProjectAction.copy -> selectedId = queueSelection(selectedId, item.id, model.copy(item, target).id, copied = true)
                                 ProjectAction.move -> model.move(item, target)
-                                ProjectAction.file -> model.assignCaptures(setOf(item.id), target)
+                                ProjectAction.file -> model.assignCaptures(setOf(item.id), target).firstOrNull()?.let {
+                                    selectedId = queueSelection(selectedId, item.id, it.id, copied = false)
+                                }
                             }
                             actionId = null
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -502,7 +504,7 @@ private fun Details(
                     }
                 } }
             }
-            GroupedSection(footnote = if (item.moveBlocksMutation) tr("queue.moveHint") else null) {
+            if (offersFiling(item) || offersCopy(item)) GroupedSection(footnote = if (item.moveBlocksMutation) tr("queue.moveHint") else null) {
                 if (offersFiling(item)) {
                     row { ValueRow(tr("library.assign"), onClick = { onAction(ProjectAction.file) }) }
                     opening?.let { row { ValueRow(tr("queue.openCloudStorage"), onClick = { openingPage = it }) } }

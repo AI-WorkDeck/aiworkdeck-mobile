@@ -15,6 +15,16 @@ internal fun queueDetailLines(item: CaptureItem): List<String> {
 /** The queue offers "File to project" for this item, in its row and on its detail page. */
 internal fun offersFiling(item: CaptureItem): Boolean = item.isUnassignedWaiting && !item.moveBlocksMutation
 
+/** "Copy to project" is not offered for an original that already went to a project as a copy. */
+internal fun offersCopy(item: CaptureItem): Boolean = item.filedTo == null
+
+/**
+ * The item the queue page has open after [item] was copied or filed; [carrier] is the one that goes to the project.
+ * A copy opens itself; filing follows the capture only on its own open page, and never opens a page from the list.
+ */
+internal fun queueSelection(selected: String?, item: String, carrier: String, copied: Boolean): String? =
+    if (copied || selected == item) carrier else selected
+
 /**
  * 队列页的五段。镜像 iOS `QueueView` 的 failed / unassigned / active / staged / landed 过滤：
  * 移动中的件算「上传中」，移动失败算「失败」；没项目的待传件单列「未归类」。纯函数，JVM 单测直接调。

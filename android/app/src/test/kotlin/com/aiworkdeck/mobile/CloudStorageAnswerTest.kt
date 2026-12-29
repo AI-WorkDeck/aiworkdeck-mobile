@@ -83,6 +83,26 @@ class CloudStorageAnswerTest {
         assertNull(pickerFirstRow(PickerPurpose.relocate, CloudWritable.unknown, null))
     }
 
+    @Test fun anAccountWithOnlyTheScratchProjectHasNoProjectYet() {
+        assertEquals(PickerContent.empty, pickerContent(listOf(scratch), emptyList()))
+        assertEquals(PickerContent.empty, pickerContent(emptyList(), emptyList()))
+        assertEquals(PickerContent.noMatch, pickerContent(listOf(scratch, desk), emptyList()))
+        assertEquals(PickerContent.projects, pickerContent(listOf(scratch, desk), listOf(desk)))
+    }
+
+    @Test fun aFailedPriceQuestionDoesNotHideAnOpeningThatNeedsNoPrice() = runTest {
+        fun consent(open: Boolean) = BackupConsent(false, false, false, cloudAccess = CloudAccess(false, false, false, "policy_required"),
+            billing = Json.parseToJsonElement("""{"accepted":false,"acceptEnabled":$open,"egressPrice":{"cashCentsPerGiB":60}}"""))
+        suspend fun opening(open: Boolean, region: AccountRegion = AccountRegion.cn, pro: suspend () -> Boolean) =
+            cloudOpeningNow(consent(open), PostpaidEntry.available, "cn", region, "external", pro)
+        val fails: suspend () -> Boolean = { throw java.io.IOException("offline") }
+        assertEquals(CloudOpening.postpaid, opening(true, pro = fails))
+        assertNull("Pro cannot be confirmed", opening(false, pro = fails))
+        assertEquals(CloudOpening.pro, opening(false) { true })
+        assertNull(opening(false) { false })
+        assertNull(opening(false, AccountRegion.intl) { true })
+    }
+
     @Test fun opensCloudStorageOnlyWhereThisAccountCanTurnItOnNow() {
         val offer = Json.parseToJsonElement("""{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60}}""")
         val closed = Json.parseToJsonElement("""{"accepted":false,"acceptEnabled":false,"egressPrice":{"cashCentsPerGiB":60}}""")

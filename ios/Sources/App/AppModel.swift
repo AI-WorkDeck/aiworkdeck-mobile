@@ -396,10 +396,12 @@ final class AppModel {
     }
 
     /// Files an unassigned capture to a project; filing it again changes nothing.
-    func assign(_ item: CaptureItem, to project: RelayProject) async throws {
-        try await EvidenceStore.shared.assignToProject(item.id, project)
+    @discardableResult
+    func assign(_ item: CaptureItem, to project: RelayProject) async throws -> CaptureItem {
+        let carrier = try await EvidenceStore.shared.assignToProject(item.id, project)
         await refresh()
         kickUpload()
+        return carrier
     }
 
     /// How this account can turn cloud storage on now; nil hides the entry.

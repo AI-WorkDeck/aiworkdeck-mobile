@@ -21,8 +21,7 @@ fun rememberCloudOpening(active: Boolean, reload: Int = 0): CloudOpening? {
             val backend = ServiceLocator.backend.accountSnapshot()
             val consent = backend.backupConsent()
             if (consent.canWriteCloud) null
-            else cloudOpening(consent, backend.billingEntry(), BuildConfig.FLAVOR, region,
-                proSold = showsWxpayPro(BuildConfig.FLAVOR, region) && backend.billingProQuote().available)
+            else cloudOpeningNow(consent, backend.billingEntry(), BuildConfig.FLAVOR, region) { backend.billingProQuote().available }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     }
     return opening

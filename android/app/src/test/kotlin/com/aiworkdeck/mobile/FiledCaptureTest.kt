@@ -5,8 +5,10 @@ package com.aiworkdeck.mobile
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.library.cellLabel
 import com.aiworkdeck.mobile.features.queue.QueueSections
+import com.aiworkdeck.mobile.features.queue.offersCopy
 import com.aiworkdeck.mobile.features.queue.offersFiling
 import com.aiworkdeck.mobile.features.queue.queueDetailLines
+import com.aiworkdeck.mobile.features.queue.queueSelection
 import com.aiworkdeck.mobile.model.*
 import com.aiworkdeck.mobile.services.*
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +56,34 @@ class FiledCaptureTest {
         assertEquals(tr("queue.filedTo", mapOf("project" to "Matter")), kept.queueCaption)
         assertNull(kept.unassignedHint)
         assertTrue(cellLabel(kept).contains(kept.queueCaption))
+    }
+
+    @Test fun filingReturnsTheCaptureThatGoesToTheProject() = runTest {
+        val store = newStore(); val original = attempted(store)
+        val carrier = store.assignToProject(original.id, matter)!!
+        assertNotEquals(original.id, carrier.id)
+        assertEquals(matter, carrier.project)
+        assertEquals("filed twice", carrier.id, store.assignToProject(original.id, matter)?.id)
+        val fresh = store.save(MediaKind.photo, tmp.newFile().apply { writeText("new") }, Instant.now(), null, null)
+        val moved = store.assignToProject(fresh.id, matter)!!
+        assertEquals(fresh.id, moved.id)
+        assertEquals(matter, moved.project)
+        assertNull(store.assignToProject("missing", matter))
+    }
+
+    @Test fun filedOriginalOffersNoSecondCopy() = runTest {
+        val store = newStore(); val original = attempted(store)
+        assertTrue(offersCopy(original))
+        val carrier = store.assignToProject(original.id, matter)!!
+        assertFalse(offersCopy(store.item(original.id)))
+        assertTrue(offersCopy(carrier))
+    }
+
+    @Test fun theOpenPageFollowsTheFiledCaptureAndTheListStaysTheList() {
+        assertEquals("copy", queueSelection("original", "original", "copy", copied = false))
+        assertNull(queueSelection(null, "original", "copy", copied = false))
+        assertEquals("another", queueSelection("another", "original", "copy", copied = false))
+        assertEquals("copy", queueSelection(null, "original", "copy", copied = true))
     }
 
     @Test fun concurrentFilingMakesOneCopy() = runTest {

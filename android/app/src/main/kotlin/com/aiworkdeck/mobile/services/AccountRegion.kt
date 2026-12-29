@@ -156,6 +156,15 @@ fun cloudOpening(consent: BackupConsent?, entry: PostpaidEntry, flavor: String, 
     }
 }
 
+/** [cloudOpening], asking whether Pro is sold ([proAvailable]) only when nothing else opens storage: a failed quote hides Pro alone. */
+suspend fun cloudOpeningNow(consent: BackupConsent?, entry: PostpaidEntry, flavor: String, region: AccountRegion,
+                            channel: String = ContractCapabilities.recharge, proAvailable: suspend () -> Boolean): CloudOpening? {
+    cloudOpening(consent, entry, flavor, region, proSold = false, channel)?.let { return it }
+    if (!showsWxpayPro(flavor, region)) return null
+    val sold = try { proAvailable() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+    return cloudOpening(consent, entry, flavor, region, sold, channel)
+}
+
 /** The notice links to the account section only where something can be done there. */
 fun subscriptionNoticeLinksAccount(flavor: String): Boolean = sells(flavor).plan
 

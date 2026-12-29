@@ -117,13 +117,16 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
 
     /** Files an unassigned capture. One that was already attempted keeps its receipt and file: a copy with a fresh upload
      * identity goes to the project, once, and the original remembers it ([StoredRow.filedTo]). */
-    suspend fun assignToProject(id: String, project: RelayProject) = withContext(Dispatchers.IO) {
+    suspend fun assignToProject(id: String, project: RelayProject): CaptureItem? = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val row = readRowLocked(id) ?: return@withLock
-            val item = loadAllLocked().firstOrNull { it.id == id } ?: return@withLock
-            if (!item.isUnassignedWaiting || item.moveBlocksMutation) return@withLock
-            if (item.canMoveToProject) moveLocked(id, row, project)
-            else writeRowLocked(id, row.copy(filedTo = FiledCopy(project, copyLocked(id, project).id), scratchReleased = false))
+            val row = readRowLocked(id) ?: return@withLock null
+            val item = loadAllLocked().firstOrNull { it.id == id } ?: return@withLock null
+            if (item.isUnassignedWaiting && !item.moveBlocksMutation) {
+                if (item.canMoveToProject) moveLocked(id, row, project)
+                else writeRowLocked(id, row.copy(filedTo = FiledCopy(project, copyLocked(id, project).id), scratchReleased = false))
+            }
+            val all = loadAllLocked(); val filed = all.firstOrNull { it.id == id }
+            all.firstOrNull { it.id == filed?.filedTo?.copyId } ?: filed
         }
     }
 

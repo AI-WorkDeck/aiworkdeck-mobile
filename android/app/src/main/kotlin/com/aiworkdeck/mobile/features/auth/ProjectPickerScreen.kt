@@ -50,8 +50,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.mobile.AppModel
+import com.aiworkdeck.mobile.PickerContent
 import com.aiworkdeck.mobile.PickerFirstRow
 import com.aiworkdeck.mobile.PickerPurpose
+import com.aiworkdeck.mobile.pickerContent
 import com.aiworkdeck.mobile.pickerFirstRow
 import com.aiworkdeck.mobile.services.CloudWritable
 import com.aiworkdeck.mobile.ScreenshotMode
@@ -130,6 +132,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
     val matches = if (q.isEmpty()) candidates else candidates.filter { it.name.contains(q, ignoreCase = true) }
     val recent = if (q.isNotEmpty() || candidates.size <= 6) emptyList()
         else ServiceLocator.prefs.recentProjectIds.mapNotNull { id -> candidates.firstOrNull { it.id == id } }
+    val content = pickerContent(projects, matches)
     // 只有项目分布在多台电脑上时，电脑名才帮得上忙。
     val showsDevice = candidates.mapNotNull { it.deviceName?.takeIf { n -> n.isNotEmpty() } }.toSet().size > 1
     val firstRow = pickerFirstRow(purpose, cloud, current)
@@ -169,7 +172,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
             // 内容区吃掉中间所有空间，页脚（退出登录）永远贴在底下。
             Column(Modifier.weight(1f)) {
                 when {
-                    loading && projects.isEmpty() -> {}
+                    loading && content == PickerContent.empty -> {}
                     error != null -> Column {
                         first()
                         StatusLine(error.orEmpty(), error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }))
@@ -178,7 +181,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
                         if (q.isEmpty()) item(key = "none") {
                             first()
                         }
-                        if (projects.isEmpty()) item(key = "empty") {
+                        if (content == PickerContent.empty) item(key = "empty") {
                             GateState(tr("project.emptyTitle"), tr("empty.projects"), primary = tr("project.reload") to { scope.launch { load() } },
                                 modifier = Modifier.padding(top = Tk.Sp.s8))
                         } else {
@@ -192,7 +195,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
                             items(matches, key = { it.id }) { p ->
                                 PickerRow(p.name, p.deviceName.takeIf { showsDevice }, markCurrent && current?.isScratch != true && current?.id == p.id) { choose(p) }
                             }
-                            if (matches.isEmpty()) item(key = "no-match") {
+                            if (content == PickerContent.noMatch) item(key = "no-match") {
                                 Text(tr("project.noMatch"), style = Fonts.lead(), color = Tk.L.fgMuted, modifier = Modifier.padding(vertical = Tk.Sp.s6))
                             }
                         }

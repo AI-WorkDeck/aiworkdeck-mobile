@@ -230,6 +230,29 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         XCTAssertTrue(personalTab(app, .assistant).isHittable)
     }
 
+    /// Filing from the row keeps the list: no empty details page slides in (dev-board#2949).
+    @MainActor func testFilingFromTheQueueRowStaysOnTheList() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
+        launchReady(app)
+        defer { app.terminate() }
+        startAudioRecordingWithOneTap(app)
+        app.buttons["capture.shutter"].tap()
+        XCTAssertTrue(app.buttons["Recording saved · Open library to play"].waitForExistence(timeout: 15))
+        app.buttons["capture.queue"].tap()
+        let assign = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.assign.'")).firstMatch
+        XCTAssertTrue(assign.waitForExistence(timeout: 10))
+        let item = app.buttons[assign.identifier.replacingOccurrences(of: "queue.assign.", with: "queue.item.")]
+        assign.tap()
+        let alpha = app.buttons["projectPicker.project.alpha"]
+        XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
+        XCTAssertTrue(alpha.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["queue.back"].waitForExistence(timeout: 3), "an empty details page opened")
+        XCTAssertTrue(item.isHittable)
+        capture("Queue list after filing from its row", app)
+    }
+
     @MainActor private func capture(_ name: String, _ app: XCUIApplication) {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }

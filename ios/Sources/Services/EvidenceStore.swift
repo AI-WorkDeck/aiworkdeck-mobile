@@ -259,17 +259,23 @@ actor EvidenceStore {
 
     /// Files an unassigned capture. A capture that was never sent goes there itself; one that was attempted sends an
     /// independent copy, once, and the original remembers it. Nothing suspends in here, so repeated taps cannot copy twice.
+    /// Returns the capture that goes to the project: the original itself, or its copy.
+    @discardableResult
     func assignToProject(_ id: UUID, _ project: RelayProject,
-                         currentWatchBinding: String? = WatchAccountScope.current) throws {
+                         currentWatchBinding: String? = WatchAccountScope.current) throws -> CaptureItem {
         guard var item = try loadAll().first(where: { $0.id == id }) else { throw APIError(message: tr("library.moveMissing")) }
-        guard item.isUnassignedWaiting, !item.moveBlocksMutation else { return }
+        guard item.isUnassignedWaiting, !item.moveBlocksMutation else {
+            return try item.filedTo.flatMap { try loadOne($0.copyId) } ?? item
+        }
         if item.canMoveToProject {
             try moveToProject(id, project, currentWatchBinding: currentWatchBinding)
+            return try loadOne(id) ?? item
         } else {
             let copy = try copyToProject(id, project, currentWatchBinding: currentWatchBinding)
             item.filedTo = FiledCopy(project: project, copyId: copy.id)
             item.scratchReleased = false
             try writeManifest(item)
+            return copy
         }
     }
 

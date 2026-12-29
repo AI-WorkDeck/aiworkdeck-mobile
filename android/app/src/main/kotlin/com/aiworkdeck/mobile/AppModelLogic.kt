@@ -21,6 +21,16 @@ fun pickerFirstRow(purpose: PickerPurpose, cloud: CloudWritable, current: RelayP
         else PickerFirstRow.unassigned
 }
 
+/** What a project picker shows under its first row. */
+enum class PickerContent { empty, noMatch, projects }
+
+/** 临时项目 is never in the list, so an account with nothing else has no project yet: guidance and a reload, not "no match". */
+fun pickerContent(projects: List<RelayProject>, matches: List<RelayProject>): PickerContent = when {
+    projects.all { it.isScratch } -> PickerContent.empty
+    matches.isEmpty() -> PickerContent.noMatch
+    else -> PickerContent.projects
+}
+
 /** 桌面端在线的判定窗口。项目列表由桌面端每分钟上报一次，三分钟没见着就当它离线了。 */
 const val DESKTOP_ONLINE_WINDOW_MS = 3 * 60 * 1000L
 

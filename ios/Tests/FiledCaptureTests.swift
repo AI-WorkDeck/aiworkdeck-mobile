@@ -51,6 +51,39 @@ final class FiledCaptureTests: XCTestCase {
         XCTAssertNil(kept.unassignedHint)
     }
 
+    func testFilingReturnsTheCaptureThatGoesToTheProject() async throws {
+        let store = EvidenceStore(root: root)
+        let original = try await attempted(store)
+        let carrier = try await store.assignToProject(original.id, matter)
+        XCTAssertNotEqual(carrier.id, original.id)
+        XCTAssertEqual(carrier.project, matter)
+        let again = try await store.assignToProject(original.id, matter)
+        XCTAssertEqual(again.id, carrier.id, "filed twice")
+        let fresh = try await store.save(data: Data([3]), kind: .photo, capturedAt: Date(), location: nil, device: device, project: nil)
+        let moved = try await store.assignToProject(fresh.id, matter)
+        XCTAssertEqual(moved.id, fresh.id)
+        XCTAssertEqual(moved.project, matter)
+    }
+
+    func testFiledOriginalOffersNoSecondCopy() async throws {
+        let store = EvidenceStore(root: root)
+        let original = try await attempted(store)
+        XCTAssertTrue(offersCopy(original))
+        try await store.assignToProject(original.id, matter)
+        let kept = try await item(store, original.id)
+        XCTAssertFalse(offersCopy(kept))
+        let made = try await copies(store, of: original.id)
+        XCTAssertTrue(made.allSatisfy(offersCopy))
+    }
+
+    func testTheOpenPageFollowsTheFiledCaptureAndTheListStaysTheList() {
+        let original = UUID(), copy = UUID(), another = UUID()
+        XCTAssertEqual(queueSelection(original, after: original, carrier: copy, copied: false), copy)
+        XCTAssertNil(queueSelection(nil, after: original, carrier: copy, copied: false))
+        XCTAssertEqual(queueSelection(another, after: original, carrier: copy, copied: false), another)
+        XCTAssertEqual(queueSelection(nil, after: original, carrier: copy, copied: true), copy)
+    }
+
     func testConcurrentFilingMakesOneCopy() async throws {
         let store = EvidenceStore(root: root)
         let original = try await attempted(store), target = matter

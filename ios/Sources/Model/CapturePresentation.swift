@@ -31,6 +31,14 @@ func pickerFirstRow(_ purpose: PickerPurpose, cloud: CloudWritable, current: Rel
     }
 }
 
+/// What a project picker shows under its first row.
+enum PickerContent: Equatable { case empty, noMatch, projects }
+
+/// 临时项目 is never in the list, so an account with nothing else has no project yet: guidance and a reload, not "no match".
+func pickerContent(_ projects: [RelayProject], matches: [RelayProject]) -> PickerContent {
+    projects.allSatisfy(\.isScratch) ? .empty : matches.isEmpty ? .noMatch : .projects
+}
+
 /// The red or amber dot on the camera page's queue button: something is on its way.
 func hasActiveUploads(_ items: [CaptureItem]) -> Bool {
     items.contains { !$0.restsOnPhone && ($0.state == .uploading || $0.state == .waiting) }
@@ -45,6 +53,15 @@ func queueDetailLines(_ item: CaptureItem) -> [String] {
 
 /// "File to project" is offered for this capture.
 func offersFiling(_ item: CaptureItem) -> Bool { item.isUnassignedWaiting && !item.moveBlocksMutation }
+
+/// "Copy to project" is not offered for an original that already went to a project as a copy.
+func offersCopy(_ item: CaptureItem) -> Bool { item.filedTo == nil }
+
+/// The capture the queue page has open after `item` was copied or filed; `carrier` is the one that goes to the project.
+/// A copy opens itself; filing follows the capture only on its own open page, and never opens a page from the list.
+func queueSelection(_ selected: UUID?, after item: UUID, carrier: UUID, copied: Bool) -> UUID? {
+    copied || selected == item ? carrier : selected
+}
 
 /// The queue page's five sections. A capture that was filed as a copy is in none of them: its copy is.
 struct QueueSections {

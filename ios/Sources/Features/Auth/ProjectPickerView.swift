@@ -38,7 +38,7 @@ struct ProjectPickerView: View {
                         StatusLine(text: error, isError: true, retry: { Task { await load() } })
                             .padding(.horizontal, T.Sp.s5)
                             .frame(minHeight: 52)
-                    } else if projects.isEmpty {
+                    } else if pickerContent(projects, matches: matches) == .empty {
                         EmptyBlock(title: tr("project.emptyTitle"), message: tr("project.emptyHint")) {
                             Button(tr("project.reload")) { Task { await load() } }
                                 .buttonStyle(PrimaryButtonStyle(compact: true))
@@ -107,7 +107,7 @@ struct ProjectPickerView: View {
             FlatSectionLabel(text: tr("personal.allProjects"))
         }
         ForEach(matches) { row($0) }
-        if matches.isEmpty {
+        if pickerContent(projects, matches: matches) == .noMatch {
             Text(tr("project.noMatch"))
                 .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                 .padding(.horizontal, T.Sp.s5)

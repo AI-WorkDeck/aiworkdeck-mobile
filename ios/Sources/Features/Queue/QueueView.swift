@@ -118,11 +118,15 @@ struct QueueView: View {
         .sheet(item: $projectAction) { action in
             ProjectPickerView(onClose: { projectAction = nil }, onSelect: { target in
                 switch action.kind {
-                case .copy: selectedID = try await model.copy(action.item, to: target).id
+                case .copy:
+                    let copy = try await model.copy(action.item, to: target)
+                    selectedID = queueSelection(selectedID, after: action.item.id, carrier: copy.id, copied: true)
+                    compactColumn = .detail
                 case .move: try await model.move(action.item, to: target)
-                case .file: try await model.assign(action.item, to: target)
+                case .file:
+                    let carrier = try await model.assign(action.item, to: target)
+                    selectedID = queueSelection(selectedID, after: action.item.id, carrier: carrier.id, copied: false)
                 }
-                compactColumn = .detail
             }, titleKey: action.titleKey, hintKey: action.hintKey, purpose: action.kind == .file ? .assign : .relocate)
                 .environment(model)
         }
@@ -303,7 +307,7 @@ struct QueueView: View {
                     .disabled(move.accountBinding != ArchiveMoveAccount.current?.binding)
                     .accessibilityIdentifier("queue.moveRetry")
             }
-            GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
+            if offersFiling(item) || offersCopy(item) { GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
                 if offersFiling(item) {
                     NavRow(title: tr("library.assign")) { projectAction = ProjectAction(item: item, kind: .file) }
                         .accessibilityIdentifier("queue.move")
@@ -321,7 +325,7 @@ struct QueueView: View {
                         .opacity(item.moveBlocksMutation ? 0.4 : 1)
                         .accessibilityIdentifier("queue.copy")
                 }
-            }
+            } }
         }
     }
 
@@ -341,6 +345,7 @@ struct QueueView: View {
                     if offersFiling(item) {
                         Button(tr("library.assign")) { projectAction = ProjectAction(item: item, kind: .file) }
                             .buttonStyle(TextButtonStyle(font: T.F.body()))
+                            .accessibilityIdentifier("queue.assign." + item.id.uuidString)
                             .padding(.trailing, T.Sp.s5)
                     } else if canRetry(item, model.uploadHold(item)) {
                         Button(tr("project.retry")) { model.retry(item) }

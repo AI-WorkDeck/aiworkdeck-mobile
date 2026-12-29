@@ -123,6 +123,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     init {
         // 录音由前台服务落库（用户可能从通知栏按停，界面未必活着），库变了这里跟着重读
         viewModelScope.launch { RecordingState.stored.collect { refresh() } }
+        // The upload queue changes captures on its own (sent, failed, handed back from 临时项目): show it at once.
+        viewModelScope.launch { queue.changes.collect { refresh() } }
         archiveMoves.onChange = { refresh() }
     }
 
@@ -336,11 +338,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         prefs.rememberVerifiedUser(userId, session, url)
     }
 
-    suspend fun assignCaptures(ids: Set<String>, project: RelayProject) {
-        for (id in ids) evidence.assignToProject(id, project)
+    suspend fun assignCaptures(ids: Set<String>, project: RelayProject): List<CaptureItem> {
+        val carriers = ids.mapNotNull { evidence.assignToProject(it, project) }
         refresh()
         UploadWorker.enqueue(getApplication<Application>())
         viewModelScope.launch { queue.kick() }
+        return carriers
     }
 
     /** 临时项目 kept on the phone: later captures stay unassigned until the user files them. */

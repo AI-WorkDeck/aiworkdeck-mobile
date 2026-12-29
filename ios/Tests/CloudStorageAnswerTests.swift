@@ -122,6 +122,13 @@ final class CloudStorageAnswerTests: XCTestCase {
         XCTAssertNil(pickerFirstRow(.relocate, cloud: .unknown, current: nil))
     }
 
+    func testAnAccountWithOnlyTheScratchProjectHasNoProjectYet() {
+        XCTAssertEqual(pickerContent([scratch], matches: []), .empty)
+        XCTAssertEqual(pickerContent([], matches: []), .empty)
+        XCTAssertEqual(pickerContent([scratch, desk], matches: []), .noMatch)
+        XCTAssertEqual(pickerContent([scratch, desk], matches: [desk]), .projects)
+    }
+
     func testOpensCloudStorageOnlyWhereThisAccountCanTurnItOnNow() throws {
         func consent(accepted: Bool = false, open: Bool = true, write: Bool = false, frozen: Bool = false) throws -> BackupConsent {
             try JSONDecoder().decode(BackupConsent.self, from: Data("""
