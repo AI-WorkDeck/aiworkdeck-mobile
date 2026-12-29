@@ -12,7 +12,7 @@ class ContractFixturesTest {
         Json.parseToJsonElement(File("../../contract/fixtures/$name.json").readText()).jsonObject
     private fun cases(name: String) = fixture(name)["cases"]!!.jsonArray.map { it.jsonObject }
     private fun st(s: String) = TransferState.fromRaw(s) ?: error("unknown state $s")
-    private fun item(state: TransferState) = TestItems.make(state)
+    private fun item(state: TransferState) = TestItems.make(state, RelayProject("fixture", key = "1", name = "fixture"))
 
     @Test fun tally() {
         for (k in cases("tally")) {

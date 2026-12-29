@@ -67,11 +67,11 @@ struct HomeView: View {
     private var destination: FieldProject {
         if let draft = recorder.activeDraft {
             return FieldProject(id: draft.project?.id ?? LibraryProject.unknownID,
-                                name: draft.project?.name ?? tr("project.none"),
+                                name: captureProjectName(draft.project),
                                 archivePath: tr("archive.path", ["date": Self.archiveDate.string(from: draft.startedAt)]))
         }
         let current = FieldProject(id: model.project.id,
-            name: model.selectedProject?.name ?? tr("project.none"), archivePath: model.project.archivePath)
+            name: captureProjectName(model.selectedProject), archivePath: model.project.archivePath)
         return capturing ? (recordingDestination ?? current) : current
     }
     private var destinationProject: RelayProject? {
@@ -247,7 +247,7 @@ struct HomeView: View {
             Spacer(minLength: T.Sp.s1)
             Button(action: onOpenQueue) {
                 let hasFailed = model.items.contains { $0.state == .failed }
-                let hasPending = model.items.contains { $0.state == .uploading || $0.state == .waiting }
+                let hasPending = hasActiveUploads(model.items)
                 Image(systemName: "arrow.up.circle")
                     .font(.title3).frame(width: T.touchMin, height: T.touchMin)
                     .overlay(alignment: .topTrailing) {
@@ -549,7 +549,7 @@ struct HomeView: View {
                         EvidenceThumb(item: last, onDark: onDark)
                             .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                             .overlay(alignment: .topTrailing) {
-                                StatusDot(state: last.state, size: 5, onDark: true)
+                                StatusDot(item: last, size: 5, onDark: true)
                                     .padding(1.5)
                                     .background(.black.opacity(0.55), in: Circle())
                                     .padding(3)
@@ -867,7 +867,7 @@ struct HomeView: View {
                                     .frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
-                                        StatusDot(state: item.state, size: 5, onDark: true)
+                                        StatusDot(item: item, size: 5, onDark: true)
                                             .padding(1.5)
                                             .background(.black.opacity(0.55), in: Circle())
                                             .padding(4)

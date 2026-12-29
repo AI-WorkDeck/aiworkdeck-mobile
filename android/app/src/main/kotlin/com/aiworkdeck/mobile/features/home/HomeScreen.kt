@@ -389,7 +389,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
     CompositionLocalProvider(LocalAudioPage provides audio) {
     Column(Modifier.fillMaxSize().background(surfaceBg).safeDrawingPadding()) {
         TopBar(
-            projectName = project?.name ?: tr("project.none"),
+            projectName = com.aiworkdeck.mobile.captureProjectName(project),
             enabled = !camera.isRecording,
             hasProject = project != null,
             queueAttention = tally.uploading > 0 || tally.failed > 0,
@@ -411,7 +411,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                 .then(if (!hasLocation) Modifier.clickable(onClick = ::requestLocation) else Modifier)
             when {
                 mode == CapMode.audio -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AudioStage(hasMic, RecordingState.isRecording || startingAudio, RecordingState.isPaused, elapsed, project?.name ?: tr("project.none"), context)
+                    AudioStage(hasMic, RecordingState.isRecording || startingAudio, RecordingState.isPaused, elapsed, com.aiworkdeck.mobile.captureProjectName(project), context)
                     if (RecordingState.isRecording && RecordingState.backgroundAlertsUnavailable) Text(tr("rec.silence.backgroundUnavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
                     if (RecordingState.analysisUnavailable) Text(tr("rec.silence.unavailable"), color = ink(), modifier = Modifier.padding(Tk.Sp.s3))
                     // 只有真失败过才给重试；保存成功的提示旁边不该挂着「重试保存」
@@ -435,11 +435,11 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Watermark(now = ScreenshotMode.stamp(now), projectName = project?.name ?: tr("project.none"), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
+                    Watermark(now = ScreenshotMode.stamp(now), projectName = com.aiworkdeck.mobile.captureProjectName(project), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
                 }
                 else -> {
                     CameraPreview(previewView, Modifier.fillMaxSize())
-                    Watermark(now = now, projectName = project?.name ?: tr("project.none"), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
+                    Watermark(now = now, projectName = com.aiworkdeck.mobile.captureProjectName(project), loc = loc, modifier = watermarkModifier, coordOverride = coordLine)
                 }
             }
             // Floating save confirmation pill inside the viewfinder box: zero layout jump on save, auto-clears after 3.5s or on navigation.
@@ -855,7 +855,7 @@ private fun RecentStrip(items: List<CaptureItem>, onOpenLibrary: () -> Unit) {
                     .clickable(role = Role.Button, onClickLabel = tr("library.open"), onClick = onOpenLibrary)) {
                     Thumb(item)
                     Box(Modifier.align(Alignment.TopEnd).padding(4.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(1.5.dp)) {
-                        StatusDot(item.state, onDark = true, size = 5.dp)
+                        StatusDot(item, onDark = true, size = 5.dp)
                     }
                 }
             }
@@ -956,7 +956,7 @@ private fun LibraryEntry(item: CaptureItem?, onClick: () -> Unit) {
             } else {
                 Thumb(item)
                 Box(Modifier.align(Alignment.TopEnd).padding(3.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(1.5.dp)) {
-                    StatusDot(item.state, onDark = true, size = 5.dp)
+                    StatusDot(item, onDark = true, size = 5.dp)
                 }
             }
         }

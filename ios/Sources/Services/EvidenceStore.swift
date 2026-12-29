@@ -129,16 +129,17 @@ actor EvidenceStore {
 
     /// Claim and project edits run in one actor without suspension, so an upload
     /// cannot send a stale destination while the user moves the item.
-    /// `scratchWritable == false`: items headed for the cloud scratch project are handed back to the
+    /// `scratchWritable == .unknown`: they keep their destination and wait, everything else is sent.
+    /// `scratchWritable == .no`: items headed for the cloud scratch project are handed back to the
     /// phone as unassigned captures (no error, no failure badge) instead of being claimed. An attempted
     /// item keeps `uploadAttempted`, so filing it later goes through an independent copy.
     /// `account` (dev-board#2949): only captures of that account are claimed; a capture taken in the same session
     /// before its account was verified is first claimed for it. Nil = no account gate (tests; watch recordings and
     /// remote moves keep their own `watchAccountBinding` check either way).
     func claimNextUpload(currentWatchBinding: String? = WatchAccountScope.current,
-                         scratchWritable: Bool = true, account: UploadAccount? = nil) throws -> CaptureItem? {
+                         scratchWritable: CloudWritable = .yes, account: UploadAccount? = nil) throws -> CaptureItem? {
         if let account { try claimSameSession(account) }
-        if !scratchWritable {
+        if scratchWritable == .no {
             // `scratchWritable` answers for `account` only: another account's scratch capture keeps its destination.
             for var item in try loadAll() where !item.moveBlocksMutation && item.project?.isScratch == true
                 && (item.state == .waiting || item.state == .failed)
@@ -148,6 +149,7 @@ actor EvidenceStore {
                 item.progress = 0
                 item.lastError = nil
                 item.cloudResumeRequired = false
+                item.scratchReleased = true
                 try writeManifest(item)
             }
         }
@@ -158,6 +160,7 @@ actor EvidenceStore {
             try writeManifest(item)
         }
         guard var item = try loadAll().last(where: { !$0.moveBlocksMutation && !$0.cloudResumeRequired && $0.state == .waiting && $0.project != nil &&
+            (scratchWritable != .unknown || $0.project?.isScratch != true) &&
             ($0.watchAccountBinding == nil || $0.watchAccountBinding == currentWatchBinding) &&
             (account == nil || $0.belongs(to: account!, watchBinding: currentWatchBinding)) }) else { return nil }
         item.state = .uploading
@@ -206,7 +209,7 @@ actor EvidenceStore {
         var unassigned = 0, otherAccount = 0
         for item in try loadAll().reversed() where !item.moveBlocksMutation && (ids == nil || ids!.contains(item.id)) &&
             (item.state == .failed || (item.state == .waiting && account != nil && item.watchAccountBinding == nil && item.accountScope != account?.binding)) {
-            if item.project == nil { unassigned += 1; continue }
+            if item.project == nil { if item.filedTo == nil { unassigned += 1 }; continue }
             if let bound = item.watchAccountBinding, account != nil {
                 if bound == currentWatchBinding { ready.append(item.id) } else { otherAccount += 1; continue }
             }
@@ -254,6 +257,28 @@ actor EvidenceStore {
         try writeManifest(updated)
     }
 
+    /// Files an unassigned capture. A capture that was never sent goes there itself; one that was attempted sends an
+    /// independent copy, once, and the original remembers it. Nothing suspends in here, so repeated taps cannot copy twice.
+    /// Returns the capture that goes to the project: the original itself, or its copy.
+    @discardableResult
+    func assignToProject(_ id: UUID, _ project: RelayProject,
+                         currentWatchBinding: String? = WatchAccountScope.current) throws -> CaptureItem {
+        guard var item = try loadAll().first(where: { $0.id == id }) else { throw APIError(message: tr("library.moveMissing")) }
+        guard item.isUnassignedWaiting, !item.moveBlocksMutation else {
+            return try item.filedTo.flatMap { try loadOne($0.copyId) } ?? item
+        }
+        if item.canMoveToProject {
+            try moveToProject(id, project, currentWatchBinding: currentWatchBinding)
+            return try loadOne(id) ?? item
+        } else {
+            let copy = try copyToProject(id, project, currentWatchBinding: currentWatchBinding)
+            item.filedTo = FiledCopy(project: project, copyId: copy.id)
+            item.scratchReleased = false
+            try writeManifest(item)
+            return copy
+        }
+    }
+
     /// A sent item keeps its original receipt. Copy bytes into an independent
     /// transfer so the server's idempotency key cannot silently reroute it.
     func copyToProject(_ id: UUID, _ project: RelayProject,
@@ -286,6 +311,14 @@ actor EvidenceStore {
     @discardableResult
     func delete(ids: [UUID]) -> Bool {
         guard ids.allSatisfy({ (try? loadOne($0))?.moveBlocksMutation != true }) else { return false }
+        // A deleted copy that was never received takes its filing with it; a received one stays recorded on the original.
+        let all = (try? loadAll()) ?? []
+        for var original in all where !ids.contains(original.id) {
+            guard let filed = original.filedTo, ids.contains(filed.copyId) else { continue }
+            let state = all.first { $0.id == filed.copyId }?.state
+            if state != .uploaded && state != .arrived { original.filedTo = nil }
+            try? writeManifest(original)
+        }
         for id in ids {
             guard let item = try? loadOne(id) else { continue }
             CaptureOrganizationStore.removeResults(ids: [id, item.effectiveClientMediaId])
@@ -400,7 +433,26 @@ actor EvidenceStore {
         let items = files
             .filter { $0.pathExtension == "json" }
             .compactMap { try? decode(at: $0) }
-        return items.sorted { $0.capturedAt > $1.capturedAt }
+        return Self.withFiledCopies(items.sorted { $0.capturedAt > $1.capturedAt })
+    }
+
+    /// Keeps `filedTo` on the project its copy is in now, and recognises copies made before `filedTo` was recorded:
+    /// same bytes, same capture time, same account, with a project.
+    private static func withFiledCopies(_ items: [CaptureItem]) -> [CaptureItem] {
+        guard items.contains(where: { $0.project == nil && $0.uploadAttempted }) else { return items }
+        let filed = items.filter { $0.project != nil }
+        return items.map { item in
+            guard item.project == nil, item.uploadAttempted else { return item }
+            let copy = item.filedTo.map { known in filed.first { $0.id == known.copyId } }
+                ?? (item.isUnassignedWaiting ? filed.first {
+                    $0.manifest.sha256 == item.manifest.sha256 && $0.capturedAt == item.capturedAt
+                        && (item.accountScope == nil || $0.accountScope == item.accountScope)
+                } : nil)
+            guard let copy, let project = copy.project else { return item }
+            var item = item
+            item.filedTo = FiledCopy(project: project, copyId: copy.id)
+            return item
+        }
     }
 
     /// 清理孤儿原图：有文件没 manifest，说明上次写到一半崩了。
@@ -439,7 +491,9 @@ actor EvidenceStore {
             uploadAttempted: row.uploadAttempted ?? (row.project != nil),
             watchAccountBinding: row.watchAccountBinding,
             accountScope: row.accountScope, captureSession: row.captureSession,
-            archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId
+            scratchReleased: row.scratchReleased ?? false,
+            archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId,
+            filedTo: row.filedTo
         )
     }
 
@@ -449,7 +503,9 @@ actor EvidenceStore {
                             savedToAlbum: item.savedToAlbum, project: item.project,
                             cloudResumeRequired: item.cloudResumeRequired, uploadAttempted: item.uploadAttempted, watchAccountBinding: item.watchAccountBinding,
                             accountScope: item.accountScope, captureSession: item.captureSession,
-                            archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId)
+                            scratchReleased: item.scratchReleased,
+                            archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId,
+                            filedTo: item.filedTo)
         let u = manifestDir.appendingPathComponent("\(item.id.uuidString).json")
         try JSONEncoder.iso.encode(row).write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -490,8 +546,10 @@ private struct StoredRow: Codable {
     var watchAccountBinding: String?
     var accountScope: String?
     var captureSession: String?
+    var scratchReleased: Bool?
     var archiveMove: ArchiveMove?
     var remoteClientMediaId: UUID?
+    var filedTo: FiledCopy?
 }
 
 struct DeviceFacts: Sendable, Codable {

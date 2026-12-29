@@ -99,7 +99,7 @@ struct ViewerView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
-                    StatusDot(state: item.state, size: 6, onDark: true)
+                    StatusDot(item: item, size: 6, onDark: true)
                     Text(item.queueCaption)
                         .font(T.F.body().weight(.semibold))
                         .foregroundStyle(.white)
@@ -156,11 +156,12 @@ struct ViewerView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: T.Sp.s3) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.project?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
-                    let statusLine = item.isUnassignedWaiting
-                        ? tr("queue.unassigned")
+                    Text(item.shownProject?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
+                    let statusLine = item.restsOnPhone
+                        ? item.queueCaption
                         : item.state.detail + " · " + item.state.whereItIs
                     Text(statusLine).font(T.F.body()).foregroundStyle(T.D.fgMuted)
+                    if let hint = item.unassignedHint { Text(hint).font(T.F.body()).foregroundStyle(T.D.fgMuted) }
                 }
                 detailRow(tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
                           item.capturedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .standard).locale(L10n.formatLocale)))

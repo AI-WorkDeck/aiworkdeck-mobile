@@ -70,6 +70,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.mobile.AppModel
+import com.aiworkdeck.mobile.PickerPurpose
+import com.aiworkdeck.mobile.features.settings.CloudOpeningPage
+import com.aiworkdeck.mobile.features.settings.rememberCloudOpening
+import com.aiworkdeck.mobile.services.CloudOpening
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.GlassBar
 import com.aiworkdeck.mobile.design.Hairline
@@ -133,6 +137,11 @@ fun LibraryScreen(
     val selectedItems = items.filter { selected.contains(it.id) }
     val isGrid = viewMode == VIEW_GRID
     val density = LocalDensity.current
+    // Why captures are unassigned is said once, above the list, with the way to turn on cloud storage where this account can.
+    val unassigned = items.filter { it.isUnassignedWaiting }
+    var openingReload by remember { mutableIntStateOf(0) }
+    val opening = rememberCloudOpening(unassigned.isNotEmpty(), openingReload)
+    var openingPage by remember { mutableStateOf<CloudOpening?>(null) }
 
     // Tablet / unfolded / landscape split: the project list sits beside the grid, as on iPad (M17 step 5).
     val pane = libraryProjectPane(LocalWindowLayout.current, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.toFloat()) &&
@@ -179,7 +188,7 @@ fun LibraryScreen(
                                 onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
-                                onMove = { movingId = item.id },
+                                onMove = { if (item.isUnassignedWaiting) assigning = setOf(item.id) else movingId = item.id },
                                 onTap = {
                                     if (selecting) {
                                         selected = if (selected.contains(item.id)) selected - item.id else selected + item.id
@@ -214,7 +223,7 @@ fun LibraryScreen(
                                 onDark = onDark,
                                 selecting = selecting,
                                 checked = selected.contains(item.id),
-                                onMove = { movingId = item.id },
+                                onMove = { if (item.isUnassignedWaiting) assigning = setOf(item.id) else movingId = item.id },
                                 onAssign = { assigning = setOf(item.id) },
                                 onTap = {
                                     if (selecting) {
@@ -245,7 +254,7 @@ fun LibraryScreen(
             }) {
                 Column {
                     TopBar(
-                        viewingName = viewing?.name ?: tr("project.none"),
+                        viewingName = viewing?.name ?: tr("library.unknownProject"),
                         projects = projects.map { it.id to it.name },
                         tally = TransferTally.of(items),
                         columns = columns,
@@ -269,6 +278,10 @@ fun LibraryScreen(
                         audioOnly, onChange = { audioOnly = it; selected = emptySet() },
                         modifier = Modifier.padding(horizontal = Tk.Sp.gutter, vertical = Tk.Sp.s2),
                     )
+                    val hint = unassigned.firstNotNullOfOrNull { it.unassignedHint }
+                    if (hint != null || opening != null) com.aiworkdeck.mobile.design.StatusLine(hint ?: tr("queue.unassigned"),
+                        actions = listOfNotNull(opening?.let { tr("queue.openCloudStorage") to { openingPage = it } }),
+                        modifier = Modifier.padding(horizontal = Tk.Sp.gutter))
                     Hairline(color = Tk.L.rule)
                 }
             }
@@ -286,9 +299,15 @@ fun LibraryScreen(
         assigning?.let { ids ->
             // The picker is a normal page over the dark library: it follows the phone's appearance like everywhere else.
             WorkdeckTheme(dark = false) {
-                ProjectPickerScreen(model, onClose = { assigning = null }, markCurrent = false, onNone = { assigning = null }, onSelect = { target ->
+                ProjectPickerScreen(model, onClose = { assigning = null }, purpose = PickerPurpose.assign,
+                    titleKey = "library.assign", hintKey = if (all.any { it.id in ids && it.uploadAttempted }) "queue.copyHint" else "library.moveHint", onSelect = { target ->
                     scope.launch {
-                        try { model.assignCaptures(ids, target); assigning = null }
+                        try {
+                            model.assignCaptures(ids, target)
+                            assigning = null
+                            selected = emptySet(); selecting = false
+                            if (fixedProject == null) { viewingId = target.id; prefs.libraryViewingProject = target.id }
+                        }
                         catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { assignError = true }
                     }
@@ -298,7 +317,7 @@ fun LibraryScreen(
         all.firstOrNull { it.id == movingId }?.let { item ->
             BackHandler { movingId = null }
             WorkdeckTheme(dark = false) { ProjectPickerScreen(
-                model, onClose = { movingId = null }, markCurrent = false, onNone = { movingId = null },
+                model, onClose = { movingId = null }, purpose = PickerPurpose.relocate,
                 titleKey = "library.move", hintKey = if (item.canMoveToProject) "library.moveHint" else "queue.moveHint",
                 onSelect = { target ->
                     scope.launch {
@@ -313,6 +332,7 @@ fun LibraryScreen(
                 },
             ) }
         }
+        openingPage?.let { CloudOpeningPage(it) { openingPage = null; openingReload++ } }
         (moveError ?: deleteError)?.let { message ->
             com.aiworkdeck.mobile.design.ConfirmDialog(tr(if (deleteError != null) "library.delete" else "library.move"), message, confirm = tr("common.ok"),
                 onConfirm = { moveError = null; deleteError = null }, onDismiss = { moveError = null; deleteError = null }, dismiss = null)
@@ -508,7 +528,7 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
                 if (selecting) selected = checked
             },
     ) {
-        MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
+        MoveMenu(menuOpen, labelKey = if (item.isUnassignedWaiting) "library.assign" else "library.move", onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
         EvidenceThumb(item, onDark = onDark, modifier = Modifier.fillMaxSize(), iconSize = 28.dp)
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp)
@@ -517,7 +537,7 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
                 .border(1.dp, if (!onDark) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.35f), CircleShape)
                 .padding(3.dp),
         ) {
-            StatusDot(item.state, onDark = onDark, size = 7.dp)
+            StatusDot(item, onDark = onDark, size = 7.dp)
         }
         if (!isAudio) {
             Box(
@@ -525,11 +545,13 @@ private fun Cell(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)))),
             )
         }
-        Text(
-            LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
-            color = if (isAudio) Tk.L.fgMuted else Color.White.copy(alpha = 0.92f),
-            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 6.dp, vertical = 5.dp),
-        )
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .background(if (item.restsOnPhone && !isAudio) Color.Black.copy(alpha = 0.65f) else Color.Transparent)
+            .padding(horizontal = 6.dp, vertical = 5.dp)) {
+            if (item.restsOnPhone) Text(item.queueCaption, style = Fonts.small(), color = if (isAudio) Tk.L.fg else Color.White)
+            Text(LibraryTime.clock(item.capturedAt), style = Fonts.mono(Tk.Ty.nano),
+                color = if (isAudio) Tk.L.fgMuted else Color.White.copy(alpha = 0.92f))
+        }
         if (item.state == TransferState.uploading) {
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(if (isAudio && !onDark) Tk.L.track else Color.Black.copy(alpha = 0.45f))) {
                 Box(
@@ -561,7 +583,7 @@ private fun SelectionTick(checked: Boolean, modifier: Modifier = Modifier) {
 @Composable
 private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, checked: Boolean, onMove: () -> Unit, onAssign: () -> Unit, onTap: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
-    MoveMenu(menuOpen, onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
+    MoveMenu(menuOpen, labelKey = if (item.isUnassignedWaiting) "library.assign" else "library.move", onDismiss = { menuOpen = false }, onMove = { menuOpen = false; onMove() })
     RowItem(
         modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = { if (!selecting && canMove(item)) menuOpen = true })
             .semantics { if (selecting) selected = checked },
@@ -580,8 +602,8 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1),
             ) {
-                StatusDot(item.state, onDark = onDark)
-                Text(item.state.caption, style = Fonts.small(), color = Tk.L.fg)
+                StatusDot(item, onDark = onDark)
+                Text(item.queueCaption, style = Fonts.small(), color = Tk.L.fg)
                 Text(
                     LibraryTime.precise(item.capturedAt), style = Fonts.mono(Tk.Ty.small),
                     color = Tk.L.fgMuted,
@@ -591,19 +613,21 @@ private fun ListRow(item: CaptureItem, onDark: Boolean, selecting: Boolean, chec
             if (item.state == TransferState.failed) item.lastError?.takeIf { it.isNotEmpty() }?.let {
                 Text(it, style = Fonts.small(), color = Tk.L.danger)
             }
-            if (item.project == null && item.state == TransferState.waiting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.L.accentText, small = true)
+            if (canAssign(item) && !selecting) com.aiworkdeck.mobile.design.TextLinkButton(tr("library.assign"), onAssign, color = Tk.L.accentText, small = true)
         }
     }
 }
 
 /** 只在真能移动时给（规则同队列页：未上传的直接改目标，已发出的走远端移动）。 */
-private fun canMove(item: CaptureItem) = item.canMoveToProject || item.canRequestArchiveMove
+private fun canMove(item: CaptureItem) = item.canMoveToProject || item.canRequestArchiveMove || canAssign(item)
+
+private fun canAssign(item: CaptureItem) = item.isUnassignedWaiting && !item.moveBlocksMutation
 
 /** 读屏标签：类型、时刻、状态（同 iOS 的 accessibilityLabel 顺序）。 */
-private fun cellLabel(item: CaptureItem) = listOf(kindLabel(item.kind), LibraryTime.clock(item.capturedAt), item.state.caption).joinToString(", ")
+internal fun cellLabel(item: CaptureItem) = listOfNotNull(kindLabel(item.kind), LibraryTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint).joinToString(", ")
 
 @Composable
-private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Unit) {
+private fun MoveMenu(expanded: Boolean, labelKey: String, onDismiss: () -> Unit, onMove: () -> Unit) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
@@ -614,7 +638,7 @@ private fun MoveMenu(expanded: Boolean, onDismiss: () -> Unit, onMove: () -> Uni
         shadowElevation = 8.dp,
     ) {
         DropdownMenuItem(
-            text = { Text(tr("library.move"), style = Fonts.body(), color = Tk.L.fg) },
+            text = { Text(tr(labelKey), style = Fonts.body(), color = Tk.L.fg) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = Tk.L.fg) },
             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
             onClick = onMove,

@@ -31,9 +31,9 @@ object LibraryGrouping {
      * 只是不知道归谁，藏起来比放错地方更糟。
      */
     fun itemsIn(items: List<CaptureItem>, projectId: String?, current: RelayProject? = null): List<CaptureItem> {
-        val reference = current?.takeIf { it.id == projectId } ?: items.firstOrNull { it.project?.id == projectId }?.project
-        return items.filter { if (reference != null && it.project != null) reference.matches(it.project)
-            else (it.project?.id ?: UNKNOWN_PROJECT) == projectId }
+        val reference = current?.takeIf { it.id == projectId } ?: items.firstNotNullOfOrNull { i -> i.shownProject?.takeIf { it.id == projectId } }
+        return items.filter { val own = it.shownProject
+            if (reference != null && own != null) reference.matches(own) else (own?.id ?: UNKNOWN_PROJECT) == projectId }
     }
 
     const val UNKNOWN_PROJECT = "unknown"
@@ -51,7 +51,7 @@ object LibraryGrouping {
     fun projectsIn(items: List<CaptureItem>, current: RelayProject?): List<ProjectChoice> {
         val seen = LinkedHashMap<String, String>()
         for (it in items) {
-            val p = it.project
+            val p = it.shownProject
             if (p != null && current?.matches(p) == true) continue
             if (p == null) seen.putIfAbsent(UNKNOWN_PROJECT, tr("library.unknownProject")) else seen.putIfAbsent(p.id, p.name)
         }

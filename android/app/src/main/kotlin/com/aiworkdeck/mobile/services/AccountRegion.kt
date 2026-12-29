@@ -140,6 +140,31 @@ fun cloudNoticeKey(
     }
 }
 
+/** The page where this account can turn on cloud storage right now. */
+enum class CloudOpening { postpaid, pro }
+
+/** Null when the account already has cloud storage, cannot turn it on in this app, or the answer is not known. [proSold]: the server sells Pro here now. */
+fun cloudOpening(consent: BackupConsent?, entry: PostpaidEntry, flavor: String, region: AccountRegion, proSold: Boolean,
+                 channel: String = ContractCapabilities.recharge): CloudOpening? {
+    if (consent == null || consent.canWriteCloud || entry != PostpaidEntry.available) return null
+    val notice = cloudNoticeKey("backup.subscriptionRequired", consent.cloudAccess, consent.billing, entry, flavor, region, channel)
+    return when {
+        notice == "postpaid.restricted" -> null
+        notice.endsWith(".postpaid") -> CloudOpening.postpaid
+        offersPro(consent.cloudAccess, entry, proSold) -> CloudOpening.pro
+        else -> null
+    }
+}
+
+/** [cloudOpening], asking whether Pro is sold ([proAvailable]) only when nothing else opens storage: a failed quote hides Pro alone. */
+suspend fun cloudOpeningNow(consent: BackupConsent?, entry: PostpaidEntry, flavor: String, region: AccountRegion,
+                            channel: String = ContractCapabilities.recharge, proAvailable: suspend () -> Boolean): CloudOpening? {
+    cloudOpening(consent, entry, flavor, region, proSold = false, channel)?.let { return it }
+    if (!showsWxpayPro(flavor, region)) return null
+    val sold = try { proAvailable() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { false }
+    return cloudOpening(consent, entry, flavor, region, sold, channel)
+}
+
 /** The notice links to the account section only where something can be done there. */
 fun subscriptionNoticeLinksAccount(flavor: String): Boolean = sells(flavor).plan
 

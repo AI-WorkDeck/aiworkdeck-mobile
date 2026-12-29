@@ -164,14 +164,14 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         let app = launch()
         startAudioRecordingWithOneTap(app)
         let shutter = app.buttons["capture.shutter"]
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         XCTAssertFalse(app.buttons["capture.project"].isEnabled)
         let elapsedBefore = app.staticTexts["recording.elapsed"].label
         personalTab(app, .calendar).tap()
         XCTAssertTrue(app.staticTexts["Review evidence checklist"].waitForExistence(timeout: 8))
         openPersonalCapture(app)
         XCTAssertEqual(shutter.label, "Stop recording")
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         app.buttons["capture.settings"].tap()
         let closeSettings = app.buttons["settings.close"]
         XCTAssertTrue(closeSettings.waitForExistence(timeout: 10)); closeSettings.tap()
@@ -197,7 +197,7 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         XCTAssertTrue(app.buttons[itemID].waitForExistence(timeout: 10))
         app.buttons["queue.close"].tap()
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         app.buttons["capture.queue"].tap()
         XCTAssertTrue(app.buttons[itemID].waitForExistence(timeout: 10), "Global queue must retain the record after assigning another project")
         XCTAssertEqual(app.staticTexts["queue.scope"].label, "All projects")
@@ -228,6 +228,29 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         app.buttons["queue.close"].tap()
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
         XCTAssertTrue(personalTab(app, .assistant).isHittable)
+    }
+
+    /// Filing from the row keeps the list: no empty details page slides in (dev-board#2949).
+    @MainActor func testFilingFromTheQueueRowStaysOnTheList() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
+        launchReady(app)
+        defer { app.terminate() }
+        startAudioRecordingWithOneTap(app)
+        app.buttons["capture.shutter"].tap()
+        XCTAssertTrue(app.buttons["Recording saved · Open library to play"].waitForExistence(timeout: 15))
+        app.buttons["capture.queue"].tap()
+        let assign = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'queue.assign.'")).firstMatch
+        XCTAssertTrue(assign.waitForExistence(timeout: 10))
+        let item = app.buttons[assign.identifier.replacingOccurrences(of: "queue.assign.", with: "queue.item.")]
+        assign.tap()
+        let alpha = app.buttons["projectPicker.project.alpha"]
+        XCTAssertTrue(alpha.waitForExistence(timeout: 10)); alpha.tap()
+        XCTAssertTrue(alpha.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["queue.back"].waitForExistence(timeout: 3), "an empty details page opened")
+        XCTAssertTrue(item.isHittable)
+        capture("Queue list after filing from its row", app)
     }
 
     @MainActor private func capture(_ name: String, _ app: XCUIApplication) {

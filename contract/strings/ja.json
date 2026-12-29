@@ -830,5 +830,8 @@
   "queue.confirmAll.note": "一部のファイルは撮影時にアカウントが記録されていません。アップロード前に確認してください。",
   "queue.skippedUnassigned": "未分類のファイル {count} 件をスキップしました：先にプロジェクトへ分類してください。",
   "queue.skippedOtherAccount": "別のアカウントのファイル {count} 件をスキップしました：そのアカウントに戻すとアップロードされます。",
-  "queue.confirmUpload": "アップロード"
+  "queue.confirmUpload": "アップロード",
+  "queue.scratchUnavailable": "このアカウントでは現在クラウドストレージを利用できないため、撮影した資料を一時プロジェクトに保存できません。パソコン側のプロジェクトを選択してアップロードしてください。",
+  "queue.filedTo": "{project} に割り当て済み",
+  "queue.openCloudStorage": "クラウドストレージを有効にする"
 }

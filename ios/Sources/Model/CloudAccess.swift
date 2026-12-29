@@ -44,6 +44,17 @@ func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion
     region.sellsPlan && access?.frozen != true && entry != .bqt
 }
 
+/// How this account can turn cloud storage on right now, or nil when it cannot (or already has it, or nothing is known yet).
+enum CloudOpening: String, Identifiable, Sendable { case postpaid, pro; var id: String { rawValue } }
+
+func cloudOpening(_ consent: BackupConsent?, entry: PostpaidEntry, region: AccountRegion = .current) -> CloudOpening? {
+    guard let consent, !consent.canWriteCloud, entry == .open else { return nil }
+    let notice = cloudNoticeKey("backup.subscriptionRequired", access: consent.cloudAccess, billing: consent.billing, entry: entry, region: region)
+    if notice == "postpaid.restricted" { return nil }
+    if notice.hasSuffix(".postpaid") { return .postpaid }
+    return offersPro(access: consent.cloudAccess, entry: entry, region: region) ? .pro : nil
+}
+
 /// Text key for "no cloud access" (`base`: backup.subscriptionRequired or personal.subscription). Pay as you go is named
 /// only where Settings of this app can turn it on: this account has the entry and the server has a switch for it.
 /// `.intl` names no way to pay; it also serves BQT accounts, who cannot buy Pro here.

@@ -323,15 +323,20 @@ export struct Library {
       .width('100%')
       .height('100%')
 
-      StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
-        .margin(CELL_INSET)
+      if (item.isUnassignedWaiting) {
+        Text(item.queueCaption).fontSize(Tk.Ty.nano).fontColor(Tk.D.fg)
+          .padding(CELL_INSET).backgroundColor(Tk.D.bg).width('100%')
+      } else {
+        StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
+          .margin(CELL_INSET)
+      }
     }
     .width('100%')
     .aspectRatio(1)
     .backgroundColor(Tk.D.surface)
     .borderWidth(this.selecting && this.checked(item) ? 2 : 0)
     .borderColor(Tk.S.movingOnDark)
-    .accessibilityText(TransferStateOps.caption(item.state))
+    .accessibilityText(item.queueCaption + (item.unassignedHint.length > 0 ? ' · ' + item.unassignedHint : ''))
   }
 
   /** 列表一行：格子看画面，列表看核对信息——状态、时刻、类别都摊开。 */
@@ -356,8 +361,8 @@ export struct Library {
 
       Column({ space: Tk.Sp.s1 }) {
         Row({ space: Tk.Sp.s1 }) {
-          StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
-          Text(TransferStateOps.caption(item.state))
+          StatusDot({ color: item.isUnassignedWaiting ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), true) })
+          Text(item.queueCaption)
             .fontSize(Tk.Ty.small)
             .fontColor(Tk.D.fg)
           Text(formatHm(item.capturedAtMs()))
@@ -366,6 +371,14 @@ export struct Library {
         }
         .alignItems(VerticalAlign.Center)
 
+        if (item.unassignedHint.length > 0) { Text(item.unassignedHint).fontSize(Tk.Ty.nano).fontColor(Tk.D.fgMuted) }
+        if (item.isUnassignedWaiting && !this.selecting) {
+          Text(tr('library.assign')).fontColor(Tk.D.fg).height(Tk.touchMin)
+            .onClick((): void => {
+              AssignmentRequest.ids = [item.id]
+              this.stack.pushPath(new NavPathInfo('ProjectAssign', ''))
+            })
+        }
         Text(kindLabel(item.kind))
           .fontSize(Tk.Ty.nano)
           .fontColor(Tk.D.fgMuted)
@@ -453,7 +466,7 @@ export struct Library {
 
   private assignable(): boolean {
     const items: CaptureItem[] = AppModel.shared.items.filter((it: CaptureItem): boolean => this.selected.includes(it.id))
-    return items.length > 0 && items.every((it: CaptureItem): boolean => it.project === null && it.state === TransferState.waiting)
+    return items.length > 0 && items.every((it: CaptureItem): boolean => it.isUnassignedWaiting)
   }
 
   private checked(item: CaptureItem): boolean {

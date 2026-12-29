@@ -13,21 +13,26 @@ struct QueueView: View {
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
     @State private var projectAction: ProjectAction?
     @State private var copiedHashID: UUID?
+    @State private var opening: CloudOpening?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private struct ProjectAction: Identifiable {
         let item: CaptureItem
-        let copy: Bool
+        let kind: Kind
+        enum Kind { case move, copy, file }
         var id: UUID { item.id }
+        var titleKey: String {
+            switch kind { case .move: "library.move"; case .copy: "queue.copy"; case .file: "library.assign" }
+        }
+        var hintKey: String {
+            if kind == .copy || (kind == .file && !item.canMoveToProject) { return "queue.copyHint" }
+            return kind == .file || item.canMoveToProject ? "library.moveHint" : "queue.moveHint"
+        }
     }
 
     private var scoped: [CaptureItem] { model.items }
-    private var unassigned: [CaptureItem] { scoped.filter { $0.project == nil && $0.state == .waiting } }
-    private var failed: [CaptureItem] { scoped.filter { $0.archiveMove?.status == .failed || (!$0.moveBlocksMutation && $0.state == .failed) } }
-    private var active: [CaptureItem] { scoped.filter { $0.archiveMove?.status != .failed && ($0.moveBlocksMutation || ($0.state == .waiting && $0.project != nil) || $0.state == .uploading) } }
-    private var staged: [CaptureItem] { scoped.filter { !$0.moveBlocksMutation && $0.archiveMove?.status != .failed && $0.state == .uploaded } }
-    private var landed: [CaptureItem] { scoped.filter { !$0.moveBlocksMutation && $0.archiveMove?.status != .failed && $0.state == .arrived } }
+    private var sections: QueueSections { QueueSections.of(scoped) }
 
     @Environment(\.colorScheme) private var colorScheme
     private var onDark: Bool { colorScheme == .dark }
@@ -37,17 +42,19 @@ struct QueueView: View {
             let wide = horizontalSizeClass == .regular && geometry.size.width >= 700 &&
                 geometry.size.width > geometry.size.height && !dynamicTypeSize.isAccessibilitySize
             NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $compactColumn) {
+                let sections = sections
+                let isEmpty = [sections.failed, sections.unassigned, sections.active, sections.staged, sections.landed].allSatisfy(\.isEmpty)
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        if !failed.isEmpty { section(tr("queue.section.failed"), failed, tint: T.LD.danger) }
-                        if !unassigned.isEmpty { section(tr("library.unknownProject"), unassigned, tint: T.LD.fgMuted) }
-                        if !active.isEmpty { section(tr("queue.section.uploading"), active, tint: T.LD.warning) }
-                        if !staged.isEmpty { section(tr("queue.section.staged"), staged, tint: T.LD.moving) }
-                        if !landed.isEmpty { section(tr("queue.section.landed"), landed, tint: T.LD.arrived) }
+                        if !sections.failed.isEmpty { section(tr("queue.section.failed"), sections.failed, tint: T.LD.danger) }
+                        if !sections.unassigned.isEmpty { section(tr("library.unknownProject"), sections.unassigned, tint: T.LD.fgMuted) }
+                        if !sections.active.isEmpty { section(tr("queue.section.uploading"), sections.active, tint: T.LD.warning) }
+                        if !sections.staged.isEmpty { section(tr("queue.section.staged"), sections.staged, tint: T.LD.moving) }
+                        if !sections.landed.isEmpty { section(tr("queue.section.landed"), sections.landed, tint: T.LD.arrived) }
                     }
                     .padding(.bottom, T.Sp.s6)
                 }
-                .overlay { if scoped.isEmpty { empty } }
+                .overlay { if isEmpty { empty } }
                 .background(T.LD.page.ignoresSafeArea())
                 .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 340)
                 .navigationBarTitleDisplayMode(.inline)
@@ -64,7 +71,7 @@ struct QueueView: View {
                         SheetCloseButton(action: onClose).accessibilityIdentifier("queue.close")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        if failed.contains(where: { $0.archiveMove == nil }) || scoped.contains(where: { model.uploadHold($0) == .confirmAccount }) {
+                        if sections.failed.contains(where: { $0.archiveMove == nil }) || scoped.contains(where: { model.uploadHold($0) == .confirmAccount }) {
                             Button(tr("queue.retryAll")) { model.retryFailedUploads() }
                         }
                     }
@@ -110,15 +117,17 @@ struct QueueView: View {
         .tint(T.LD.accentText)
         .sheet(item: $projectAction) { action in
             ProjectPickerView(onClose: { projectAction = nil }, onSelect: { target in
-                if action.copy {
+                switch action.kind {
+                case .copy:
                     let copy = try await model.copy(action.item, to: target)
-                    selectedID = copy.id
-                } else {
-                    try await model.move(action.item, to: target)
+                    selectedID = queueSelection(selectedID, after: action.item.id, carrier: copy.id, copied: true)
+                    compactColumn = .detail
+                case .move: try await model.move(action.item, to: target)
+                case .file:
+                    let carrier = try await model.assign(action.item, to: target)
+                    selectedID = queueSelection(selectedID, after: action.item.id, carrier: carrier.id, copied: false)
                 }
-                compactColumn = .detail
-            }, titleKey: action.copy ? "queue.copy" : "library.move",
-               hintKey: action.copy ? "queue.copyHint" : (action.item.canMoveToProject ? "library.moveHint" : "queue.moveHint"))
+            }, titleKey: action.titleKey, hintKey: action.hintKey, purpose: action.kind == .file ? .assign : .relocate)
                 .environment(model)
         }
         .alert(model.retryPrompt?.title ?? "", isPresented: Binding(
@@ -129,6 +138,8 @@ struct QueueView: View {
         } message: { prompt in
             Text(prompt.text)
         }
+        .cloudOpeningSheet($opening, model: model)
+        .task { await model.refreshBackupConsent(promptIfNeeded: false) }
         .task {
             while !Task.isCancelled {
                 model.checkDelivered()
@@ -143,11 +154,11 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: T.Sp.s6) {
                 preview(item)
                 VStack(alignment: .leading, spacing: T.Sp.s1) {
-                    Text(item.archiveMove?.status != .done && item.archiveMove != nil ? item.queueCaption : (item.project == nil && item.state == .waiting ? tr("library.unknownProject") : item.state.detail))
-                        .font(T.F.title()).foregroundStyle(T.LD.fg)
-                        .accessibilityIdentifier("queue.selectedStatus")
-                    Text(item.project == nil ? tr("queue.unassigned") : item.state.whereItIs)
-                        .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                    ForEach(Array(queueDetailLines(item).enumerated()), id: \.offset) { index, line in
+                        Text(line)
+                            .font(index == 0 ? T.F.title() : T.F.body()).foregroundStyle(index == 0 ? T.LD.fg : T.LD.fgMuted)
+                            .accessibilityIdentifier(index == 0 ? "queue.selectedStatus" : "queue.selectedDetail")
+                    }
                     if item.state == .uploading {
                         Group {
                             if item.progress < 1 {
@@ -164,7 +175,7 @@ struct QueueView: View {
                 .padding(.horizontal, T.Sp.s1)
 
                 GroupedSection(footnote: expiry(item)) {
-                    if let project = item.project {
+                    if let project = item.shownProject {
                         ValueRow(title: tr("project.eyebrow"), value: project.name)
                     }
                     ValueRow(title: tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),
@@ -296,16 +307,25 @@ struct QueueView: View {
                     .disabled(move.accountBinding != ArchiveMoveAccount.current?.binding)
                     .accessibilityIdentifier("queue.moveRetry")
             }
-            GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
-                if item.canMoveToProject || item.canRequestArchiveMove {
-                    NavRow(title: tr("library.move")) { projectAction = ProjectAction(item: item, copy: false) }
+            if offersFiling(item) || offersCopy(item) { GroupedSection(footnote: item.moveBlocksMutation ? tr("queue.moveHint") : nil) {
+                if offersFiling(item) {
+                    NavRow(title: tr("library.assign")) { projectAction = ProjectAction(item: item, kind: .file) }
                         .accessibilityIdentifier("queue.move")
+                    if let entry = model.cloudOpening {
+                        NavRow(title: tr("queue.openCloudStorage")) { opening = entry }
+                            .accessibilityIdentifier("queue.openCloudStorage")
+                    }
+                } else {
+                    if item.canMoveToProject || item.canRequestArchiveMove {
+                        NavRow(title: tr("library.move")) { projectAction = ProjectAction(item: item, kind: .move) }
+                            .accessibilityIdentifier("queue.move")
+                    }
+                    NavRow(title: tr("queue.copy")) { projectAction = ProjectAction(item: item, kind: .copy) }
+                        .disabled(item.moveBlocksMutation)
+                        .opacity(item.moveBlocksMutation ? 0.4 : 1)
+                        .accessibilityIdentifier("queue.copy")
                 }
-                NavRow(title: tr("queue.copy")) { projectAction = ProjectAction(item: item, copy: true) }
-                    .disabled(item.moveBlocksMutation)
-                    .opacity(item.moveBlocksMutation ? 0.4 : 1)
-                    .accessibilityIdentifier("queue.copy")
-            }
+            } }
         }
     }
 
@@ -322,7 +342,12 @@ struct QueueView: View {
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("queue.item." + item.id.uuidString)
                     .accessibilityAddTraits(selectedID == item.id ? .isSelected : [])
-                    if canRetry(item, model.uploadHold(item)) {
+                    if offersFiling(item) {
+                        Button(tr("library.assign")) { projectAction = ProjectAction(item: item, kind: .file) }
+                            .buttonStyle(TextButtonStyle(font: T.F.body()))
+                            .accessibilityIdentifier("queue.assign." + item.id.uuidString)
+                            .padding(.trailing, T.Sp.s5)
+                    } else if canRetry(item, model.uploadHold(item)) {
                         Button(tr("project.retry")) { model.retry(item) }
                             .buttonStyle(TextButtonStyle(font: T.F.body()))
                             .padding(.trailing, T.Sp.s5)
@@ -343,7 +368,7 @@ struct QueueView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
-                    StatusDot(state: item.queueState, size: 6, onDark: onDark)
+                    StatusDot(item: item, state: item.queueState, size: 6, onDark: onDark)
                     Text(item.queueCaption)
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)
@@ -355,18 +380,13 @@ struct QueueView: View {
                         .foregroundStyle(T.LD.fgMuted)
                 }
 
-                let projectSubtitle: String = {
-                    if let name = item.project?.name { return name }
-                    guard item.isUnassignedWaiting else { return tr("library.unknownProject") }
-                    let prefix = tr("library.unknownProject") + " · "
-                    let full = tr("queue.unassigned")
-                    return full.hasPrefix(prefix) ? String(full.dropFirst(prefix.count)) : full
-                }()
+                let projectSubtitle = item.shownProject?.name ?? tr("library.unknownProject")
                 Text(projectSubtitle)
                     .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .lineLimit(1)
-                    .accessibilityLabel(item.project?.name ?? tr("library.unknownProject"))
+                    .accessibilityLabel(item.shownProject?.name ?? tr("library.unknownProject"))
                     .accessibilityIdentifier("queue.project." + item.id.uuidString)
+                if let hint = item.unassignedHint { Text(hint).font(T.F.small()).foregroundStyle(T.LD.fgMuted) }
 
                 if item.state == .uploading {
                     ProgressView(value: max(item.progress, 0.05))
@@ -433,13 +453,19 @@ struct QueueView: View {
 
     @ViewBuilder
     private func projectActions(_ item: CaptureItem) -> some View {
-        if item.canMoveToProject || item.canRequestArchiveMove {
-            Button { projectAction = ProjectAction(item: item, copy: false) } label: {
-                Label(tr("library.move"), systemImage: "folder")
+        if offersFiling(item) {
+            Button { projectAction = ProjectAction(item: item, kind: .file) } label: {
+                Label(tr("library.assign"), systemImage: "folder")
             }.accessibilityIdentifier("queue.move")
+        } else {
+            if item.canMoveToProject || item.canRequestArchiveMove {
+                Button { projectAction = ProjectAction(item: item, kind: .move) } label: {
+                    Label(tr("library.move"), systemImage: "folder")
+                }.accessibilityIdentifier("queue.move")
+            }
+            Button { projectAction = ProjectAction(item: item, kind: .copy) } label: {
+                Label(tr("queue.copy"), systemImage: "doc.on.doc")
+            }.disabled(item.moveBlocksMutation).accessibilityIdentifier("queue.copy")
         }
-        Button { projectAction = ProjectAction(item: item, copy: true) } label: {
-            Label(tr("queue.copy"), systemImage: "doc.on.doc")
-        }.disabled(item.moveBlocksMutation).accessibilityIdentifier("queue.copy")
     }
 }

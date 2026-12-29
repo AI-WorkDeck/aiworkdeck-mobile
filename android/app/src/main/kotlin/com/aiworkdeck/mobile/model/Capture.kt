@@ -1,6 +1,7 @@
 package com.aiworkdeck.mobile.model
 
 import kotlinx.serialization.Serializable
+import com.aiworkdeck.mobile.design.tr
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
@@ -48,6 +49,10 @@ data class CatalogProject(val projectUid: String, val name: String, val location
     }
 }
 
+/** Where an already-attempted original was filed (dev-board#2949): the project, and the independent copy that uploads there. */
+@Serializable
+data class FiledCopy(val project: RelayProject, val copyId: String)
+
 /** 落盘行，与 iOS StoredRow 同形。state 存正式名字符串。 */
 @Serializable
 data class StoredRow(
@@ -62,6 +67,8 @@ data class StoredRow(
     val accountScope: String? = null,
     /** Session the capture was taken in when its account was not yet verified (session fingerprint). */
     val captureSession: String? = null,
+    val scratchReleased: Boolean = false,
+    val filedTo: FiledCopy? = null,
 )
 
 data class CaptureItem(
@@ -74,7 +81,15 @@ data class CaptureItem(
     val accountBinding: String? = null,
     val accountScope: String? = null,
     val captureSession: String? = null,
+    val scratchReleased: Boolean = false,
+    val filedTo: FiledCopy? = null,
 ) {
+    val isUnassignedWaiting: Boolean get() = project == null && filedTo == null && state == TransferState.waiting
+    /** Stays on the phone and is not on its way anywhere: not filed yet, or filed as a copy. The one test for "not uploading". */
+    val restsOnPhone: Boolean get() = isUnassignedWaiting || filedTo != null
+    /** The project this capture is shown under. */
+    val shownProject: RelayProject? get() = project ?: filedTo?.project
+    val unassignedHint: String? get() = if (isUnassignedWaiting && scratchReleased) tr("queue.scratchUnavailable") else null
     val capturedAt: Instant get() = IsoTime.parse(manifest.capturedAt) ?: Instant.EPOCH
     /** 远端认的那个 clientMediaId：移动完成后换成目标回执，本机证据身份（[id]）不变。 */
     val effectiveClientMediaId: String get() = remoteClientMediaId ?: manifest.clientMediaId
@@ -87,7 +102,9 @@ data class CaptureItem(
         if (move.status == ArchiveMoveStatus.done) return state
         return if (move.status == ArchiveMoveStatus.failed) TransferState.failed else TransferState.uploading
     }
-    val queueCaption: String get() = archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }?.status?.caption ?: state.caption
+    val queueCaption: String get() = archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }?.status?.caption
+        ?: filedTo?.let { tr("queue.filedTo", mapOf("project" to it.project.name)) }
+        ?: if (isUnassignedWaiting) tr("queue.unassigned") else state.caption
     val queueError: String? get() {
         val move = archiveMove
         return if (move != null && move.status != ArchiveMoveStatus.done) move.lastError else lastError

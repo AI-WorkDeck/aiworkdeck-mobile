@@ -1,3 +1,4 @@
+import { AssignmentRequest } from './AssignmentRequest'
 import { fileUri } from '@kit.CoreFileKit'
 import { Prefs } from '../services/Prefs'
 import { CaptureOrganization, organizationCaptionKey, organizationNotice } from '../services/ApiTypes'
@@ -43,6 +44,9 @@ const EMPTY: string = ''
  * 让「内容变了」等价于「键变了」。
  */
 interface QueueRowVM {
+  id: string
+  unassigned: boolean
+  hint: string
   key: string
   isAudio: boolean
   localPath: string
@@ -268,6 +272,14 @@ export struct Queue {
         .width('100%')
         .alignItems(VerticalAlign.Center)
 
+        if (r.hint.length > 0) { Text(r.hint).fontSize(Tk.Ty.nano).fontColor(Tk.L.fgMuted) }
+        if (r.unassigned) {
+          Text(tr('library.assign')).fontColor(Tk.L.accent).height(Tk.touchMin)
+            .onClick((): void => {
+              AssignmentRequest.ids = [r.id]
+              this.stack.pushPath(new NavPathInfo('ProjectAssign', ''))
+            })
+        }
         if (r.showProgress) {
           Progress({ value: r.progress, total: 100, type: ProgressType.Linear })
             .color(Tk.S.moving)
@@ -429,10 +441,12 @@ export struct Queue {
     const model: AppModel = AppModel.shared
     const scoped: CaptureItem[] = model.currentItems()
     const failed: CaptureItem[] = []
+    const unassigned: CaptureItem[] = []
     const active: CaptureItem[] = []
     const staged: CaptureItem[] = []
     const landed: CaptureItem[] = []
     for (const it of scoped) {
+      if (it.isUnassignedWaiting) { unassigned.push(it); continue }
       if (it.state === TransferState.failed) {
         failed.push(it)
         continue
@@ -445,6 +459,7 @@ export struct Queue {
 
     const now: number = Date.now()
     const built: QueueSection[] = []
+    this.pushSection(built, tr('library.unknownProject'), Tk.L.fgMuted, unassigned, now)
     this.pushSection(built, tr('queue.section.failed'), Tk.S.failed, failed, now)
     this.pushSection(built, tr('queue.section.uploading'), Tk.S.waiting, active, now)
     this.pushSection(built, tr('queue.section.staged'), Tk.S.moving, staged, now)
@@ -494,11 +509,12 @@ export struct Queue {
       if (result.tags.length > 0) organization += ' · ' + result.tags.join(' · ')
     }
     const row: QueueRowVM = {
-      key: `${item.id}|${item.state}|${progress}|${error}|${expires}|${organization}`,
+      id: item.id, unassigned: item.isUnassignedWaiting, hint: item.unassignedHint,
+      key: `${item.id}|${item.state}|${item.queueCaption}|${item.unassignedHint}|${progress}|${error}|${expires}|${organization}`,
       isAudio: item.kind === MediaKind.audio,
       localPath: item.localPath,
-      dotColor: Tk.color(TransferStateOps.dotToken(item.state), false),
-      detail: uploading ? tr('organize.uploading') : TransferStateOps.detail(item.state),
+      dotColor: item.isUnassignedWaiting ? Tk.L.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), false),
+      detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading') : TransferStateOps.detail(item.state),
       organization: organization,
       time: formatHm(item.capturedAtMs()),
       showProgress: uploading,

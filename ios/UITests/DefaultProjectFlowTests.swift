@@ -37,7 +37,7 @@ final class DefaultProjectFlowTests: AWDUITestCase {
         app.buttons["projectPicker.none"].tap()
         XCTAssertTrue(app.buttons["capture.project"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["workspace.close"].exists)
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
     }
     @MainActor func testCopyConversationFiltersDesktopTargetsAndKeepsOriginalMessages() {
         continueAfterFailure = false

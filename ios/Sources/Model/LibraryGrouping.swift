@@ -6,7 +6,7 @@ enum LibraryGrouping {
     static func projects(in items: [CaptureItem], current: RelayProject?) -> [LibraryProject] {
         var seen: [String: LibraryProject] = [:]
         for i in items {
-            if let p = i.project {
+            if let p = i.shownProject {
                 let resolved = current.flatMap { $0.matches(p) ? $0 : nil } ?? p
                 seen[resolved.id] = LibraryProject(resolved)
             }
@@ -24,9 +24,9 @@ enum LibraryGrouping {
     }
 
     static func items(_ items: [CaptureItem], in projectID: String, project: RelayProject? = nil) -> [CaptureItem] {
-        let reference = project ?? items.compactMap(\.project).first { $0.id == projectID }
+        let reference = project ?? items.compactMap(\.shownProject).first { $0.id == projectID }
         return items.filter { item in
-            if let reference, let own = item.project { return reference.matches(own) }
+            if let reference, let own = item.shownProject { return reference.matches(own) }
             return item.projectID == projectID
         }
     }

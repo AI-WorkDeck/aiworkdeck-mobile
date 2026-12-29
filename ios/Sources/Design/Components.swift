@@ -32,10 +32,22 @@ struct StatusDot: View {
     let state: TransferState
     var size: CGFloat = 5
     var onDark: Bool = false
+    /// Grey: nothing is on its way (unassigned, or filed through a copy).
+    var resting = false
+
+    init(state: TransferState, size: CGFloat = 5, onDark: Bool = false) {
+        self.state = state; self.size = size; self.onDark = onDark
+    }
+
+    /// A capture's dot; `state` when the list shows something other than its transfer state.
+    init(item: CaptureItem, state: TransferState? = nil, size: CGFloat = 5, onDark: Bool = false) {
+        self.init(state: state ?? item.state, size: size, onDark: onDark)
+        resting = item.restsOnPhone && !item.moveBlocksMutation
+    }
 
     var body: some View {
         Circle()
-            .fill(color)
+            .fill(resting ? (onDark ? T.D.fgMuted : T.LD.fgMuted) : color)
             .frame(width: size, height: size)
     }
 

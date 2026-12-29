@@ -22,6 +22,7 @@ struct LibraryView: View {
     @State private var selected: Set<UUID> = []
     @State private var confirmDelete = false
     @State private var viewer: ViewerTarget?
+    @State private var opening: CloudOpening?
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var focusPreview = false
@@ -116,6 +117,8 @@ struct LibraryView: View {
             }
         }
         .onAppear { appeared = true }
+        .task { await model.refreshBackupConsent(promptIfNeeded: false) }
+        .cloudOpeningSheet($opening, model: model)
         .onChange(of: fixedProject?.id) { _, _ in selected = []; selecting = false; closePreview() }
         .onChange(of: audioOnly) { _, _ in selected = []; selecting = false; closePreview() }
         .onChange(of: items.map(\.id)) { _, validIDs in
@@ -127,14 +130,7 @@ struct LibraryView: View {
                 viewer = target
             } else { closePreview() }
         }
-        .sheet(item: $movingItem) { item in
-            ProjectPickerView(onClose: { movingItem = nil }, onSelect: { target in
-                try await model.move(item, to: target)
-                selected = []
-                selecting = false
-                if fixedProject == nil { viewingID = target.id }
-            }).environment(model).followsSystemAppearance()
-        }
+        .sheet(item: $movingItem) { item in projectPicker(for: item) }
         .alert(tr("library.delete"), isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button(tr("common.ok"), role: .cancel) { deleteError = nil }
         } message: { Text(deleteError ?? "") }
@@ -173,8 +169,10 @@ struct LibraryView: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, T.Sp.gutter)
-                    .padding(.bottom, T.Sp.s2)
-                }.background(T.LD.page)
+                    unassignedNotice
+                }
+                .padding(.bottom, T.Sp.s2)
+                .background(T.LD.page)
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if selecting { deleteDock } else { dock }
@@ -183,6 +181,42 @@ struct LibraryView: View {
         .background(T.LD.page.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.browser")
+    }
+
+    private func projectPicker(for item: CaptureItem) -> some View {
+        let filing = item.isUnassignedWaiting
+        return ProjectPickerView(onClose: { movingItem = nil }, onSelect: { target in
+            if filing { try await model.assign(item, to: target) }
+            else { try await model.move(item, to: target) }
+            selected = []
+            selecting = false
+            if fixedProject == nil { viewingID = target.id }
+        }, titleKey: filing ? "library.assign" : "library.move",
+           hintKey: filing && !item.canMoveToProject ? "queue.copyHint" : "library.moveHint",
+           purpose: filing ? .assign : .relocate)
+            .environment(model).followsSystemAppearance()
+    }
+
+    /// Why captures are unassigned is said once, above the list, with the way to turn on cloud storage where this account can.
+    @ViewBuilder
+    private var unassignedNotice: some View {
+        let unassigned = items.filter(\.isUnassignedWaiting)
+        let hint = unassigned.lazy.compactMap(\.unassignedHint).first
+        if !unassigned.isEmpty, hint != nil || model.cloudOpening != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(hint ?? tr("queue.unassigned"))
+                    .font(T.F.small()).foregroundStyle(T.LD.fgMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("library.unassignedNotice")
+                if let entry = model.cloudOpening {
+                    Button(tr("queue.openCloudStorage")) { opening = entry }
+                        .buttonStyle(TextButtonStyle(font: T.F.body()))
+                        .accessibilityIdentifier("library.openCloudStorage")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, T.Sp.gutter)
+        }
     }
 
     @ViewBuilder
@@ -255,7 +289,7 @@ struct LibraryView: View {
                     if isAudio { Rectangle().stroke(T.LD.rule, lineWidth: 0.75) }
                 }
                 .overlay(alignment: .topTrailing) {
-                    StatusDot(state: item.state, onDark: isAudio ? onDark : true)
+                    StatusDot(item: item, onDark: isAudio ? onDark : true)
                         .padding(2.5)
                         .background(isAudio && !onDark ? T.LD.page.opacity(0.9) : Color.black.opacity(0.75), in: Circle())
                         .padding(6)
@@ -272,12 +306,17 @@ struct LibraryView: View {
                     }
                 }
                 .overlay(alignment: .bottomLeading) {
-                    Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
-                        .font(T.F.small())
-                        .monospacedDigit()
-                        .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
-                        .shadow(color: isAudio ? .clear : .black.opacity(0.6), radius: 2, y: 1)
-                        .padding(T.Sp.s2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if item.restsOnPhone {
+                            Text(item.queueCaption).font(T.F.small()).foregroundStyle(isAudio ? T.LD.fg : .white)
+                        }
+                        Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
+                            .font(T.F.small()).monospacedDigit()
+                            .foregroundStyle(isAudio ? T.LD.fgMuted : .white.opacity(0.92))
+                    }
+                    .padding(T.Sp.s2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(item.restsOnPhone && !isAudio ? Color.black.opacity(0.65) : .clear)
                 }
                 .task(id: isAudio ? item.id : nil) {
                     guard isAudio, audioDurations[item.id] == nil else { return }
@@ -310,7 +349,7 @@ struct LibraryView: View {
         .accessibilityElement()
         .accessibilityIdentifier("library.item.\(item.id)")
         .accessibilityLabel(
-            "\(kindLabel(item.kind))，\(RelativeTime.clock(item.capturedAt))，\(item.queueCaption)"
+            [kindLabel(item.kind), RelativeTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint].compactMap { $0 }.joined(separator: "，")
         )
         .accessibilityAddTraits(selecting && checked ? [.isButton, .isSelected] : .isButton)
     }
@@ -367,7 +406,7 @@ struct LibraryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s1) {
-                    StatusDot(state: item.state, size: 5, onDark: onDark)
+                    StatusDot(item: item, size: 5, onDark: onDark)
                     Text(item.queueCaption)
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)
@@ -384,6 +423,11 @@ struct LibraryView: View {
                         .font(T.F.small())
                         .foregroundStyle(T.LD.danger)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if offersFiling(item) && !selecting {
+                    Button(tr("library.assign")) { movingItem = item }
+                        .font(T.F.body()).foregroundStyle(T.LD.accentText)
+                        .buttonStyle(.plain)
                 }
             }
             Spacer(minLength: 0)
@@ -404,8 +448,8 @@ struct LibraryView: View {
     /// 只在真能移动时出现（规则与队列页一致：未上传的直接改目标，已落盘的走桌面端移动请求）。
     @ViewBuilder
     private func moveButton(_ item: CaptureItem) -> some View {
-        if item.canMoveToProject || item.canRequestArchiveMove {
-            Button { movingItem = item } label: { Label(tr("library.move"), systemImage: "folder") }
+        if item.canMoveToProject || item.canRequestArchiveMove || offersFiling(item) {
+            Button { movingItem = item } label: { Label(tr(item.isUnassignedWaiting ? "library.assign" : "library.move"), systemImage: "folder") }
         }
     }
 
@@ -513,7 +557,7 @@ struct LibraryView: View {
     }
 
     private var tallyRow: some View {
-        let activeUploading = items.filter { $0.state == .uploading || ($0.state == .waiting && $0.project != nil) }.count
+        let activeUploading = tally.uploading - tally.failed
         let unassignedCount = items.filter(\.isUnassignedWaiting).count
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
             if unassignedCount > 0 { pill(unassignedCount, tr("library.unknownProject"), T.LD.fgMuted) }

@@ -27,6 +27,7 @@ export struct ProjectPicker {
   @State failure: string = ''
   @State query: string = ''
   @State recentIds: string[] = []
+  @State cloudWritable: boolean = false
 
   aboutToAppear(): void {
     this.load()
@@ -55,9 +56,9 @@ export struct ProjectPicker {
             .onChange((value: string): void => { this.query = value })
         }
 
-        // 临时项目是一行，不是一个孤零零的链接；有搜索词时收起来
+        // 临时项目 needs persistent cloud storage; without it the same row is "unassigned". Hidden while searching.
         if (!this.assigning && this.query.trim().length === 0) {
-          this.row(tr('project.none'), tr('project.noneHint'),
+          this.row(this.cloudWritable || AppModel.shared.selectedProject?.isDefault === true ? tr('project.none') : tr('library.unknownProject'), tr('project.noneHint'),
             AppModel.shared.selectedProject === null || AppModel.shared.selectedProject?.isDefault === true, (): void => {
             if (this.loading) return
             this.loading = true
@@ -287,8 +288,12 @@ export struct ProjectPicker {
       this.loading = false
       return
     }
+    if (!this.assigning) {
+      ServiceLocator.backend.persistentCloudWritable()
+        .then((writable: boolean): void => { this.cloudWritable = writable }).catch((): void => {})
+    }
     try {
-      this.projects = (await ServiceLocator.backend.myProjects()).filter((p: RelayProject): boolean => this.assigning || p.isDefault !== true)
+      this.projects = (await ServiceLocator.backend.myProjects()).filter((p: RelayProject): boolean => p.isDefault !== true)
       this.recentIds = await ServiceLocator.prefs.recentProjectIds().catch((): string[] => [])
     } catch (e) {
       // 会话在别处失效了：回登录页比留在这儿干瞪眼有用

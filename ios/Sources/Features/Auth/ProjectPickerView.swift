@@ -9,7 +9,9 @@ struct ProjectPickerView: View {
     var titleKey: String? = nil
     var hintKey: String? = nil
     var onBrowse: (() -> Void)? = nil
-    var projectFilter: ((RelayProject) -> Bool)? = nil
+    var purpose = PickerPurpose.capture
+    /// Whether this account has cloud storage, asked with the project list.
+    @State private var cloud = CloudWritable.unknown
     @State private var choosing = false
     /// The row being chosen shows its progress in place of the check (immediate feedback, no overlay).
     @State private var choosingID: String?
@@ -29,13 +31,14 @@ struct ProjectPickerView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     notices
+                    if !loading, query.isEmpty { firstRow }
                     if loading {
                         LoadingLine(text: tr("project.loading"))
                     } else if let error {
                         StatusLine(text: error, isError: true, retry: { Task { await load() } })
                             .padding(.horizontal, T.Sp.s5)
                             .frame(minHeight: 52)
-                    } else if projects.isEmpty {
+                    } else if pickerContent(projects, matches: matches) == .empty {
                         EmptyBlock(title: tr("project.emptyTitle"), message: tr("project.emptyHint")) {
                             Button(tr("project.reload")) { Task { await load() } }
                                 .buttonStyle(PrimaryButtonStyle(compact: true))
@@ -83,8 +86,8 @@ struct ProjectPickerView: View {
     }
 
     /// 选择页只做一件事：尽快点到要的项目。
-    /// 顺序：临时项目（仅采集目标）→ 最近用过 → 全部；有搜索词时只显示匹配。
-    private var candidates: [RelayProject] { projects.filter { onSelect != nil || $0.isDefault != true } }
+    /// 顺序：临时项目或未归类（见 pickerFirstRow）→ 最近用过 → 全部；有搜索词时只显示匹配。
+    private var candidates: [RelayProject] { projects.filter { !$0.isScratch } }
     private var matches: [RelayProject] {
         let q = query.trimmingCharacters(in: .whitespaces)
         return q.isEmpty ? candidates : candidates.filter { $0.name.localizedCaseInsensitiveContains(q) }
@@ -98,14 +101,13 @@ struct ProjectPickerView: View {
 
     @ViewBuilder
     private var list: some View {
-        if onSelect == nil, query.isEmpty { noneRow }
         if !recent.isEmpty {
             FlatSectionLabel(text: tr("project.recent"))
             ForEach(recent) { row($0) }
             FlatSectionLabel(text: tr("personal.allProjects"))
         }
         ForEach(matches) { row($0) }
-        if matches.isEmpty {
+        if pickerContent(projects, matches: matches) == .noMatch {
             Text(tr("project.noMatch"))
                 .font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                 .padding(.horizontal, T.Sp.s5)
@@ -113,25 +115,38 @@ struct ProjectPickerView: View {
         }
     }
 
-    private var noneRow: some View {
-        Button {
-            Task {
-                choosing = true; choosingID = "none"
-                do {
-                    let cloud = try await model.selectDefaultProject()
-                    if cloud, let onBrowse { onBrowse() } else { onClose() }
-                }
-                catch { self.error = userFacingMessage(for: error) }
-                choosing = false; choosingID = nil
+    /// The row does what it says: 临时项目 needs cloud storage, 未归类 keeps captures on the phone.
+    @ViewBuilder
+    private var firstRow: some View {
+        if let first = pickerFirstRow(purpose, cloud: cloud, current: model.selectedProject) {
+            Button { pick(first) } label: {
+                rowLabel(title: first == .scratch ? tr("project.none") : captureProjectName(nil),
+                         subtitle: first == .scratch ? nil : tr("project.noneHint"), icon: "tray", id: "none",
+                         current: onSelect == nil && (first == .scratch ? model.selectedProject?.isScratch == true : model.selectedProject == nil))
             }
-        } label: {
-            rowLabel(title: tr("project.none"), subtitle: tr("project.noneHint"), icon: "tray", id: "none",
-                     current: model.selectedProject == nil || model.selectedProject?.isDefault == true)
+            .buttonStyle(RowPressStyle())
+            .flatRowSeparator()
+            .disabled(captureInProgress)
+            .accessibilityIdentifier("projectPicker.none")
         }
-        .buttonStyle(RowPressStyle())
-        .flatRowSeparator()
-        .disabled(captureInProgress)
-        .accessibilityIdentifier("projectPicker.none")
+    }
+
+    private func pick(_ first: PickerFirstRow) {
+        if first == .unassigned { model.captureWithoutProject(); onClose(); return }
+        guard cloud == .yes else { onClose(); return }  // storage not known: 临时项目 is already the choice and stays
+        Task {
+            choosing = true; choosingID = "none"
+            do {
+                if let onSelect {
+                    try await onSelect(try await model.workspaceFiles().defaultProject())
+                    onClose()
+                } else {
+                    let chosen = try await model.selectDefaultProject()
+                    if chosen, let onBrowse { onBrowse() } else { onClose() }
+                }
+            } catch { self.error = userFacingMessage(for: error) }
+            choosing = false; choosingID = nil
+        }
     }
 
     private func row(_ p: RelayProject) -> some View {
@@ -176,18 +191,35 @@ struct ProjectPickerView: View {
         // 截图模式不打网络请求：等超时会截到一屏「正在读取」
         if Shot.isOn {
             projects = Shot.projects
+            cloud = .yes
             loading = false
             return
         }
 #endif
         do {
-            let loaded = try await model.workspaceFiles().projects()
+            let files = model.workspaceFiles()
+            // Asked together, shown together: a row that appears later would move the list under the finger.
+            let asks = purpose != .assign
+            async let storage: CloudWritable = asks ? Self.cloudAnswer(files) : .unknown
+            let catalog: Result<[RelayProject], Error>
+            do { catalog = .success(try await files.projects()) } catch { catalog = .failure(error) }
+            cloud = await storage
+            let loaded = try catalog.get()
             if onSelect == nil { model.reconcileSelection(with: loaded) }
-            projects = projectFilter.map { filter in loaded.filter(filter) } ?? loaded
+            projects = loaded
         } catch {
             self.error = userFacingMessage(for: error)
         }
         loading = false
+    }
+
+    private static func cloudAnswer(_ files: any ProjectFilesServing) async -> CloudWritable {
+        await withTaskGroup(of: CloudWritable.self) { group in
+            group.addTask { await files.persistentCloudWritable() }
+            group.addTask { try? await Task.sleep(for: .seconds(5)); return .unknown }
+            defer { group.cancelAll() }
+            return await group.next() ?? .unknown
+        }
     }
 }
 

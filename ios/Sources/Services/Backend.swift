@@ -603,9 +603,10 @@ actor API: ArchiveMoveServing {
         var persistentUsedBytes: Int64? = nil
         var persistentQuotaBytes: Int64? = nil
         var persistentQuotaAvailable: Bool? = nil
-        var persistentCloudWritable: Bool {
-            guard persistentQuotaAvailable != false, let quota = persistentQuotaBytes else { return false }
-            return quota > (persistentUsedBytes ?? 0)
+        /// The server answers "not available", without a quota, when it could not read the account's plan: that is no answer.
+        var persistentCloudWritable: CloudWritable {
+            guard persistentQuotaAvailable != false, let quota = persistentQuotaBytes else { return .unknown }
+            return quota > (persistentUsedBytes ?? 0) ? .yes : .no
         }
     }
 
@@ -614,9 +615,9 @@ actor API: ArchiveMoveServing {
         try await getRaw("/api/mobile/media/usage", as: MediaUsage.self)
     }
 
-    /// Fail safe: an unreachable or unknown quota means "keep it on the phone".
-    func persistentCloudWritable() async -> Bool {
-        guard let usage = try? await mediaUsage() else { return false }
+    /// Only the server's own answer is yes or no; a failed request is `unknown`.
+    func persistentCloudWritable() async -> CloudWritable {
+        guard let usage = try? await mediaUsage() else { return .unknown }
         return usage.persistentCloudWritable
     }
 

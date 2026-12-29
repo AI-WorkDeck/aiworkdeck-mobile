@@ -15,10 +15,10 @@ const luminance = (hex: string) => {
 }
 const contrast = (a: string, b: string) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi! + 0.05) / (lo! + 0.05) }
 
-for (const [platform, path, label, where] of [
+for (const [platform, path, label, lines] of [
   // An adaptive role (T.LD.x) is checked by its light value; the dark pairs are gated by scripts/check-palette.mjs.
-  ['iOS', 'ios/Sources/Features/Queue/QueueView.swift', /tr\("details\.fingerprint"\).*T\.LD?\.(\w+)/, 'item.state.whereItIs'],
-  ['Android', 'android/app/src/main/kotlin/com/aiworkdeck/mobile/features/queue/QueueScreen.kt', /tr\("details\.fingerprint"\).*Tk\.L\.(\w+)/, 'item.state.whereItIs'],
+  ['iOS', 'ios/Sources/Features/Queue/QueueView.swift', /tr\("details\.fingerprint"\).*T\.LD?\.(\w+)/, 'ios/Sources/Model/CapturePresentation.swift'],
+  ['Android', 'android/app/src/main/kotlin/com/aiworkdeck/mobile/features/queue/QueueScreen.kt', /tr\("details\.fingerprint"\).*Tk\.L\.(\w+)/, 'android/app/src/main/kotlin/com/aiworkdeck/mobile/features/queue/QueueSections.kt'],
 ] as const) {
   test(`${platform} transfer detail: the fingerprint line is at least 4.5:1 and comes after where the file is`, () => {
     const source = read(path)
@@ -26,7 +26,9 @@ for (const [platform, path, label, where] of [
     assert.ok(match, 'fingerprint line not found')
     const ratio = contrast(tokens.L[match[1]!], tokens.L.bg)
     assert.ok(ratio >= 4.5, `${match[1]} on bg is ${ratio.toFixed(2)}:1`)
-    const destination = source.lastIndexOf(where, match.index)
+    // The status lines, where the file is among them, come from queueDetailLines.
+    assert.match(read(lines), /queueDetailLines\([\s\S]*?item\.state\.whereItIs/)
+    const destination = source.lastIndexOf('queueDetailLines(item', match.index)
     assert.ok(destination > 0 && destination < match.index, 'destination must precede the fingerprint')
   })
 }

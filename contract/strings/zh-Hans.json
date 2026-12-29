@@ -830,5 +830,8 @@
   "queue.confirmAll.note": "其中有的文件拍摄时没有记下账号，请确认无误。",
   "queue.skippedUnassigned": "已跳过 {count} 个未归类的文件：先归类到项目再上传。",
   "queue.skippedOtherAccount": "已跳过 {count} 个其他账号拍摄的文件：换回拍摄时的账号后会继续上传。",
-  "queue.confirmUpload": "上传"
+  "queue.confirmUpload": "上传",
+  "queue.scratchUnavailable": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
+  "queue.filedTo": "已归类到 {project}",
+  "queue.openCloudStorage": "开通云存储"
 }

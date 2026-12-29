@@ -9,7 +9,7 @@ final class AppModel {
     // 协变的 Self，编译器直接拒。
     var project = FieldProject(
         id: "local",
-        name: tr("project.none"),
+        name: captureProjectName(nil),
         archivePath: tr("archive.path", ["date": AppModel.today])
     )
     var items: [CaptureItem] = []
@@ -24,7 +24,7 @@ final class AppModel {
     /// 别的项目里还没落盘的件数。队列页末尾提一句，免得它们被完全藏起来。
     var otherPendingCount: Int {
         let currentIDs = Set(currentItems.map(\.id))
-        return items.filter { !currentIDs.contains($0.id) && $0.state != .arrived }.count
+        return items.filter { $0.filedTo == nil && !currentIDs.contains($0.id) && $0.state != .arrived }.count
     }
     /// 桌面端连接，只认当前项目所在桌面在 `/api/mobile/catalog` 里的 `locations.online`（与 Android 同源）。
     /// **不要为了界面好看假装在线**，那会让人以为照片已经在往电脑走。
@@ -171,8 +171,10 @@ final class AppModel {
     /// 存 UserDefaults 就够——项目条目不是凭据，泄露它没有意义。
     /// （旧版存的是 Int 型云端项目 id，键 selectedProjectId；目录镜像的 key 是
     /// 桌面机本地 id，两个命名空间不通，升级后旧选择一律作废、回到选择页。）
+    private var selectionGeneration = 0
     var selectedProject: RelayProject? {
         didSet {
+            selectionGeneration += 1
             if let p = selectedProject, let data = try? JSONEncoder().encode(p) {
                 UserDefaults.standard.set(data, forKey: "selectedRelayProject")
             } else {
@@ -337,13 +339,17 @@ final class AppModel {
 
     /// 临时项目. Returns false when captures stay on the phone instead: without persistent cloud
     /// storage the cloud scratch project refuses every upload, so it must not become a target.
+    /// Without an answer the current choice stays.
     @discardableResult
     func selectDefaultProject() async throws -> Bool {
         let generation = accountGeneration
         let files = workspaceFiles()
         let writable = await files.persistentCloudWritable()
         guard generation == accountGeneration else { throw APIError(message: tr("error.unauthorized")) }
-        guard writable else { captureWithoutProject(); return false }
+        guard writable == .yes else {
+            if writable == .no { captureWithoutProject() }
+            return false
+        }
         let target = try await files.defaultProject()
         guard generation == accountGeneration else { throw APIError(message: tr("error.unauthorized")) }
         await selectProject(target)
@@ -354,8 +360,28 @@ final class AppModel {
         selectedProject = nil
         removedProjectName = nil
         resetDesktopLink()
-        project = FieldProject(id: "local", name: tr("project.none"),
+        project = FieldProject(id: "local", name: captureProjectName(nil),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
+    }
+
+    /// The saved project is the camera's destination at once, before any request. Only the server saying this account
+    /// has no cloud storage takes a restored scratch project away again; the returned task is that check.
+    @discardableResult
+    func restoreCaptureProject(_ saved: RelayProject, cloudWritable: @escaping @MainActor () async -> CloudWritable) -> Task<Void, Never>? {
+        let session = currentSession()
+        guard let restored = startupProject(saved, signedIn: session != nil) else { return nil }
+        selectedProject = restored
+        project = FieldProject(id: restored.id, name: restored.name,
+                               archivePath: tr("archive.path", ["date": AppModel.today]))
+        guard restored.isScratch else { return nil }
+        let generation = accountGeneration
+        let selection = selectionGeneration
+        return Task {
+            let writable = await cloudWritable()
+            guard writable == .no, generation == accountGeneration, selection == selectionGeneration,
+                  currentSession() == session else { return }
+            captureWithoutProject()
+        }
     }
 
     func move(_ item: CaptureItem, to project: RelayProject) async throws {
@@ -368,6 +394,18 @@ final class AppModel {
         await refresh()
         kickUpload()
     }
+
+    /// Files an unassigned capture to a project; filing it again changes nothing.
+    @discardableResult
+    func assign(_ item: CaptureItem, to project: RelayProject) async throws -> CaptureItem {
+        let carrier = try await EvidenceStore.shared.assignToProject(item.id, project)
+        await refresh()
+        kickUpload()
+        return carrier
+    }
+
+    /// How this account can turn cloud storage on now; nil hides the entry.
+    var cloudOpening: CloudOpening? { Workdeck.cloudOpening(backupConsent, entry: postpaidEntry) }
 
     private func verifyArchiveMoveAccount() async throws {
         guard ArchiveMoveAccount.current == nil else { return }
@@ -404,7 +442,7 @@ final class AppModel {
         selectedProject = nil
         removedProjectName = nil
         resetDesktopLink()
-        project = FieldProject(id: "local", name: tr("project.none"),
+        project = FieldProject(id: "local", name: captureProjectName(nil),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         cloudExpiry = [:]
     }
@@ -441,9 +479,10 @@ final class AppModel {
         CalendarReminders.shared.clear()
         FirmPortal.shared.reset()
         closeWorkspaceFiles()
+        Task { _ = await UploadQueue.shared.consumeScratchRefused() }  // that answer was the signed-out account's
         selectedProject = nil
         resetDesktopLink()
-        project = FieldProject(id: "local", name: tr("project.none"),
+        project = FieldProject(id: "local", name: captureProjectName(nil),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         account = nil
         // **不清本地影像。** 退出登录不等于放弃已经拍到的东西——
@@ -474,6 +513,7 @@ final class AppModel {
         // 这里照常读一次就会把演示数据冲成空屏（队列页每 20 秒问一次回执，第一下就冲没了）。
         if Shot.isOn { return }
 #endif
+        if await UploadQueue.shared.consumeScratchRefused(), selectedProject?.isScratch == true { captureWithoutProject() }
         do {
             items = try await EvidenceStore.shared.loadAll()
         } catch {
@@ -545,9 +585,8 @@ final class AppModel {
         UserDefaults.standard.removeObject(forKey: "selectedProjectId")
         if let data = UserDefaults.standard.data(forKey: "selectedRelayProject"),
            let saved = try? JSONDecoder().decode(RelayProject.self, from: data) {
-            selectedProject = saved
-            project = FieldProject(id: saved.id, name: saved.name,
-                                   archivePath: tr("archive.path", ["date": AppModel.today]))
+            let files = workspaceFiles()
+            restoreCaptureProject(saved, cloudWritable: { await files.persistentCloudWritable() })
         }
         await UploadQueue.shared.configure() { [weak self] in await self?.refresh() }
         await ArchiveMoveQueue.shared.configure() { [weak self] in await self?.refresh() }

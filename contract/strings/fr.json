@@ -830,5 +830,8 @@
   "queue.confirmAll.note": "Certains de ces fichiers ont été capturés sans compte enregistré. Vérifiez avant de téléverser.",
   "queue.skippedUnassigned": "{count} fichier(s) non classé(s) ignoré(s) : classez-les d’abord dans un projet.",
   "queue.skippedOtherAccount": "{count} fichier(s) d’un autre compte ignoré(s) : ils seront téléversés quand vous reviendrez à ce compte.",
-  "queue.confirmUpload": "Téléverser"
+  "queue.confirmUpload": "Téléverser",
+  "queue.scratchUnavailable": "Ce compte ne dispose actuellement d’aucun stockage cloud disponible. Les captures ne peuvent donc pas être conservées dans le projet temporaire. Choisissez un projet sur ordinateur pour les envoyer.",
+  "queue.filedTo": "Attribué à {project}",
+  "queue.openCloudStorage": "Activer le stockage cloud"
 }

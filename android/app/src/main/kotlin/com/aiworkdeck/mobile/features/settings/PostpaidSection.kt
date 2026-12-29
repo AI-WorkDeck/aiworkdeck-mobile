@@ -28,18 +28,12 @@ import androidx.compose.foundation.layout.size
 
 private fun amount(cents: Long, currency: String): String = NumberFormat.getCurrencyInstance().apply { this.currency = Currency.getInstance(currency) }.format(BigDecimal.valueOf(cents, 2))
 
-/**
- * 设置页里的一行：名称 + 一个词的状态，点进去才是授信、费率与条款。
- * 大多数人从没开通过后付费，不该在设置首屏读一整段扣费条款。镜像 iOS `PostpaidSection`。
- */
-@Composable
-fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
-    val backend = remember { ServiceLocator.backend.accountSnapshot() }
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<PostpaidState?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    var open by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "postpaid") }
+/** What the row in Settings and the page opened from elsewhere both show. */
+private class PostpaidLoad {
+    private val backend = ServiceLocator.backend.accountSnapshot()
+    var state by mutableStateOf<PostpaidState?>(null); private set
+    var busy by mutableStateOf(false); private set
+    var failed by mutableStateOf(false); private set
     suspend fun load(accept: Boolean = false, resume: Boolean = false) {
         if (busy) return
         busy = true; failed = false
@@ -53,11 +47,33 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
         catch (_: Exception) { failed = true }
         finally { busy = false }
     }
-    LaunchedEffect(Unit) { load() }
+}
+
+/** 后付费详情单独打开（资料库与队列的「开通云存储」）。 */
+@Composable
+fun PostpaidPage(canRepay: Boolean, repay: () -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val model = remember { PostpaidLoad() }
+    LaunchedEffect(Unit) { model.load() }
+    PostpaidDetail(state = model.state, busy = model.busy, failed = model.failed, canRepay = canRepay, repay = repay, onClose = onClose,
+        reload = { accept, resume -> scope.launch { model.load(accept, resume) } })
+}
+
+/**
+ * 设置页里的一行：名称 + 一个词的状态，点进去才是授信、费率与条款。
+ * 大多数人从没开通过后付费，不该在设置首屏读一整段扣费条款。镜像 iOS `PostpaidSection`。
+ */
+@Composable
+fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val model = remember { PostpaidLoad() }
+    val state = model.state
+    var open by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "postpaid") }
+    LaunchedEffect(Unit) { model.load() }
 
     val b = state?.billing
     val status: String? = when {
-        failed -> "—"
+        model.failed -> "—"
         b == null -> null
         b.debtCents > 0 -> amount(b.debtCents, b.cashCurrency)
         !b.accepted -> tr("postpaid.status.off")
@@ -68,11 +84,11 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
     ValueRow(tr("postpaid.title"), status, onClick = { open = true }, valueColor = statusColor)
 
     if (open) {
-        val close = { open = false; scope.launch { load() }; Unit }
+        val close = { open = false; scope.launch { model.load() }; Unit }
         PostpaidDetail(
-            state = state, busy = busy, failed = failed, canRepay = canRepay,
+            state = state, busy = model.busy, failed = model.failed, canRepay = canRepay,
             repay = { close(); repay() }, onClose = close,
-            reload = { accept, resume -> scope.launch { load(accept, resume) } },
+            reload = { accept, resume -> scope.launch { model.load(accept, resume) } },
         )
     }
 }

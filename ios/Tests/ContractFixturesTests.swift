@@ -16,7 +16,7 @@ final class ContractFixturesTests: XCTestCase {
 
     func testTally() throws {
         for k in try cases("tally") {
-            let items = (k["states"] as! [String]).map { TestItems.make(state($0)) }
+            let items = (k["states"] as! [String]).map { TestItems.make(state($0), project: RelayProject(deviceId: "mac", deviceName: nil, key: "p", name: "P")) }
             let t = TransferTally.of(items)
             let e = k["expect"] as! [String: Int]
             XCTAssertEqual(t.uploading, e["uploading"], k["name"] as! String)

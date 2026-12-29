@@ -366,12 +366,12 @@ export struct Viewer {
 
   private dotColor(): string {
     const it: CaptureItem | null = this.current()
-    return it === null ? Tk.D.rule : Tk.color(TransferStateOps.dotToken(it.state), true)
+    return it === null ? Tk.D.rule : it.isUnassignedWaiting ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(it.state), true)
   }
 
   private detail(): string {
     const it: CaptureItem | null = this.current()
-    return it === null ? '' : TransferStateOps.detail(it.state)
+    return it === null ? '' : it.isUnassignedWaiting ? it.queueCaption + (it.unassignedHint.length > 0 ? ' · ' + it.unassignedHint : '') : TransferStateOps.detail(it.state)
   }
 
   private failure(): string {

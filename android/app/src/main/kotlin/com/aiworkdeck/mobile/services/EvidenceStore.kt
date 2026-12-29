@@ -6,6 +6,7 @@ import com.aiworkdeck.mobile.model.ArchiveMoveReply
 import com.aiworkdeck.mobile.model.ArchiveMoveStatus
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.CaptureManifest
+import com.aiworkdeck.mobile.model.FiledCopy
 import com.aiworkdeck.mobile.model.IsoTime
 import com.aiworkdeck.mobile.model.MediaKind
 import com.aiworkdeck.mobile.model.RelayProject
@@ -97,7 +98,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             for (item in loadAllLocked()) {
                 if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
-                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false))
+                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true,
+                    uploadAttempted = item.uploadAttempted))
                 n++
             }
             n
@@ -109,7 +111,22 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
         mutex.withLock {
             val row = readRowLocked(id) ?: return@withLock
             if (row.project != null || row.state != TransferState.waiting.raw) return@withLock
-            writeRowLocked(id, row.copy(project = project))
+            writeRowLocked(id, row.copy(project = project, scratchReleased = false))
+        }
+    }
+
+    /** Files an unassigned capture. One that was already attempted keeps its receipt and file: a copy with a fresh upload
+     * identity goes to the project, once, and the original remembers it ([StoredRow.filedTo]). */
+    suspend fun assignToProject(id: String, project: RelayProject): CaptureItem? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row = readRowLocked(id) ?: return@withLock null
+            val item = loadAllLocked().firstOrNull { it.id == id } ?: return@withLock null
+            if (item.isUnassignedWaiting && !item.moveBlocksMutation) {
+                if (item.canMoveToProject) moveLocked(id, row, project)
+                else writeRowLocked(id, row.copy(filedTo = FiledCopy(project, copyLocked(id, project).id), scratchReleased = false))
+            }
+            val all = loadAllLocked(); val filed = all.firstOrNull { it.id == id }
+            all.firstOrNull { it.id == filed?.filedTo?.copyId } ?: filed
         }
     }
 
@@ -141,6 +158,13 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
     suspend fun delete(ids: Set<String>): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             if (ids.any { readRowLocked(it)?.archiveMove?.blocksMutation == true }) return@withLock false
+            // A deleted copy that never reached the cloud was not filed after all.
+            for (item in loadAllLocked()) {
+                val copyId = item.filedTo?.copyId ?: continue
+                if (item.id in ids || copyId !in ids) continue
+                val sent = readRowLocked(copyId)?.let { TransferState.fromRaw(it.state) } in setOf(TransferState.uploaded, TransferState.arrived)
+                readRowLocked(item.id)?.let { writeRowLocked(item.id, it.copy(filedTo = if (sent) item.filedTo else null)) }
+            }
             for (id in ids) {
                 media.listFiles { f -> f.nameWithoutExtension == id }?.forEach { it.delete() }
                 File(manifests, "$id.json").delete()
@@ -156,34 +180,38 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
         mutex.withLock {
             val row = readRowLocked(id) ?: throw ApiError(1, tr("library.moveMissing"))
             if (!toItem(id, row).canMoveToProject) throw ApiError(1, tr("library.moveSynced"))
-            writeRowLocked(id, row.copy(project = project, state = TransferState.waiting.raw, progress = 0.0,
-                lastError = null, cloudResumeRequired = false))
+            moveLocked(id, row, project)
         }
     }
 
+    private fun moveLocked(id: String, row: StoredRow, project: RelayProject) = writeRowLocked(id, row.copy(project = project,
+        state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = false))
+
     /** 已发出的件保留原回执；字节复制成一件独立的新传输，服务端的幂等键不会被悄悄改道。 */
     suspend fun copyToProject(id: String, project: RelayProject): CaptureItem = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            val row = readRowLocked(id) ?: throw ApiError(1, tr("library.moveMissing"))
-            val item = toItem(id, row)
-            if (item.moveBlocksMutation) throw ApiError(1, tr("queue.moveInProgress"))
-            if (!item.localFile.exists()) throw ApiError(1, tr("queue.copyMissing"))
-            val copyId = UUID.randomUUID().toString().lowercase()
-            val dst = File(media, "$copyId.${row.kind.ext}")
-            var saved = false
-            try {
-                item.localFile.copyTo(dst, overwrite = true)
-                if (sha256(dst) != row.manifest.sha256) throw ApiError(1, tr("queue.copyCorrupt"))
-                val copy = StoredRow(kind = row.kind, state = TransferState.waiting.raw, progress = 0.0,
-                    manifest = row.manifest.copy(clientMediaId = copyId, serverReceivedAt = null),
-                    lastError = null, savedToAlbum = false, project = project, uploadAttempted = false,
-                    accountScope = row.accountScope, captureSession = row.captureSession)
-                writeRowLocked(copyId, copy)
-                saved = true
-                toItem(copyId, copy)
-            } finally {
-                if (!saved) dst.delete()
-            }
+        mutex.withLock { copyLocked(id, project) }
+    }
+
+    private fun copyLocked(id: String, project: RelayProject): CaptureItem {
+        val row = readRowLocked(id) ?: throw ApiError(1, tr("library.moveMissing"))
+        val item = toItem(id, row)
+        if (item.moveBlocksMutation) throw ApiError(1, tr("queue.moveInProgress"))
+        if (!item.localFile.exists()) throw ApiError(1, tr("queue.copyMissing"))
+        val copyId = UUID.randomUUID().toString().lowercase()
+        val dst = File(media, "$copyId.${row.kind.ext}")
+        var saved = false
+        try {
+            item.localFile.copyTo(dst, overwrite = true)
+            if (sha256(dst) != row.manifest.sha256) throw ApiError(1, tr("queue.copyCorrupt"))
+            val copy = StoredRow(kind = row.kind, state = TransferState.waiting.raw, progress = 0.0,
+                manifest = row.manifest.copy(clientMediaId = copyId, serverReceivedAt = null),
+                lastError = null, savedToAlbum = false, project = project, uploadAttempted = false,
+                accountScope = row.accountScope, captureSession = row.captureSession)
+            writeRowLocked(copyId, copy)
+            saved = true
+            return toItem(copyId, copy)
+        } finally {
+            if (!saved) dst.delete()
         }
     }
 
@@ -291,7 +319,16 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
                 null
             }
         }
-        return items.sortedByDescending { it.capturedAt }
+        // A filed original names the project its copy is in now. Older versions wrote no link: same photo, same moment, same account.
+        val byId = items.associateBy { it.id }
+        val filed = items.filter { it.project != null }.groupBy { it.manifest.sha256 }
+        return items.map { item ->
+            val copy = if (item.filedTo != null) byId[item.filedTo.copyId]
+                else if (item.isUnassignedWaiting && item.uploadAttempted) filed[item.manifest.sha256]?.firstOrNull {
+                    it.manifest.capturedAt == item.manifest.capturedAt && (item.accountScope == null || it.accountScope == item.accountScope) }
+                else null
+            if (copy?.project == null) item else item.copy(filedTo = FiledCopy(copy.project, copy.id))
+        }.sortedByDescending { it.capturedAt }
     }
 
     private fun readRowLocked(id: String): StoredRow? = try {
@@ -320,6 +357,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             uploadAttempted = row.uploadAttempted ?: (row.project != null), archiveMove = row.archiveMove,
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
             accountScope = row.accountScope, captureSession = row.captureSession,
+            scratchReleased = row.scratchReleased, filedTo = row.filedTo,
         )
     }
 

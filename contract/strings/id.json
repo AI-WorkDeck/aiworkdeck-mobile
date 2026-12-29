@@ -830,5 +830,8 @@
   "queue.confirmAll.note": "Beberapa file ini diambil tanpa akun yang tercatat. Periksa sebelum mengunggah.",
   "queue.skippedUnassigned": "{count} file tanpa proyek dilewati: tetapkan ke proyek terlebih dahulu.",
   "queue.skippedOtherAccount": "{count} file dari akun lain dilewati: akan diunggah saat Anda kembali ke akun itu.",
-  "queue.confirmUpload": "Unggah"
+  "queue.confirmUpload": "Unggah",
+  "queue.scratchUnavailable": "Akun ini saat ini tidak memiliki penyimpanan cloud yang tersedia, sehingga hasil pengambilan tidak dapat disimpan dalam proyek sementara. Pilih proyek desktop untuk mengunggah.",
+  "queue.filedTo": "Sudah ditetapkan ke {project}",
+  "queue.openCloudStorage": "Aktifkan penyimpanan cloud"
 }

@@ -4,6 +4,7 @@ import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.MediaKind
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.model.TransferState
+import com.aiworkdeck.mobile.services.CloudWritable
 import com.aiworkdeck.mobile.services.DeviceFacts
 import com.aiworkdeck.mobile.services.EvidenceStore
 import com.aiworkdeck.mobile.services.KickResult
@@ -52,19 +53,56 @@ class UploadQueueTest {
         }
 
         override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = statusResponses
-        var cloudWritable = true
+        var cloudWritable = CloudWritable.yes
         var writableChecks = 0
-        override suspend fun persistentCloudWritable(): Boolean { writableChecks++; return cloudWritable }
+        override suspend fun persistentCloudWritable(): CloudWritable { writableChecks++; return cloudWritable }
     }
 
     private fun scratch() = RelayProject(deviceId = "cloud", key = "41", name = "临时项目", projectUid = "scratch", isDefault = true, projectType = "SCRATCH")
+
+    @Test fun attemptedScratchCaptureFilesACopyWithoutReusingTheReceipt() = runTest {
+        val store = newStore()
+        val original = store.save(MediaKind.photo, tempFile("attempted.jpg"), Instant.now(), null, scratch())
+        store.updateState(original.id, TransferState.uploading)
+        store.updateState(original.id, TransferState.failed, error = "synthetic refusal")
+        val uploader = FakeUploader().apply { cloudWritable = CloudWritable.no }
+        val queue = UploadQueue(store, uploader)
+        queue.kick()
+        store.assignToProject(original.id, project())
+        queue.kick()
+        val sent = store.loadAll().single { it.state == TransferState.uploaded }
+        assertNotEquals(original.id, sent.id)
+        assertEquals(original.manifest.sha256, sent.manifest.sha256)
+        val kept = store.loadAll().single { it.id == original.id }
+        assertFalse(kept.isUnassignedWaiting)
+        assertEquals(sent.id, kept.filedTo?.copyId)
+        assertNull(sent.unassignedHint)
+        assertEquals(listOf(sent.id), uploader.calls.map { it.itemId })
+    }
+
+    @Test fun releasedPhotoCanBeFiledToDesktopAndUploaded() = runTest {
+        val store = newStore()
+        val original = store.save(MediaKind.photo, tempFile("file-later.jpg"), Instant.now(), null, scratch())
+        val uploader = FakeUploader().apply { cloudWritable = CloudWritable.no }
+        val queue = UploadQueue(store, uploader)
+        queue.kick()
+        val local = store.loadAll().single()
+        assertEquals(com.aiworkdeck.mobile.design.tr("queue.unassigned"), local.queueCaption)
+        assertTrue(uploader.calls.isEmpty())
+        assertEquals(com.aiworkdeck.mobile.design.tr("queue.scratchUnavailable"), local.unassignedHint)
+        store.assignToProject(original.id, project())
+        queue.kick()
+        assertEquals(listOf(original.id), uploader.calls.map { it.itemId })
+        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+        assertEquals(original.manifest.sha256, store.loadAll().single().manifest.sha256)
+    }
 
     // 临时项目 without persistent cloud storage: captures return to the phone, desktop uploads untouched.
     @Test fun scratchCapturesStayLocalWithoutCloudStorage() = runTest {
         val store = newStore()
         val local = store.save(MediaKind.photo, tempFile("s.jpg"), Instant.parse("2026-01-01T00:00:00Z"), null, scratch())
         val desk = store.save(MediaKind.audio, tempFile("d.m4a"), Instant.parse("2026-01-02T00:00:00Z"), null, project())
-        val uploader = FakeUploader().apply { cloudWritable = false }
+        val uploader = FakeUploader().apply { cloudWritable = CloudWritable.no }
 
         UploadQueue(store, uploader).kick()
 
@@ -80,7 +118,7 @@ class UploadQueueTest {
         val store = newStore()
         val item = store.save(MediaKind.photo, tempFile("f.jpg"), Instant.now(), null, scratch())
         store.updateState(item.id, TransferState.failed, error = "云端写入暂不可用或已达到空间安全上限")
-        val uploader = FakeUploader().apply { cloudWritable = false }
+        val uploader = FakeUploader().apply { cloudWritable = CloudWritable.no }
 
         UploadQueue(store, uploader).retryFailed()
 
@@ -119,11 +157,14 @@ class UploadQueueTest {
 
     @Test fun persistentWritableNeedsKnownFreeQuota() {
         fun u(used: Long?, quota: Long?, available: Boolean? = null) =
-            com.aiworkdeck.mobile.services.MediaUsage(0, 200, used, quota, available).persistentCloudWritable
-        assertFalse(u(9_000, 0))
-        assertFalse(u(0, null))
-        assertFalse(u(0, 3_000, false))
-        assertTrue(u(9_000, 3_221_225_472))
+            com.aiworkdeck.mobile.services.MediaUsage(0, 200, used, quota, available).persistentCloud
+        assertEquals(CloudWritable.no, u(9_000, 0))
+        assertEquals(CloudWritable.no, u(9_000, 0, true))
+        assertEquals(CloudWritable.yes, u(9_000, 3_221_225_472))
+        // The server could not read the account's plan (CloudStorageQuotaService): that is no answer.
+        assertEquals(CloudWritable.unknown, u(0, null))
+        assertEquals(CloudWritable.unknown, u(0, null, false))
+        assertEquals(CloudWritable.unknown, u(0, 3_000, false))
     }
 
     // ① 两个 waiting 件按拍摄时间顺序上传、都变 uploaded、fileName 前缀/扩展名正确

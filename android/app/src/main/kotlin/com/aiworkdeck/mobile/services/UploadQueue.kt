@@ -74,6 +74,10 @@ class UploadQueue(
         return hit
     }
 
+    /** True once after the server refused cloud storage for this account: the camera then stops using 临时项目. */
+    fun consumeScratchRefused(): Boolean = scratchRefused.getAndSet(false)
+    private val scratchRefused = java.util.concurrent.atomic.AtomicBoolean()
+
     private val _progress = MutableStateFlow<Map<String, Double>>(emptyMap())
     val progress: StateFlow<Map<String, Double>> = _progress.asStateFlow()
 
@@ -86,14 +90,14 @@ class UploadQueue(
         else if (!mutex.tryLock()) return@withContext KickResult.alreadyRunning
         try {
             recoverStale()
-            releaseScratchWithoutStorage()
+            val holdScratch = releaseScratchWithoutStorage()
             while (true) {
                 val generation = CloudEpoch.revision()
-                val item = nextPending() ?: break
+                val item = nextPending(holdScratch) ?: break
                 val ok = withContext(CloudWriteGeneration(generation)) { uploadOne(item) }
                 if (!ok) break
             }
-            if (hasActionableWaiting()) KickResult.hasMoreWaiting else KickResult.done
+            if (nextPending(holdScratch) != null) KickResult.hasMoreWaiting else KickResult.done
         } finally {
             mutex.unlock()
         }
@@ -212,21 +216,31 @@ class UploadQueue(
     /** 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those captures
      * go back to the phone instead of failing. Asked only when such an item is pending (incl. failed).
      * Only the verified account's own captures are probed for and released (dev-board#2949): the answer is about
-     * that account, so it is dropped when the account changed while asking. */
-    private suspend fun releaseScratchWithoutStorage() {
+     * that account, so it is dropped when the account changed while asking.
+     * Returns true when nobody knows (offline, server error): this round then leaves 临时项目 captures where they are. */
+    private suspend fun releaseScratchWithoutStorage(): Boolean {
         val before = account?.invoke()
-        if (account != null && before == null) return
+        if (account != null && before == null) return true
         val ids = sendable().filter { it.project?.isScratch == true && (it.state == TransferState.waiting || it.state == TransferState.failed) }
             .map { it.id }.toSet()
-        if (ids.isEmpty() || uploader.persistentCloudWritable()) return
-        if (account != null && account.invoke() != before) return
+        if (ids.isEmpty()) return false
+        val answer = uploader.persistentCloudWritable()
+        if (account != null && account.invoke() != before) return true
+        when (answer) {
+            CloudWritable.yes -> return false
+            CloudWritable.unknown -> return true
+            CloudWritable.no -> {}
+        }
+        scratchRefused.set(true)
         if (store.unassignScratch(ids) > 0) _changes.tryEmit(Unit)
+        return false
     }
 
     /** 目标项目按件走；没记项目的件跳过（Android 无兜底 project，等旧记录被用户手动归类）。
      * 先传最早拍的：loadAll 按拍摄时间降序，取最后一个即最早。 */
-    private suspend fun nextPending(): CaptureItem? =
-        sendable().filter { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }.lastOrNull()
+    private suspend fun nextPending(holdScratch: Boolean): CaptureItem? =
+        sendable().filter { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null &&
+            !(holdScratch && it.project.isScratch) }.lastOrNull()
 
     private suspend fun hasActionableWaiting(): Boolean =
         sendable().any { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }
@@ -294,7 +308,7 @@ class UploadQueue(
     }
 
     /** 远端移动进行中的件归 [ArchiveMoveQueue] 管，上传链一概不碰（镜像 iOS 的 moveBlocksMutation 过滤）。 */
-    private suspend fun owned(): List<CaptureItem> = store.loadAll().filter { !it.moveBlocksMutation }
+    private suspend fun owned(): List<CaptureItem> = store.loadAll().filter { !it.moveBlocksMutation && it.filedTo == null }
 
     /**
      * The captures the queue may send now: those of the current account (dev-board#2949). A capture taken in this
