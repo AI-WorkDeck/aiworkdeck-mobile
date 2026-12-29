@@ -18,13 +18,17 @@ object CloudEpoch {
     private val snapshots = mutableMapOf<String, String>()
     private var root: File? = null
     private var store: EvidenceStore? = null
-    private var started = Instant.now()
     private var generation = 0L
     @Synchronized fun configure(directory: File, evidence: EvidenceStore, launch: Instant = Instant.now()) {
-        root = directory.apply { mkdirs() }; store = evidence; started = launch; invalidate()
+        root = directory.apply { mkdirs() }; store = evidence; invalidate()
     }
     @Synchronized fun revision(): Long = generation
-    fun accountChanged() { invalidate(); pause() }
+    /**
+     * Signing in or out drops the cached epochs but no longer pauses the queue (dev-board#2949): every capture
+     * records its account and UploadQueue only sends the current account's captures, so another account's
+     * captures cannot go out here. A real epoch change below still pauses everything.
+     */
+    fun accountChanged() { invalidate() }
     @Synchronized fun invalidate() { generation++; snapshots.clear() }
     private fun pause() = runBlocking {
         store?.loadAll()?.filter { it.state in setOf(TransferState.waiting, TransferState.uploading, TransferState.failed) }?.forEach {
@@ -56,11 +60,10 @@ object CloudEpoch {
             val (code, state) = probe("/api/mobile/billing/cloud-state")
             val value = state?.get("cloudAccess")?.jsonObject?.get("epoch")?.jsonPrimitive?.longOrNull
             epoch = if (code == 404) "legacy" else if (code == 200 && value != null && value >= 0) value.toString() else throw ApiError(1, tr("postpaid.refresh"))
-            val legacyQueue = runBlocking { store?.loadAll()?.any { it.state in setOf(TransferState.waiting,TransferState.uploading,TransferState.failed) && it.capturedAt < started } == true }
             val denied = synchronized(this) {
                 if (revision != generation) throw ApiError(1, tr("postpaid.refresh"))
                 val old = if (file.exists()) file.readText() else null
-                if (!explicit && ((old != null && old != epoch) || (old == null && legacyQueue))) true
+                if (!explicit && old != null && old != epoch) true
                 else {
                     val temporary = File(directory, "$hash.tmp")
                     temporary.writeText(requireNotNull(epoch))

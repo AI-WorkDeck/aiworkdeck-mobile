@@ -42,8 +42,11 @@ class CloudEpochTest {
   assertTrue(restarted.loadAll().single().cloudResumeRequired)
   CloudEpoch.reconnect(rotated,client)
   assertTrue(restarted.loadAll().single().cloudResumeRequired)
+  // dev-board#2949: an account with no recorded epoch records the server's and goes on; captures of other
+  // accounts are kept out by UploadQueue's account gate, and what is paused stays paused until a retry.
   CloudEpoch.configure(File(root,"unbound-account"),restarted)
-  assertThrows(ApiError::class.java) { CloudEpoch.authorize(rotated,client) }
+  assertEquals("7",CloudEpoch.authorize(rotated,client).header("X-Cloud-Epoch"))
+  assertTrue(restarted.loadAll().single().cloudResumeRequired)
   Unit
  }
  @Test fun selectedQueueItemWaitingBeforeAuthorizationCannotUseReconnectedGeneration() = runBlocking {

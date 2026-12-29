@@ -817,5 +817,18 @@
   "assistants.cost.about": "Circa {amount}",
   "assistants.cost.settling": "Conteggio in corso",
   "assistants.cost.unknown": "Costo sconosciuto",
-  "assistants.cost.notBilled": "Non addebitato da [[brand]]"
+  "assistants.cost.notBilled": "Non addebitato da [[brand]]",
+  "queue.retryAccountChanged": "L’account connesso è cambiato. Tocca di nuovo Riprova.",
+  "queue.accountUnverified": "Al momento non è possibile confermare l’account connesso. Connettiti a Internet e riprova.",
+  "queue.accountVerifying": "In attesa di confermare l’account connesso. Il caricamento parte automaticamente dopo la conferma; l’originale resta su questo telefono.",
+  "queue.otherAccount": "Acquisito mentre era connesso un altro account. Verrà caricato quando tornerai a quell’account; l’originale resta su questo telefono.",
+  "queue.confirmAccount": "Nessun account registrato al momento dell’acquisizione. Tocca Riprova per confermare l’account di destinazione.",
+  "queue.confirmOne.title": "Conferma l’account",
+  "queue.confirmOne.text": "Questo file verrà caricato in {project} di {account}. Nessun account è stato registrato al momento dell’acquisizione, verifica.",
+  "queue.confirmAll.title": "Questi {count} file verranno caricati su {account}",
+  "queue.confirmAll.project": "{project}: {count} file",
+  "queue.confirmAll.note": "Alcuni di questi file sono stati acquisiti senza un account registrato. Verifica prima di caricare.",
+  "queue.skippedUnassigned": "Saltati {count} file non assegnati: assegnali prima a un progetto.",
+  "queue.skippedOtherAccount": "Saltati {count} file di un altro account: verranno caricati quando tornerai a quell’account.",
+  "queue.confirmUpload": "Carica"
 }

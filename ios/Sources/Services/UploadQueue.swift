@@ -22,6 +22,11 @@ actor UploadQueue {
     private var scratchWritableCheck: @Sendable () async -> Bool = { await API.shared.persistentCloudWritable() }
     func configure(scratchWritable: @escaping @Sendable () async -> Bool) { scratchWritableCheck = scratchWritable }
 
+    /// Who the queue sends for (dev-board#2949). Only captures recorded for this account are sent; a capture of
+    /// another account waits for that account. Nil from the provider = nothing is sent this round.
+    private var accountProvider: @Sendable () async -> UploadAccount? = { await UploadAccounts.current() }
+    func configure(account: @escaping @Sendable () async -> UploadAccount?) { accountProvider = account }
+
     /// 失败后自动重试的退避：首败 60 秒，逐次翻倍，封顶 15 分钟；一旦传成即复位。
     private var autoRetryBackoff: TimeInterval = 60
     private var lastFailedRoundAt: Date?
@@ -43,16 +48,23 @@ actor UploadQueue {
         if !stale.isEmpty { await onChange?() }
 
         // 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those
-        // captures go back to the phone instead of failing. Asked once per round, only when needed.
+        // captures go back to the phone instead of failing. Asked once per round, only when needed, and only for
+        // the verified account's own captures: the answer is that account's (dev-board#2949).
+        guard let roundAccount = await accountProvider() else { return }
+        let watchBinding = WatchAccountScope.current
         let pending = (try? await EvidenceStore.shared.loadAll()) ?? []
-        let scratchWritable = pending.contains { $0.project?.isScratch == true && ($0.state == .waiting || $0.state == .failed) }
+        let scratchWritable = pending.contains { $0.project?.isScratch == true && ($0.state == .waiting || $0.state == .failed)
+            && Self.sendable($0, for: roundAccount, watchBinding: watchBinding) }
             ? await scratchWritableCheck() : true
         if !scratchWritable { await onChange?() }
 
         while true {
+            // Generation first, then the account: a sign-in in between makes the upload stop at CloudEpoch.
             let cloudGeneration = await CloudEpoch.shared.revision()
+            // Another account mid-round: the scratch answer was not its own; the next round asks again.
+            guard let account = await accountProvider(), account == roundAccount else { break }
             // Unassigned captures stay local until the user explicitly moves them.
-            guard let item = try? await EvidenceStore.shared.claimNextUpload(scratchWritable: scratchWritable),
+            guard let item = try? await EvidenceStore.shared.claimNextUpload(scratchWritable: scratchWritable, account: account),
                   let target = item.project else { break }
             do {
                 await onChange?()
@@ -85,14 +97,18 @@ actor UploadQueue {
     /// 周期性自愈（AppModel 每分钟叫一次，回前台立刻叫）：滞留/待传直接续跑，
     /// 失败按退避自动重排——现场没人会盯着队列页点重试。dev-board#241。
     func autoKick() async {
-        guard !running else { return }
-        let items = (try? await EvidenceStore.shared.loadAll()) ?? []
+        guard !running, let account = await accountProvider() else { return }
+        let items = ((try? await EvidenceStore.shared.loadAll()) ?? []).filter { Self.sendable($0, for: account) }
         let hasFailed = items.contains { $0.state == .failed }
         let hasWork = items.contains { $0.state == .waiting || $0.state == .uploading }
         if hasFailed {
             let waited = lastFailedRoundAt.map { Date().timeIntervalSince($0) } ?? .infinity
             if waited >= autoRetryBackoff {
-                await retryFailed(manual: false)
+                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired {
+                    try? await EvidenceStore.shared.updateState(f.id, to: .waiting, progress: 0)
+                }
+                await onChange?()
+                await kick()
                 return
             }
         }
@@ -151,14 +167,29 @@ actor UploadQueue {
         await onChange?()
     }
 
-    func retryFailed(manual: Bool = true) async {
-        let failed = (try? await EvidenceStore.shared.loadAll())?
-            .filter { !$0.moveBlocksMutation && $0.state == .failed } ?? []
-        for f in failed where manual || !f.cloudResumeRequired {
-            try? await EvidenceStore.shared.updateState(f.id, to: .waiting, progress: 0, cloudResumeRequired: manual ? false : nil)
+    /// What retrying `ids` (nil: every failed capture) would send. Throws when the signed-in account cannot be
+    /// verified: nothing is retried for an account nobody confirmed.
+    func retryPlan(_ ids: Set<UUID>?) async throws -> RetryPlan {
+        guard let account = await accountProvider() else { throw APIError(message: tr("queue.accountUnverified")) }
+        return try await EvidenceStore.shared.retryPlan(ids, account: account)
+    }
+
+    /// Puts a plan back in the queue, clearing the cloud pause of what it retries; `confirmed` = the user confirmed
+    /// sending the unconfirmed captures to the plan's account. Refuses when the account changed since the plan.
+    func retry(_ plan: RetryPlan, confirmed: Bool) async throws {
+        guard let account = await accountProvider(), account == plan.account else {
+            throw APIError(message: tr("queue.retryAccountChanged"))
         }
+        try await EvidenceStore.shared.retry(plan, confirmed: confirmed)
         await onChange?()
         await kick()
+    }
+
+    /// Captures the queue may send for `account`: its own, ones of this same session still waiting for the account
+    /// to be verified, and watch recordings / remote moves bound to this account's `watchAccountBinding`.
+    nonisolated static func sendable(_ item: CaptureItem, for account: UploadAccount,
+                                     watchBinding: String? = WatchAccountScope.current) -> Bool {
+        item.belongs(to: account, watchBinding: watchBinding)
     }
 
     /// 文件名带上采集时刻，桌面端按名字排序即是时间序。

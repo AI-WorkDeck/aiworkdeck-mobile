@@ -3,6 +3,7 @@ package com.aiworkdeck.mobile.services
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.TransferEvent
 import com.aiworkdeck.mobile.model.TransferState
+import com.aiworkdeck.mobile.design.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +14,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+/**
+ * What a retry will do (dev-board#2949). [ready] belong to [account]; [needsConfirmation] have no recorded account
+ * and go out only after the user confirms [account]; [projects] counts both by project name, in queue order.
+ */
+data class RetryPlan(
+    val account: UploadAccount?, val ready: List<String>, val needsConfirmation: List<String>,
+    val projects: List<Pair<String, Int>>, val skippedUnassigned: Int, val skippedOtherAccount: Int,
+) {
+    val isEmpty: Boolean get() = ready.isEmpty() && needsConfirmation.isEmpty()
+}
 
 /** kick() 的结果：单飞占用中 / 处理完但还有可处理的 waiting 件（失败退避后待续）/ 处理完且暂无更多可传件。 */
 enum class KickResult { done, hasMoreWaiting, alreadyRunning }
@@ -31,6 +43,11 @@ class UploadQueue(
     private val store: EvidenceStore,
     private val uploader: Uploader,
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * Who the queue sends for. Only captures recorded for this account are sent (dev-board#2949); a capture
+     * from another account waits for that account. Null means no account gate, for tests only: App passes the real one.
+     */
+    private val account: (suspend () -> UploadAccount?)? = null,
 ) {
     private val mutex = Mutex()
 
@@ -87,13 +104,13 @@ class UploadQueue(
 
     /** 还有没有等着退避到期自动重排的失败件——对 Worker 来说同样算「这一轮没干完」。 */
     suspend fun hasRetryableFailed(): Boolean = withContext(Dispatchers.IO) {
-        owned().any { it.state == TransferState.failed && it.project != null }
+        sendable().any { it.state == TransferState.failed && it.project != null }
     }
 
     /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
     suspend fun autoKick() = withContext(Dispatchers.IO) {
         if (mutex.isLocked) return@withContext
-        val items = owned()
+        val items = sendable()
         val hasFailed = items.any { it.state == TransferState.failed }
         val hasWork = items.any { it.state == TransferState.waiting || it.state == TransferState.uploading }
         if (hasFailed && clock() >= nextAutoKickAt) {
@@ -110,10 +127,47 @@ class UploadQueue(
         _changes.tryEmit(Unit)
     }
 
-    suspend fun retryFailed() = withContext(Dispatchers.IO) {
-        val failed = owned().filter { it.state == TransferState.failed }
-        for (f in failed) store.updateState(f.id, TransferState.waiting, progress = 0.0, cloudResumeRequired = false)
-        if (failed.isNotEmpty()) _changes.tryEmit(Unit)
+    suspend fun retryFailed() = retry(retryPlan(null), confirmed = false)
+
+    /**
+     * What retrying [ids] (null: every failed capture) would send. Captures without a project and captures of
+     * another account are only counted; captures without a recorded account need the user's confirmation.
+     */
+    suspend fun retryPlan(ids: Set<String>?): RetryPlan = withContext(Dispatchers.IO) {
+        val current = account?.invoke()
+        if (account != null && current == null) throw ApiError(1, tr("queue.accountUnverified"))
+        val candidates = owned().filter { item ->
+            (ids == null || item.id in ids) &&
+                (item.state == TransferState.failed || (item.state == TransferState.waiting && current != null && item.accountScope != current.binding))
+        }
+        val ready = mutableListOf<CaptureItem>(); val unconfirmed = mutableListOf<CaptureItem>()
+        var unassigned = 0; var otherAccount = 0
+        for (item in candidates) when {
+            item.project == null -> unassigned++
+            account == null || (current != null && item.accountScope == current.binding) -> ready += item
+            item.accountScope != null -> otherAccount++
+            current?.session == item.captureSession -> ready += item
+            else -> unconfirmed += item
+        }
+        val sending = (ready + unconfirmed).toSet()
+        val projects = candidates.filter { it in sending }.groupBy { it.project!!.name }.map { (name, items) -> name to items.size }
+        RetryPlan(current, ready.map { it.id }, unconfirmed.map { it.id }, projects, unassigned, otherAccount)
+    }
+
+    /**
+     * Retries a [plan]; [confirmed] = the user confirmed sending the unconfirmed captures to the plan's account.
+     * Refuses when the account changed since the plan was shown. Clears the cloud pause of what it retries.
+     */
+    suspend fun retry(plan: RetryPlan, confirmed: Boolean) = withContext(Dispatchers.IO) {
+        val ids = plan.ready + if (confirmed) plan.needsConfirmation else emptyList()
+        if (account != null && ids.isNotEmpty()) {
+            val current = account.invoke()
+            if (current == null || current != plan.account) throw ApiError(1, tr("queue.retryAccountChanged"))
+            store.claimAccount(ids.toSet(), current.binding)
+        }
+        val retrying = owned().filter { it.id in ids && it.project != null && (account == null || it.accountScope == plan.account?.binding) }
+        for (item in retrying) store.updateState(item.id, TransferState.waiting, progress = 0.0, cloudResumeRequired = false)
+        if (retrying.isNotEmpty()) _changes.tryEmit(Unit)
         kick()
         Unit
     }
@@ -156,20 +210,26 @@ class UploadQueue(
     }
 
     /** 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those captures
-     * go back to the phone instead of failing. Asked only when such an item is pending (incl. failed). */
+     * go back to the phone instead of failing. Asked only when such an item is pending (incl. failed).
+     * Only the verified account's own captures are probed for and released (dev-board#2949): the answer is about
+     * that account, so it is dropped when the account changed while asking. */
     private suspend fun releaseScratchWithoutStorage() {
-        val pending = owned().any { it.project?.isScratch == true && (it.state == TransferState.waiting || it.state == TransferState.failed) }
-        if (!pending || uploader.persistentCloudWritable()) return
-        if (store.unassignScratch() > 0) _changes.tryEmit(Unit)
+        val before = account?.invoke()
+        if (account != null && before == null) return
+        val ids = sendable().filter { it.project?.isScratch == true && (it.state == TransferState.waiting || it.state == TransferState.failed) }
+            .map { it.id }.toSet()
+        if (ids.isEmpty() || uploader.persistentCloudWritable()) return
+        if (account != null && account.invoke() != before) return
+        if (store.unassignScratch(ids) > 0) _changes.tryEmit(Unit)
     }
 
     /** 目标项目按件走；没记项目的件跳过（Android 无兜底 project，等旧记录被用户手动归类）。
      * 先传最早拍的：loadAll 按拍摄时间降序，取最后一个即最早。 */
     private suspend fun nextPending(): CaptureItem? =
-        owned().filter { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }.lastOrNull()
+        sendable().filter { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }.lastOrNull()
 
     private suspend fun hasActionableWaiting(): Boolean =
-        owned().any { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }
+        sendable().any { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }
 
     /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
     private suspend fun uploadOne(item: CaptureItem): Boolean {
@@ -187,6 +247,11 @@ class UploadQueue(
             clearProgress(item.id)
             _changes.tryEmit(Unit)
             true
+        } catch (e: UploadAccountChanged) {
+            store.updateState(item.id, TransferState.waiting, progress = 0.0)
+            clearProgress(item.id)
+            _changes.tryEmit(Unit)
+            false
         } catch (e: Unauthorized) {
             lastUnauthorized = userFacingMessage(e)
             recordFailure(item.id, userFacingMessage(e), backoff = false)
@@ -215,7 +280,7 @@ class UploadQueue(
     /** 自动重排：走契约的 retry_auto 事件与 guard（attempts <= maxAutoRetries），
      * 超过次数的件留在 failed，等用户手动 retryFailed()。 */
     private suspend fun autoRetryFailed() {
-        val failed = owned().filter { !it.cloudResumeRequired && it.state == TransferState.failed }
+        val failed = sendable().filter { !it.cloudResumeRequired && it.state == TransferState.failed }
         var any = false
         for (f in failed) {
             val n = attempts[f.id] ?: 0
@@ -230,6 +295,20 @@ class UploadQueue(
 
     /** 远端移动进行中的件归 [ArchiveMoveQueue] 管，上传链一概不碰（镜像 iOS 的 moveBlocksMutation 过滤）。 */
     private suspend fun owned(): List<CaptureItem> = store.loadAll().filter { !it.moveBlocksMutation }
+
+    /**
+     * The captures the queue may send now: those of the current account (dev-board#2949). A capture taken in this
+     * same session before its account was verified is claimed for the account first. Captures of another account
+     * and captures with no recorded account stay untouched until their account is back or the user confirms.
+     */
+    private suspend fun sendable(): List<CaptureItem> {
+        val items = owned()
+        val gate = account ?: return items
+        val current = gate() ?: return emptyList()
+        val claimable = items.filter { it.accountScope == null && it.captureSession == current.session }.map { it.id }.toSet()
+        val claimed = if (claimable.isEmpty()) emptySet() else store.claimAccount(claimable, current.binding)
+        return items.filter { it.accountScope == current.binding || it.id in claimed }
+    }
 
     private fun setProgress(id: String, value: Double) { _progress.value = _progress.value + (id to value) }
     private fun clearProgress(id: String) { _progress.value = _progress.value - id }

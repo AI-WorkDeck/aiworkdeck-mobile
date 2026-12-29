@@ -817,5 +817,18 @@
   "assistants.cost.about": "约 {amount}",
   "assistants.cost.settling": "结算中",
   "assistants.cost.unknown": "费用未知",
-  "assistants.cost.notBilled": "不经 [[brand]] 计费"
+  "assistants.cost.notBilled": "不经 [[brand]] 计费",
+  "queue.retryAccountChanged": "当前账号已变化，请重新点「重试」。",
+  "queue.accountUnverified": "暂时无法确认当前登录的账号，请联网后再试。",
+  "queue.accountVerifying": "正在等待确认登录账号，确认后自动上传，原件保留在手机上。",
+  "queue.otherAccount": "拍摄时登录的是另一个账号。换回那个账号后会继续上传，原件保留在手机上。",
+  "queue.confirmAccount": "拍摄时没有记下账号，点「重试」确认上传到哪个账号。",
+  "queue.confirmOne.title": "确认上传账号",
+  "queue.confirmOne.text": "这个文件将上传到 {account} 的「{project}」。它拍摄时没有记下账号，请确认无误。",
+  "queue.confirmAll.title": "这 {count} 个文件将上传到 {account}",
+  "queue.confirmAll.project": "{project}：{count} 个",
+  "queue.confirmAll.note": "其中有的文件拍摄时没有记下账号，请确认无误。",
+  "queue.skippedUnassigned": "已跳过 {count} 个未归类的文件：先归类到项目再上传。",
+  "queue.skippedOtherAccount": "已跳过 {count} 个其他账号拍摄的文件：换回拍摄时的账号后会继续上传。",
+  "queue.confirmUpload": "上传"
 }

@@ -817,5 +817,18 @@
   "assistants.cost.about": "Sekitar {amount}",
   "assistants.cost.settling": "Sedang dihitung",
   "assistants.cost.unknown": "Biaya tidak diketahui",
-  "assistants.cost.notBilled": "Tidak ditagih oleh [[brand]]"
+  "assistants.cost.notBilled": "Tidak ditagih oleh [[brand]]",
+  "queue.retryAccountChanged": "Akun yang masuk berubah. Ketuk Coba Lagi sekali lagi.",
+  "queue.accountUnverified": "Akun yang masuk belum bisa dikonfirmasi. Sambungkan ke internet lalu coba lagi.",
+  "queue.accountVerifying": "Menunggu konfirmasi akun yang masuk. Unggahan dimulai otomatis setelah akun dikonfirmasi; file asli tetap di ponsel ini.",
+  "queue.otherAccount": "Diambil saat akun lain sedang masuk. Akan diunggah saat Anda kembali ke akun itu; file asli tetap di ponsel ini.",
+  "queue.confirmAccount": "Tidak ada akun yang tercatat saat diambil. Ketuk Coba Lagi untuk mengonfirmasi akun tujuan.",
+  "queue.confirmOne.title": "Konfirmasi akun",
+  "queue.confirmOne.text": "File ini akan diunggah ke {project} di {account}. Tidak ada akun yang tercatat saat diambil, harap periksa.",
+  "queue.confirmAll.title": "{count} file ini akan diunggah ke {account}",
+  "queue.confirmAll.project": "{project}: {count} file",
+  "queue.confirmAll.note": "Beberapa file ini diambil tanpa akun yang tercatat. Periksa sebelum mengunggah.",
+  "queue.skippedUnassigned": "{count} file tanpa proyek dilewati: tetapkan ke proyek terlebih dahulu.",
+  "queue.skippedOtherAccount": "{count} file dari akun lain dilewati: akan diunggah saat Anda kembali ke akun itu.",
+  "queue.confirmUpload": "Unggah"
 }

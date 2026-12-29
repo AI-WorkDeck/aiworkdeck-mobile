@@ -7,7 +7,7 @@
  * （见 docs/specs/2026-08-20-project-sync-relay.md）。
  */
 
-import { listItems, pauseCloudUploads } from './queue'
+import { pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
 import { SITE } from './contract/brand'
@@ -101,6 +101,30 @@ export function personalAccountScope(): string | null {
   return getSession() && user?.id != null ? BASE_URL + ':' + String(user.id) : null
 }
 
+const KEY_SESSION_TAG = 'awd.sessionTag'
+/** Random tag of the current sign-in (never the token itself). A capture taken before the account is
+ *  known keeps it, so the account later confirmed for this same sign-in can claim it (dev-board#2949). */
+export function captureSessionTag(): string | null {
+  if (!getSession()) return null
+  const v = wx.getStorageSync(KEY_SESSION_TAG)
+  if (typeof v === 'string' && v) return v
+  const tag = uuid()
+  wx.setStorageSync(KEY_SESSION_TAG, tag)
+  return tag
+}
+
+/** The signed-in account; asks the server once when an older version stored the session without it. */
+export async function ensureAccountScope(): Promise<string | null> {
+  const known = personalAccountScope()
+  const session = getSession()
+  if (known || !session) return known
+  let user: AccountUser | null = null
+  try { user = await request<AccountUser>('/api/auth/me', 'GET') } catch { return null }
+  if (session !== getSession() || !user || !Number.isSafeInteger(user.id) || user.id <= 0) return null
+  setUser(user)
+  return personalAccountScope()
+}
+
 /** ask 整理前先问；blocked 说过不；ok 照常（留在内地的模型、已同意、国际站，以及还没有这个接口的旧服务器）。 */
 export interface CloudConsent { state: 'ask' | 'blocked' | 'ok'; answer: 'yes' | 'no' | '' }
 export async function cloudConsent(method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<CloudConsent> {
@@ -144,7 +168,10 @@ function clearFilePreviews(): void {
 
 export function setSession(v: string | null): void {
   if (getSession() !== v) {
-    invalidateCloudEpoch(); pauseCloudUploads()
+    // Signing in or out no longer pauses the queue (dev-board#2949): each capture carries the account it
+    // was taken under and only that account uploads it; invalidating still fails a write prepared before.
+    invalidateCloudEpoch()
+    if (v) wx.setStorageSync(KEY_SESSION_TAG, uuid()); else wx.removeStorageSync(KEY_SESSION_TAG)
     clearFilePreviews()
     wx.removeStorageSync('awd.personalConversation')
     wx.removeStorageSync('awd.captureOrganize')
@@ -262,14 +289,13 @@ function authHeader(): Record<string, string> {
   return headers
 }
 
-const cloudLaunchedAt = Date.now()
 let cloudGeneration = 0
 export function invalidateCloudEpoch(): void { cloudGeneration++; cloudEpochs.clear() }
 const cloudEpochs = new Map<string, Promise<string | null>>()
 function needsCloudEpoch(path: string, method: string): boolean {
   return method !== 'GET' && !/^\/api\/(auth|account|feedback|mobile\/billing)(\/|$)/.test(path)
 }
-export async function cloudWriteHeaders(path: string, method = 'POST', explicit = false): Promise<Record<string, string>> {
+export async function cloudWriteHeaders(path: string, method = 'POST', explicit = false, expectAccount?: string): Promise<Record<string, string>> {
   const session = getSession(), headers = authHeader()
   if (!session || !needsCloudEpoch(path, method)) return headers
   const revision = cloudGeneration
@@ -292,11 +318,14 @@ export async function cloudWriteHeaders(path: string, method = 'POST', explicit 
   const epoch = await pending
   const identity = await request<AccountUser>('/api/auth/me', 'GET')
   if (!identity?.id || revision !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
+  // Last check before a capture leaves: the server's account must be the one it was taken under.
+  if (expectAccount && BASE_URL + ':' + String(identity.id) !== expectAccount) throw new ApiError(1, t('queue.retryAccountChanged'))
   const binding = 'awd.cloudEpoch.v1.' + BASE_URL + ':' + identity.id
   const current = epoch ?? 'legacy'
   const old = wx.getStorageSync(binding) as string | undefined
-  const legacyQueue = listItems().some(item => ['waiting','uploading','failed'].includes(item.state) && item.createdAt < cloudLaunchedAt)
-  if (!explicit && ((!!old && old !== current) || (!old && legacyQueue))) {
+  // Only a real change of the recorded epoch pauses everything. A first record no longer pauses captures
+  // kept from before it (dev-board#2949): which account may send each capture is decided per capture.
+  if (!explicit && !!old && old !== current) {
     pauseCloudUploads(); throw new ApiError(1, t('postpaid.refresh'))
   }
   if (revision !== cloudGeneration || session !== getSession()) throw new ApiError(1, t('postpaid.refresh'))
@@ -648,6 +677,8 @@ export async function uploadMedia(opts: {
   fileName: string
   mediaType: 'image' | 'video' | 'audio'
   capturedAt: string
+  /** The account the capture was taken under; the upload is refused if the server reports another. */
+  accountScope?: string
   onProgress?: (percent: number) => void
 }): Promise<CaptureOrganization | undefined> {
   requireSession('/api/mobile/media')
@@ -656,7 +687,7 @@ export async function uploadMedia(opts: {
   const organize = wanted && (await cloudConsent()).state === 'ok'
   // 等的时候换了账户：这一件是上一个人的，不带着他的回答发给后一个人
   if (session !== getSession() || generation !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
-  const headers = await cloudWriteHeaders('/api/mobile/media')
+  const headers = await cloudWriteHeaders('/api/mobile/media', 'POST', false, opts.accountScope)
   return new Promise((resolve, reject) => {
     const task = wx.uploadFile({
       url: BASE_URL + '/api/mobile/media',

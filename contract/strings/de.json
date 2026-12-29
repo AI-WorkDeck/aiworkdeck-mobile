@@ -817,5 +817,18 @@
   "assistants.cost.about": "Etwa {amount}",
   "assistants.cost.settling": "Abrechnung läuft",
   "assistants.cost.unknown": "Kosten unbekannt",
-  "assistants.cost.notBilled": "Nicht über [[brand]] abgerechnet"
+  "assistants.cost.notBilled": "Nicht über [[brand]] abgerechnet",
+  "queue.retryAccountChanged": "Das angemeldete Konto hat sich geändert. Tippen Sie erneut auf „Erneut versuchen“.",
+  "queue.accountUnverified": "Das angemeldete Konto kann gerade nicht bestätigt werden. Verbinden Sie sich mit dem Internet und versuchen Sie es erneut.",
+  "queue.accountVerifying": "Warten auf die Bestätigung des angemeldeten Kontos. Der Upload startet nach der Bestätigung automatisch; das Original bleibt auf diesem Telefon.",
+  "queue.otherAccount": "Aufgenommen, während ein anderes Konto angemeldet war. Wird hochgeladen, sobald Sie zu diesem Konto zurückwechseln; das Original bleibt auf diesem Telefon.",
+  "queue.confirmAccount": "Bei der Aufnahme wurde kein Konto gespeichert. Tippen Sie auf „Erneut versuchen“, um das Zielkonto zu bestätigen.",
+  "queue.confirmOne.title": "Konto bestätigen",
+  "queue.confirmOne.text": "Diese Datei wird in {project} von {account} hochgeladen. Bei der Aufnahme wurde kein Konto gespeichert, bitte prüfen Sie das.",
+  "queue.confirmAll.title": "Diese {count} Datei(en) werden zu {account} hochgeladen",
+  "queue.confirmAll.project": "{project}: {count} Datei(en)",
+  "queue.confirmAll.note": "Für einige dieser Dateien wurde bei der Aufnahme kein Konto gespeichert. Bitte vor dem Hochladen prüfen.",
+  "queue.skippedUnassigned": "{count} nicht zugeordnete Datei(en) übersprungen: zuerst einem Projekt zuordnen.",
+  "queue.skippedOtherAccount": "{count} Datei(en) eines anderen Kontos übersprungen: werden hochgeladen, sobald Sie zu diesem Konto zurückwechseln.",
+  "queue.confirmUpload": "Hochladen"
 }

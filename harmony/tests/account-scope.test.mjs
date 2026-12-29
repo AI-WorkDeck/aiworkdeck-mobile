@@ -1,0 +1,405 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// dev-board#2949: per-capture account on Harmony. Real EvidenceStore + UploadQueue + UploadAccount over an
+// in-memory file system; only the kits, the network and the transfer-state table are stand-ins.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {dirname, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import ts from 'typescript'
+
+const ETS = resolve(dirname(fileURLToPath(import.meta.url)), '../entry/src/main/ets')
+
+function memoryFs() {
+  const files = new Map(), dirs = new Set()
+  const fs = {
+    OpenMode: {READ_WRITE: 2, CREATE: 64, TRUNC: 512},
+    accessSync: p => files.has(p) || dirs.has(p),
+    mkdirSync: p => { dirs.add(p) },
+    listFileSync: d => [...files.keys()].filter(p => dirname(p) === d).map(p => p.slice(d.length + 1)),
+    readTextSync: p => files.get(p),
+    openSync: p => ({fd: p}),
+    writeSync: (fd, text) => { files.set(fd, text) },
+    closeSync: () => {},
+    renameSync: (a, b) => { files.set(b, files.get(a)); files.delete(a) },
+    copyFileSync: (a, b) => { files.set(b, files.get(a)) },
+    unlinkSync: p => { files.delete(p) },
+    copyFile: async (a, b) => { files.set(b, files.get(a)) },
+    moveFile: async (a, b) => { files.set(b, files.get(a)); files.delete(a) },
+    unlink: async p => { files.delete(p) },
+  }
+  return {fs, files}
+}
+
+function harness(options = {}) {
+  const {fs, files} = memoryFs()
+  let uuid = 0
+  const mocks = {
+    '@kit.CoreFileKit': {fileIo: fs, hash: {hash: async p => 'sha-' + files.get(p)}},
+    '@kit.ArkTS': {JSON, util: {generateRandomUUID: () => 'id-' + String(++uuid).padStart(3, '0')}},
+    '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
+    '../design/L10n': {tr: k => k},
+    '../model/TransferState': {
+      TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
+      TransferEvent: {retryAuto: 'retryAuto'},
+      TransferStateOps: {fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
+    },
+    './TransferState': null,
+    './DeviceFacts': {},
+    './CloudEpoch': {cloudGeneration: () => 0},
+    '../model/Backoff': {Backoff: class { onFailure() {} reset() {} }},
+    '../model/UploadNaming': {uploadFileName: () => 'x.jpg'},
+    '../model/Envelope': {
+      ApiError: class extends Error { constructor(code, message) { super(message); this.code = code } },
+      Unauthorized: class extends Error {},
+    },
+    './Uploader': {}, './Backend': {},
+  }
+  mocks['./TransferState'] = mocks['../model/TransferState']
+  const cache = new Map()
+  const load = file => {
+    if (cache.has(file)) return cache.get(file)
+    const exports = {}
+    cache.set(file, exports)
+    const code = ts.transpileModule(readFileSync(file, 'utf8'),
+      {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
+    const req = name => {
+      if (name in mocks) return mocks[name]
+      if (name.startsWith('.')) return load(resolve(dirname(file), name) + '.ets')
+      return {}
+    }
+    new Function('require', 'exports', code)(req, exports)
+    return exports
+  }
+  if (options.keepScratchMarks) {
+    // The stored manifest drops isDefault/projectType today (decodeRelayProject, a separate pre-existing gap);
+    // keep them here so the queue's 临时项目 path can be exercised at all.
+    const api = load(ETS + '/services/ApiTypes.ets')
+    const decode = api.decodeRelayProject
+    mocks['./ApiTypes'] = {...api, decodeRelayProject: o => {
+      const p = decode(o)
+      if (p !== null) { p.isDefault = o.isDefault; p.projectType = o.projectType }
+      return p
+    }}
+  }
+  const {EvidenceStore} = load(ETS + '/services/EvidenceStore.ets')
+  const {UploadQueue} = load(ETS + '/services/UploadQueue.ets')
+  const account = load(ETS + '/model/UploadAccount.ets')
+  const store = new EvidenceStore('/root', {model: 'm', osVersion: 'o', appVersion: 'a'})
+  const state = {stamp: {accountScope: null, captureSession: null}, account: null}
+  store.stamp = async () => state.stamp
+  const sent = []
+  const uploader = {sweepStale: async () => {}, upload: async item => { sent.push(item.id) }}
+  const queue = new UploadQueue(store, uploader, {persistentCloudWritable: async () => true}, async () => state.account)
+  let clock = 0
+  const capture = async (project, stamp) => {
+    state.stamp = stamp
+    files.set('/tmp/' + (++clock), 'bytes' + clock)
+    return (await store.save('photo', '/tmp/' + clock, Date.UTC(2026, 11, 1, 0, clock), null, project)).id
+  }
+  const row = id => JSON.parse(files.get('/root/manifest/' + id + '.json'))
+  return {store, queue, state, sent, capture, row, files, account, UploadQueue}
+}
+
+const A = {scope: 'https://addin.aiworkdeck.com:user:41', session: 'fp-a'}
+const A2 = {scope: A.scope, session: 'fp-a-again'}
+const B = {scope: 'https://addin.aiworkdeck.com:user:42', session: 'fp-b'}
+const P1 = {deviceId: 'mac', key: '7', name: '包晴天'}
+const P2 = {deviceId: 'mac', key: '8', name: '第二项目'}
+const stampOf = a => ({accountScope: a.scope, captureSession: null})
+const legacy = {accountScope: null, captureSession: null}
+
+test('Harmony: own captures go, another account\'s stay on the phone with the reason, and go after switching back', async () => {
+  const h = harness()
+  const mine = await h.capture(P1, stampOf(A))
+  const theirs = await h.capture(P1, stampOf(B))
+  h.state.account = A
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [mine])
+  assert.equal(h.row(theirs).state, 'waiting')
+  assert.ok(h.files.has('/root/media/' + theirs + '.jpg'))
+  const item = (await h.store.loadAll()).find(i => i.id === theirs)
+  assert.equal(h.account.uploadHoldOf(item, stampOf(A)), 'otherAccount')
+  assert.equal(h.account.holdMessageKey('otherAccount'), 'queue.otherAccount')
+  h.state.account = B
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [mine, theirs])
+})
+
+test('Harmony: a capture with no recorded account waits for confirmation; cancel leaves it, confirm records the account and sends it', async () => {
+  const h = harness()
+  const old = await h.capture(P1, legacy)
+  await h.store.updateState(old, 'failed', 0, null, true)
+  h.state.account = A
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [])
+  const item = (await h.store.loadAll())[0]
+  assert.equal(h.account.uploadHoldOf(item, stampOf(A)), 'confirmAccount')
+  const plan = await h.queue.retryPlan([old])
+  assert.deepEqual(plan.needsConfirmation, [old])
+  await h.queue.retry(plan, false)
+  assert.equal(h.row(old).accountScope, undefined)
+  assert.equal(h.row(old).cloudResumeRequired, true)
+  assert.deepEqual(h.sent, [])
+  await h.queue.retry(plan, true)
+  assert.equal(h.row(old).accountScope, A.scope)
+  assert.deepEqual(h.sent, [old])
+  assert.equal(h.row(old).state, 'uploaded')
+})
+
+test('Harmony: new captures are not held back by an old paused one, and a single retry unpauses only that one', async () => {
+  const h = harness()
+  const old1 = await h.capture(P1, legacy)
+  const old2 = await h.capture(P1, stampOf(A))
+  await h.store.updateState(old1, 'failed', 0, null, true)
+  await h.store.updateState(old2, 'failed', 0, null, true)
+  const fresh = await h.capture(P1, stampOf(A))
+  h.state.account = A
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [fresh])
+  const plan = await h.queue.retryPlan([old2])
+  assert.deepEqual(plan.ready, [old2])
+  assert.deepEqual(plan.needsConfirmation, [])
+  await h.queue.retry(plan, false)
+  assert.deepEqual(h.sent, [fresh, old2])
+  assert.equal(h.row(old1).cloudResumeRequired, true)
+  assert.equal(h.row(old1).state, 'failed')
+})
+
+test('Harmony: retry all is one plan — counts per project, skips unfiled and another account\'s with reasons', async () => {
+  const h = harness()
+  const a1 = await h.capture(P1, legacy)
+  const a2 = await h.capture(P1, stampOf(A))
+  const a3 = await h.capture(P2, legacy)
+  const unfiled = await h.capture(null, legacy)
+  const other = await h.capture(P2, stampOf(B))
+  for (const id of [a1, a2, a3, unfiled, other]) await h.store.updateState(id, 'failed', 0, null, true)
+  h.state.account = A
+  const plan = await h.queue.retryPlan(null)
+  assert.deepEqual(plan.ready, [a2])
+  assert.deepEqual(plan.needsConfirmation, [a1, a3])
+  assert.deepEqual(plan.projects, [{name: '包晴天', count: 2}, {name: '第二项目', count: 1}])
+  assert.equal(plan.skippedUnassigned, 1)
+  assert.equal(plan.skippedOtherAccount, 1)
+  await h.queue.retry(plan, true)
+  assert.deepEqual(h.sent, [a1, a2, a3])
+  assert.equal(h.row(unfiled).state, 'failed')
+  assert.equal(h.row(other).state, 'failed')
+  assert.equal(h.row(other).accountScope, B.scope)
+})
+
+test('Harmony: captures of a session not verified yet are claimed by that same session, not by a new sign-in', async () => {
+  const h = harness()
+  const sameSession = await h.capture(P1, {accountScope: null, captureSession: A.session})
+  const earlier = await h.capture(P1, {accountScope: null, captureSession: 'fp-older'})
+  h.state.account = A2
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [])
+  h.state.account = A
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [sameSession])
+  assert.equal(h.row(sameSession).accountScope, A.scope)
+  assert.equal(h.row(sameSession).captureSession, undefined)
+  assert.equal(h.row(earlier).accountScope, undefined)
+})
+
+test('Harmony: no verified account sends nothing and refuses a retry; a changed account refuses a shown plan', async () => {
+  const h = harness()
+  const id = await h.capture(P1, stampOf(A))
+  await h.store.updateState(id, 'failed', 0, null, true)
+  h.state.account = null
+  await h.queue.kick()
+  assert.deepEqual(h.sent, [])
+  await assert.rejects(h.queue.retryPlan(null), /queue\.accountUnverified/)
+  h.state.account = A
+  const plan = await h.queue.retryPlan(null)
+  h.state.account = B
+  await assert.rejects(h.queue.retry(plan, false), /queue\.retryAccountChanged/)
+  assert.equal(h.row(id).cloudResumeRequired, true)
+  assert.deepEqual(h.sent, [])
+})
+
+test('Harmony: the account survives every rewrite of the record', async () => {
+  const h = harness()
+  const id = await h.capture(null, {accountScope: null, captureSession: 'fp-x'})
+  await h.store.setProject(id, P1)
+  await h.store.markSavedToAlbum(id)
+  await h.store.updateState(id, 'failed', 0, 'net', null)
+  assert.equal(h.row(id).captureSession, 'fp-x')
+  await h.store.claimAccount([id], A.scope)
+  await h.store.updateState(id, 'waiting', 0, null, null)
+  await h.store.markSavedToAlbum(id)
+  const r = h.row(id)
+  assert.equal(r.accountScope, A.scope)
+  assert.equal(r.captureSession, undefined)
+  assert.equal(r.project.name, '包晴天')
+  const item = (await h.store.loadAll())[0]
+  assert.equal(item.accountScope, A.scope)
+  await h.store.claimAccount([id], B.scope)
+  assert.equal(h.row(id).accountScope, A.scope)
+})
+
+// Round two (dev-board#2949 review F1, F3, F4 and the sign-in race).
+const SCRATCH = {deviceId: 'cloud', key: '41', name: '临时项目', isDefault: true, projectType: 'SCRATCH'}
+const read = path => readFileSync(ETS + path, 'utf8')
+
+test('Harmony: a recording keeps the account it was started under; an old draft with none is unknown', async () => {
+  const h = harness()
+  h.state.stamp = stampOf(B)
+  h.files.set('/tmp/rec', 'audio')
+  const started = (await h.store.save('audio', '/tmp/rec', Date.UTC(2026, 11, 1), null, P1, stampOf(A))).id
+  assert.equal(h.row(started).accountScope, A.scope)
+  h.files.set('/tmp/old', 'audio')
+  const old = (await h.store.save('audio', '/tmp/old', Date.UTC(2026, 11, 1), null, P1, legacy)).id
+  assert.equal(h.row(old).accountScope, undefined)
+  const item = (await h.store.loadAll()).find(i => i.id === old)
+  assert.equal(h.account.uploadHoldOf(item, stampOf(B)), 'confirmAccount')
+  const recorder = read('/services/RecorderService.ets')
+  assert.match(recorder, /this\.stamp = await ServiceLocator\.store\.stampNow\(\)/)
+  assert.match(recorder, /accountScope/)
+  assert.match(recorder, /store\.save\([^)]*,\s*stamp\)/)
+})
+
+function scratchQueue(h, probe) {
+  const sent = []
+  const uploader = {sweepStale: async () => {}, upload: async item => { sent.push(item.id) }}
+  const queue = new h.UploadQueue(h.store, uploader, {persistentCloudWritable: probe}, async () => h.state.account)
+  return {queue, sent}
+}
+
+test('Harmony: without cloud storage, 临时项目 cleanup moves only the verified account\'s own captures', async () => {
+  const h = harness({keepScratchMarks: true})
+  const mine = await h.capture(SCRATCH, stampOf(A))
+  const theirs = await h.capture(SCRATCH, stampOf(B))
+  h.state.account = A
+  const {queue} = scratchQueue(h, async () => false)
+  await queue.kick()
+  assert.equal(h.row(mine).project, undefined)
+  assert.equal(h.row(theirs).project.name, '临时项目')
+})
+
+test('Harmony: no own 临时项目 capture, no probe; an account change during the probe drops its answer', async () => {
+  const h = harness({keepScratchMarks: true})
+  const theirs = await h.capture(SCRATCH, stampOf(B))
+  h.state.account = A
+  let probes = 0
+  await scratchQueue(h, async () => { probes++; return false }).queue.kick()
+  assert.equal(probes, 0)
+  assert.equal(h.row(theirs).project.name, '临时项目')
+  const mine = await h.capture(SCRATCH, stampOf(A))
+  await scratchQueue(h, async () => { probes++; h.state.account = B; return false }).queue.kick()
+  assert.equal(probes, 1)
+  assert.equal(h.row(mine).project.name, '临时项目')
+  assert.equal(h.row(theirs).project.name, '临时项目')
+})
+
+test('Harmony: waiting for the account to be verified is its own hold with a reason', async () => {
+  const h = harness()
+  const own = await h.capture(P1, stampOf(A))
+  const session = await h.capture(P1, {accountScope: null, captureSession: 'fp-now'})
+  const items = await h.store.loadAll()
+  const unverified = {accountScope: null, captureSession: 'fp-now'}
+  assert.equal(h.account.uploadHoldOf(items.find(i => i.id === own), unverified), 'verifyingAccount')
+  assert.equal(h.account.uploadHoldOf(items.find(i => i.id === session), unverified), 'verifyingAccount')
+  assert.equal(h.account.holdMessageKey('verifyingAccount'), 'queue.accountVerifying')
+  assert.match(read('/pages/Queue.ets'), /UploadHold\.verifyingAccount/)
+})
+
+test('Harmony: a capture goes only with its own account\'s session; a sign-in after the pick leaves it waiting', async () => {
+  const h = harness()
+  const {ownsCapture, UploadAccountChanged} = h.account
+  const mine = {accountScope: A.scope, captureSession: null}
+  assert.equal(ownsCapture(mine, {accountScope: A.scope, captureSession: 'fp-a'}), true)
+  assert.equal(ownsCapture(mine, {accountScope: null, captureSession: 'fp-b'}), false)
+  assert.equal(ownsCapture(mine, {accountScope: B.scope, captureSession: 'fp-b'}), false)
+  const pending = {accountScope: null, captureSession: 'fp-a'}
+  assert.equal(ownsCapture(pending, {accountScope: null, captureSession: 'fp-a'}), true)
+  assert.equal(ownsCapture(pending, {accountScope: null, captureSession: 'fp-b'}), false)
+  assert.equal(ownsCapture(legacy, {accountScope: null, captureSession: null}), false)
+  const uploader = read('/services/Uploader.ets')
+  assert.ok(uploader.indexOf('ownsCapture(item') > 0 && uploader.indexOf('ownsCapture(item') < uploader.indexOf('await cloudEpoch('))
+
+  const id = await h.capture(P1, stampOf(A))
+  h.state.account = A
+  const queue = new h.UploadQueue(h.store, {sweepStale: async () => {}, upload: async () => { throw new UploadAccountChanged() }},
+    {persistentCloudWritable: async () => true}, async () => h.state.account)
+  await queue.kick()
+  assert.equal(h.row(id).state, 'waiting')
+  assert.equal(h.row(id).lastError, undefined)
+})
+
+// Round three (dev-board#2949 review R2-2): the queue page itself, its build() cut away (ArkUI layout is not run
+// here). Its account notes must follow the session while the page stays open.
+function queuePage(h, page) {
+  let source = readFileSync(ETS + '/pages/Queue.ets', 'utf8')
+  const start = source.indexOf('  build() {')
+  const end = source.lastIndexOf('  /**', source.indexOf('  private retryAll('))
+  source = (source.slice(0, start) + source.slice(end)).replace('@Component\n', '')
+    .replace('export struct Queue', 'export class Queue').replace(/@(State|StorageProp|StorageLink|Watch)(\([^)]*\))?\s*/g, '')
+  const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
+  const subscribers = []
+  const model = {shared: {account: null, selectedProject: P1, otherPending: () => 0, currentItems: () => page.items,
+    subscribe: cb => { subscribers.push(cb); return subscribers.length - 1 }, unsubscribe() {}}}
+  const locator = {
+    session: {current: async () => 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', region: 'cn',
+    captureStamp: async () => { page.stampAsks++; return page.stamp },
+    prefs: {organizationResult: () => undefined},
+    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.plan, retry: async () => { page.retries++ }},
+  }
+  const mocks = {
+    '@kit.CoreFileKit': {fileUri: {}}, '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
+    '../services/Prefs': {Prefs: {organizationScope: (b, s) => b + '|' + s}},
+    '../services/ApiTypes': {organizationCaptionKey: () => '', organizationNotice: () => null},
+    '../AppModel': {AppModel: model}, '../design/Components': {}, '../design/L10n': {tr: k => k},
+    '../design/Tokens': {Tk: {S: {failed: 'f', waiting: 'w', moving: 'm', arrived: 'a'}, color: () => '#000'}},
+    '../model/Capture': {MediaKind: {audio: 'audio'}}, '../model/Format': {formatHm: () => '00:00'},
+    '../model/QueueExpiry': {EXPIRY_WARN_DAYS: 3, expiryDaysLeft: () => null},
+    '../model/TransferState': {TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
+      TransferPhase: {uploading: 'uploading', staged: 'staged', landed: 'landed'},
+      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', dotToken: () => '', detail: s => s}},
+    '../services/ServiceLocator': {ServiceLocator: locator}, '../services/CloudEpoch': {verifiedUser: async () => null},
+    '../model/AccountRegion': {baseUrlOf: () => '', currentAppLanguage: () => 'en'},
+    '../model/UploadAccount': h.account,
+  }
+  const exports = {}
+  new Function('require', 'exports', 'NavPathStack', 'setInterval', 'clearInterval', code)(name => {
+    assert.ok(name in mocks, 'unexpected module ' + name); return mocks[name]
+  }, exports, class {}, () => 1, () => {})
+  const p = new exports.Queue()
+  p.getUIContext = () => ({getPromptAction: () => ({showToast() {}}), showAlertDialog() {}})
+  return {p, notify: () => { for (const cb of subscribers) cb() }}
+}
+const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)) }
+const errors = p => Object.fromEntries(p.sections.flatMap(s => s.rows).map(r => [r.key.split('|')[0], r.error]))
+
+test('Harmony: Queue open while the account is verified shows each capture\'s real reason, without a refresh loop', async () => {
+  const h = harness()
+  const own = await h.capture(P1, stampOf(A))
+  const foreign = await h.capture(P1, stampOf(B))
+  await h.store.updateState(own, 'failed', 0, 'boom')
+  const page = {items: await h.store.loadAll(), stamp: {accountScope: null, captureSession: 'fp-a'}, stampAsks: 0,
+    plan: {account: A.scope, ready: [own], needsConfirmation: [], projects: [], skippedUnassigned: 0, skippedOtherAccount: 0}, retries: 0}
+  const {p, notify} = queuePage(h, page)
+  p.aboutToAppear(); await settle()
+  assert.deepEqual(errors(p), {[own]: 'queue.accountVerifying', [foreign]: 'queue.accountVerifying'})
+
+  // The heartbeat verifies the account; the model tells the page something changed.
+  page.stamp = stampOf(A)
+  const asked = page.stampAsks
+  notify(); await settle()
+  assert.deepEqual(errors(p), {[own]: 'boom', [foreign]: 'queue.otherAccount'})
+  assert.equal(page.stampAsks - asked, 1, 'one change, one stamp read: the rebuild does not ask again')
+
+  // Signed out and back in unverified: the receipt poll alone brings the note back.
+  page.stamp = {accountScope: null, captureSession: 'fp-a2'}
+  p.poll(); await settle()
+  assert.equal(errors(p)[foreign], 'queue.accountVerifying')
+
+  // An ordinary retry (no confirmation needed) reads the stamp again afterwards.
+  page.stamp = stampOf(A)
+  p.retryAll(); await settle()
+  assert.equal(page.retries, 1)
+  assert.deepEqual(errors(p), {[own]: 'boom', [foreign]: 'queue.otherAccount'})
+  p.aboutToDisappear()
+})

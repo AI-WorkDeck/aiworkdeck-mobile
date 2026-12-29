@@ -817,5 +817,18 @@
   "assistants.cost.about": "約 {amount}",
   "assistants.cost.settling": "結算中",
   "assistants.cost.unknown": "費用未知",
-  "assistants.cost.notBilled": "不經 [[brand]] 計費"
+  "assistants.cost.notBilled": "不經 [[brand]] 計費",
+  "queue.retryAccountChanged": "目前帳號已變更，請重新點「重試」。",
+  "queue.accountUnverified": "暫時無法確認目前登入的帳號，請連網後再試。",
+  "queue.accountVerifying": "正在等待確認登入帳號，確認後自動上傳，原件保留在手機上。",
+  "queue.otherAccount": "拍攝時登入的是另一個帳號。切換回那個帳號後會繼續上傳，原件保留在手機上。",
+  "queue.confirmAccount": "拍攝時沒有記下帳號，點「重試」確認上傳到哪個帳號。",
+  "queue.confirmOne.title": "確認上傳帳號",
+  "queue.confirmOne.text": "這個檔案將上傳到 {account} 的「{project}」。它拍攝時沒有記下帳號，請確認無誤。",
+  "queue.confirmAll.title": "這 {count} 個檔案將上傳到 {account}",
+  "queue.confirmAll.project": "{project}：{count} 個",
+  "queue.confirmAll.note": "其中有的檔案拍攝時沒有記下帳號，請確認無誤。",
+  "queue.skippedUnassigned": "已略過 {count} 個未分類的檔案：先分類到專案再上傳。",
+  "queue.skippedOtherAccount": "已略過 {count} 個其他帳號拍攝的檔案：切換回拍攝時的帳號後會繼續上傳。",
+  "queue.confirmUpload": "上傳"
 }

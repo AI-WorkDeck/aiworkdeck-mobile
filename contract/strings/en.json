@@ -817,5 +817,18 @@
   "assistants.cost.about": "About {amount}",
   "assistants.cost.settling": "Settling",
   "assistants.cost.unknown": "Cost unknown",
-  "assistants.cost.notBilled": "Not billed by [[brand]]"
+  "assistants.cost.notBilled": "Not billed by [[brand]]",
+  "queue.retryAccountChanged": "The signed-in account changed. Tap Retry again.",
+  "queue.accountUnverified": "Can't confirm the signed-in account right now. Connect to the internet and try again.",
+  "queue.accountVerifying": "Waiting to confirm the signed-in account. It uploads automatically once the account is confirmed; the original stays on this phone.",
+  "queue.otherAccount": "Captured while another account was signed in. It uploads when you switch back to that account; the original stays on this phone.",
+  "queue.confirmAccount": "No account was recorded when this was captured. Tap Retry to confirm which account it goes to.",
+  "queue.confirmOne.title": "Confirm the account",
+  "queue.confirmOne.text": "This file will be uploaded to {project} in {account}. No account was recorded when it was captured, so please check.",
+  "queue.confirmAll.title": "These {count} file(s) will be uploaded to {account}",
+  "queue.confirmAll.project": "{project}: {count} file(s)",
+  "queue.confirmAll.note": "Some of these files were captured without a recorded account. Please check before uploading.",
+  "queue.skippedUnassigned": "Skipped {count} unfiled file(s): file them to a project first.",
+  "queue.skippedOtherAccount": "Skipped {count} file(s) captured under another account: they upload when you switch back to that account.",
+  "queue.confirmUpload": "Upload"
 }

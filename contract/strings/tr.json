@@ -817,5 +817,18 @@
   "assistants.cost.about": "Yaklaşık {amount}",
   "assistants.cost.settling": "Hesaplanıyor",
   "assistants.cost.unknown": "Maliyet bilinmiyor",
-  "assistants.cost.notBilled": "[[brand]] üzerinden faturalanmadı"
+  "assistants.cost.notBilled": "[[brand]] üzerinden faturalanmadı",
+  "queue.retryAccountChanged": "Oturum açılan hesap değişti. Tekrar dene'ye yeniden dokunun.",
+  "queue.accountUnverified": "Oturum açılan hesap şu anda doğrulanamıyor. İnternete bağlanıp tekrar deneyin.",
+  "queue.accountVerifying": "Oturum açılan hesabın doğrulanması bekleniyor. Doğrulandığında yükleme otomatik başlar; orijinal dosya bu telefonda kalır.",
+  "queue.otherAccount": "Başka bir hesapla oturum açıkken çekildi. O hesaba geri döndüğünüzde yüklenir; orijinal bu telefonda kalır.",
+  "queue.confirmAccount": "Çekim sırasında hesap kaydedilmedi. Hangi hesaba yükleneceğini onaylamak için Tekrar dene'ye dokunun.",
+  "queue.confirmOne.title": "Hesabı onaylayın",
+  "queue.confirmOne.text": "Bu dosya {account} hesabındaki {project} projesine yüklenecek. Çekim sırasında hesap kaydedilmedi, lütfen kontrol edin.",
+  "queue.confirmAll.title": "Bu {count} dosya {account} hesabına yüklenecek",
+  "queue.confirmAll.project": "{project}: {count} dosya",
+  "queue.confirmAll.note": "Bu dosyaların bazıları kayıtlı bir hesap olmadan çekildi. Yüklemeden önce kontrol edin.",
+  "queue.skippedUnassigned": "Projesi olmayan {count} dosya atlandı: önce bir projeye atayın.",
+  "queue.skippedOtherAccount": "Başka bir hesaba ait {count} dosya atlandı: o hesaba geri döndüğünüzde yüklenir.",
+  "queue.confirmUpload": "Yükle"
 }

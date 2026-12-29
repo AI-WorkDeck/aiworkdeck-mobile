@@ -64,7 +64,7 @@ struct QueueView: View {
                         SheetCloseButton(action: onClose).accessibilityIdentifier("queue.close")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        if failed.contains(where: { $0.archiveMove == nil }) {
+                        if failed.contains(where: { $0.archiveMove == nil }) || scoped.contains(where: { model.uploadHold($0) == .confirmAccount }) {
                             Button(tr("queue.retryAll")) { model.retryFailedUploads() }
                         }
                     }
@@ -120,6 +120,14 @@ struct QueueView: View {
             }, titleKey: action.copy ? "queue.copy" : "library.move",
                hintKey: action.copy ? "queue.copyHint" : (action.item.canMoveToProject ? "library.moveHint" : "queue.moveHint"))
                 .environment(model)
+        }
+        .alert(model.retryPrompt?.title ?? "", isPresented: Binding(
+            get: { model.retryPrompt != nil }, set: { if !$0 { model.retryPrompt = nil } }
+        ), presenting: model.retryPrompt) { prompt in
+            Button(tr("queue.confirmUpload")) { model.retryPrompt = nil; model.confirmRetry(prompt.plan) }
+            Button(tr("common.cancel"), role: .cancel) { model.retryPrompt = nil }
+        } message: { prompt in
+            Text(prompt.text)
         }
         .task {
             while !Task.isCancelled {
@@ -258,8 +266,15 @@ struct QueueView: View {
     private func actions(_ item: CaptureItem) -> some View {
         let move = item.archiveMove.flatMap { $0.status != .done ? $0 : nil }
         VStack(alignment: .leading, spacing: T.Sp.s3) {
+            let hold = model.uploadHold(item)
+            if let hold {
+                StatusLine(text: tr(hold.messageKey), isError: hold == .otherAccount).padding(.horizontal, T.Sp.s4)
+                    .accessibilityIdentifier("queue.hold")
+            }
             if let error = item.lastError, item.state == .failed, item.archiveMove == nil {
                 StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4)
+            }
+            if canRetry(item, hold) && (item.lastError != nil || hold == .confirmAccount || hold == .verifyingAccount) {
                 Button(tr("project.retry")) { model.retry(item) }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("queue.retrySelected")
@@ -307,7 +322,7 @@ struct QueueView: View {
                     .buttonStyle(RowPressStyle())
                     .accessibilityIdentifier("queue.item." + item.id.uuidString)
                     .accessibilityAddTraits(selectedID == item.id ? .isSelected : [])
-                    if item.state == .failed, item.archiveMove == nil {
+                    if canRetry(item, model.uploadHold(item)) {
                         Button(tr("project.retry")) { model.retry(item) }
                             .buttonStyle(TextButtonStyle(font: T.F.body()))
                             .padding(.trailing, T.Sp.s5)
@@ -368,6 +383,14 @@ struct QueueView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                // dev-board#2949: say why a capture is held for its account instead of leaving it looking stuck.
+                if let hold = model.uploadHold(item) {
+                    Text(tr(hold.messageKey))
+                        .font(T.F.small())
+                        .foregroundStyle(hold == .otherAccount ? T.LD.danger : T.LD.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 // 中转区不是网盘：到期未被桌面端取走就会被清理。
                 // 只在还剩不到 3 天时说话，平时不打扰。
                 if item.state == .uploaded,
@@ -386,6 +409,13 @@ struct QueueView: View {
         .padding(.vertical, T.Sp.s3)
         .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
         .contentShape(Rectangle())
+    }
+
+    /// A capture with no recorded account is retried to confirm its account, one waiting for the account to be
+    /// verified to verify it again; a failed one unless it is another account's.
+    private func canRetry(_ item: CaptureItem, _ hold: UploadHold?) -> Bool {
+        guard item.archiveMove == nil else { return false }
+        return hold == .confirmAccount || hold == .verifyingAccount || (item.state == .failed && hold != .otherAccount)
     }
 
     private static func monthDay(_ d: Date) -> String {

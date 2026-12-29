@@ -9,6 +9,11 @@ struct RecordingDraft: Codable {
     let longitude: Double?
     let accuracy: Double?
     let device: DeviceFacts
+    /// The account when recording started (dev-board#2949). Absent in drafts from before this field: unknown,
+    /// so the capture needs the user's confirmation, never the account signed in when it is saved.
+    var accountScope: String? = nil
+    var captureSession: String? = nil
+    var stamp: CaptureStamp { CaptureStamp(accountScope: accountScope, captureSession: accountScope == nil ? captureSession : nil) }
 
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

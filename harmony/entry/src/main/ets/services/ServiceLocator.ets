@@ -1,4 +1,5 @@
-import { configureCloudEpoch } from './CloudEpoch'
+import { accountId, configureCloudEpoch } from './CloudEpoch'
+import { CaptureStamp, UploadAccount } from '../model/UploadAccount'
 import { common } from '@kit.AbilityKit'
 import { PersonalConversationStore } from './PersonalConversationStore'
 import { Backend } from './Backend'
@@ -9,7 +10,9 @@ import { UploadQueue } from './UploadQueue'
 import { Uploader } from './Uploader'
 import { DeviceFacts, deviceFacts } from './DeviceFacts'
 import { ContractCapabilities } from 'contract'
-import { AccountRegion, DEFAULT_REGION, RegionSwitchSink, baseUrlOf, localeOf, switchRegion } from '../model/AccountRegion'
+import {
+  AccountRegion, DEFAULT_REGION, RegionSwitchSink, baseUrlOf, currentAppLanguage, localeOf, switchRegion,
+} from '../model/AccountRegion'
 import { L10n, LOCALE_STORAGE_KEY, LOCALE_SYSTEM } from '../design/L10n'
 
 /** 换区时真实的三处存储：内存区域 + 界面语言、偏好里的当前项目、偏好里的区域。 */
@@ -153,9 +156,41 @@ export class ServiceLocator {
     ServiceLocator.backendRef = backend
     ServiceLocator.storeRef = store
     ServiceLocator.uploaderRef = uploader
-    ServiceLocator.queueRef = new UploadQueue(store, uploader, backend)
+    store.stamp = (): Promise<CaptureStamp> => ServiceLocator.captureStamp()
+    ServiceLocator.queueRef = new UploadQueue(store, uploader, backend,
+      (): Promise<UploadAccount | null> => ServiceLocator.uploadAccount())
     configureCloudEpoch(prefs, store)
     ServiceLocator.ctxRef = ctx
+  }
+
+  /**
+   * dev-board#2949: the verified account of the current session (site + user id, the same across sign-ins), or
+   * null when signed out or it cannot be verified now. Verified once per session via /api/auth/me, then cached.
+   */
+  static async uploadAccount(): Promise<UploadAccount | null> {
+    const session: SessionStore = ServiceLocator.session
+    const sid: string | null = await session.current()
+    if (sid === null) return null
+    const region: AccountRegion = ServiceLocator.regionRef
+    const origin: string = baseUrlOf(region)
+    const fingerprint: string = Prefs.organizationScope(origin, sid)
+    const cached: string | null = await ServiceLocator.prefs.verifiedAccount(fingerprint)
+    if (cached !== null) return { scope: cached, session: fingerprint }
+    const id: number = await accountId(origin, sid, currentAppLanguage(region))
+    // Signed out or in again meanwhile: that answer belongs to another session.
+    if (sid !== await session.current() || region !== ServiceLocator.regionRef) return null
+    const scope: string = origin + ':user:' + String(id)
+    await ServiceLocator.prefs.setVerifiedAccount(fingerprint, scope)
+    return { scope: scope, session: fingerprint }
+  }
+
+  /** What a new capture records: the verified account if known, else the session to claim it later. No network. */
+  static async captureStamp(): Promise<CaptureStamp> {
+    const sid: string | null = await ServiceLocator.session.current()
+    if (sid === null) return { accountScope: null, captureSession: null }
+    const fingerprint: string = Prefs.organizationScope(ServiceLocator.baseUrl(), sid)
+    const scope: string | null = await ServiceLocator.prefs.verifiedAccount(fingerprint)
+    return { accountScope: scope, captureSession: scope === null ? fingerprint : null }
   }
 
   static isReady(): boolean {

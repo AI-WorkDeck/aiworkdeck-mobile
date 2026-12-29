@@ -817,5 +817,18 @@
   "assistants.cost.about": "Khoảng {amount}",
   "assistants.cost.settling": "Đang chốt",
   "assistants.cost.unknown": "Không rõ chi phí",
-  "assistants.cost.notBilled": "Không tính phí qua [[brand]]"
+  "assistants.cost.notBilled": "Không tính phí qua [[brand]]",
+  "queue.retryAccountChanged": "Tài khoản đang đăng nhập đã thay đổi. Hãy nhấn Thử lại lần nữa.",
+  "queue.accountUnverified": "Hiện không thể xác nhận tài khoản đang đăng nhập. Hãy kết nối Internet rồi thử lại.",
+  "queue.accountVerifying": "Đang chờ xác nhận tài khoản đã đăng nhập. Tệp sẽ tự tải lên sau khi xác nhận; bản gốc vẫn ở trên điện thoại này.",
+  "queue.otherAccount": "Được chụp khi đang đăng nhập tài khoản khác. Sẽ tải lên khi bạn chuyển lại tài khoản đó; bản gốc vẫn ở trên điện thoại này.",
+  "queue.confirmAccount": "Không có tài khoản nào được ghi lại khi chụp. Nhấn Thử lại để xác nhận tài khoản đích.",
+  "queue.confirmOne.title": "Xác nhận tài khoản",
+  "queue.confirmOne.text": "Tệp này sẽ được tải lên {project} trong {account}. Không có tài khoản nào được ghi lại khi chụp, vui lòng kiểm tra.",
+  "queue.confirmAll.title": "{count} tệp này sẽ được tải lên {account}",
+  "queue.confirmAll.project": "{project}: {count} tệp",
+  "queue.confirmAll.note": "Một số tệp được chụp mà không ghi lại tài khoản. Hãy kiểm tra trước khi tải lên.",
+  "queue.skippedUnassigned": "Đã bỏ qua {count} tệp chưa phân loại: hãy phân loại vào dự án trước.",
+  "queue.skippedOtherAccount": "Đã bỏ qua {count} tệp của tài khoản khác: sẽ tải lên khi bạn chuyển lại tài khoản đó.",
+  "queue.confirmUpload": "Tải lên"
 }

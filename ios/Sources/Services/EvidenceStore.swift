@@ -53,7 +53,8 @@ actor EvidenceStore {
         device: DeviceFacts,
         project: RelayProject?,
         id: UUID = UUID(),
-        watchAccountBinding: String? = nil
+        watchAccountBinding: String? = nil,
+        stamp: CaptureStamp = .current
     ) throws -> CaptureItem {
         try ensureDirs()
 
@@ -87,7 +88,9 @@ actor EvidenceStore {
             id: id, kind: kind, state: .waiting,
             manifest: manifest, localURL: url, progress: 0,
             lastError: nil, savedToAlbum: false, project: project,
-            watchAccountBinding: watchAccountBinding
+            watchAccountBinding: watchAccountBinding,
+            accountScope: stamp.accountScope,
+            captureSession: stamp.accountScope == nil ? stamp.captureSession : nil
         )
         try writeManifest(item)
         return item
@@ -100,7 +103,7 @@ actor EvidenceStore {
         guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
         return try save(data: data, kind: .audio, capturedAt: draft.startedAt,
                         location: draft.location, device: draft.device,
-                        project: draft.project, id: draft.id)
+                        project: draft.project, id: draft.id, stamp: draft.stamp)
     }
 
     /// A duplicate delivery must preserve upload state and the original destination.
@@ -119,7 +122,9 @@ actor EvidenceStore {
             device: DeviceFacts(model: recording.deviceModel, osVersion: recording.osVersion,
                                 appVersion: recording.appVersion),
             project: target, id: recording.id,
-            watchAccountBinding: recording.destination?.binding ?? "")
+            watchAccountBinding: recording.destination?.binding ?? "",
+            // A watch recording is owned by its watch binding alone (dev-board#2949): never the phone's account.
+            stamp: CaptureStamp(accountScope: nil, captureSession: nil))
     }
 
     /// Claim and project edits run in one actor without suspension, so an upload
@@ -127,11 +132,17 @@ actor EvidenceStore {
     /// `scratchWritable == false`: items headed for the cloud scratch project are handed back to the
     /// phone as unassigned captures (no error, no failure badge) instead of being claimed. An attempted
     /// item keeps `uploadAttempted`, so filing it later goes through an independent copy.
+    /// `account` (dev-board#2949): only captures of that account are claimed; a capture taken in the same session
+    /// before its account was verified is first claimed for it. Nil = no account gate (tests; watch recordings and
+    /// remote moves keep their own `watchAccountBinding` check either way).
     func claimNextUpload(currentWatchBinding: String? = WatchAccountScope.current,
-                         scratchWritable: Bool = true) throws -> CaptureItem? {
+                         scratchWritable: Bool = true, account: UploadAccount? = nil) throws -> CaptureItem? {
+        if let account { try claimSameSession(account) }
         if !scratchWritable {
+            // `scratchWritable` answers for `account` only: another account's scratch capture keeps its destination.
             for var item in try loadAll() where !item.moveBlocksMutation && item.project?.isScratch == true
-                && (item.state == .waiting || item.state == .failed) {
+                && (item.state == .waiting || item.state == .failed)
+                && (account == nil || item.belongs(to: account!, watchBinding: currentWatchBinding)) {
                 item.project = nil
                 item.state = .waiting
                 item.progress = 0
@@ -147,13 +158,86 @@ actor EvidenceStore {
             try writeManifest(item)
         }
         guard var item = try loadAll().last(where: { !$0.moveBlocksMutation && !$0.cloudResumeRequired && $0.state == .waiting && $0.project != nil &&
-            ($0.watchAccountBinding == nil || $0.watchAccountBinding == currentWatchBinding) }) else { return nil }
+            ($0.watchAccountBinding == nil || $0.watchAccountBinding == currentWatchBinding) &&
+            (account == nil || $0.belongs(to: account!, watchBinding: currentWatchBinding)) }) else { return nil }
         item.state = .uploading
         item.uploadAttempted = true
         item.progress = 0
         item.lastError = nil
         try writeManifest(item)
         return item
+    }
+
+    /// Captures taken in `account`'s session before its account was verified belong to that account.
+    private func claimSameSession(_ account: UploadAccount) throws {
+        for var item in try loadAll() where item.watchAccountBinding == nil && item.accountScope == nil
+            && item.captureSession == account.session {
+            item.accountScope = account.binding
+            item.captureSession = nil
+            try writeManifest(item)
+        }
+    }
+
+    /// Records whose capture this is. Only fills an empty account: a capture that already belongs to an account
+    /// never changes hands, and a watch-bound capture is never claimed (its watch binding is its owner).
+    /// Returns the ids that now belong to `accountScope`.
+    @discardableResult
+    func claimAccount(_ ids: Set<UUID>, accountScope: String) throws -> Set<UUID> {
+        var owned = Set<UUID>()
+        for id in ids {
+            guard var item = try loadOne(id), item.watchAccountBinding == nil else { continue }
+            if item.accountScope == nil {
+                item.accountScope = accountScope
+                item.captureSession = nil
+                try writeManifest(item)
+            }
+            if item.accountScope == accountScope { owned.insert(id) }
+        }
+        return owned
+    }
+
+    /// What retrying `ids` (nil: every failed capture) would send for `account` (nil: no account gate, tests only).
+    /// Captures without a project and captures of another account are only counted; captures without a recorded
+    /// account, taken outside this session, need the user's confirmation.
+    /// A watch-bound capture is ready only for the account of its watch binding (`currentWatchBinding`).
+    func retryPlan(_ ids: Set<UUID>?, account: UploadAccount?,
+                   currentWatchBinding: String? = WatchAccountScope.current) throws -> RetryPlan {
+        var ready: [UUID] = [], unconfirmed: [UUID] = [], names: [String] = [], counts: [String: Int] = [:]
+        var unassigned = 0, otherAccount = 0
+        for item in try loadAll().reversed() where !item.moveBlocksMutation && (ids == nil || ids!.contains(item.id)) &&
+            (item.state == .failed || (item.state == .waiting && account != nil && item.watchAccountBinding == nil && item.accountScope != account?.binding)) {
+            if item.project == nil { unassigned += 1; continue }
+            if let bound = item.watchAccountBinding, account != nil {
+                if bound == currentWatchBinding { ready.append(item.id) } else { otherAccount += 1; continue }
+            }
+            else if account == nil || item.accountScope == account?.binding { ready.append(item.id) }
+            else if item.accountScope != nil { otherAccount += 1; continue }
+            else if item.captureSession != nil && item.captureSession == account?.session { ready.append(item.id) }
+            else { unconfirmed.append(item.id) }
+            let name = item.project?.name ?? ""
+            if counts[name] == nil { names.append(name) }
+            counts[name, default: 0] += 1
+        }
+        return RetryPlan(account: account, ready: ready, needsConfirmation: unconfirmed,
+                         projects: names.map { ($0, counts[$0]!) }, skippedUnassigned: unassigned, skippedOtherAccount: otherAccount)
+    }
+
+    /// Puts a plan back in the queue and clears its cloud pause. `confirmed`: the user confirmed sending the
+    /// unconfirmed captures to the plan's account. Returns how many went back.
+    @discardableResult
+    func retry(_ plan: RetryPlan, confirmed: Bool, currentWatchBinding: String? = WatchAccountScope.current) throws -> Int {
+        let ids = Set(plan.ready + (confirmed ? plan.needsConfirmation : []))
+        if let account = plan.account { try claimAccount(ids, accountScope: account.binding) }
+        var count = 0
+        for id in ids {
+            guard var item = try loadOne(id), !item.moveBlocksMutation, item.project != nil,
+                  item.state == .failed || item.state == .waiting,
+                  plan.account == nil || item.belongs(to: plan.account!, watchBinding: currentWatchBinding) else { continue }
+            item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false
+            try writeManifest(item)
+            count += 1
+        }
+        return count
     }
 
     func moveToProject(_ id: UUID, _ project: RelayProject, currentWatchBinding: String? = WatchAccountScope.current) throws {
@@ -165,7 +249,8 @@ actor EvidenceStore {
             id: item.id, kind: item.kind, state: .waiting, manifest: item.manifest,
             localURL: item.localURL, progress: 0, lastError: nil,
             savedToAlbum: item.savedToAlbum, project: project,
-            watchAccountBinding: item.watchAccountBinding == nil ? nil : (currentWatchBinding ?? ""))
+            watchAccountBinding: item.watchAccountBinding == nil ? nil : (currentWatchBinding ?? ""),
+            accountScope: item.accountScope, captureSession: item.captureSession)
         try writeManifest(updated)
     }
 
@@ -190,7 +275,8 @@ actor EvidenceStore {
             fromCamera: item.manifest.fromCamera, tsaToken: item.manifest.tsaToken)
         let copy = CaptureItem(id: copyID, kind: item.kind, state: .waiting, manifest: manifest,
             localURL: url, progress: 0, lastError: nil, savedToAlbum: false, project: project,
-            watchAccountBinding: item.watchAccountBinding == nil ? nil : (currentWatchBinding ?? ""))
+            watchAccountBinding: item.watchAccountBinding == nil ? nil : (currentWatchBinding ?? ""),
+            accountScope: item.accountScope, captureSession: item.captureSession)
         try writeManifest(copy)
         saved = true
         return copy
@@ -352,6 +438,7 @@ actor EvidenceStore {
             cloudResumeRequired: row.cloudResumeRequired ?? false,
             uploadAttempted: row.uploadAttempted ?? (row.project != nil),
             watchAccountBinding: row.watchAccountBinding,
+            accountScope: row.accountScope, captureSession: row.captureSession,
             archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId
         )
     }
@@ -361,6 +448,7 @@ actor EvidenceStore {
                             manifest: item.manifest, lastError: item.lastError,
                             savedToAlbum: item.savedToAlbum, project: item.project,
                             cloudResumeRequired: item.cloudResumeRequired, uploadAttempted: item.uploadAttempted, watchAccountBinding: item.watchAccountBinding,
+                            accountScope: item.accountScope, captureSession: item.captureSession,
                             archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId)
         let u = manifestDir.appendingPathComponent("\(item.id.uuidString).json")
         try JSONEncoder.iso.encode(row).write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
@@ -400,6 +488,8 @@ private struct StoredRow: Codable {
     var cloudResumeRequired: Bool?
     var uploadAttempted: Bool?
     var watchAccountBinding: String?
+    var accountScope: String?
+    var captureSession: String?
     var archiveMove: ArchiveMove?
     var remoteClientMediaId: UUID?
 }

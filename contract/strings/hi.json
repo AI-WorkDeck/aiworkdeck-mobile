@@ -817,5 +817,18 @@
   "assistants.cost.about": "लगभग {amount}",
   "assistants.cost.settling": "हिसाब हो रहा है",
   "assistants.cost.unknown": "लागत अज्ञात",
-  "assistants.cost.notBilled": "[[brand]] से बिल नहीं हुआ"
+  "assistants.cost.notBilled": "[[brand]] से बिल नहीं हुआ",
+  "queue.retryAccountChanged": "साइन-इन खाता बदल गया है। फिर से पुनः प्रयास करें पर टैप करें।",
+  "queue.accountUnverified": "अभी साइन-इन खाते की पुष्टि नहीं हो सकी। इंटरनेट से जुड़ें और फिर से प्रयास करें।",
+  "queue.accountVerifying": "साइन-इन खाते की पुष्टि का इंतज़ार है। पुष्टि होते ही अपलोड अपने आप शुरू होगा; मूल फ़ाइल इसी फ़ोन पर रहेगी।",
+  "queue.otherAccount": "किसी दूसरे खाते से साइन-इन रहते हुए लिया गया। उस खाते पर लौटने पर अपलोड होगा; मूल फ़ाइल इसी फ़ोन पर रहती है।",
+  "queue.confirmAccount": "लेते समय कोई खाता दर्ज नहीं हुआ। किस खाते में अपलोड हो, यह पुष्टि करने के लिए पुनः प्रयास करें पर टैप करें।",
+  "queue.confirmOne.title": "खाते की पुष्टि करें",
+  "queue.confirmOne.text": "यह फ़ाइल {account} के {project} में अपलोड होगी। लेते समय कोई खाता दर्ज नहीं हुआ था, कृपया जाँच लें।",
+  "queue.confirmAll.title": "ये {count} फ़ाइलें {account} में अपलोड होंगी",
+  "queue.confirmAll.project": "{project}: {count} फ़ाइलें",
+  "queue.confirmAll.note": "इनमें से कुछ फ़ाइलें बिना दर्ज खाते के ली गई थीं। अपलोड से पहले जाँच लें।",
+  "queue.skippedUnassigned": "{count} अवर्गीकृत फ़ाइलें छोड़ी गईं: पहले उन्हें किसी प्रोजेक्ट में रखें।",
+  "queue.skippedOtherAccount": "दूसरे खाते की {count} फ़ाइलें छोड़ी गईं: उस खाते पर लौटने पर अपलोड होंगी।",
+  "queue.confirmUpload": "अपलोड करें"
 }

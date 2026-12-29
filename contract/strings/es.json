@@ -817,5 +817,18 @@
   "assistants.cost.about": "Unos {amount}",
   "assistants.cost.settling": "Liquidando",
   "assistants.cost.unknown": "Coste desconocido",
-  "assistants.cost.notBilled": "No facturado por [[brand]]"
+  "assistants.cost.notBilled": "No facturado por [[brand]]",
+  "queue.retryAccountChanged": "La cuenta con sesión iniciada cambió. Toca Reintentar de nuevo.",
+  "queue.accountUnverified": "No se puede confirmar la cuenta con sesión iniciada ahora. Conéctate a internet e inténtalo de nuevo.",
+  "queue.accountVerifying": "Esperando a confirmar la cuenta con sesión iniciada. Se subirá automáticamente cuando se confirme; el original se queda en este teléfono.",
+  "queue.otherAccount": "Capturado con otra cuenta iniciada. Se subirá cuando vuelvas a esa cuenta; el original se queda en este teléfono.",
+  "queue.confirmAccount": "No se registró ninguna cuenta al capturarlo. Toca Reintentar para confirmar a qué cuenta va.",
+  "queue.confirmOne.title": "Confirmar la cuenta",
+  "queue.confirmOne.text": "Este archivo se subirá a {project} en {account}. No se registró ninguna cuenta al capturarlo; compruébalo.",
+  "queue.confirmAll.title": "Estos {count} archivo(s) se subirán a {account}",
+  "queue.confirmAll.project": "{project}: {count} archivo(s)",
+  "queue.confirmAll.note": "Algunos de estos archivos se capturaron sin cuenta registrada. Compruébalo antes de subir.",
+  "queue.skippedUnassigned": "Se omitieron {count} archivo(s) sin asignar: asígnalos primero a un proyecto.",
+  "queue.skippedOtherAccount": "Se omitieron {count} archivo(s) de otra cuenta: se subirán cuando vuelvas a esa cuenta.",
+  "queue.confirmUpload": "Subir"
 }

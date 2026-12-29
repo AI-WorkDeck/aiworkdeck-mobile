@@ -436,6 +436,12 @@ actor API: ArchiveMoveServing {
            binding != WatchAccountScope.binding(session: sessionID, baseURL: baseURL) {
             throw APIError(message: tr("watch.accountChanged"))
         }
+        // Last line behind the queue's account gate (dev-board#2949): never send a capture with another account's session.
+        // A watch-bound capture is owned by its watch binding alone (checked above), the same rule as the queue's.
+        if account == nil, item.watchAccountBinding == nil, let scope = item.accountScope,
+           scope != WatchAccountScope.stableBinding(session: sessionID, baseURL: baseURL) {
+            throw APIError(message: tr("queue.otherAccount"))
+        }
         var req = Self.request(baseURL.appendingPathComponent("/api/mobile/media"))
         req.setValue(sessionID, forHTTPHeaderField: "X-Session-Id")
         req.httpMethod = "POST"

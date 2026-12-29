@@ -9,7 +9,7 @@
  * pollStatus() 单次查询。
  */
 
-import { ApiError, getSession, mediaStatus, uploadMedia, uuid, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject } from './api'
+import { ApiError, getSession, mediaStatus, uploadMedia, uuid, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject, captureSessionTag, ensureAccountScope } from './api'
 import { projectId, tallyOf, type Tally } from './phase'
 import { recover, applyStatus } from './transition'
 import { t } from './i18n'
@@ -21,6 +21,10 @@ const STORAGE_KEY = 'awd.queue'
 
 export interface QueueItem {
   cloudResumeRequired?: boolean
+  /** The account signed in when it was captured (dev-board#2949); only that account uploads it. */
+  accountScope?: string | null
+  /** Random tag of the sign-in, kept only while the account was not yet known; that sign-in claims it later. */
+  captureSession?: string
   organization?: CaptureOrganization
   organizationScope?: string | null
   /** uuid()，幂等键，重传不产生重复件 */
@@ -197,6 +201,9 @@ export function enqueueCapture(
     segmentIndex,
     createdAt: now.getTime(),
   }
+  const accountScope = personalAccountScope()
+  if (accountScope) item.accountScope = accountScope
+  else { const tag = captureSessionTag(); if (tag) item.captureSession = tag }
 
   lastEnqueued = now.getTime()
   savingIds.add(item.clientMediaId)
@@ -281,17 +288,54 @@ export function recoverOnLaunch(): void {
 }
 
 // 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those captures
-// go back to the phone as unassigned instead of failing. Checked only when such an item is pending.
-let scratchAllowedUntil = 0
+// go back to the phone as unassigned instead of failing. Checked only when such an item of the verified
+// account is pending; the answer is that account's entitlement and only ever applies to its own captures.
+let scratchAllowed: { account: string; until: number } | null = null
 let scratchChecking = false
-function pendingScratch(it: QueueItem): boolean {
-  return !!it.projectScratch && (it.state === 'waiting' || it.state === 'failed') && !savingIds.has(it.clientMediaId)
+let accountChecking = false
+let accountCheckAfter = 0
+// A failed account check is asked again on its own a few times, and whenever the network comes back,
+// only while a capture is ready to go. Stopped once the account is known, nothing is pending, or the queue page unloads.
+let accountRechecks = 0
+let accountRecheckTimer: ReturnType<typeof setTimeout> | null = null
+let watchingNetwork = false
+function readyCapture(): boolean {
+  return readItems().some((it) => it.state === 'waiting' && !!it.accountScope && isAssigned(it))
+}
+function recheckAccountNow(): void {
+  if (personalAccountScope()) return
+  if (!readyCapture()) { stopAccountRecheck(); return }
+  accountCheckAfter = 0
+  processQueue()
+}
+function onNetworkBack(res: { isConnected: boolean }): void {
+  if (res.isConnected) recheckAccountNow()
+}
+function recheckAccountSoon(): void {
+  if (!readyCapture()) { stopAccountRecheck(); return }
+  if (!watchingNetwork && typeof wx.onNetworkStatusChange === 'function') {
+    watchingNetwork = true
+    wx.onNetworkStatusChange(onNetworkBack)
+  }
+  if (accountRecheckTimer || accountRechecks >= 5) return
+  accountRechecks++
+  accountRecheckTimer = setTimeout(() => { accountRecheckTimer = null; recheckAccountNow() }, 60_000)
+}
+/** Cancels the pending recheck and the network listener; the next failed check starts them again. */
+export function stopAccountRecheck(): void {
+  if (accountRecheckTimer) { clearTimeout(accountRecheckTimer); accountRecheckTimer = null }
+  // Same function object as registered (the typings declare the off-listener with a narrower result type).
+  if (watchingNetwork && typeof wx.offNetworkStatusChange === 'function') wx.offNetworkStatusChange(onNetworkBack as unknown as WechatMiniprogram.OffNetworkStatusChangeCallback)
+  watchingNetwork = false
+}
+function pendingScratch(it: QueueItem, account: string): boolean {
+  return !!it.projectScratch && it.accountScope === account && (it.state === 'waiting' || it.state === 'failed') && !savingIds.has(it.clientMediaId)
 }
 /** No copy flow here, so a released item is fully reset and can be filed again from the gallery. */
-function releaseScratch(): void {
+function releaseScratch(account: string): void {
   const items = readItems()
   let changed = false
-  for (const it of items) if (pendingScratch(it)) {
+  for (const it of items) if (pendingScratch(it, account)) {
     Object.assign(it, { deviceId: '', projectKey: '', projectUid: undefined, projectName: t('library.unknownProject'),
       projectScratch: undefined, state: 'waiting', errorMessage: undefined, attempts: 0, cloudResumeRequired: undefined })
     changed = true
@@ -302,19 +346,40 @@ function releaseScratch(): void {
 /** 逐个（单飞）把 waiting → uploading → uploaded；失败 → failed，继续下一个。 */
 export function processQueue(): void {
   // Signed out nothing is sent (api.ts refuses it anyway); captures stay waiting until sign-in.
-  if (uploading || scratchChecking || !getSession()) return
-  const all = readItems()
-  if (Date.now() >= scratchAllowedUntil && all.some(pendingScratch)) {
-    scratchChecking = true
-    persistentCloudWritable().then((ok) => {
-      scratchChecking = false
-      if (ok) scratchAllowedUntil = Date.now() + 60_000
-      else releaseScratch()
+  if (uploading || scratchChecking || accountChecking || !getSession()) return
+  const account = personalAccountScope()
+  if (!account) {
+    // An older version kept the session without the account: ask once a minute, send nothing meanwhile.
+    if (Date.now() < accountCheckAfter) return
+    accountChecking = true
+    ensureAccountScope().then((scope) => {
+      accountChecking = false
+      if (!scope) { accountCheckAfter = Date.now() + 60_000; recheckAccountSoon(); return }
+      notify()
       processQueue()
     })
     return
   }
-  const next = all.find((it) => !it.cloudResumeRequired && it.state === 'waiting' && isAssigned(it) && !savingIds.has(it.clientMediaId))
+  stopAccountRecheck()
+  accountRechecks = 0
+  accountCheckAfter = 0
+  claimCaptures(account)
+  const all = readItems()
+  const scratchKnown = scratchAllowed !== null && scratchAllowed.account === account && Date.now() < scratchAllowed.until
+  if (!scratchKnown && all.some((it) => pendingScratch(it, account))) {
+    scratchChecking = true
+    persistentCloudWritable().then((ok) => {
+      scratchChecking = false
+      // Another account signed in meanwhile: this answer is not about its captures.
+      if (personalAccountScope() === account) {
+        if (ok) scratchAllowed = { account, until: Date.now() + 60_000 }
+        else releaseScratch(account)
+      }
+      processQueue()
+    })
+    return
+  }
+  const next = all.find((it) => !it.cloudResumeRequired && it.state === 'waiting' && isAssigned(it) && !savingIds.has(it.clientMediaId) && holdOf(it, account) === null)
   if (!next) return
 
   uploading = true
@@ -333,6 +398,7 @@ export function processQueue(): void {
     fileName: next.fileName,
     mediaType: next.mediaType,
     capturedAt: next.capturedAt,
+    accountScope: account,
   })
     .then((organization) => {
       updateItem(next.clientMediaId, (it) => {
@@ -370,15 +436,81 @@ export function pauseCloudUploads(): void {
   writeItems(items)
 }
 
-export function retry(clientMediaId: string): void {
-  updateItem(clientMediaId, (it) => {
-    if (it.state === 'failed') {
-      it.cloudResumeRequired = false
-      it.state = 'waiting'
-      it.errorMessage = undefined
-      it.attempts = 0
-    }
-  })
+/** A sign-in that was not yet confirmed claims what it captured once the server names its account. */
+function claimCaptures(account: string): void {
+  const tag = captureSessionTag()
+  if (!tag) return
+  const items = readItems()
+  let changed = false
+  for (const it of items) if (!it.accountScope && it.captureSession === tag) { it.accountScope = account; delete it.captureSession; changed = true }
+  if (changed) writeItems(items)
+}
+
+/** Why one capture is not sent now (dev-board#2949). Only that capture waits; others go ahead. */
+export type UploadHold = 'unassigned' | 'otherAccount' | 'confirmAccount' | 'verifyingAccount'
+export function holdOf(item: QueueItem, account: string | null): UploadHold | null {
+  if (!isAssigned(item)) return 'unassigned'
+  if (!item.accountScope) return 'confirmAccount'
+  if (!account) return 'verifyingAccount'
+  return account && item.accountScope !== account ? 'otherAccount' : null
+}
+export function holdMessage(hold: UploadHold | null): string {
+  return hold === 'otherAccount' ? t('queue.otherAccount') : hold === 'confirmAccount' ? t('queue.confirmAccount')
+    : hold === 'verifyingAccount' ? t('queue.accountVerifying') : ''
+}
+
+export interface RetryPlan {
+  account: string
+  ready: string[]
+  /** Captured without a recorded account: sent only after the user confirms the account and project. */
+  needsConfirmation: string[]
+  projects: Array<{ name: string; count: number }>
+  skippedUnassigned: number
+  skippedOtherAccount: number
+}
+
+function retryable(it: QueueItem): boolean {
+  return it.state === 'failed' || (it.state === 'waiting' && !it.accountScope)
+}
+
+/** What a retry of these captures would do under the account signed in now; null when it cannot be confirmed. */
+export async function retryPlan(ids: string[]): Promise<RetryPlan | null> {
+  const account = await ensureAccountScope()
+  if (!account) return null
+  claimCaptures(account)
+  const wanted = new Set(ids)
+  const plan: RetryPlan = { account, ready: [], needsConfirmation: [], projects: [], skippedUnassigned: 0, skippedOtherAccount: 0 }
+  for (const it of readItems().sort((a, b) => a.createdAt - b.createdAt)) {
+    if (!wanted.has(it.clientMediaId) || !retryable(it)) continue
+    const hold = holdOf(it, account)
+    if (hold === 'unassigned') { plan.skippedUnassigned++; continue }
+    if (hold === 'otherAccount') { plan.skippedOtherAccount++; continue }
+    ;(hold === 'confirmAccount' ? plan.needsConfirmation : plan.ready).push(it.clientMediaId)
+    const row = plan.projects.find(p => p.name === it.projectName)
+    if (row) row.count++; else plan.projects.push({ name: it.projectName, count: 1 })
+  }
+  return plan
+}
+
+/**
+ * Sends the plan's captures again; also clears a pause on exactly those captures. Confirmed captures without
+ * a recorded account are given the plan's account first. Throws when the account changed since the plan.
+ */
+export function retryWith(plan: RetryPlan, confirmed: boolean): void {
+  if (personalAccountScope() !== plan.account) throw new ApiError(1, t('queue.retryAccountChanged'))
+  const confirm = new Set(confirmed ? plan.needsConfirmation : [])
+  const send = new Set([...plan.ready, ...confirm])
+  const items = readItems()
+  for (const it of items) {
+    if (!send.has(it.clientMediaId) || !retryable(it)) continue
+    if (confirm.has(it.clientMediaId) && !it.accountScope) { it.accountScope = plan.account; delete it.captureSession }
+    if (it.accountScope !== plan.account) continue
+    it.cloudResumeRequired = false
+    it.state = 'waiting'
+    it.errorMessage = undefined
+    it.attempts = 0
+  }
+  writeItems(items)
   processQueue()
 }
 

@@ -1,7 +1,7 @@
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
-import { getSelectedProject, captureOrganizationCaption, captureOrganizationNotice, personalAccountScope, getSession } from '../../utils/api'
-import { listItems, otherPendingCount, subscribe, pollStatus, retry, isAssigned, type QueueItem } from '../../utils/queue'
+import { getSelectedProject, captureOrganizationCaption, captureOrganizationNotice, personalAccountScope, getSession, getAccountUser } from '../../utils/api'
+import { listItems, otherPendingCount, subscribe, pollStatus, retryPlan, retryWith, holdOf, holdMessage, isAssigned, stopAccountRecheck, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseOf, projectId, stateText } from '../../utils/phase'
 import { thumbFor, markThumbBroken } from '../../utils/thumbs'
 import { t } from '../../utils/i18n'
@@ -87,6 +87,8 @@ function kindIcon(mediaType: QueueItem['mediaType']): string {
 function toDisplayItem(item: QueueItem): DisplayItem {
   const organization = item.organization && item.organizationScope === personalAccountScope() ? item.organization : undefined
   const notice = organization ? captureOrganizationNotice(organization) : ''
+  const pending = item.state === 'failed' || item.state === 'waiting'
+  const hold = pending ? holdOf(item, personalAccountScope()) : null
   return {
     clientMediaId: item.clientMediaId,
     thumb: thumbFor(item),
@@ -98,10 +100,10 @@ function toDisplayItem(item: QueueItem): DisplayItem {
     time: formatTime(item.createdAt),
     statusText: item.state === 'uploading' ? t('organize.uploading') : stateText(item.state),
     waitingText: waitingText(item),
-    errorText: item.state === 'failed' ? item.errorMessage || '' : '',
+    errorText: holdMessage(hold) || (item.state === 'failed' ? item.errorMessage || '' : ''),
     expiresText: expiresText(item),
     dotClass: dotClass(item.state),
-    canRetry: item.state === 'failed',
+    canRetry: (item.state === 'failed' && hold !== 'otherAccount') || hold === 'confirmAccount' || hold === 'verifyingAccount',
   }
 }
 
@@ -140,6 +142,7 @@ Page({
 
   onUnload() {
     this.stopPolling()
+    stopAccountRecheck()
     if (this.unsubscribe) {
       this.unsubscribe()
       this.unsubscribe = null
@@ -194,8 +197,25 @@ Page({
     }
   },
 
-  onRetry(e: WechatMiniprogram.BaseEvent<WechatMiniprogram.IAnyObject, { id: string }>) {
-    retry(e.currentTarget.dataset.id)
+  /** A capture without a recorded account is sent only after the user confirms where it goes (dev-board#2949). */
+  async onRetry(e: WechatMiniprogram.BaseEvent<WechatMiniprogram.IAnyObject, { id: string }>) {
+    const id = e.currentTarget.dataset.id
+    const toast = (title: string) => wx.showToast({ icon: 'none', title })
+    const plan = await retryPlan([id])
+    if (!plan) { toast(t('queue.accountUnverified')); return }
+    if (plan.skippedOtherAccount) { toast(t('queue.otherAccount')); return }
+    const send = (confirmed: boolean) => {
+      try { retryWith(plan, confirmed) } catch (err) { toast(err instanceof Error ? err.message : t('state.failed')) }
+    }
+    if (!plan.needsConfirmation.length) { send(false); return }
+    const user = getAccountUser()
+    const item = listItems().find(it => it.clientMediaId === id)
+    wx.showModal({
+      title: t('queue.confirmOne.title'),
+      content: t('queue.confirmOne.text', { account: user?.displayName || user?.username || t('settings.signedIn'), project: item?.projectName ?? '' }),
+      confirmText: t('queue.confirmUpload'), cancelText: t('common.cancel'),
+      success: (res) => { if (res.confirm) send(true) },
+    })
   },
 
   /** 缩略图渲染失败（临时文件被回收等）：记为 broken，刷新后回落占位 */
