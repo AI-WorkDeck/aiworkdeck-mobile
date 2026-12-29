@@ -1,1 +1,2 @@
-New Assistants area: see the assistants that work for you in [[brand]] on your computer, chat with them, check their standing instructions, and accept or ignore what needs your decision. It works while [[brand]] is open and signed in on your computer; if the computer is offline or its app needs an update, the phone says so plainly.
+Fixed photos remaining at “Uploading”: if cloud storage is unavailable and a photo has not been assigned to a project, the app now explains why and lets you choose a project before uploading.
+Account fees and weekly usage allowances are explained more clearly.
