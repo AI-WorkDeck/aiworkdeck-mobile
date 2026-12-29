@@ -39,11 +39,11 @@ function harness(options = {}) {
     '@kit.CoreFileKit': {fileIo: fs, hash: {hash: async p => 'sha-' + files.get(p)}},
     '@kit.ArkTS': {JSON, util: {generateRandomUUID: () => 'id-' + String(++uuid).padStart(3, '0')}},
     '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
-    '../design/L10n': {tr: k => k},
+    '../design/L10n': {tr: (k, v) => v?.account === undefined ? k : k + '|' + v.account},
     '../model/TransferState': {
       TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
       TransferEvent: {retryAuto: 'retryAuto'},
-      TransferStateOps: {fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
+      TransferStateOps: {caption: s => s, fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
     },
     './TransferState': null,
     './DeviceFacts': {},
@@ -339,26 +339,26 @@ function queuePage(h, page) {
     .replace('export struct Queue', 'export class Queue').replace(/@(State|StorageProp|StorageLink|Watch)(\([^)]*\))?\s*/g, '')
   const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
   const subscribers = []
-  const model = {shared: {account: null, selectedProject: P1, otherPending: () => 0, currentItems: () => page.items,
+  const model = {shared: {account: page.account ?? null, accountGeneration: 0, selectedProject: P1, otherPending: () => 0, currentItems: () => page.items,
     subscribe: cb => { subscribers.push(cb); return subscribers.length - 1 }, unsubscribe() {}}}
   const locator = {
-    session: {current: async () => 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', region: 'cn',
+    session: {current: async () => page.sid ?? 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', region: 'cn',
     captureStamp: async () => { page.stampAsks++; return page.stamp },
     prefs: {organizationResult: () => undefined},
-    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.plan, retry: async () => { page.retries++ }},
+    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.plan, retry: async (_plan, confirmed) => { page.retries++; page.confirmed = confirmed }},
   }
   const mocks = {
     '@kit.CoreFileKit': {fileUri: {}}, '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
     '../services/Prefs': {Prefs: {organizationScope: (b, s) => b + '|' + s}},
     '../services/ApiTypes': {organizationCaptionKey: () => '', organizationNotice: () => null},
-    '../AppModel': {AppModel: model}, '../design/Components': {}, '../design/L10n': {tr: k => k},
-    '../design/Tokens': {Tk: {S: {failed: 'f', waiting: 'w', moving: 'm', arrived: 'a'}, color: () => '#000'}},
+    '../AppModel': {AppModel: model}, '../design/Components': {}, '../design/L10n': {tr: (k, v) => v?.account === undefined ? k : k + '|' + v.account},
+    '../design/Tokens': {Tk: {L: {fgMuted: 'm'}, S: {failed: 'f', waiting: 'w', moving: 'm', arrived: 'a'}, color: () => '#000'}},
     '../model/Capture': {MediaKind: {audio: 'audio'}}, '../model/Format': {formatHm: () => '00:00'},
     '../model/QueueExpiry': {EXPIRY_WARN_DAYS: 3, expiryDaysLeft: () => null},
     '../model/TransferState': {TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
       TransferPhase: {uploading: 'uploading', staged: 'staged', landed: 'landed'},
-      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', dotToken: () => '', detail: s => s}},
-    '../services/ServiceLocator': {ServiceLocator: locator}, '../services/CloudEpoch': {verifiedUser: async () => null},
+      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', dotToken: () => '', detail: s => s, whereItIs: s => 'where.' + s}},
+    '../services/ServiceLocator': {ServiceLocator: locator}, '../services/CloudEpoch': {verifiedUser: async () => page.user === undefined ? null : await page.user()},
     '../model/AccountRegion': {baseUrlOf: () => '', currentAppLanguage: () => 'en'},
     '../model/UploadAccount': h.account,
   }
@@ -367,8 +367,9 @@ function queuePage(h, page) {
     assert.ok(name in mocks, 'unexpected module ' + name); return mocks[name]
   }, exports, class {}, () => 1, () => {})
   const p = new exports.Queue()
-  p.getUIContext = () => ({getPromptAction: () => ({showToast() {}}), showAlertDialog() {}})
-  return {p, notify: () => { for (const cb of subscribers) cb() }}
+  const toasts = [], dialogs = []
+  p.getUIContext = () => ({getPromptAction: () => ({showToast: t => toasts.push(t.message)}), showAlertDialog: d => dialogs.push(d)})
+  return {p, model: model.shared, toasts, dialogs, notify: () => { for (const cb of subscribers) cb() }}
 }
 const settle = async () => { for (let i = 0; i < 10; i++) await new Promise(r => setImmediate(r)) }
 const errors = p => Object.fromEntries(p.sections.flatMap(s => s.rows).map(r => [r.key.split('|')[0], r.error]))
@@ -402,4 +403,56 @@ test('Harmony: Queue open while the account is verified shows each capture\'s re
   assert.equal(page.retries, 1)
   assert.deepEqual(errors(p), {[own]: 'boom', [foreign]: 'queue.otherAccount'})
   p.aboutToDisappear()
+})
+
+// dev-board#2949: the user confirms where a client's file goes by the account's name. A page with one capture that
+// has no recorded account, so a retry has to ask.
+async function askingPage(over = {}) {
+  const h = harness()
+  const id = await h.capture(P1, {accountScope: null, captureSession: null})
+  const page = {items: await h.store.loadAll(), stamp: stampOf(A), stampAsks: 0, retries: 0,
+    plan: {account: A.scope, ready: [], needsConfirmation: [id], projects: [{name: 'Matter', count: 1}], skippedUnassigned: 0, skippedOtherAccount: 0}, ...over}
+  const q = queuePage(h, page)
+  q.p.aboutToAppear(); await settle()
+  return {...q, page, id}
+}
+const named = (displayName, username = '') => ({id: 7, displayName, username})
+
+test('Harmony: a retry asks with the account name, fetched first when it is not known yet', async () => {
+  const q = await askingPage({user: async () => named('  ', ' 13800007301 ')})
+  q.p.retryAll(); await settle()
+  assert.equal(q.dialogs[0].title, 'queue.confirmAll.title|13800007301')
+  assert.equal(q.page.retries, 0)
+  q.dialogs[0].secondaryButton.action(); await settle()
+  assert.deepEqual([q.page.retries, q.page.confirmed], [1, true])
+})
+
+test('Harmony: without an account name there is nothing to confirm and the user is told', async () => {
+  for (const user of [async () => { throw new Error('offline') }, async () => named(' ', ' ')]) {
+    const q = await askingPage({user})
+    q.p.retryAll(); await settle()
+    assert.deepEqual([q.dialogs.length, q.page.retries], [0, 0])
+    assert.deepEqual(q.toasts, ['queue.accountUnverified'])
+  }
+})
+
+test('Harmony: another account voids a question that is open or on its way', async () => {
+  const open = await askingPage({account: named('林嘉禾')})
+  open.p.retryAll(); await settle()
+  open.model.accountGeneration++
+  open.dialogs[0].secondaryButton.action(); await settle()
+  assert.equal(open.page.retries, 0)
+  assert.deepEqual(open.toasts, ['queue.retryAccountChanged'])
+
+  let answer
+  const early = await askingPage({user: () => new Promise(r => { answer = r })})
+  early.p.retryAll(); await settle()
+  early.model.accountGeneration++
+  answer(named('林嘉禾')); await settle()
+  assert.deepEqual([early.dialogs.length, early.toasts.length, early.page.retries], [0, 0, 0])
+})
+
+test('Harmony: a held capture is not titled uploading', async () => {
+  const q = await askingPage()
+  assert.deepEqual(q.p.sections.flatMap(s => s.rows).map(r => [r.detail, r.error]), [['where.waiting', 'queue.confirmAccount']])
 })

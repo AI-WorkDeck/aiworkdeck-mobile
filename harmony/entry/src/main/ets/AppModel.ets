@@ -50,6 +50,8 @@ export class AppModel {
   usage: MediaUsage | null = null
   /** 本次登录拿到的账号。冷启动只恢复会话不恢复账号（那要多打一次网络），所以可能为 null。 */
   account: AccountUser | null = null
+  /** Goes up with every sign-in and sign-out: a question asked before that is void (dev-board#2949). */
+  accountGeneration: number = 0
 
   private signedIn: boolean = false
   private booted: boolean = false
@@ -188,6 +190,7 @@ export class AppModel {
   /** 登录成功。已经选过项目的（换手机重装之外的情形）直接回取景器，不再问一遍。 */
   async didLogin(user: AccountUser): Promise<void> {
     this.signedIn = true
+    this.accountGeneration++
     this.account = user
     this.selectedProject = await this.readSelectedProject()
     this.route = this.routeForState()
@@ -221,6 +224,7 @@ export class AppModel {
     await ServiceLocator.prefs.setSelectedProject(null)
     this.stopHeartbeat()
     this.signedIn = false
+    this.accountGeneration++
     this.account = null
     this.selectedProject = null
     this.desktopLastSeenMs = null

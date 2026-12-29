@@ -159,6 +159,7 @@ final class AppModel {
         assistantsModel?.signedOut = nil
         assistantsModel = nil
         accountGeneration = UUID()
+        retryPrompt = nil
         backupConsent = nil; postpaidEntry = .unknown; backupError = nil; showBackupPrompt = false
         let client = filesClient
         filesClient = nil
@@ -257,21 +258,29 @@ final class AppModel {
         }
     }
 
-    /// A retry that needs the user to confirm the account first (dev-board#2949). Shown by the queue page.
+    /// What the user is asked before captures without a recorded account go out (dev-board#2949); `account` is the
+    /// name they confirm. Shown by the queue page.
     struct RetryPrompt: Identifiable {
         let id = UUID()
         let plan: RetryPlan
+        let account: String
+        let generation: UUID
         let title: String
         let text: String
     }
     var retryPrompt: RetryPrompt?
+    /// The upload queue; tests replace both.
+    @ObservationIgnored var planRetry: (Set<UUID>?) async throws -> RetryPlan = { try await UploadQueue.shared.retryPlan($0) }
+    @ObservationIgnored var sendRetry: (RetryPlan, Bool) async throws -> Void = { try await UploadQueue.shared.retry($0, confirmed: $1) }
 
     /// Why the queue page shows a capture as held (dev-board#2949); no network.
     func uploadHold(_ item: CaptureItem) -> UploadHold? { UploadHold.of(item, now: .current) }
 
-    private var accountName: String {
-        guard let account else { return "" }
-        return account.displayName.isEmpty ? account.username : account.displayName
+    /// The name a person recognises the account by, or nil when there is none to show.
+    private var accountName: String? {
+        guard let account else { return nil }
+        return [account.displayName, account.username]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
     }
 
     private func skippedLines(_ plan: RetryPlan) -> [String] {
@@ -279,40 +288,54 @@ final class AppModel {
             + (plan.skippedOtherAccount > 0 ? [tr("queue.skippedOtherAccount", ["count": String(plan.skippedOtherAccount)])] : [])
     }
 
-    func makeRetryPrompt(for plan: RetryPlan, single: Bool) -> RetryPrompt {
+    private func makeRetryPrompt(for plan: RetryPlan, account: String, generation: UUID, single: Bool) -> RetryPrompt {
         if single {
-            return RetryPrompt(plan: plan, title: tr("queue.confirmOne.title"),
-                               text: tr("queue.confirmOne.text", ["account": accountName, "project": plan.projects.first?.name ?? ""]))
+            return RetryPrompt(plan: plan, account: account, generation: generation, title: tr("queue.confirmOne.title"),
+                               text: tr("queue.confirmOne.text", ["account": account, "project": plan.projects.first?.name ?? ""]))
         }
         let lines = plan.projects.map { tr("queue.confirmAll.project", ["project": $0.name, "count": String($0.count)]) }
             + [tr("queue.confirmAll.note")] + skippedLines(plan)
         let count = plan.ready.count + plan.needsConfirmation.count
-        return RetryPrompt(plan: plan, title: tr("queue.confirmAll.title", ["count": String(count), "account": accountName]),
+        return RetryPrompt(plan: plan, account: account, generation: generation,
+                           title: tr("queue.confirmAll.title", ["count": String(count), "account": account]),
                            text: lines.joined(separator: "\n"))
     }
 
-    /// Sends a retry; `confirmed` = the user confirmed the account in a RetryPrompt.
-    func confirmRetry(_ plan: RetryPlan, confirmed: Bool = true) {
-        Task {
-            do {
-                try await UploadQueue.shared.retry(plan, confirmed: confirmed)
-                await refresh()
-            } catch { lastError = userFacingMessage(for: error) }
-        }
+    /// Sends the captures of `prompt` to the account it names; refused without a name, and once somebody signed in or out.
+    func confirmRetry(_ prompt: RetryPrompt) async {
+        do {
+            guard !prompt.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw APIError(message: tr("queue.accountUnverified"))
+            }
+            guard prompt.generation == accountGeneration else { throw APIError(message: tr("queue.retryAccountChanged")) }
+            try await sendRetry(prompt.plan, true)
+            await refresh()
+        } catch { lastError = userFacingMessage(for: error) }
     }
 
-    /// One confirmation for every capture without a recorded account; skipped captures are said, not hidden.
-    func retryFailedUploads() {
-        Task {
-            do {
-                let plan = try await UploadQueue.shared.retryPlan(nil)
-                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: false); return }
-                let skipped = skippedLines(plan)
-                if !skipped.isEmpty { lastError = skipped.joined(separator: "\n") }
-                if !plan.isEmpty { confirmRetry(plan, confirmed: false) }
-            } catch { lastError = userFacingMessage(for: error) }
-        }
+    /// Retries `ids` (nil: every failed capture). One confirmation for every capture without a recorded account;
+    /// skipped captures are said, not hidden.
+    func retryUploads(_ ids: Set<UUID>?) async {
+        let generation = accountGeneration
+        do {
+            let plan = try await planRetry(ids)
+            if !plan.needsConfirmation.isEmpty {
+                if accountName == nil { await refreshAccount() }
+                guard generation == accountGeneration else { return }
+                guard let name = accountName else { throw APIError(message: tr("queue.accountUnverified")) }
+                retryPrompt = makeRetryPrompt(for: plan, account: name, generation: generation, single: ids != nil)
+                return
+            }
+            let skipped = skippedLines(plan)
+            if !skipped.isEmpty { lastError = skipped.joined(separator: "\n") }
+            if !plan.isEmpty {
+                try await sendRetry(plan, false)
+                await refresh()
+            }
+        } catch { lastError = userFacingMessage(for: error) }
     }
+
+    func retryFailedUploads() { Task { await retryUploads(nil) } }
 
     /// 单条重试。队列页每行都有，不用为了一条失败去点「全部重试」。
     func retry(_ item: CaptureItem) {
@@ -327,14 +350,7 @@ final class AppModel {
             return
         }
         // dev-board#2949: the retry also clears the cloud pause, and only sends the capture to the account it belongs to.
-        Task {
-            do {
-                let plan = try await UploadQueue.shared.retryPlan([item.id])
-                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: true) }
-                else if plan.isEmpty { lastError = skippedLines(plan).first }
-                else { confirmRetry(plan, confirmed: false) }
-            } catch { lastError = userFacingMessage(for: error) }
-        }
+        Task { await retryUploads([item.id]) }
     }
 
     /// 临时项目. Returns false when captures stay on the phone instead: without persistent cloud
@@ -617,6 +633,7 @@ final class AppModel {
                 await WatchPhoneBridge.shared.importPending()
                 WatchPhoneBridge.shared.publishContext()
                 if self.isSignedIn {
+                    await self.refreshMissingAccount()
                     await UploadQueue.shared.autoKick()
                     await ArchiveMoveQueue.shared.kick()
                     await self.refreshDesktopOnline()
@@ -641,6 +658,11 @@ final class AppModel {
         guard currentSession() != nil, account == nil else { return nil }
         account = AccountUser(id: 0, username: "", displayName: "", avatarUrl: "", role: "USER")
         return Task { await refreshAccount() }
+    }
+
+    /// On the heartbeat: a start without network leaves the session without its account until something asks again.
+    func refreshMissingAccount() async {
+        if accountName == nil { await refreshAccount() }
     }
 
     /// Fills in display name, user name and photo for the signed-in session. Never blocks the interface and never

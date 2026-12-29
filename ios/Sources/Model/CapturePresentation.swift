@@ -45,11 +45,21 @@ func hasActiveUploads(_ items: [CaptureItem]) -> Bool {
 }
 
 /// The status lines on a capture's detail page.
-func queueDetailLines(_ item: CaptureItem) -> [String] {
+func queueDetailLines(_ item: CaptureItem, hold: UploadHold? = nil) -> [String] {
     let moving = item.archiveMove != nil && item.archiveMove?.status != .done
     if !moving && item.restsOnPhone { return [item.queueCaption, item.unassignedHint].compactMap { $0 } }
+    if !moving && isHeld(item, hold) { return [item.state.whereItIs] }
     return [moving ? item.queueCaption : item.state.detail, item.state.whereItIs]
 }
+
+/// The first line of a capture's row on the queue page.
+func queueTitle(_ item: CaptureItem, hold: UploadHold?) -> String {
+    let moving = item.archiveMove != nil && item.archiveMove?.status != .done
+    return !moving && isHeld(item, hold) ? item.state.whereItIs : item.queueCaption
+}
+
+/// Waiting for the account, not for its turn: "uploading" would be untrue. The reason is shown next to it.
+private func isHeld(_ item: CaptureItem, _ hold: UploadHold?) -> Bool { hold != nil && item.state == .waiting }
 
 /// "File to project" is offered for this capture.
 func offersFiling(_ item: CaptureItem) -> Bool { item.isUnassignedWaiting && !item.moveBlocksMutation }

@@ -133,7 +133,7 @@ struct QueueView: View {
         .alert(model.retryPrompt?.title ?? "", isPresented: Binding(
             get: { model.retryPrompt != nil }, set: { if !$0 { model.retryPrompt = nil } }
         ), presenting: model.retryPrompt) { prompt in
-            Button(tr("queue.confirmUpload")) { model.retryPrompt = nil; model.confirmRetry(prompt.plan) }
+            Button(tr("queue.confirmUpload")) { model.retryPrompt = nil; Task { await model.confirmRetry(prompt) } }
             Button(tr("common.cancel"), role: .cancel) { model.retryPrompt = nil }
         } message: { prompt in
             Text(prompt.text)
@@ -154,7 +154,7 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: T.Sp.s6) {
                 preview(item)
                 VStack(alignment: .leading, spacing: T.Sp.s1) {
-                    ForEach(Array(queueDetailLines(item).enumerated()), id: \.offset) { index, line in
+                    ForEach(Array(queueDetailLines(item, hold: model.uploadHold(item)).enumerated()), id: \.offset) { index, line in
                         Text(line)
                             .font(index == 0 ? T.F.title() : T.F.body()).foregroundStyle(index == 0 ? T.LD.fg : T.LD.fgMuted)
                             .accessibilityIdentifier(index == 0 ? "queue.selectedStatus" : "queue.selectedDetail")
@@ -369,7 +369,7 @@ struct QueueView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
                     StatusDot(item: item, state: item.queueState, size: 6, onDark: onDark)
-                    Text(item.queueCaption)
+                    Text(queueTitle(item, hold: model.uploadHold(item)))
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)
                         .lineLimit(1)

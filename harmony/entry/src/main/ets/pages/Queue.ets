@@ -338,6 +338,7 @@ export struct Queue {
    * account are skipped with the reason. (This page has no per-row retry.)
    */
   private retryAll(): void {
+    const generation: number = AppModel.shared.accountGeneration
     ServiceLocator.queue.retryPlan(null).then(async (plan: RetryPlan): Promise<void> => {
       const skipped: string[] = this.skippedLines(plan)
       if (plan.needsConfirmation.length === 0) {
@@ -346,8 +347,12 @@ export struct Queue {
         this.refreshStamp()
         return
       }
-      const account: string = await this.accountName()
-      if (!this.alive) return
+      const account: string | null = await this.accountName()
+      if (!this.alive || generation !== AppModel.shared.accountGeneration) return
+      if (account === null) {
+        this.toast(tr('queue.accountUnverified'))
+        return
+      }
       const lines: string[] = plan.projects.map((p: ProjectCount): string =>
         tr('queue.confirmAll.project', { 'project': p.name, 'count': p.count }))
       lines.push(tr('queue.confirmAll.note'))
@@ -361,12 +366,23 @@ export struct Queue {
         primaryButton: { value: tr('common.cancel'), action: (): void => {} },
         secondaryButton: {
           value: tr('queue.confirmUpload'),
-          action: (): void => {
-            ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
-          },
+          action: (): void => this.confirmRetry(plan, account, generation),
         },
       })
     }).catch((e: Object): void => this.retryFailedWith(e))
+  }
+
+  /** Sends the captures to the account the user confirmed by name; refused without a name, and once somebody signed in or out. */
+  private confirmRetry(plan: RetryPlan, account: string, generation: number): void {
+    if (account.trim().length === 0) {
+      this.toast(tr('queue.accountUnverified'))
+      return
+    }
+    if (generation !== AppModel.shared.accountGeneration) {
+      this.toast(tr('queue.retryAccountChanged'))
+      return
+    }
+    ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
   }
 
   private retryFailedWith(e: Object): void {
@@ -381,22 +397,25 @@ export struct Queue {
     return out
   }
 
-  /** Name shown for the account captures go to: display name, else username, else just "signed in". */
-  private async accountName(): Promise<string> {
-    let a: AccountUser | null = AppModel.shared.account
-    if (a === null) {
-      const sid: string | null = await ServiceLocator.session.current()
-      if (sid !== null) {
-        try {
-          a = await verifiedUser(baseUrlOf(ServiceLocator.region), sid, currentAppLanguage(ServiceLocator.region))
-        } catch (e) {
-          hilog.info(DOMAIN, TAG, 'account name unavailable: %{public}s', `${e}`)
-        }
-      }
+  /** Name shown for the account captures go to: display name, else username; null when there is none to show. */
+  private async accountName(): Promise<string | null> {
+    const known: string | null = this.nameOf(AppModel.shared.account)
+    if (known !== null) return known
+    const sid: string | null = await ServiceLocator.session.current()
+    if (sid === null) return null
+    try {
+      const user: AccountUser | null = await verifiedUser(baseUrlOf(ServiceLocator.region), sid, currentAppLanguage(ServiceLocator.region))
+      return await ServiceLocator.session.current() === sid ? this.nameOf(user) : null
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, 'account name unavailable: %{public}s', `${e}`)
+      return null
     }
-    if (a === null) return tr('settings.signedIn')
-    const name: string = a.displayName.trim().length > 0 ? a.displayName.trim() : a.username.trim()
-    return name.length > 0 ? name : tr('settings.signedIn')
+  }
+
+  private nameOf(user: AccountUser | null): string | null {
+    if (user === null) return null
+    const name: string = user.displayName.trim().length > 0 ? user.displayName.trim() : user.username.trim()
+    return name.length > 0 ? name : null
   }
 
   private toast(message: string): void {
@@ -514,7 +533,8 @@ export struct Queue {
       isAudio: item.kind === MediaKind.audio,
       localPath: item.localPath,
       dotColor: item.isUnassignedWaiting ? Tk.L.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), false),
-      detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading') : TransferStateOps.detail(item.state),
+      detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading')
+        : hold !== null && item.state === TransferState.waiting ? TransferStateOps.whereItIs(item.state) : TransferStateOps.detail(item.state),
       organization: organization,
       time: formatHm(item.capturedAtMs()),
       showProgress: uploading,

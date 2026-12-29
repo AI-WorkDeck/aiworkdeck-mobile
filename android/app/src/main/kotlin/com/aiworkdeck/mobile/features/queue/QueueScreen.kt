@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,7 +127,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     var actionId by rememberSaveable { mutableStateOf<String?>(null) }
     var action by rememberSaveable { mutableStateOf(ProjectAction.move) }
     var error by remember { mutableStateOf<String?>(null) }
-    var prompt by remember { mutableStateOf<AppModel.RetryPrompt?>(null) }
+    val prompt by model.retryPrompt.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose { model.dismissRetryPrompt() } }
     val scope = rememberCoroutineScope()
 
     // 开着队列页时每 20 秒问一次投递回执——「已暂存」翻成「已落盘」的那一下应该发生在
@@ -142,7 +144,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val selected = all.firstOrNull { it.id == selectedId }
     val actionItem = all.firstOrNull { it.id == actionId }
     fun startAction(item: CaptureItem, what: ProjectAction) { actionId = item.id; action = what }
-    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }, onConfirm = { prompt = it }) }
+    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }) }
     val hold: (CaptureItem) -> UploadHold? = { model.uploadHold(it) }
 
     LightStatusBar()
@@ -154,7 +156,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                 Column(modifier) {
                     TopBar(
                         canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount } },
-                        onRetryAll = { model.retryFailedUploads(onError = { error = it }, onConfirm = { prompt = it }) },
+                        onRetryAll = { model.retryFailedUploads(onError = { error = it }) },
                         onClose = onClose,
                     )
                     // LazyColumn's content isn't composable: read the theme-aware colours here
@@ -245,8 +247,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
 
         prompt?.let { p ->
             ConfirmDialog(p.title, p.text, confirm = tr("queue.confirmUpload"),
-                onConfirm = { prompt = null; model.confirmRetry(p.plan, onError = { error = it }) },
-                onDismiss = { prompt = null })
+                onConfirm = { model.confirmRetry(p, onError = { error = it }) },
+                onDismiss = { model.dismissRetryPrompt() })
         }
 
         var shownAction by remember { mutableStateOf(actionItem) }
@@ -347,7 +349,7 @@ private fun QueueRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         StatusDot(item, item.queueState, size = 6.dp)
-                        Text(item.queueCaption, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(queueTitle(item, hold), style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(LibraryTime.clock(item.capturedAt), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
                     }
                     Text(item.shownProject?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
@@ -465,7 +467,7 @@ private fun Details(
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
-            queueDetailLines(item).forEachIndexed { i, line ->
+            queueDetailLines(item, hold).forEachIndexed { i, line ->
                 Text(line, style = if (i == 0) Fonts.title() else Fonts.body(), color = if (i == 0) Tk.L.fg else Tk.L.fgMuted,
                     modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = if (i == 0) Tk.Sp.s4 else Tk.Sp.s1))
             }
