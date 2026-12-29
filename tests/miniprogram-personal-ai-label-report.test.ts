@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { PersonalConversation } from '../miniprogram/utils/personal.ts'
-import { accountLogin, logout, reportAssistant, assistantReport } from '../miniprogram/utils/api.ts'
+import { accountLogin, wxPhoneLogin, logout, reportAssistant, assistantReport } from '../miniprogram/utils/api.ts'
+import { readPendingReportDraft, savePendingReportDraft } from '../miniprogram/utils/personal-storage.ts'
 import { setLocale, t } from '../miniprogram/utils/i18n.ts'
 
 let definition: any
@@ -865,15 +866,301 @@ test('opening answer 2 while answer 1 progress refresh is in flight still auto-r
   assert.equal(held.length, 2, 'answer 2 must start its own refresh immediately without being blocked by answer 1')
   assert.equal(page.data.reportRefreshing, true)
 
-  // Answer 1's stale refresh arrives late -> discarded and must not clear answer 2's refreshing flag.
+  // Answer 1's stale refresh arrives late -> discarded and must not clear answer 2's refreshing flag or refreshing key.
   held[0].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 701, status: 'NEW', aiContentReport: true }] } } })
   await new Promise(r => setTimeout(r, 10))
   assert.equal(page.data.reportRefreshing, true)
+  assert.equal(page.reportRefreshingKey, `${CONV_ID}:${REQ_2}`)
   assert.equal(page.data.reportProgress, null)
+  // Retrying refresh on answer 2 while still in flight must stay deduped (proves answer 1's finally did not clear reportRefreshingKey).
+  void page.onRefreshReportProgress()
+  assert.equal(held.length, 2)
 
   // Answer 2's refresh completes.
   held[1].success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 702, status: 'RESOLVED', aiContentReport: true, reporterResponse: 'Answer 2 handled' }] } } })
   await new Promise(r => setTimeout(r, 10))
   assert.equal(page.data.reportRefreshing, false)
+  assert.equal(page.reportRefreshingKey, '')
   assert.equal(page.data.reportProgress?.response, 'Answer 2 handled')
+})
+
+test('saving draft on input survives auto 4010 redirect on background/foreground (B, C, D) and auto-opens only once after cancel (E)', async () => {
+  const historyPayload = () => ({
+    conversationId: CONV_ID,
+    messages: [
+      { role: 'user', content: 'Q1', requestId: REQ_1 },
+      { role: 'assistant', content: 'A1' },
+      { role: 'user', content: 'Q2', requestId: REQ_2 },
+      { role: 'assistant', content: 'A2' },
+    ],
+  })
+  const makeServer = (state: { expired: boolean; userId: number }) => (opts: any) => {
+    const ok = (data: any) => opts.success({ statusCode: 200, data: { code: 0, data } })
+    if (opts.url.endsWith('/api/auth/account-login')) {
+      return ok({ sessionId: `sess-${state.userId}-${Math.random()}`, isNewUser: false, user: { id: state.userId, username: `u${state.userId}`, displayName: `U${state.userId}` } })
+    }
+    if (state.expired && opts.url.includes('/api/feedback')) return opts.success({ statusCode: 401, data: {} })
+    if (state.expired) return opts.success({ statusCode: 200, data: { code: 4010, message: 'expired' } })
+    if (opts.url.endsWith('/assistant/status')) return ok({ enabled: true, consentEnabled: true, backupEnabled: true, subscriptionActive: true, summaryCount: 1 })
+    if (opts.url.endsWith('/calendar/events')) return ok({ enabled: false, subscriptionActive: true, events: [] })
+    if (opts.url.endsWith('/desktop-copies')) return ok([])
+    if (opts.url.includes('/assistant/conversations/')) return ok(historyPayload())
+    if (opts.url.endsWith('/api/feedback')) return ok({ id: 920 })
+    if (opts.url.endsWith('/api/feedback/mine')) return ok({ items: [{ id: 920, status: 'NEW', aiContentReport: true }] })
+    return ok({})
+  }
+  const wait = () => new Promise(r => setTimeout(r, 30))
+
+  // Scenario B: 401 on submit -> user switches to background and returns (onShow -> load -> 4010 auto reLaunch login) -> same-account relogin restores draft.
+  {
+    const { page, makePage, storage, navLog, setHandler } = createFixture()
+    const state = { expired: false, userId: 71 }
+    setHandler(makeServer(state))
+    page.restored = false
+    page.conversation = new PersonalConversation()
+    page.conversation.conversationId = CONV_ID
+    await page.load()
+    await wait()
+
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+    page.onReportInput({ detail: { value: 'Scenario B draft' } })
+    assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'Scenario B draft')
+    state.expired = true
+    await page.onSubmitReport()
+    assert.equal(page.data.reportNeedsLogin, true)
+
+    // Foreground triggers load() -> 4010 clears session and reLaunches login without tapping Login button.
+    page.onShow()
+    await wait()
+    assert.ok(navLog.includes('reLaunch /pages/login/login'))
+    assert.equal(storage['awd.session'], undefined)
+    assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'Scenario B draft')
+
+    state.expired = false
+    await accountLogin('13800000071', 'pass')
+    const reopened = makePage()
+    reopened.onLoad()
+    reopened.onShow()
+    await wait()
+    assert.equal(reopened.data.reportOpen, true)
+    assert.equal(reopened.data.reportTargetKey, `${CONV_ID}:${REQ_2}`)
+    assert.equal(reopened.data.reportDescription, 'Scenario B draft')
+  }
+
+  // Scenario C: User types draft (never taps submit or login) -> background/foreground triggers 4010 -> same-account relogin restores draft.
+  {
+    const { page, makePage, storage, navLog, setHandler } = createFixture()
+    const state = { expired: false, userId: 71 }
+    setHandler(makeServer(state))
+    page.restored = false
+    page.conversation = new PersonalConversation()
+    page.conversation.conversationId = CONV_ID
+    await page.load()
+    await wait()
+
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+    page.onReportInput({ detail: { value: 'Scenario C unsent draft' } })
+    state.expired = true
+    page.onShow()
+    await wait()
+    assert.ok(navLog.includes('reLaunch /pages/login/login'))
+    assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'Scenario C unsent draft')
+
+    state.expired = false
+    await accountLogin('13800000071', 'pass')
+    const reopened = makePage()
+    reopened.onLoad()
+    reopened.onShow()
+    await wait()
+    assert.equal(reopened.data.reportOpen, true)
+    assert.equal(reopened.data.reportDescription, 'Scenario C unsent draft')
+  }
+
+  // Scenario D: Tap Login -> Back without login -> edit text -> background/foreground triggers 4010 -> relogin restores EDITED text.
+  {
+    const { page, makePage, setHandler } = createFixture()
+    const state = { expired: false, userId: 71 }
+    setHandler(makeServer(state))
+    page.restored = false
+    page.conversation = new PersonalConversation()
+    page.conversation.conversationId = CONV_ID
+    await page.load()
+    await wait()
+
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+    page.onReportInput({ detail: { value: 'draft before back' } })
+    state.expired = true
+    await page.onSubmitReport()
+    page.onReportLogin()
+    page.onShow() // Back without login: returningFromReportLogin skips load()
+    await wait()
+    assert.equal(page.data.reportOpen, true)
+
+    page.onReportInput({ detail: { value: 'draft edited after back' } })
+    page.onShow() // Next foreground triggers load() -> 4010 auto redirect
+    await wait()
+
+    state.expired = false
+    await accountLogin('13800000071', 'pass')
+    const reopened = makePage()
+    reopened.onLoad()
+    reopened.onShow()
+    await wait()
+    assert.equal(reopened.data.reportOpen, true)
+    assert.equal(reopened.data.reportDescription, 'draft edited after back')
+
+    // Scenario E: User taps Cancel on the auto-opened sheet -> next page open must NOT auto-open again,
+    // while manually opening Answer 2 still preserves the draft.
+    reopened.onCloseReport()
+    assert.equal(reopened.data.reportOpen, false)
+    const reopenedAgain = makePage()
+    reopenedAgain.onLoad()
+    reopenedAgain.onShow()
+    await wait()
+    assert.equal(reopenedAgain.data.reportOpen, false, 'cancelled restored draft must not auto-open on subsequent page opens')
+    reopenedAgain.onOpenReport({ currentTarget: { dataset: { requestId: REQ_2 } } })
+    assert.equal(reopenedAgain.data.reportOpen, true)
+    assert.equal(reopenedAgain.data.reportDescription, 'draft edited after back')
+  }
+})
+
+test('signed-out page open deletes expired (>24h) report draft while preserving fresh (<24h) draft', () => {
+  const { makePage, storage } = createFixture()
+  // Expired draft (>24h) while signed out -> deleted on signed-out page open (Scenario G).
+  savePendingReportDraft({ conversationId: CONV_ID, requestId: REQ_1, description: 'stale 25h draft' }, Date.now() - 25 * 60 * 60 * 1000)
+  delete storage['awd.session']
+  const guestExpired = makePage()
+  guestExpired.onLoad()
+  guestExpired.onShow()
+  assert.equal(storage['awd.personalReportDraft'], undefined)
+
+  // Fresh draft (<24h) while signed out (e.g. immediately after 4010 cleared session) -> preserved for same-account relogin.
+  storage['awd.session'] = 'temp-sess'
+  savePendingReportDraft({ conversationId: CONV_ID, requestId: REQ_1, description: 'fresh draft' }, Date.now() - 5 * 60 * 1000)
+  delete storage['awd.session']
+  const guestFresh = makePage()
+  guestFresh.onLoad()
+  guestFresh.onShow()
+  assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'fresh draft')
+})
+
+test('round 3 mutation guards: wxPhoneLogin prune, direct foreign read, missing history answer, onNewChat clear, omitted answer pairing, and accept own requestId', async () => {
+  // 1. wxPhoneLogin as different user deletes foreign draft; same user preserves it.
+  {
+    const { storage, setHandler } = createFixture()
+    savePendingReportDraft({ conversationId: CONV_ID, requestId: REQ_1, description: 'user 71 phone draft' })
+    setHandler(opts => {
+      if (opts.url.endsWith('/api/auth/wx-phone-login')) {
+        opts.success({ statusCode: 200, data: { code: 0, data: { sessionId: 'wx-sess-71', isNewUser: false, user: { id: 71, username: 'u71', displayName: 'U71' } } } })
+        return
+      }
+      opts.success({ statusCode: 200, data: { code: 0, data: {} } })
+    })
+    await wxPhoneLogin('phone-code-1', 'login-code-1')
+    assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'user 71 phone draft')
+
+    setHandler(opts => {
+      if (opts.url.endsWith('/api/auth/wx-phone-login')) {
+        opts.success({ statusCode: 200, data: { code: 0, data: { sessionId: 'wx-sess-72', isNewUser: false, user: { id: 72, username: 'u72', displayName: 'U72' } } } })
+        return
+      }
+      opts.success({ statusCode: 200, data: { code: 0, data: {} } })
+    })
+    await wxPhoneLogin('phone-code-2', 'login-code-2')
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+  }
+
+  // 2. readPendingReportDraft directly rejects and deletes foreign-account draft.
+  {
+    const { storage, setUser } = createFixture()
+    savePendingReportDraft({ conversationId: CONV_ID, requestId: REQ_1, description: 'belongs to 71' })
+    setUser(72)
+    assert.equal(readPendingReportDraft(), undefined)
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+  }
+
+  // 3. restoreRemote clears stored draft when its requestId is missing from history.
+  {
+    const { page, storage, setHandler } = createFixture()
+    savePendingReportDraft({ conversationId: CONV_ID, requestId: '99999999-9999-4999-8999-999999999999', description: 'orphan draft' })
+    page.restoreLocal()
+    setHandler(opts => {
+      if (opts.url.includes('/assistant/conversations/')) {
+        opts.success({
+          statusCode: 200,
+          data: {
+            code: 0,
+            data: {
+              conversationId: CONV_ID,
+              messages: [
+                { role: 'user', content: 'Q1', requestId: REQ_1 },
+                { role: 'assistant', content: 'A1' },
+              ],
+            },
+          },
+        })
+        return
+      }
+      opts.success({ statusCode: 200, data: { code: 0, data: [] } })
+    })
+    await page.restoreRemote()
+    assert.equal(page.data.reportOpen, false)
+    assert.equal(page.data.reportDescription, '')
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+  }
+
+  // 4. onNewChat deletes persisted report draft.
+  {
+    const { page, storage } = createFixture()
+    savePendingReportDraft({ conversationId: CONV_ID, requestId: REQ_1, description: 'cleared by new chat' })
+    page.onNewChat()
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+  }
+
+  // 5. displayMessages does not bleed requestId across omitted assistant answers, consecutive assistant messages, or onto unnumbered turns.
+  {
+    const { page, setHandler } = createFixture()
+    page.conversation = new PersonalConversation()
+    page.conversation.conversationId = CONV_ID
+    setHandler(opts => {
+      if (opts.url.includes('/assistant/conversations/')) {
+        opts.success({
+          statusCode: 200,
+          data: {
+            code: 0,
+            data: {
+              conversationId: CONV_ID,
+              messages: [
+                { role: 'user', content: 'Q1', requestId: REQ_1 },
+                { role: 'assistant', content: 'A1' },
+                { role: 'assistant', content: 'A1-extra' },
+                { role: 'user', content: 'Q2-omitted', requestId: REQ_2 },
+                { role: 'user', content: 'Q4-no-id' },
+                { role: 'assistant', content: 'A4-no-id' },
+                { role: 'user', content: 'Q3', requestId: REQ_3 },
+                { role: 'assistant', content: 'A3' },
+              ],
+            },
+          },
+        })
+        return
+      }
+      opts.success({ statusCode: 200, data: { code: 0, data: [] } })
+    })
+    await page.restoreRemote()
+    const byContent = Object.fromEntries(page.data.messages.map((m: any) => [m.content, m.requestId]))
+    assert.equal(byContent['A1'], REQ_1)
+    assert.equal(byContent['A1-extra'], undefined)
+    assert.equal(byContent['A4-no-id'], undefined)
+    assert.equal(byContent['A3'], REQ_3)
+  }
+
+  // 6. PersonalConversation.accept attaches reply.requestId directly on both user and assistant messages.
+  {
+    const conv = new PersonalConversation()
+    const q = conv.question('Direct question', () => REQ_3)
+    assert.equal(conv.accept({ conversationId: CONV_ID, requestId: q.requestId, status: 'completed', answer: 'Direct answer', sources: [] }), true)
+    assert.equal(conv.messages[0].requestId, REQ_3)
+    assert.equal(conv.messages[1].requestId, REQ_3)
+  }
 })

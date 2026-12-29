@@ -4,7 +4,7 @@ import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type Postpaid
 import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
-import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, clearPendingReportDraft, type SavedReportDraft } from '../../utils/personal-storage'
+import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
@@ -95,7 +95,7 @@ Page({
     this.session = getSession()
     if (this.session) this.restoreLocal()
     // WeChat review 1.12.3: a signed-out visitor lands on 采集, the feature that works without an account.
-    else this.setData({ tab: 'capture' })
+    else { pruneExpiredReportDraft(); this.setData({ tab: 'capture' }) }
     this.setData({ metrics: getApp<{ globalData: { metrics: Metrics } }>().globalData.metrics })
   },
   onShow() {
@@ -116,7 +116,7 @@ Page({
     })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
     // Guest tabs switch like the signed-in ones and explain the feature; only the sign-in button opens login.
-    if (!getSession()) { this.session = null; this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.reportRefreshingKey = ''; this.returningFromReportLogin = false; this.pendingReportRestore = null; this.answerReports = {}; this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
+    if (!getSession()) { pruneExpiredReportDraft(); this.session = null; this.conversation = new PersonalConversation(); this.reportConversationScope = ''; this.reportRefreshingKey = ''; this.returningFromReportLogin = false; this.pendingReportRestore = null; this.answerReports = {}; this.setData({ ...SIGNED_OUT_VIEW, labels, direction: isRtl() ? 'rtl' : 'ltr', guest: true, guestTitle: t('intro.title'), guestText: t('intro.overview'), loginText: t('login.title'), guestTexts: { assistant: t('guest.assistant'), calendar: t('guest.calendar'), projects: t('guest.projects'), capture: t('guest.capture') } }); return }
     if (this.returningFromReportLogin && this.session === getSession()) {
       this.returningFromReportLogin = false
       this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr' })
@@ -206,12 +206,15 @@ Page({
             const targetKey = reportKeyFor(id, restoredDraft.requestId)
             this.reportConversationScope = id
             this.saveAnswerReport(targetKey, { description: restoredDraft.description, submitted: false, reportId: 0, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false })
-            Object.assign(reportPatch, {
-              reportOpen: true, reportConversationId: id, reportTargetKey: targetKey,
-              reportDescription: restoredDraft.description, reportCanSubmit: restoredDraft.description.trim().length > 0,
-              reportSubmitted: false, reportId: 0, reportProgress: null,
-              reportError: '', reportNeedsLogin: false, reportProgressError: '', reportProgressNeedsLogin: false,
-            })
+            if (!restoredDraft.autoOpened) {
+              markPendingReportDraftAutoOpened()
+              Object.assign(reportPatch, {
+                reportOpen: true, reportConversationId: id, reportTargetKey: targetKey,
+                reportDescription: restoredDraft.description, reportCanSubmit: restoredDraft.description.trim().length > 0,
+                reportSubmitted: false, reportId: 0, reportProgress: null,
+                reportError: '', reportNeedsLogin: false, reportProgressError: '', reportProgressNeedsLogin: false,
+              })
+            }
           } else {
             clearPendingReportDraft()
           }
@@ -382,6 +385,7 @@ Page({
   },
   onCloseReport() {
     if (this.data.reporting) return
+    if (!this.data.reportSubmitted) markPendingReportDraftAutoOpened()
     this.setData({ reportOpen: false })
   },
   onReportLogin() {
@@ -395,8 +399,11 @@ Page({
   },
   onReportInput(e: { detail: { value: string } }) {
     const value = String(e.detail?.value ?? '').slice(0, 2000)
+    const id = this.data.reportConversationId
+    const requestId = requestIdFromReportKey(this.data.reportTargetKey, id)
     this.saveAnswerReport(this.data.reportTargetKey, { description: value, error: '', needsLogin: false })
     if (!value.trim()) clearPendingReportDraft()
+    else if (!this.data.reportSubmitted && id && requestId) savePendingReportDraft({ conversationId: id, requestId, description: value })
     this.setData({ reportDescription: value, reportCanSubmit: value.trim().length > 0, reportError: '', reportNeedsLogin: false })
   },
   async onSubmitReport() {
@@ -458,7 +465,7 @@ Page({
     } finally {
       if (this.alive() && this.session === account && this.reportRefreshingKey === targetKey) {
         this.reportRefreshingKey = ''
-        if (this.data.reportTargetKey === targetKey && this.data.reportRefreshing) this.setData({ reportRefreshing: false })
+        if (this.data.reportRefreshing) this.setData({ reportRefreshing: false })
       }
     }
   },

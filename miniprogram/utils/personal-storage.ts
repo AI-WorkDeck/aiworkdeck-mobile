@@ -3,7 +3,7 @@
 import { personalAccountScope } from './api'
 import type { PersonalQuestion, PersonalDesktopCopy } from './personal'
 export interface SavedPersonalConversation { conversationId?: string; pending?: PersonalQuestion; desktopCopy?: PersonalDesktopCopy }
-export interface SavedReportDraft { scope: string; conversationId: string; requestId: string; description: string; savedAt: number }
+export interface SavedReportDraft { scope: string; conversationId: string; requestId: string; description: string; savedAt: number; autoOpened?: boolean }
 const KEY = 'awd.personalConversation'
 const REPORT_DRAFT_KEY = 'awd.personalReportDraft'
 const REPORT_DRAFT_TTL_MS = 24 * 60 * 60 * 1000
@@ -21,15 +21,15 @@ function removeKey(key: string): void {
   else wx.setStorageSync(key, undefined)
 }
 export function clearPersonalConversation(): void { removeKey(KEY) }
-export function savePendingReportDraft(draft: { conversationId: string; requestId: string; description: string }, now = Date.now()): void {
+export function savePendingReportDraft(draft: { conversationId: string; requestId: string; description: string; autoOpened?: boolean }, now = Date.now()): void {
   const scope = personalAccountScope()
   const conversationId = draft.conversationId.trim()
   const requestId = draft.requestId.trim()
   const description = draft.description.slice(0, 2000)
   if (!scope || !conversationId || !requestId || !description.trim()) return
-  wx.setStorageSync(REPORT_DRAFT_KEY, { scope, conversationId, requestId, description, savedAt: now })
+  wx.setStorageSync(REPORT_DRAFT_KEY, { scope, conversationId, requestId, description, savedAt: now, autoOpened: draft.autoOpened === true })
 }
-export function readPendingReportDraft(now = Date.now()): SavedReportDraft | undefined {
+export function pruneExpiredReportDraft(now = Date.now()): SavedReportDraft | undefined {
   const raw = wx.getStorageSync(REPORT_DRAFT_KEY) as Partial<SavedReportDraft> | undefined
   if (!raw || typeof raw !== 'object') return undefined
   const valid = typeof raw.scope === 'string' && raw.scope.length > 0 &&
@@ -41,12 +41,22 @@ export function readPendingReportDraft(now = Date.now()): SavedReportDraft | und
     removeKey(REPORT_DRAFT_KEY)
     return undefined
   }
+  return raw as SavedReportDraft
+}
+export function readPendingReportDraft(now = Date.now()): SavedReportDraft | undefined {
+  const raw = pruneExpiredReportDraft(now)
+  if (!raw) return undefined
   const scope = personalAccountScope()
   if (!scope) return undefined
   if (raw.scope !== scope) {
     removeKey(REPORT_DRAFT_KEY)
     return undefined
   }
-  return raw as SavedReportDraft
+  return raw
+}
+export function markPendingReportDraftAutoOpened(now = Date.now()): void {
+  const raw = readPendingReportDraft(now)
+  if (!raw || raw.autoOpened) return
+  wx.setStorageSync(REPORT_DRAFT_KEY, { ...raw, autoOpened: true })
 }
 export function clearPendingReportDraft(): void { removeKey(REPORT_DRAFT_KEY) }
