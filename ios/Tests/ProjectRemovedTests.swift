@@ -107,7 +107,7 @@ final class ProjectRemovedTests: XCTestCase {
         model.reconcileSelection(with: [other])
         XCTAssertNil(model.selectedProject)
 
-        let claimed = try await store.claimNextUpload(scratchWritable: true)
+        let claimed = try await store.claimNextUpload(scratchWritable: .yes)
         XCTAssertEqual(claimed?.id, pending.id)
         XCTAssertEqual(claimed?.project?.id, deleted.id, "queued capture is neither dropped nor re-assigned")
     }

@@ -6,6 +6,7 @@ import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.library.cellLabel
 import com.aiworkdeck.mobile.model.TransferState
 import com.aiworkdeck.mobile.model.TransferTally
+import com.aiworkdeck.mobile.services.CloudWritable
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -15,8 +16,8 @@ class UnassignedPresentationTest {
     @Test fun scratchSelectionRequiresStorageAndDesktopSelectionDoesNot() = kotlinx.coroutines.test.runTest {
         val scratch = com.aiworkdeck.mobile.model.RelayProject("cloud", key = "1", name = "scratch", isDefault = true)
         val desktop = com.aiworkdeck.mobile.model.RelayProject("desktop", key = "2", name = "desktop")
-        assertNull(restoredCaptureProject(scratch) { false })
-        assertEquals(scratch, restoredCaptureProject(scratch) { true })
+        assertNull(restoredCaptureProject(scratch) { CloudWritable.no })
+        assertEquals(scratch, restoredCaptureProject(scratch) { CloudWritable.yes })
         assertEquals(desktop, restoredCaptureProject(desktop) { error("desktop must not query storage") })
     }
 

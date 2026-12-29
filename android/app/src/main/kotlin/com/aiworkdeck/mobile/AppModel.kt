@@ -157,16 +157,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // 请求的 401——启动多打一次网络请求会让离线开 App 卡住，而离线拍照正是主场景。
             _isSignedIn.value = backend.hasSession()
             val savedProject = prefs.selectedProject
-            _selectedProject.value = savedProject?.takeUnless { it.isScratch }
+            // The saved project is there before anything is asked: a photo taken right after a cold start keeps it (dev-board#2949).
+            _selectedProject.value = startupProject(savedProject, _isSignedIn.value)
             if (savedProject?.isScratch == true && _isSignedIn.value) {
                 val snapshot = backend.accountSnapshot()
                 viewModelScope.launch {
                     val restored = restoredCaptureProject(savedProject) { snapshot.persistentCloudWritable() }
-                    if (_isSignedIn.value && snapshot.personalAccountScope() != null &&
+                    if (restored == null && _isSignedIn.value && snapshot.personalAccountScope() != null &&
                         backend.personalAccountScope() == snapshot.personalAccountScope() &&
-                        _selectedProject.value == null && prefs.selectedProject == savedProject) {
-                        if (restored == null) captureWithoutProject() else selectProject(restored)
-                    }
+                        _selectedProject.value == savedProject && prefs.selectedProject == savedProject) captureWithoutProject()
                 }
             }
             _removedProjectName.value = prefs.removedProjectName
@@ -341,7 +340,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         for (id in ids) evidence.assignToProject(id, project)
         refresh()
         UploadWorker.enqueue(getApplication<Application>())
-        queue.kick()
+        viewModelScope.launch { queue.kick() }
     }
 
     /** 临时项目 kept on the phone: later captures stay unassigned until the user files them. */
@@ -434,6 +433,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         com.aiworkdeck.mobile.services.CalendarReminders.clear(getApplication())
         heartbeat?.cancel()
         heartbeat = null
+        queue.consumeScratchRefused()   // an answer for the account that is leaving
         // 排着的上传任务也撤掉：会话没了再被唤起只会对着每一件打一次 401
         runCatching { WorkManager.getInstance(getApplication()).cancelUniqueWork("upload") }
         _isSignedIn.value = false
@@ -593,10 +593,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** 从磁盘重读一遍并派生出各个视图值。读不出来不清空界面——宁可显示上一次的状态。 */
     suspend fun refresh() {
+        if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
         val all = try { evidence.loadAll() } catch (_: Exception) { return }
         val selected = _selectedProject.value
         _items.value = all
-        _currentItems.value = all.filter { if (selected == null) it.project == null else it.project?.matches(selected) == true }
+        _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
         _tally.value = TransferTally.of(_currentItems.value)
         _otherPendingCount.value = otherPendingCount(all, selected)
         val scope = backend.personalAccountScope()

@@ -164,14 +164,14 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         let app = launch()
         startAudioRecordingWithOneTap(app)
         let shutter = app.buttons["capture.shutter"]
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         XCTAssertFalse(app.buttons["capture.project"].isEnabled)
         let elapsedBefore = app.staticTexts["recording.elapsed"].label
         personalTab(app, .calendar).tap()
         XCTAssertTrue(app.staticTexts["Review evidence checklist"].waitForExistence(timeout: 8))
         openPersonalCapture(app)
         XCTAssertEqual(shutter.label, "Stop recording")
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         app.buttons["capture.settings"].tap()
         let closeSettings = app.buttons["settings.close"]
         XCTAssertTrue(closeSettings.waitForExistence(timeout: 10)); closeSettings.tap()
@@ -197,7 +197,7 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         XCTAssertTrue(app.buttons[itemID].waitForExistence(timeout: 10))
         app.buttons["queue.close"].tap()
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Temporary project")
+        XCTAssertEqual(app.staticTexts["capture.destination"].label, "Unassigned")
         app.buttons["capture.queue"].tap()
         XCTAssertTrue(app.buttons[itemID].waitForExistence(timeout: 10), "Global queue must retain the record after assigning another project")
         XCTAssertEqual(app.staticTexts["queue.scope"].label, "All projects")

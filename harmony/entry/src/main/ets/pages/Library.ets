@@ -361,7 +361,7 @@ export struct Library {
 
       Column({ space: Tk.Sp.s1 }) {
         Row({ space: Tk.Sp.s1 }) {
-          StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
+          StatusDot({ color: item.isUnassignedWaiting ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), true) })
           Text(item.queueCaption)
             .fontSize(Tk.Ty.small)
             .fontColor(Tk.D.fg)

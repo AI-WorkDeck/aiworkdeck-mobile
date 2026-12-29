@@ -34,12 +34,19 @@ data class MediaStatus(
 data class MediaUsage(val usedBytes: Long, val quotaBytes: Long,
     val persistentUsedBytes: Long? = null, val persistentQuotaBytes: Long? = null,
     val persistentQuotaAvailable: Boolean? = null) {
-    /** Unknown or unavailable quota answers false: captures then stay on the phone. */
-    val persistentCloudWritable: Boolean get() {
-        val quota = persistentQuotaBytes ?: return false
-        return persistentQuotaAvailable != false && quota > (persistentUsedBytes ?: 0)
+    val persistentCloud: CloudWritable get() {
+        // The server answers this way when it could not read the quota (billing unreachable), so it is not a "no".
+        val quota = persistentQuotaBytes ?: return CloudWritable.unknown
+        if (persistentQuotaAvailable == false) return CloudWritable.unknown
+        return if (quota > (persistentUsedBytes ?: 0)) CloudWritable.yes else CloudWritable.no
     }
 }
+
+/**
+ * Whether the account can store files in the cloud for good (dev-board#2949). [no] only when the server said so;
+ * offline, a timeout or a server error is [unknown], and then nothing the user chose is changed.
+ */
+enum class CloudWritable { yes, no, unknown }
 
 @Serializable
 data class SubscriptionBalance(val active: Boolean, val availableCents: Long,

@@ -366,7 +366,7 @@ export struct Viewer {
 
   private dotColor(): string {
     const it: CaptureItem | null = this.current()
-    return it === null ? Tk.D.rule : Tk.color(TransferStateOps.dotToken(it.state), true)
+    return it === null ? Tk.D.rule : it.isUnassignedWaiting ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(it.state), true)
   }
 
   private detail(): string {

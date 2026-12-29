@@ -358,7 +358,7 @@ final class AccountScopeRoundTwoTests: XCTestCase {
                                           project: scratch, stamp: CaptureStamp(accountScope: a.binding, captureSession: a.session))
         let mine = try await store.save(data: Data([6]), kind: .photo, capturedAt: Date(), location: nil, device: device,
                                         project: scratch, stamp: CaptureStamp(accountScope: b.binding, captureSession: b.session))
-        let none = try await store.claimNextUpload(currentWatchBinding: nil, scratchWritable: false, account: b)
+        let none = try await store.claimNextUpload(currentWatchBinding: nil, scratchWritable: .no, account: b)
         XCTAssertNil(none)
         let kept = try await row(store, theirs.id)
         XCTAssertEqual(kept.project?.isScratch, true, "A's scratch capture keeps its destination")

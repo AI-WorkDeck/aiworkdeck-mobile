@@ -8,6 +8,7 @@ data class TransferTally(val uploading: Int, val failed: Int, val staged: Int, v
             var u = 0; var f = 0; var s = 0; var l = 0; var unassigned = 0
             for (i in items) {
                 if (i.isUnassignedWaiting) { unassigned++; continue }
+                if (i.restsOnPhone) continue // filed as a copy: the copy is counted
                 when (i.state.phase) { TransferPhase.uploading -> u++; TransferPhase.staged -> s++; TransferPhase.landed -> l++ }
                 if (i.state == TransferState.failed) f++
             }

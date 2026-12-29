@@ -831,5 +831,7 @@
   "queue.skippedUnassigned": "{count} niet-toegewezen bestand(en) overgeslagen: wijs ze eerst toe aan een project.",
   "queue.skippedOtherAccount": "{count} bestand(en) van een ander account overgeslagen: ze worden geüpload zodra je terugschakelt naar dat account.",
   "queue.confirmUpload": "Uploaden",
-  "queue.scratchUnavailable": "Dit account heeft momenteel geen beschikbare cloudopslag. Opnamen kunnen daarom niet in het tijdelijke project worden opgeslagen. Kies een desktopproject om te uploaden."
+  "queue.scratchUnavailable": "Dit account heeft momenteel geen beschikbare cloudopslag. Opnamen kunnen daarom niet in het tijdelijke project worden opgeslagen. Kies een desktopproject om te uploaden.",
+  "queue.filedTo": "Toegewezen aan {project}",
+  "queue.openCloudStorage": "Cloudopslag inschakelen"
 }

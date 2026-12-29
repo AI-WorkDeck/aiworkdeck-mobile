@@ -831,5 +831,7 @@
   "queue.skippedUnassigned": "{count} arquivo(s) sem projeto ignorado(s): atribua-os primeiro a um projeto.",
   "queue.skippedOtherAccount": "{count} arquivo(s) de outra conta ignorado(s): serão enviados quando você voltar para essa conta.",
   "queue.confirmUpload": "Enviar",
-  "queue.scratchUnavailable": "Esta conta não tem armazenamento em nuvem disponível no momento, por isso as capturas não podem ser salvas no projeto temporário. Escolha um projeto no computador para enviá-las."
+  "queue.scratchUnavailable": "Esta conta não tem armazenamento em nuvem disponível no momento, por isso as capturas não podem ser salvas no projeto temporário. Escolha um projeto no computador para enviá-las.",
+  "queue.filedTo": "Atribuído a {project}",
+  "queue.openCloudStorage": "Ativar o armazenamento em nuvem"
 }

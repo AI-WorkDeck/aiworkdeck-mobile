@@ -121,6 +121,8 @@ struct CaptureItem: Identifiable, Sendable {
     var scratchReleased = false
     var archiveMove: ArchiveMove? = nil
     var remoteClientMediaId: UUID? = nil
+    /// Set on an already attempted original that was filed as a copy (dev-board#2949): it stays on the phone, and is done.
+    var filedTo: FiledCopy? = nil
     var effectiveClientMediaId: UUID { remoteClientMediaId ?? manifest.clientMediaId }
     var moveBlocksMutation: Bool { archiveMove?.blocksMutation == true }
     var canMoveToProject: Bool { !moveBlocksMutation && !uploadAttempted && (state == .waiting || state == .failed) }
@@ -129,10 +131,15 @@ struct CaptureItem: Identifiable, Sendable {
         guard let move = archiveMove, move.status != .done else { return state }
         return move.status == .failed ? .failed : .uploading
     }
-    var isUnassignedWaiting: Bool { project == nil && state == .waiting }
+    var isUnassignedWaiting: Bool { project == nil && filedTo == nil && state == .waiting }
+    /// Not on its way anywhere: waiting for a project, or filed through a copy. The one test for "not uploading".
+    var restsOnPhone: Bool { isUnassignedWaiting || filedTo != nil }
+    /// The project it is listed under.
+    var shownProject: RelayProject? { project ?? filedTo?.project }
     var unassignedHint: String? { isUnassignedWaiting && scratchReleased ? tr("queue.scratchUnavailable") : nil }
     var queueCaption: String {
         if let move = archiveMove, move.status != .done { return move.status.caption }
+        if let filedTo { return tr("queue.filedTo", ["project": filedTo.project.name]) }
         if isUnassignedWaiting { return tr("queue.unassigned") }
         return state.caption
     }
@@ -144,7 +151,7 @@ struct CaptureItem: Identifiable, Sendable {
     var capturedAt: Date { manifest.capturedAt }
 
     /// 图集分组用的项目键。旧记录无项目 → "unknown"。
-    var projectID: String { project?.id ?? LibraryProject.unknownID }
+    var projectID: String { shownProject?.id ?? LibraryProject.unknownID }
 }
 
 /// 三段各有多少件。failed 是 uploading 的子集，用来在桶上标「含 N 失败」。
@@ -160,7 +167,7 @@ struct TransferTally: Sendable, Equatable {
 
     static func of(_ items: [CaptureItem]) -> TransferTally {
         var t = TransferTally.zero
-        for i in items {
+        for i in items where !i.restsOnPhone {
             switch i.state.phase {
             case .uploading: t.uploading += 1
             case .staged: t.staged += 1

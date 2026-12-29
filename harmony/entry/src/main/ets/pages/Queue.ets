@@ -513,7 +513,7 @@ export struct Queue {
       key: `${item.id}|${item.state}|${item.queueCaption}|${item.unassignedHint}|${progress}|${error}|${expires}|${organization}`,
       isAudio: item.kind === MediaKind.audio,
       localPath: item.localPath,
-      dotColor: Tk.color(TransferStateOps.dotToken(item.state), false),
+      dotColor: item.isUnassignedWaiting ? Tk.L.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), false),
       detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading') : TransferStateOps.detail(item.state),
       organization: organization,
       time: formatHm(item.capturedAtMs()),

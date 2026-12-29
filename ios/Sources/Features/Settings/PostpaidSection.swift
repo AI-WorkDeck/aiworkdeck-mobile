@@ -86,7 +86,7 @@ final class PostpaidModel {
 /// 后付费详情：数字一行一项（名称左、值右）放在一张卡里，费率与条款是卡下的脚注，动作按钮只在能做时出现。
 /// Visual upgrade round 2: grouped page, rows from the kit, one primary action pinned at the bottom. Every billing
 /// figure, condition and notice is as before; only the presentation changed.
-private struct PostpaidView: View {
+struct PostpaidView: View {
     @Environment(\.dismiss) private var dismiss
     let model: PostpaidModel
     let canRepay: Bool

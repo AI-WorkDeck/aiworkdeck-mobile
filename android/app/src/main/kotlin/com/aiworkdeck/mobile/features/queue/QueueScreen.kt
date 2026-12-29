@@ -72,6 +72,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aiworkdeck.mobile.AppModel
+import com.aiworkdeck.mobile.PickerPurpose
+import com.aiworkdeck.mobile.features.settings.CloudOpeningPage
+import com.aiworkdeck.mobile.features.settings.rememberCloudOpening
+import com.aiworkdeck.mobile.services.CloudOpening
 import com.aiworkdeck.mobile.R
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.Hairline
@@ -118,9 +122,9 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val organizations by model.organizations.collectAsStateWithLifecycle()
 
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    // 正在为哪件选目标项目：id 与「复制还是移动」
+    // 正在为哪件选目标项目：id 与要做的事
     var actionId by rememberSaveable { mutableStateOf<String?>(null) }
-    var actionCopy by rememberSaveable { mutableStateOf(false) }
+    var action by rememberSaveable { mutableStateOf(ProjectAction.move) }
     var error by remember { mutableStateOf<String?>(null) }
     var prompt by remember { mutableStateOf<AppModel.RetryPrompt?>(null) }
     val scope = rememberCoroutineScope()
@@ -137,7 +141,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val sections = QueueSections.of(all)
     val selected = all.firstOrNull { it.id == selectedId }
     val actionItem = all.firstOrNull { it.id == actionId }
-    fun startAction(item: CaptureItem, copy: Boolean) { actionId = item.id; actionCopy = copy }
+    fun startAction(item: CaptureItem, what: ProjectAction) { actionId = item.id; action = what }
     val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }, onConfirm = { prompt = it }) }
     val hold: (CaptureItem) -> UploadHold? = { model.uploadHold(it) }
 
@@ -192,7 +196,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                             currentBinding = model.archiveMoveBinding(),
                             hold = hold(selected),
                             onRetry = { retry(selected) },
-                            onAction = { copy -> startAction(selected, copy) },
+                            onAction = { startAction(selected, it) },
                         )
                     } else {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -228,7 +232,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                                 currentBinding = model.archiveMoveBinding(),
                                 hold = hold(item),
                                 onRetry = { retry(item) },
-                                onAction = { copy -> startAction(item, copy) },
+                                onAction = { startAction(item, it) },
                             )
                         }
                     }
@@ -250,14 +254,22 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
         OverlayHost(actionItem != null) { shownAction?.let { item ->
             BackHandler { actionId = null }
             ProjectPickerScreen(
-                model, onClose = { actionId = null }, markCurrent = false, onNone = { actionId = null },
-                titleKey = if (actionCopy) "queue.copy" else "library.move",
-                hintKey = if (actionCopy) "queue.copyHint" else if (item.canMoveToProject) "library.moveHint" else "queue.moveHint",
+                model, onClose = { actionId = null }, purpose = if (action == ProjectAction.file) PickerPurpose.assign else PickerPurpose.relocate,
+                titleKey = when (action) { ProjectAction.copy -> "queue.copy"; ProjectAction.file -> "library.assign"; ProjectAction.move -> "library.move" },
+                hintKey = when {
+                    action == ProjectAction.copy || (action == ProjectAction.file && item.uploadAttempted) -> "queue.copyHint"
+                    action == ProjectAction.file || item.canMoveToProject -> "library.moveHint"
+                    else -> "queue.moveHint"
+                },
                 onSelect = { target ->
-                    val copy = actionCopy
+                    val what = action
                     scope.launch {
                         try {
-                            if (copy) selectedId = model.copy(item, target).id else model.move(item, target)
+                            when (what) {
+                                ProjectAction.copy -> selectedId = model.copy(item, target).id
+                                ProjectAction.move -> model.move(item, target)
+                                ProjectAction.file -> model.assignCaptures(setOf(item.id), target)
+                            }
                             actionId = null
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (e: Exception) { actionId = null; error = userFacingMessage(e) }
@@ -268,13 +280,16 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     }
 }
 
+/** What choosing a project does with the item. */
+internal enum class ProjectAction { move, copy, file }
+
 private class RowCallbacks(
     val selectedId: String?,
     val expiry: Map<String, String>,
     val progress: Map<String, Double>,
     val onSelect: (CaptureItem) -> Unit,
     val onRetry: (CaptureItem) -> Unit,
-    val onAction: (CaptureItem, Boolean) -> Unit,
+    val onAction: (CaptureItem, ProjectAction) -> Unit,
     val hold: (CaptureItem) -> UploadHold?,
 )
 
@@ -299,7 +314,7 @@ private fun LazyListScope.section(title: String, items: List<CaptureItem>, tint:
             hold = rows.hold(item),
             onSelect = { rows.onSelect(item) },
             onRetry = { rows.onRetry(item) },
-            onAction = { copy -> rows.onAction(item, copy) },
+            onAction = { rows.onAction(item, it) },
         )
         Hairline(color = Tk.L.rule)
     }
@@ -309,7 +324,7 @@ private fun LazyListScope.section(title: String, items: List<CaptureItem>, tint:
 @Composable
 private fun QueueRow(
     item: CaptureItem, selected: Boolean, progress: Double, expiresAt: String?, hold: UploadHold?,
-    onSelect: () -> Unit, onRetry: () -> Unit, onAction: (Boolean) -> Unit,
+    onSelect: () -> Unit, onRetry: () -> Unit, onAction: (ProjectAction) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Row(
@@ -329,15 +344,15 @@ private fun QueueRow(
                 EvidenceThumb(item, onDark = false, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(Tk.R.sm)))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                        StatusDot(item.queueState, size = 6.dp)
+                        StatusDot(item, item.queueState, size = 6.dp)
                         Text(item.queueCaption, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(LibraryTime.clock(item.capturedAt), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
                     }
-                    Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
+                    Text(item.shownProject?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     item.unassignedHint?.let { Text(it, style = Fonts.small(), color = Tk.L.fgMuted) }
                     if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress)
-                    else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) {
+                    else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && !item.restsOnPhone && hold == null)) {
                         IndeterminateProgressLine()
                     }
                     // dev-board#2949: say why the queue is not sending it
@@ -354,10 +369,10 @@ private fun QueueRow(
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, shape = RoundedCornerShape(Tk.R.md), containerColor = Tk.L.card,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Tk.L.rule),
                 tonalElevation = 0.dp, shadowElevation = 8.dp, modifier = Modifier.widthIn(min = 180.dp)) {
-                ProjectMenuItems(item) { copy -> menuOpen = false; onAction(copy) }
+                ProjectMenuItems(item) { menuOpen = false; onAction(it) }
             }
         }
-        if (item.isUnassignedWaiting && !item.moveBlocksMutation) TextLinkButton(tr("library.assign"), { onAction(!item.canMoveToProject) })
+        if (offersFiling(item)) TextLinkButton(tr("library.assign"), { onAction(ProjectAction.file) })
         else if (canRetry(item, hold)) TextLinkButton(tr("project.retry"), onRetry)
     }
 }
@@ -374,13 +389,22 @@ private val UploadHold.messageKey: String get() = when (this) {
 
 /** 长按菜单：只在真能移动时给「移动」（规则同 iOS projectActions）；移动进行中不能复制。 */
 @Composable
-private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
+private fun ProjectMenuItems(item: CaptureItem, onAction: (ProjectAction) -> Unit) {
+    if (offersFiling(item)) {
+        DropdownMenuItem(
+            text = { Text(tr("library.assign"), style = Fonts.lead(), color = Tk.L.fg) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+            contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
+            onClick = { onAction(ProjectAction.file) },
+        )
+        return
+    }
     if (item.canMoveToProject || item.canRequestArchiveMove) {
         DropdownMenuItem(
             text = { Text(tr("library.move"), style = Fonts.lead(), color = Tk.L.fg) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
             contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
-            onClick = { onAction(false) },
+            onClick = { onAction(ProjectAction.move) },
         )
     }
     DropdownMenuItem(
@@ -388,7 +412,7 @@ private fun ProjectMenuItems(item: CaptureItem, onAction: (Boolean) -> Unit) {
         leadingIcon = { Icon(painterResource(R.drawable.ic_content_copy), contentDescription = null) },
         contentPadding = PaddingValues(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2),
         enabled = !item.moveBlocksMutation,
-        onClick = { onAction(true) },
+        onClick = { onAction(ProjectAction.copy) },
     )
 }
 
@@ -427,26 +451,29 @@ private fun Details(
     currentBinding: String?,
     hold: UploadHold?,
     onRetry: () -> Unit,
-    onAction: (Boolean) -> Unit,
+    onAction: (ProjectAction) -> Unit,
 ) {
     val move = item.archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }
+    var openingReload by remember { mutableStateOf(0) }
+    val opening = rememberCloudOpening(offersFiling(item), openingReload)
+    var openingPage by remember { mutableStateOf<CloudOpening?>(null) }
+    openingPage?.let { CloudOpeningPage(it) { openingPage = null; openingReload++ } }
     // Spec 5 (P5): a detail page on `groupedPage`: the picture, what is happening and where the file is, then the facts
     // as rows in cards, the actions as rows, the one primary action (Retry) when it applies, the fingerprint last.
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
-            Text(if (move != null || item.isUnassignedWaiting) item.queueCaption else item.state.detail, style = Fonts.title(), color = Tk.L.fg,
-                modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
-            Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
-                modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))
-            item.unassignedHint?.let { StatusLine(it, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
+            queueDetailLines(item).forEachIndexed { i, line ->
+                Text(line, style = if (i == 0) Fonts.title() else Fonts.body(), color = if (i == 0) Tk.L.fg else Tk.L.fgMuted,
+                    modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = if (i == 0) Tk.Sp.s4 else Tk.Sp.s1))
+            }
             hold?.let { StatusLine(tr(it.messageKey), error = it == UploadHold.otherAccount, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
-            if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
+            if (item.state == TransferState.uploading || (item.state == TransferState.waiting && !item.restsOnPhone && hold == null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
                 if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress) else IndeterminateProgressLine()
                 Text(tr("organize.uploading"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
             }
             GroupedSection {
-                row { ValueRow(tr("project.eyebrow"), item.project?.name ?: tr("library.unknownProject")) }
+                row { ValueRow(tr("project.eyebrow"), item.shownProject?.name ?: tr("library.unknownProject")) }
                 row { ValueRow(tr(if (item.kind == com.aiworkdeck.mobile.model.MediaKind.audio) "details.recordedAt" else "details.capturedAt"), LibraryTime.full(item.capturedAt)) }
                 if (item.state == TransferState.uploaded) expiryDate(expiresAt)?.let { d -> row { ValueRow(tr("queue.expiresOn", mapOf("date" to d)), null) } }
                 move?.let { m -> row {
@@ -476,8 +503,13 @@ private fun Details(
                 } }
             }
             GroupedSection(footnote = if (item.moveBlocksMutation) tr("queue.moveHint") else null) {
-                if (item.canMoveToProject || item.canRequestArchiveMove) row { ValueRow(tr("library.move"), onClick = { onAction(false) }) }
-                row { ValueRow(tr("queue.copy"), onClick = if (item.moveBlocksMutation) null else ({ onAction(true) }),
+                if (offersFiling(item)) {
+                    row { ValueRow(tr("library.assign"), onClick = { onAction(ProjectAction.file) }) }
+                    opening?.let { row { ValueRow(tr("queue.openCloudStorage"), onClick = { openingPage = it }) } }
+                    return@GroupedSection
+                }
+                if (item.canMoveToProject || item.canRequestArchiveMove) row { ValueRow(tr("library.move"), onClick = { onAction(ProjectAction.move) }) }
+                row { ValueRow(tr("queue.copy"), onClick = if (item.moveBlocksMutation) null else ({ onAction(ProjectAction.copy) }),
                     titleColor = if (item.moveBlocksMutation) Tk.L.fgFaint else Tk.L.fg, chevron = !item.moveBlocksMutation) }
             }
             if (canRetry(item, hold)) {

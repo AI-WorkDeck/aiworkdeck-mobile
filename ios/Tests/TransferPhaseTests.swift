@@ -23,10 +23,9 @@ final class TransferPhaseTests: XCTestCase {
     }
 
     func testTallyCountsFailedInsideUploading() {
-        let items = [
-            TestItems.make(.waiting), TestItems.make(.failed), TestItems.make(.uploading),
-            TestItems.make(.uploaded), TestItems.make(.arrived), TestItems.make(.arrived),
-        ]
+        let project = RelayProject(deviceId: "mac", deviceName: nil, key: "p", name: "P")
+        let items = [TransferState.waiting, .failed, .uploading, .uploaded, .arrived, .arrived]
+            .map { TestItems.make($0, project: project) }
         let t = TransferTally.of(items)
         XCTAssertEqual(t.uploading, 3)
         XCTAssertEqual(t.failed, 1)

@@ -60,6 +60,13 @@ fun StatusDot(state: TransferState, onDark: Boolean = LocalOnDark.current, size:
     Box(modifier.size(size).clip(CircleShape).background(dotColor(state, onDark)))
 }
 
+/** The dot of a capture: grey while it rests on the phone, since nothing is on its way. */
+@Composable
+fun StatusDot(item: com.aiworkdeck.mobile.model.CaptureItem, state: TransferState = item.state, onDark: Boolean = LocalOnDark.current, size: Dp = 5.dp) {
+    if (item.restsOnPhone) Box(Modifier.size(size).clip(CircleShape).background(if (onDark) Tk.D.fgMuted else Tk.L.fgFaint))
+    else StatusDot(state, onDark, size)
+}
+
 /** 发丝线。分区靠它，不靠卡片阴影。 */
 @Composable
 fun Hairline(modifier: Modifier = Modifier, color: Color = if (LocalOnDark.current) Tk.D.rule else Tk.L.rule) {

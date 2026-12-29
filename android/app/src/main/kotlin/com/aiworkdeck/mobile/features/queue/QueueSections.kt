@@ -1,8 +1,19 @@
 package com.aiworkdeck.mobile.features.queue
 
+import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.model.ArchiveMoveStatus
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.TransferState
+
+/** The sentences at the top of an item's detail page: what is happening, where the file is, why. */
+internal fun queueDetailLines(item: CaptureItem): List<String> {
+    val move = item.archiveMove?.takeIf { it.status != ArchiveMoveStatus.done }
+    if (move == null && item.restsOnPhone) return listOfNotNull(item.queueCaption, item.unassignedHint)
+    return listOf(if (move != null) item.queueCaption else item.state.detail, item.state.whereItIs)
+}
+
+/** The queue offers "File to project" for this item, in its row and on its detail page. */
+internal fun offersFiling(item: CaptureItem): Boolean = item.isUnassignedWaiting && !item.moveBlocksMutation
 
 /**
  * 队列页的五段。镜像 iOS `QueueView` 的 failed / unassigned / active / staged / landed 过滤：
@@ -23,7 +34,7 @@ data class QueueSections(
                 unassigned = items.filter { it.isUnassignedWaiting },
                 active = items.filter {
                     !moveFailed(it) && (it.moveBlocksMutation ||
-                        (it.state == TransferState.waiting && it.project != null) || it.state == TransferState.uploading)
+                        (it.state == TransferState.waiting && !it.restsOnPhone) || it.state == TransferState.uploading)
                 },
                 staged = items.filter { !it.moveBlocksMutation && !moveFailed(it) && it.state == TransferState.uploaded },
                 landed = items.filter { !it.moveBlocksMutation && !moveFailed(it) && it.state == TransferState.arrived },

@@ -8,6 +8,7 @@ import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.model.TransferState
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.CloudEpoch
+import com.aiworkdeck.mobile.services.CloudWritable
 import com.aiworkdeck.mobile.services.CloudWriteGeneration
 import com.aiworkdeck.mobile.services.DeviceFacts
 import com.aiworkdeck.mobile.services.EvidenceStore
@@ -327,7 +328,7 @@ class AccountScopeUploadTest {
             return UploadResult(code = 0, id = 1, clientMediaId = item.manifest.clientMediaId, delivered = false)
         }
         override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = emptyList()
-        override suspend fun persistentCloudWritable(): Boolean { probes++; onProbe(); return writable }
+        override suspend fun persistentCloudWritable(): CloudWritable { probes++; onProbe(); return if (writable) CloudWritable.yes else CloudWritable.no }
     }
 
     private fun scratch() = RelayProject(deviceId = "cloud", key = "scratch", name = "临时项目", isDefault = true, projectType = "SCRATCH")

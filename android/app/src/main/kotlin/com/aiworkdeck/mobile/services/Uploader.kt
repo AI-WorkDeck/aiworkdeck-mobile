@@ -8,7 +8,7 @@ interface Uploader {
     suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult
     suspend fun mediaStatus(ids: List<String>): List<MediaStatus>
     /** Whether the cloud scratch project (临时项目) may receive uploads right now. */
-    suspend fun persistentCloudWritable(): Boolean = true
+    suspend fun persistentCloudWritable(): CloudWritable = CloudWritable.yes
 }
 
 /**
@@ -16,7 +16,7 @@ interface Uploader {
  * 要的六个字段。deviceId 取项目所在电脑（云端项目为 "cloud"），与 iOS 相同。
  */
 class BackendUploader(private val backend: Backend, private val organizationPrefs: Prefs? = null) : Uploader {
-    override suspend fun persistentCloudWritable(): Boolean = backend.persistentCloudWritable()
+    override suspend fun persistentCloudWritable(): CloudWritable = backend.persistentCloudWritable()
     override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
         val active = backend.accountSnapshot()
         // dev-board#2949: the request carries this frozen session; it must be the capture's own account, even if
