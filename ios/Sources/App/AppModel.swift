@@ -255,8 +255,61 @@ final class AppModel {
         }
     }
 
+    /// A retry that needs the user to confirm the account first (dev-board#2949). Shown by the queue page.
+    struct RetryPrompt: Identifiable {
+        let id = UUID()
+        let plan: RetryPlan
+        let title: String
+        let text: String
+    }
+    var retryPrompt: RetryPrompt?
+
+    /// Why the queue page shows a capture as held (dev-board#2949); no network.
+    func uploadHold(_ item: CaptureItem) -> UploadHold? { UploadHold.of(item, now: .current) }
+
+    private var accountName: String {
+        guard let account else { return "" }
+        return account.displayName.isEmpty ? account.username : account.displayName
+    }
+
+    private func skippedLines(_ plan: RetryPlan) -> [String] {
+        (plan.skippedUnassigned > 0 ? [tr("queue.skippedUnassigned", ["count": String(plan.skippedUnassigned)])] : [])
+            + (plan.skippedOtherAccount > 0 ? [tr("queue.skippedOtherAccount", ["count": String(plan.skippedOtherAccount)])] : [])
+    }
+
+    func makeRetryPrompt(for plan: RetryPlan, single: Bool) -> RetryPrompt {
+        if single {
+            return RetryPrompt(plan: plan, title: tr("queue.confirmOne.title"),
+                               text: tr("queue.confirmOne.text", ["account": accountName, "project": plan.projects.first?.name ?? ""]))
+        }
+        let lines = plan.projects.map { tr("queue.confirmAll.project", ["project": $0.name, "count": String($0.count)]) }
+            + [tr("queue.confirmAll.note")] + skippedLines(plan)
+        let count = plan.ready.count + plan.needsConfirmation.count
+        return RetryPrompt(plan: plan, title: tr("queue.confirmAll.title", ["count": String(count), "account": accountName]),
+                           text: lines.joined(separator: "\n"))
+    }
+
+    /// Sends a retry; `confirmed` = the user confirmed the account in a RetryPrompt.
+    func confirmRetry(_ plan: RetryPlan, confirmed: Bool = true) {
+        Task {
+            do {
+                try await UploadQueue.shared.retry(plan, confirmed: confirmed)
+                await refresh()
+            } catch { lastError = userFacingMessage(for: error) }
+        }
+    }
+
+    /// One confirmation for every capture without a recorded account; skipped captures are said, not hidden.
     func retryFailedUploads() {
-        Task { await UploadQueue.shared.retryFailed() }
+        Task {
+            do {
+                let plan = try await UploadQueue.shared.retryPlan(nil)
+                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: false); return }
+                let skipped = skippedLines(plan)
+                if !skipped.isEmpty { lastError = skipped.joined(separator: "\n") }
+                if !plan.isEmpty { confirmRetry(plan, confirmed: false) }
+            } catch { lastError = userFacingMessage(for: error) }
+        }
     }
 
     /// 单条重试。队列页每行都有，不用为了一条失败去点「全部重试」。
@@ -271,10 +324,14 @@ final class AppModel {
             }
             return
         }
+        // dev-board#2949: the retry also clears the cloud pause, and only sends the capture to the account it belongs to.
         Task {
-            try? await EvidenceStore.shared.updateState(item.id, to: .waiting, progress: 0)
-            await refresh()
-            await UploadQueue.shared.kick()
+            do {
+                let plan = try await UploadQueue.shared.retryPlan([item.id])
+                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: true) }
+                else if plan.isEmpty { lastError = skippedLines(plan).first }
+                else { confirmRetry(plan, confirmed: false) }
+            } catch { lastError = userFacingMessage(for: error) }
         }
     }
 

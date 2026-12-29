@@ -19,6 +19,9 @@ class BackendUploader(private val backend: Backend, private val organizationPref
     override suspend fun persistentCloudWritable(): Boolean = backend.persistentCloudWritable()
     override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
         val active = backend.accountSnapshot()
+        // dev-board#2949: the request carries this frozen session; it must be the capture's own account, even if
+        // a sign-in replaced the session after the queue chose the capture.
+        if (organizationPrefs != null && !UploadAccounts.owns(item, UploadAccounts.stamp(active, organizationPrefs))) throw UploadAccountChanged()
         val scope = active.personalAccountScope()
         val organizeWanted = organizationPrefs?.organizeCaptures(scope) == true
         // Separate consent for AI in the cloud (dev-board#2650): without it the capture is uploaded as usual, only not sorted.

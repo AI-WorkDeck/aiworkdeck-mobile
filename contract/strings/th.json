@@ -809,5 +809,18 @@
   "assistants.cost.about": "ประมาณ {amount}",
   "assistants.cost.settling": "กำลังสรุปยอด",
   "assistants.cost.unknown": "ไม่ทราบค่าใช้จ่าย",
-  "assistants.cost.notBilled": "ไม่ได้เรียกเก็บผ่าน AI WorkDeck"
+  "assistants.cost.notBilled": "ไม่ได้เรียกเก็บผ่าน AI WorkDeck",
+  "queue.retryAccountChanged": "บัญชีที่ลงชื่อเข้าใช้เปลี่ยนไปแล้ว แตะลองอีกครั้งอีกรอบ",
+  "queue.accountUnverified": "ยังยืนยันบัญชีที่ลงชื่อเข้าใช้ไม่ได้ในตอนนี้ เชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
+  "queue.accountVerifying": "กำลังรอยืนยันบัญชีที่ลงชื่อเข้าใช้ เมื่อยืนยันแล้วจะอัปโหลดให้อัตโนมัติ ต้นฉบับยังอยู่ในโทรศัพท์เครื่องนี้",
+  "queue.otherAccount": "ถ่ายขณะลงชื่อเข้าใช้บัญชีอื่น จะอัปโหลดเมื่อคุณกลับไปที่บัญชีนั้น ไฟล์ต้นฉบับยังอยู่ในโทรศัพท์เครื่องนี้",
+  "queue.confirmAccount": "ไม่ได้บันทึกบัญชีไว้ตอนถ่าย แตะลองอีกครั้งเพื่อยืนยันบัญชีปลายทาง",
+  "queue.confirmOne.title": "ยืนยันบัญชี",
+  "queue.confirmOne.text": "ไฟล์นี้จะอัปโหลดไปยัง {project} ใน {account} ตอนถ่ายไม่ได้บันทึกบัญชีไว้ โปรดตรวจสอบ",
+  "queue.confirmAll.title": "ไฟล์ {count} ไฟล์นี้จะอัปโหลดไปยัง {account}",
+  "queue.confirmAll.project": "{project}: {count} ไฟล์",
+  "queue.confirmAll.note": "บางไฟล์ถ่ายโดยไม่ได้บันทึกบัญชีไว้ โปรดตรวจสอบก่อนอัปโหลด",
+  "queue.skippedUnassigned": "ข้ามไฟล์ที่ยังไม่จัดหมวดหมู่ {count} ไฟล์: จัดเข้าโครงการก่อน",
+  "queue.skippedOtherAccount": "ข้ามไฟล์ของบัญชีอื่น {count} ไฟล์: จะอัปโหลดเมื่อคุณกลับไปที่บัญชีนั้น",
+  "queue.confirmUpload": "อัปโหลด"
 }

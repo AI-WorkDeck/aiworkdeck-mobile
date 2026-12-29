@@ -809,5 +809,18 @@
   "assistants.cost.about": "Environ {amount}",
   "assistants.cost.settling": "Calcul en cours",
   "assistants.cost.unknown": "Coût inconnu",
-  "assistants.cost.notBilled": "Non facturé par AI WorkDeck"
+  "assistants.cost.notBilled": "Non facturé par AI WorkDeck",
+  "queue.retryAccountChanged": "Le compte connecté a changé. Touchez à nouveau Réessayer.",
+  "queue.accountUnverified": "Impossible de confirmer le compte connecté pour le moment. Connectez-vous à Internet et réessayez.",
+  "queue.accountVerifying": "En attente de confirmation du compte connecté. L’envoi démarre automatiquement après la confirmation ; l’original reste sur ce téléphone.",
+  "queue.otherAccount": "Capturé alors qu’un autre compte était connecté. L’envoi reprendra quand vous reviendrez à ce compte ; l’original reste sur ce téléphone.",
+  "queue.confirmAccount": "Aucun compte n’a été enregistré lors de la capture. Touchez Réessayer pour confirmer le compte de destination.",
+  "queue.confirmOne.title": "Confirmer le compte",
+  "queue.confirmOne.text": "Ce fichier sera téléversé dans {project} du compte {account}. Aucun compte n’a été enregistré lors de la capture, veuillez vérifier.",
+  "queue.confirmAll.title": "Ces {count} fichier(s) seront téléversés vers {account}",
+  "queue.confirmAll.project": "{project} : {count} fichier(s)",
+  "queue.confirmAll.note": "Certains de ces fichiers ont été capturés sans compte enregistré. Vérifiez avant de téléverser.",
+  "queue.skippedUnassigned": "{count} fichier(s) non classé(s) ignoré(s) : classez-les d’abord dans un projet.",
+  "queue.skippedOtherAccount": "{count} fichier(s) d’un autre compte ignoré(s) : ils seront téléversés quand vous reviendrez à ce compte.",
+  "queue.confirmUpload": "Téléverser"
 }

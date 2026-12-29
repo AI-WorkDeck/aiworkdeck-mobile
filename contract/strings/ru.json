@@ -809,5 +809,18 @@
   "assistants.cost.about": "Около {amount}",
   "assistants.cost.settling": "Идёт расчёт",
   "assistants.cost.unknown": "Стоимость неизвестна",
-  "assistants.cost.notBilled": "Не оплачивается через AI WorkDeck"
+  "assistants.cost.notBilled": "Не оплачивается через AI WorkDeck",
+  "queue.retryAccountChanged": "Аккаунт для входа изменился. Нажмите «Повторить» ещё раз.",
+  "queue.accountUnverified": "Сейчас не удаётся подтвердить текущий аккаунт. Подключитесь к интернету и повторите попытку.",
+  "queue.accountVerifying": "Ожидается подтверждение текущего аккаунта. Загрузка начнётся автоматически после подтверждения; оригинал остаётся на этом телефоне.",
+  "queue.otherAccount": "Снято, когда был выполнен вход в другой аккаунт. Загрузится, когда вы вернётесь в тот аккаунт; оригинал остаётся на телефоне.",
+  "queue.confirmAccount": "При съёмке аккаунт не был записан. Нажмите «Повторить», чтобы подтвердить аккаунт для загрузки.",
+  "queue.confirmOne.title": "Подтвердите аккаунт",
+  "queue.confirmOne.text": "Этот файл будет загружен в {project} аккаунта {account}. При съёмке аккаунт не был записан, проверьте.",
+  "queue.confirmAll.title": "Файлов будет загружено в {account}: {count}",
+  "queue.confirmAll.project": "{project}: файлов — {count}",
+  "queue.confirmAll.note": "Для некоторых из этих файлов при съёмке аккаунт не был записан. Проверьте перед загрузкой.",
+  "queue.skippedUnassigned": "Пропущено файлов без проекта: {count}. Сначала добавьте их в проект.",
+  "queue.skippedOtherAccount": "Пропущено файлов другого аккаунта: {count}. Они загрузятся, когда вы вернётесь в тот аккаунт.",
+  "queue.confirmUpload": "Загрузить"
 }

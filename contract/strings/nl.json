@@ -809,5 +809,18 @@
   "assistants.cost.about": "Ongeveer {amount}",
   "assistants.cost.settling": "Wordt berekend",
   "assistants.cost.unknown": "Kosten onbekend",
-  "assistants.cost.notBilled": "Niet gefactureerd door AI WorkDeck"
+  "assistants.cost.notBilled": "Niet gefactureerd door AI WorkDeck",
+  "queue.retryAccountChanged": "Het aangemelde account is gewijzigd. Tik opnieuw op Opnieuw proberen.",
+  "queue.accountUnverified": "Het aangemelde account kan nu niet worden bevestigd. Maak verbinding met internet en probeer het opnieuw.",
+  "queue.accountVerifying": "Wachten op bevestiging van het aangemelde account. Uploaden start automatisch na bevestiging; het origineel blijft op deze telefoon.",
+  "queue.otherAccount": "Vastgelegd terwijl een ander account was aangemeld. Wordt geüpload zodra je terugschakelt naar dat account; het origineel blijft op deze telefoon.",
+  "queue.confirmAccount": "Bij het vastleggen is geen account opgeslagen. Tik op Opnieuw proberen om het doelaccount te bevestigen.",
+  "queue.confirmOne.title": "Account bevestigen",
+  "queue.confirmOne.text": "Dit bestand wordt geüpload naar {project} in {account}. Bij het vastleggen is geen account opgeslagen; controleer dit.",
+  "queue.confirmAll.title": "Deze {count} bestand(en) worden geüpload naar {account}",
+  "queue.confirmAll.project": "{project}: {count} bestand(en)",
+  "queue.confirmAll.note": "Voor sommige van deze bestanden is bij het vastleggen geen account opgeslagen. Controleer dit voor het uploaden.",
+  "queue.skippedUnassigned": "{count} niet-toegewezen bestand(en) overgeslagen: wijs ze eerst toe aan een project.",
+  "queue.skippedOtherAccount": "{count} bestand(en) van een ander account overgeslagen: ze worden geüpload zodra je terugschakelt naar dat account.",
+  "queue.confirmUpload": "Uploaden"
 }

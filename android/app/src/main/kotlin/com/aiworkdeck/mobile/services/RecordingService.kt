@@ -41,6 +41,8 @@ class RecordingService : Service() {
     private var recordingToken: Any? = null
     private var request: RecordingState.StartRequest? = null
     private var startedAt: Long = 0L
+    /** Account at the moment recording started (dev-board#2949): a sign-out or switch mid-recording must not re-own it. */
+    private var startStamp: CaptureStamp? = null
     private var destroyed = false
     private val drafts by lazy { RecordingDrafts(java.io.File(filesDir, "recording-drafts")) }
     private var draft: RecordingDrafts.Draft? = null
@@ -100,6 +102,7 @@ class RecordingService : Service() {
                 if (recordingToken === token && engine != null) { RecordingState.elapsedMs = duration; updateNotification() }
             },
         )
+        val stampAtStart = UploadAccounts.stamp(ServiceLocator.backend, ServiceLocator.prefs)
         val current = runCatching { drafts.create(now, req) }.getOrNull()
         if (current == null || !eng.start(drafts.file(current))) {
             if (current != null) drafts.complete(current)
@@ -110,6 +113,7 @@ class RecordingService : Service() {
             return START_NOT_STICKY
         }
         draft = current
+        startStamp = stampAtStart
         engine = eng
         request = req
         startedAt = eng.recordingStartedAt ?: now
@@ -132,6 +136,8 @@ class RecordingService : Service() {
         val currentDraft = draft
         draft = null
         val at = startedAt
+        val stamp = startStamp ?: CaptureStamp(null, null)
+        startStamp = null
         RecordingState.finish()
         val file = eng?.stop()
         if (file == null) {
@@ -145,7 +151,8 @@ class RecordingService : Service() {
         val app = applicationContext
         storeScope.launch {
             try {
-                val item = ServiceLocator.store.save(MediaKind.audio, file, Instant.ofEpochMilli(at), req?.loc, req?.project)
+                val item = ServiceLocator.store.save(MediaKind.audio, file, Instant.ofEpochMilli(at), req?.loc, req?.project,
+                    accountScope = stamp.accountScope, captureSession = stamp.captureSession)
                 if (currentDraft != null) drafts.complete(currentDraft)
                 withContext(Dispatchers.Main) { RecordingState.message = tr(if (interrupted) "rec.interruption.saved" else "rec.saved.open") }
                 UploadWorker.enqueue(app)

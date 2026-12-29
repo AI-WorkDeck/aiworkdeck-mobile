@@ -5,14 +5,16 @@ import Foundation
 /// Persistent permission fence: account identity is stable across session rotation.
 actor CloudEpoch {
     static let shared = CloudEpoch()
-    nonisolated static let launchAt = Date()
     private let defaults: UserDefaults
     private let store: EvidenceStore
     private var generation = 0
     private var snapshots: [String: String] = [:]
     init(defaults: UserDefaults = .standard, store: EvidenceStore = .shared) { self.defaults = defaults; self.store = store }
     func revision() -> Int { generation }
-    func accountChanged() async throws { invalidate(); try await pause() }
+    /// A sign-in no longer pauses the queue (dev-board#2949): every capture records its account and the upload queue
+    /// only sends captures of the account now signed in, so captures of the previous account wait for it instead of
+    /// all of them being paused (which also paused a re-sign-in to the same account). Prepared uploads still stop.
+    func accountChanged() async throws { invalidate() }
     func invalidate() { generation += 1; snapshots.removeAll() }
     private func pause() async throws {
         for item in try await store.loadAll() where [.waiting,.uploading,.failed].contains(item.state) {
@@ -57,10 +59,11 @@ actor CloudEpoch {
                 epoch = String(state.cloudAccess.epoch)
             }
             guard revision == generation else { throw APIError(message: tr("postpaid.refresh")) }
-            let legacyQueue = try await store.loadAll().contains { [.waiting,.uploading,.failed].contains($0.state) && $0.capturedAt < Self.launchAt }
-            guard revision == generation else { throw APIError(message: tr("postpaid.refresh")) }
             let old = defaults.string(forKey: binding)
-            if !explicit && ((old != nil && old != epoch) || (old == nil && legacyQueue)) {
+            // The server's access generation changed since this account last wrote: its permission really changed,
+            // so its queue waits for the user. An account with no recorded generation records it and goes on; whose
+            // captures may go out is decided per capture by the upload queue (dev-board#2949), not here.
+            if !explicit && old != nil && old != epoch {
                 try await pause()
                 throw APIError(message: tr("postpaid.refresh"))
             }

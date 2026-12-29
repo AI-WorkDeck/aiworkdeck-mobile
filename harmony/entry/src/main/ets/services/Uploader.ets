@@ -11,6 +11,7 @@ import { tr } from '../design/L10n'
 import { Prefs } from './Prefs'
 import { CaptureOrganization, UploadResult, asRecord, decodeUploadResult } from './ApiTypes'
 import { AccountRegion, baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
+import { UploadAccountChanged, ownsCapture } from '../model/UploadAccount'
 
 const DOMAIN: number = 0x0000
 const TAG: string = 'Uploader'
@@ -85,6 +86,10 @@ export class Uploader {
     const deviceId: string = await this.prefs.deviceId()
     const clientMediaId: string = item.manifest.clientMediaId
     const region: AccountRegion = this.region()
+    // The account of the session this upload really uses, not the one the queue saw when it picked the capture.
+    const sessionFingerprint: string = Prefs.organizationScope(baseUrlOf(region), sid)
+    const owner: string | null = await this.prefs.verifiedAccount(sessionFingerprint)
+    if (!ownsCapture(item, { accountScope: owner, captureSession: sessionFingerprint })) throw new UploadAccountChanged()
     const epoch: string | null = await cloudEpoch(baseUrlOf(region), sid, currentAppLanguage(region), false, expectedGeneration)
     if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
     const organizationScope: string = Prefs.organizationScope(baseUrlOf(region), sid)

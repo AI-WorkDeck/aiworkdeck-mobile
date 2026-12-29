@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
+import com.aiworkdeck.mobile.design.ConfirmDialog
 import com.aiworkdeck.mobile.design.GateState
 import com.aiworkdeck.mobile.design.GroupedSection
 import com.aiworkdeck.mobile.design.OverlayHost
@@ -91,6 +92,7 @@ import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.IsoTime
 import com.aiworkdeck.mobile.model.TransferState
 import com.aiworkdeck.mobile.services.CaptureOrganization
+import com.aiworkdeck.mobile.services.UploadHold
 import com.aiworkdeck.mobile.services.userFacingMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -120,6 +122,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     var actionId by rememberSaveable { mutableStateOf<String?>(null) }
     var actionCopy by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var prompt by remember { mutableStateOf<AppModel.RetryPrompt?>(null) }
     val scope = rememberCoroutineScope()
 
     // 开着队列页时每 20 秒问一次投递回执——「已暂存」翻成「已落盘」的那一下应该发生在
@@ -135,7 +138,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val selected = all.firstOrNull { it.id == selectedId }
     val actionItem = all.firstOrNull { it.id == actionId }
     fun startAction(item: CaptureItem, copy: Boolean) { actionId = item.id; actionCopy = copy }
-    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id) { error = it } }
+    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }, onConfirm = { prompt = it }) }
+    val hold: (CaptureItem) -> UploadHold? = { model.uploadHold(it) }
 
     LightStatusBar()
     WorkdeckTheme(dark = false) {
@@ -145,8 +149,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             val list: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     TopBar(
-                        canRetryAll = sections.failed.any { it.archiveMove == null },
-                        onRetryAll = { model.retryFailedUploads() },
+                        canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount } },
+                        onRetryAll = { model.retryFailedUploads(onError = { error = it }, onConfirm = { prompt = it }) },
                         onClose = onClose,
                     )
                     // LazyColumn's content isn't composable: read the theme-aware colours here
@@ -162,7 +166,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                     ) {
                         val rows = RowCallbacks(
                             selectedId = selectedId, expiry = expiry, progress = progress,
-                            onSelect = { selectedId = it.id }, onRetry = retry, onAction = ::startAction,
+                            onSelect = { selectedId = it.id }, onRetry = retry, onAction = ::startAction, hold = hold,
                         )
                         section(tr("queue.section.failed"), sections.failed, if (onDark) Tk.S.failedOnDark else Tk.S.failed, rows)
                         section(tr("library.unknownProject"), sections.unassigned, unassignedTint, rows)
@@ -186,6 +190,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                             organization = organizations[selected.id],
                             expiresAt = expiry[selected.effectiveClientMediaId.lowercase()],
                             currentBinding = model.archiveMoveBinding(),
+                            hold = hold(selected),
                             onRetry = { retry(selected) },
                             onAction = { copy -> startAction(selected, copy) },
                         )
@@ -221,6 +226,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                                 organization = organizations[item.id],
                                 expiresAt = expiry[item.effectiveClientMediaId.lowercase()],
                                 currentBinding = model.archiveMoveBinding(),
+                                hold = hold(item),
                                 onRetry = { retry(item) },
                                 onAction = { copy -> startAction(item, copy) },
                             )
@@ -231,6 +237,12 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
 
             // 竖屏下详情是一层：返回键先回列表，不直接关掉队列
             BackHandler(enabled = !wide && selected != null && actionItem == null) { selectedId = null }
+        }
+
+        prompt?.let { p ->
+            ConfirmDialog(p.title, p.text, confirm = tr("queue.confirmUpload"),
+                onConfirm = { prompt = null; model.confirmRetry(p.plan, onError = { error = it }) },
+                onDismiss = { prompt = null })
         }
 
         var shownAction by remember { mutableStateOf(actionItem) }
@@ -263,6 +275,7 @@ private class RowCallbacks(
     val onSelect: (CaptureItem) -> Unit,
     val onRetry: (CaptureItem) -> Unit,
     val onAction: (CaptureItem, Boolean) -> Unit,
+    val hold: (CaptureItem) -> UploadHold?,
 )
 
 /** 一段。空段不占位——五段全画会让「失败」段在最需要被看见的时候排在一堆空标题里。 */
@@ -283,6 +296,7 @@ private fun LazyListScope.section(title: String, items: List<CaptureItem>, tint:
             selected = rows.selectedId == item.id,
             progress = rows.progress[item.id] ?: item.progress,
             expiresAt = rows.expiry[item.effectiveClientMediaId.lowercase()],
+            hold = rows.hold(item),
             onSelect = { rows.onSelect(item) },
             onRetry = { rows.onRetry(item) },
             onAction = { copy -> rows.onAction(item, copy) },
@@ -294,7 +308,7 @@ private fun LazyListScope.section(title: String, items: List<CaptureItem>, tint:
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueRow(
-    item: CaptureItem, selected: Boolean, progress: Double, expiresAt: String?,
+    item: CaptureItem, selected: Boolean, progress: Double, expiresAt: String?, hold: UploadHold?,
     onSelect: () -> Unit, onRetry: () -> Unit, onAction: (Boolean) -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -322,9 +336,11 @@ private fun QueueRow(
                     Text(item.project?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress)
-                    else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null)) {
+                    else if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) {
                         IndeterminateProgressLine()
                     }
+                    // dev-board#2949: say why the queue is not sending it
+                    hold?.let { Text(tr(it.messageKey), style = Fonts.small(), color = Tk.L.fgMuted) }
                     // 失败原因照实显示。区分「你的网络」与「我们这边」，用户才知道是该换个地方重试还是该找人。
                     item.queueError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = Fonts.small(), color = Tk.L.danger) }
                     // 中转区不是网盘：到期未被桌面端取走就会被清理。只在还剩不到 3 天时说话。
@@ -340,8 +356,18 @@ private fun QueueRow(
                 ProjectMenuItems(item) { copy -> menuOpen = false; onAction(copy) }
             }
         }
-        if (item.state == TransferState.failed && item.archiveMove == null) TextLinkButton(tr("project.retry"), onRetry)
+        if (canRetry(item, hold)) TextLinkButton(tr("project.retry"), onRetry)
     }
+}
+
+/** Retry: failed captures of this account, and captures waiting for the user to confirm their account (dev-board#2949). */
+private fun canRetry(item: CaptureItem, hold: UploadHold?): Boolean =
+    hold == UploadHold.confirmAccount || hold == UploadHold.verifyingAccount || (item.state == TransferState.failed && item.archiveMove == null && hold != UploadHold.otherAccount)
+
+private val UploadHold.messageKey: String get() = when (this) {
+    UploadHold.otherAccount -> "queue.otherAccount"
+    UploadHold.confirmAccount -> "queue.confirmAccount"
+    UploadHold.verifyingAccount -> "queue.accountVerifying"
 }
 
 /** 长按菜单：只在真能移动时给「移动」（规则同 iOS projectActions）；移动进行中不能复制。 */
@@ -397,6 +423,7 @@ private fun Details(
     organization: CaptureOrganization?,
     expiresAt: String?,
     currentBinding: String?,
+    hold: UploadHold?,
     onRetry: () -> Unit,
     onAction: (Boolean) -> Unit,
 ) {
@@ -410,7 +437,8 @@ private fun Details(
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4))
             Text(if (item.project == null) tr("queue.unassigned") else item.state.whereItIs, style = Fonts.body(), color = Tk.L.fgMuted,
                 modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s1))
-            if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
+            hold?.let { StatusLine(tr(it.messageKey), error = it == UploadHold.otherAccount, modifier = Modifier.padding(horizontal = Tk.Sp.s4)) }
+            if (item.state == TransferState.uploading || (item.state == TransferState.waiting && item.project != null && hold == null)) Column(Modifier.padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
                 if (item.state == TransferState.uploading && progress > 0.0) ProgressLine(progress) else IndeterminateProgressLine()
                 Text(tr("organize.uploading"), style = Fonts.small(), color = Tk.L.fgMuted, modifier = Modifier.padding(top = Tk.Sp.s1))
             }
@@ -449,8 +477,8 @@ private fun Details(
                 row { ValueRow(tr("queue.copy"), onClick = if (item.moveBlocksMutation) null else ({ onAction(true) }),
                     titleColor = if (item.moveBlocksMutation) Tk.L.fgFaint else Tk.L.fg, chevron = !item.moveBlocksMutation) }
             }
-            if (item.state == TransferState.failed && item.archiveMove == null) {
-                item.lastError?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, error = true, modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4)) }
+            if (canRetry(item, hold)) {
+                if (item.state == TransferState.failed) item.lastError?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, error = true, modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = Tk.Sp.s4)) }
                 PrimaryButton(tr("project.retry"), onClick = onRetry, modifier = Modifier.padding(top = Tk.Sp.s3))
             }
             // 文件指纹只在详情里出现；等宽、可选中、RTL 下也不翻转
