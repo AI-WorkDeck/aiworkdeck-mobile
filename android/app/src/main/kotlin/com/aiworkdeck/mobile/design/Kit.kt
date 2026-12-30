@@ -630,6 +630,8 @@ fun KitSheet(
 fun ConfirmDialog(
     title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit,
     dismiss: String? = tr("common.cancel"), destructive: Boolean = false, enabled: Boolean = true,
+    /** A third button, before the confirming one. */
+    extra: String? = null, onExtra: () -> Unit = {},
 ) {
     // The dialog's window takes its direction from the phone's language, not from the app's, and AlertDialog lays its parts
     // out in the window's: the same parts at the same sizes, in the app's direction.
@@ -643,6 +645,7 @@ fun ConfirmDialog(
                         if (text != null) Text(text, style = Fonts.body(), color = Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false).padding(bottom = 24.dp))
                         androidx.compose.foundation.layout.FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (dismiss != null) TextLinkButton(dismiss, onDismiss, enabled = enabled, color = Tk.L.fgMuted)
+                            if (extra != null) TextLinkButton(extra, onExtra, enabled = enabled, color = Tk.L.accentText)
                             TextLinkButton(confirm, onConfirm, enabled = enabled, color = if (destructive) Tk.L.danger else Tk.L.accentText)
                         }
                     }

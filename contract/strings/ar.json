@@ -842,5 +842,11 @@
   "library.unrecordedView": "عرض",
   "library.unrecordedConfirm.title": "هل تريد عرض هذه الصور القديمة ({n})؟",
   "library.unrecordedConfirm.text": "ربما التُقطت هذه الصور بحساب آخر. عند العرض ستظهر الصور وأسماء مشاريعها.",
-  "settings.stopRecordingFirst": "هناك تسجيل جارٍ. أوقفه واحفظه أولًا، ثم سجّل الخروج أو احذف الحساب."
+  "settings.stopRecordingFirst": "هناك تسجيل جارٍ. أوقفه واحفظه أولًا، ثم سجّل الخروج أو احذف الحساب.",
+  "settings.deleteAccount.saveHint": "عناصر على هذا الهاتف لم تُحفظ بعد في ألبوم الصور أو في «الملفات»: {n}. بعد حذف الحساب لن تراها في التطبيق. احفظ نسخة أولًا: الصور ومقاطع الفيديو في الألبوم، والتسجيلات في «الملفات».",
+  "settings.deleteAccount.save": "الحفظ في الهاتف أولًا",
+  "settings.deleteAccount.saving": "جارٍ الحفظ في الهاتف",
+  "settings.deleteAccount.saved": "تم الحفظ: الصور ومقاطع الفيديو في الألبوم، والتسجيلات في «الملفات».",
+  "settings.deleteAccount.saveLeft": "لم يُحفظ بعد: {n}. إذا حذفت الحساب الآن فستبقى على هذا الهاتف، لكنك لن تراها في التطبيق.",
+  "settings.deleteAccount.saveAgain": "الحفظ مرة أخرى"
 }

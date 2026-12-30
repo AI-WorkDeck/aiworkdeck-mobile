@@ -842,5 +842,11 @@
   "library.unrecordedView": "Mostra",
   "library.unrecordedConfirm.title": "Mostrare queste vecchie foto ({n})?",
   "library.unrecordedConfirm.text": "Queste foto potrebbero essere state scattate con un altro account. Mostrandole vedrai le foto e i nomi dei loro progetti.",
-  "settings.stopRecordingFirst": "È in corso una registrazione. Interrompila e salvala prima di uscire o eliminare l’account."
+  "settings.stopRecordingFirst": "È in corso una registrazione. Interrompila e salvala prima di uscire o eliminare l’account.",
+  "settings.deleteAccount.saveHint": "Elementi su questo telefono non ancora salvati nell’album foto o in File: {n}. Dopo aver eliminato l’account non li vedrai più nell’app. Salva prima una copia: foto e video nell’album, registrazioni in File.",
+  "settings.deleteAccount.save": "Salva prima",
+  "settings.deleteAccount.saving": "Salvataggio sul telefono",
+  "settings.deleteAccount.saved": "Salvati: foto e video sono nell’album, le registrazioni in File.",
+  "settings.deleteAccount.saveLeft": "Non ancora salvati: {n}. Se elimini l’account ora, restano su questo telefono ma non li vedrai più nell’app.",
+  "settings.deleteAccount.saveAgain": "Salva di nuovo"
 }

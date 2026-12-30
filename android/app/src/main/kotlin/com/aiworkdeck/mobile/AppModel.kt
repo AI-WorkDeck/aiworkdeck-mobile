@@ -118,6 +118,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * 相册与上传是两条互不影响的链，任何一条断了另一条都要继续走。
      */
     var albumSaver: ((CaptureItem) -> Unit)? = null
+    /** Puts a copy in the album, or a recording in Download. False when it could not. Installed by MainActivity too. */
+    var copySaver: ((CaptureItem) -> Boolean)? = null
 
     private var lastProjectsSeenAt: Long? = null
     /** When the selected project's desktop was last seen online; kept while it is offline (iOS 'waiting {t}'). */
@@ -530,6 +532,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         com.aiworkdeck.mobile.services.ServiceLocator.firmOrNull()?.disconnectAll()
         signOut()
         prefs.clearOrganization(scope)
+    }
+
+    /**
+     * What the library shows and the phone's album or Download does not have yet (dev-board#3091). Old captures the
+     * user asked to see count too: a copy is made by an explicit tap, unlike the automatic album switch.
+     */
+    fun uncopied(): List<CaptureItem> = items.value.filter { !it.savedToAlbum && it.localFile.exists() }
+
+    /** Saves a copy of [uncopied] before the account is deleted. What failed stays in [uncopied]; originals stay put. */
+    suspend fun saveCopies() = withContext(kotlinx.coroutines.NonCancellable) {
+        val me = backend.identity()
+        for (item in uncopied()) {
+            if (backend.identity() != me) break
+            val saved = withContext(Dispatchers.IO) { runCatching { copySaver?.invoke(item) == true }.getOrDefault(false) }
+            if (saved) evidence.markSavedToAlbum(item.id)
+        }
+        refresh()
     }
 
     /** 云端中转区用量。设置页进页面拉一次；失败让调用方自己决定怎么显示（那里用「—」占位）。 */

@@ -626,6 +626,36 @@ final class AppModel {
         resetDesktopLink()
     }
 
+    // MARK: - A copy before the account is deleted (dev-board#3091)
+
+    /// What the library shows and the phone's album or Files does not have yet. Old captures the user asked to see
+    /// count too: this is saved by an explicit tap, unlike `saveToAlbumIfEnabled`.
+    var uncopied: [CaptureItem] {
+        items.filter { !$0.savedToAlbum && FileManager.default.fileExists(atPath: $0.localURL.path) }
+    }
+
+    /// Photos and videos go to the album; recordings need the user to pick a place (`RecordingExport`).
+    /// Returns why something could not be saved. What failed stays in `uncopied`.
+    func copyPhotosToAlbum() async -> String? {
+        let generation = accountGeneration
+        var failure: String?
+        for item in uncopied where item.kind != .audio {
+            guard generation == accountGeneration else { return failure }
+            do {
+                try await albumSave(item.localURL, item.kind)
+                try await evidence.markSavedToAlbum(item.id)
+            } catch { failure = userFacingMessage(for: error) }
+        }
+        await refresh()
+        return failure
+    }
+
+    /// The user stored these recordings in Files.
+    func markCopied(_ ids: [UUID]) async {
+        for id in ids { try? await evidence.markSavedToAlbum(id) }
+        await refresh()
+    }
+
     /// The one place that turns the phone's captures into what the signed-in account sees (dev-board#3091).
     func refresh() async {
 #if DEBUG

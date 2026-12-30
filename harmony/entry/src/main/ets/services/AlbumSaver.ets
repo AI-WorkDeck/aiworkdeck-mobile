@@ -1,5 +1,5 @@
 import { photoAccessHelper } from '@kit.MediaLibraryKit'
-import { fileIo as fs, fileUri } from '@kit.CoreFileKit'
+import { fileIo as fs, fileUri, picker } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, MediaKindOps } from '../model/Capture'
 import { uploadFileName } from '../model/UploadNaming'
@@ -7,6 +7,25 @@ import { ServiceLocator } from './ServiceLocator'
 
 const DOMAIN: number = 0x0000
 const TAG: string = 'AlbumSaver'
+
+/** The system dialog takes at most this many at once (`showAssetsCreationDialog`). */
+const DIALOG_LIMIT: number = 100
+
+/** Of these, what the phone's album or Files does not have yet (dev-board#3091). */
+export function uncopied(items: CaptureItem[]): CaptureItem[] {
+  return items.filter((i: CaptureItem): boolean => !i.savedToAlbum && fs.accessSync(i.localPath))
+}
+
+function creationConfig(item: CaptureItem): photoAccessHelper.PhotoCreationConfig {
+  const ext: string = MediaKindOps.ext(item.kind)
+  const name: string = uploadFileName(item.kind, item.capturedAtMs(), item.manifest.clientMediaId)
+  return {
+    title: name.substring(0, name.length - ext.length - 1),
+    fileNameExtension: ext,
+    photoType: item.kind === MediaKind.video
+      ? photoAccessHelper.PhotoType.VIDEO : photoAccessHelper.PhotoType.IMAGE,
+  }
+}
 
 /**
  * 存进系统相册。**这是「原件只留在应用沙盒」那条默认的反转**，由 `Prefs.saveToAlbum` 开关控制
@@ -36,14 +55,7 @@ export class AlbumSaver {
     }
     if (!enabled) return
 
-    const ext: string = MediaKindOps.ext(item.kind)
-    const name: string = uploadFileName(item.kind, item.capturedAtMs(), item.manifest.clientMediaId)
-    const config: photoAccessHelper.PhotoCreationConfig = {
-      title: name.substring(0, name.length - ext.length - 1),
-      fileNameExtension: ext,
-      photoType: item.kind === MediaKind.video
-        ? photoAccessHelper.PhotoType.VIDEO : photoAccessHelper.PhotoType.IMAGE,
-    }
+    const config: photoAccessHelper.PhotoCreationConfig = creationConfig(item)
     try {
       const helper: photoAccessHelper.PhotoAccessHelper =
         photoAccessHelper.getPhotoAccessHelper(ServiceLocator.ctx)   // d.ts:48
@@ -59,6 +71,54 @@ export class AlbumSaver {
       hilog.info(DOMAIN, TAG, '%{public}s', 'saved to album')
     } catch (e) {
       hilog.warn(DOMAIN, TAG, 'save to album failed: %{public}s', `${e}`)
+    }
+  }
+
+  /**
+   * Before the account is deleted: photos and videos to the album, recordings to Files. The system asks for each
+   * batch. Only what was really copied is marked; refused or failed ones stay `uncopied`. Originals are only read.
+   * Stops as soon as `same` says another account is signed in.
+   */
+  async saveCopies(items: CaptureItem[], same: () => boolean): Promise<void> {
+    const left: CaptureItem[] = uncopied(items)
+    const visual: CaptureItem[] = left.filter((i: CaptureItem): boolean => i.kind !== MediaKind.audio)
+    for (let at: number = 0; at < visual.length && same(); at += DIALOG_LIMIT) {
+      const batch: CaptureItem[] = visual.slice(at, at + DIALOG_LIMIT)
+      try {
+        const targets: string[] = await photoAccessHelper.getPhotoAccessHelper(ServiceLocator.ctx).showAssetsCreationDialog(
+          batch.map((i: CaptureItem): string => fileUri.getUriFromPath(i.localPath)), batch.map(creationConfig))
+        await this.fill(targets, batch, same)
+      } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'save copies to album failed: %{public}s', `${e}`)
+      }
+    }
+    const recordings: CaptureItem[] = left.filter((i: CaptureItem): boolean => i.kind === MediaKind.audio)
+    if (recordings.length === 0 || !same()) return
+    try {
+      const options: picker.DocumentSaveOptions = new picker.DocumentSaveOptions()
+      options.newFileNames = recordings.map((i: CaptureItem): string =>
+        uploadFileName(i.kind, i.capturedAtMs(), i.manifest.clientMediaId))
+      await this.fill(await new picker.DocumentViewPicker(ServiceLocator.ctx).save(options), recordings, same)
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'save copies to files failed: %{public}s', `${e}`)
+    }
+  }
+
+  /** Targets come back in the order asked. A place that is not a file (an error code) leaves that one uncopied. */
+  private async fill(targets: string[], items: CaptureItem[], same: () => boolean): Promise<void> {
+    for (let i: number = 0; i < targets.length && i < items.length && same(); i++) {
+      if (!targets[i].startsWith('file:')) continue
+      try {
+        const dst: fs.File = fs.openSync(targets[i], fs.OpenMode.WRITE_ONLY)
+        try {
+          await fs.copyFile(items[i].localPath, dst.fd)
+        } finally {
+          fs.closeSync(dst)
+        }
+        await ServiceLocator.store.markSavedToAlbum(items[i].id)
+      } catch (e) {
+        hilog.warn(DOMAIN, TAG, 'copy failed: %{public}s', `${e}`)
+      }
     }
   }
 }

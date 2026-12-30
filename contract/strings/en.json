@@ -842,5 +842,11 @@
   "library.unrecordedView": "View",
   "library.unrecordedConfirm.title": "View these older photos ({n})?",
   "library.unrecordedConfirm.text": "These photos may have been taken with another account. Viewing them shows the photos and their project names.",
-  "settings.stopRecordingFirst": "A recording is in progress. Stop and save it first, then sign out or delete the account."
+  "settings.stopRecordingFirst": "A recording is in progress. Stop and save it first, then sign out or delete the account.",
+  "settings.deleteAccount.saveHint": "Captures on this phone not yet saved to your photo album or Files: {n}. After you delete the account you can't see them in the app. We suggest saving a copy first: photos and videos go to the album, recordings to Files.",
+  "settings.deleteAccount.save": "Save to phone first",
+  "settings.deleteAccount.saving": "Saving to phone",
+  "settings.deleteAccount.saved": "Saved: photos and videos are in the album, recordings are in Files.",
+  "settings.deleteAccount.saveLeft": "Not saved yet: {n}. If you delete the account now, they stay on this phone but you can't see them in the app.",
+  "settings.deleteAccount.saveAgain": "Save again"
 }

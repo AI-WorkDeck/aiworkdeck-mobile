@@ -842,5 +842,11 @@
   "library.unrecordedView": "查看",
   "library.unrecordedConfirm.title": "查看這 {n} 件舊照片？",
   "library.unrecordedConfirm.text": "這些照片可能是別的帳號拍的。查看後會顯示照片和專案名稱。",
-  "settings.stopRecordingFirst": "正在錄音或錄影。請先停止並儲存，再登出或刪除帳號。"
+  "settings.stopRecordingFirst": "正在錄音或錄影。請先停止並儲存，再登出或刪除帳號。",
+  "settings.deleteAccount.saveHint": "這支手機上還有 {n} 件影像沒存進手機相簿或「檔案」，刪除帳號後在應用程式裡就看不到了。建議先存一份：照片和影片存進相簿，錄音存到「檔案」。",
+  "settings.deleteAccount.save": "先存到手機",
+  "settings.deleteAccount.saving": "正在存到手機",
+  "settings.deleteAccount.saved": "已經存好：照片和影片在相簿，錄音在「檔案」。",
+  "settings.deleteAccount.saveLeft": "還有 {n} 件沒存好。現在刪除帳號，它們仍留在這支手機上，但在應用程式裡看不到了。",
+  "settings.deleteAccount.saveAgain": "再存一次"
 }

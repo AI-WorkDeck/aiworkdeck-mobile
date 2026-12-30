@@ -351,6 +351,7 @@ actor EvidenceStore {
         try writeManifest(item)
     }
 
+    /// A copy is outside the app: in the album, or for a recording in Files.
     func markSavedToAlbum(_ id: UUID) throws {
         guard var item = try? loadOne(id) else { return }
         item.savedToAlbum = true

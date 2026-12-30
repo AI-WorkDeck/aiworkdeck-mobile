@@ -842,5 +842,11 @@
   "library.unrecordedView": "Ansehen",
   "library.unrecordedConfirm.title": "Diese älteren Fotos ({n}) ansehen?",
   "library.unrecordedConfirm.text": "Diese Fotos wurden möglicherweise mit einem anderen Konto aufgenommen. Beim Ansehen werden die Fotos und ihre Projektnamen angezeigt.",
-  "settings.stopRecordingFirst": "Eine Aufnahme läuft. Stoppen und speichern Sie sie zuerst, bevor Sie sich abmelden oder das Konto löschen."
+  "settings.stopRecordingFirst": "Eine Aufnahme läuft. Stoppen und speichern Sie sie zuerst, bevor Sie sich abmelden oder das Konto löschen.",
+  "settings.deleteAccount.saveHint": "Aufnahmen auf diesem Telefon, die noch nicht im Fotoalbum oder in „Dateien“ gesichert sind: {n}. Nach dem Löschen des Kontos sehen Sie sie in der App nicht mehr. Sichern Sie am besten zuerst eine Kopie: Fotos und Videos im Album, Tonaufnahmen in „Dateien“.",
+  "settings.deleteAccount.save": "Zuerst sichern",
+  "settings.deleteAccount.saving": "Wird auf dem Telefon gesichert",
+  "settings.deleteAccount.saved": "Gesichert: Fotos und Videos sind im Album, Tonaufnahmen in „Dateien“.",
+  "settings.deleteAccount.saveLeft": "Noch nicht gesichert: {n}. Wenn Sie das Konto jetzt löschen, bleiben sie auf diesem Telefon, sind in der App aber nicht mehr zu sehen.",
+  "settings.deleteAccount.saveAgain": "Erneut sichern"
 }

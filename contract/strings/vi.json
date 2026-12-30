@@ -842,5 +842,11 @@
   "library.unrecordedView": "Xem",
   "library.unrecordedConfirm.title": "Xem {n} ảnh cũ này?",
   "library.unrecordedConfirm.text": "Những ảnh này có thể được chụp bằng tài khoản khác. Khi xem, ảnh và tên dự án sẽ hiện ra.",
-  "settings.stopRecordingFirst": "Đang ghi âm hoặc quay video. Hãy dừng và lưu trước, rồi đăng xuất hoặc xóa tài khoản."
+  "settings.stopRecordingFirst": "Đang ghi âm hoặc quay video. Hãy dừng và lưu trước, rồi đăng xuất hoặc xóa tài khoản.",
+  "settings.deleteAccount.saveHint": "Trên điện thoại này còn {n} mục chưa lưu vào album ảnh hoặc Tệp. Sau khi xóa tài khoản, bạn không xem được chúng trong ứng dụng. Hãy lưu một bản trước: ảnh và video vào album, bản ghi âm vào Tệp.",
+  "settings.deleteAccount.save": "Lưu vào điện thoại trước",
+  "settings.deleteAccount.saving": "Đang lưu vào điện thoại",
+  "settings.deleteAccount.saved": "Đã lưu: ảnh và video ở trong album, bản ghi âm ở trong Tệp.",
+  "settings.deleteAccount.saveLeft": "Còn {n} mục chưa lưu được. Nếu xóa tài khoản bây giờ, chúng vẫn ở trên điện thoại này nhưng bạn không xem được trong ứng dụng.",
+  "settings.deleteAccount.saveAgain": "Lưu lại"
 }

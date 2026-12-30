@@ -842,5 +842,11 @@
   "library.unrecordedView": "Lihat",
   "library.unrecordedConfirm.title": "Lihat foto lama ini ({n})?",
   "library.unrecordedConfirm.text": "Foto ini mungkin diambil dengan akaun lain. Apabila dilihat, foto dan nama projeknya akan dipaparkan.",
-  "settings.stopRecordingFirst": "Rakaman sedang berjalan. Hentikan dan simpan dahulu, kemudian log keluar atau padam akaun."
+  "settings.stopRecordingFirst": "Rakaman sedang berjalan. Hentikan dan simpan dahulu, kemudian log keluar atau padam akaun.",
+  "settings.deleteAccount.saveHint": "Item di telefon ini yang belum disimpan ke album foto atau Fail: {n}. Selepas akaun dipadam, anda tidak dapat melihatnya dalam aplikasi. Simpan salinan dahulu: foto dan video ke album, rakaman ke Fail.",
+  "settings.deleteAccount.save": "Simpan ke telefon dahulu",
+  "settings.deleteAccount.saving": "Menyimpan ke telefon",
+  "settings.deleteAccount.saved": "Telah disimpan: foto dan video ada dalam album, rakaman ada dalam Fail.",
+  "settings.deleteAccount.saveLeft": "Belum disimpan: {n}. Jika akaun dipadam sekarang, item kekal di telefon ini tetapi tidak kelihatan dalam aplikasi.",
+  "settings.deleteAccount.saveAgain": "Simpan semula"
 }

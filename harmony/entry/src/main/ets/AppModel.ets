@@ -261,6 +261,13 @@ export class AppModel {
     await ServiceLocator.prefs.clearOrganization(organizationScope)
   }
 
+  /** Saves a copy of what the library shows before the account is deleted (dev-board#3091). See AlbumSaver.saveCopies. */
+  async saveCopies(): Promise<void> {
+    const generation: number = this.accountGeneration
+    await ALBUM.saveCopies(this.items, (): boolean => generation === this.accountGeneration)
+    await this.refresh()
+  }
+
   /** 云端中转区用量。设置页进页面拉一次；失败让调用方自己决定怎么显示（那里用「—」占位）。 */
   async mediaUsage(): Promise<MediaUsage> {
     const u: MediaUsage = await ServiceLocator.backend.mediaUsage()
