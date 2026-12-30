@@ -171,7 +171,7 @@ import XCTest
         await queue.configure(mediaStatus: status)
         return queue
     }
-    private static func receipt(_ id: String, delivered: Bool = true) -> API.MediaStatus {
+    nonisolated private static func receipt(_ id: String, delivered: Bool = true) -> API.MediaStatus {
         API.MediaStatus(clientMediaId: id, delivered: delivered, waitingSeconds: 0, expiresAt: nil)
     }
 
