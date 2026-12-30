@@ -106,6 +106,7 @@ import XCTest
         session = "kept"
         WatchAccountScope.rememberVerifiedUser(1, session: "kept", baseURL: base)
         let a = try await save(old), b = try await save(old)
+        await model.restoreSession()?.value  // opening the app
         await model.refresh()
         XCTAssertEqual(shown, [])
         XCTAssertEqual(model.hiddenCaptures.unrecorded, [a.id, b.id])
