@@ -153,7 +153,7 @@ import XCTest
                              skippedUnassigned: 0, skippedOtherAccount: 0)
         let quick = legacy
         model.planRetry = { ids in
-            guard ids != nil else { return quick }
+            guard ids?.count == 1 else { return quick }
             first.fulfill(); await gate.wait(); return late
         }
         let asking = Task { await model.retryUploads([UUID()]) }

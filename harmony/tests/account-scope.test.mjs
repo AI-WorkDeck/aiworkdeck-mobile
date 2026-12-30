@@ -41,10 +41,11 @@ function harness(options = {}) {
     '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
     '../design/L10n': {tr: (k, v) => v?.account === undefined ? k : k + '|' + v.account},
     '../model/TransferState': {
-      TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', failed: 'failed'},
+      TransferState: {waiting: 'waiting', uploading: 'uploading', uploaded: 'uploaded', arrived: 'arrived', failed: 'failed'},
       TransferEvent: {retryAuto: 'retryAuto'},
       TransferPhase: {uploading: 'uploading', staged: 'staged', landed: 'landed'},
-      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', whereItIs: s => 'where.' + s, caption: s => s, fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting'},
+      TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', whereItIs: s => 'where.' + s, caption: s => s, fromRaw: s => s, next: () => 'waiting', recovered: () => 'waiting',
+        applyingStatus: (state, delivered, _w, expiresAt) => ({state: delivered ? 'arrived' : state, expiresAt: delivered ? null : expiresAt})},
     },
     './TransferState': null,
     './DeviceFacts': {},
@@ -120,7 +121,7 @@ test('Harmony: own captures go, another account\'s stay on the phone with the re
   assert.deepEqual(h.sent, [mine])
   assert.equal(h.row(theirs).state, 'waiting')
   assert.ok(h.files.has('/root/media/' + theirs + '.jpg'))
-  const item = (await h.store.loadAll()).find(i => i.id === theirs)
+  const item = (await h.store.loadAllAccounts()).find(i => i.id === theirs)
   assert.equal(h.account.uploadHoldOf(item, stampOf(A)), 'otherAccount')
   assert.equal(h.account.holdMessageKey('otherAccount'), 'queue.otherAccount')
   h.state.account = B
@@ -135,7 +136,7 @@ test('Harmony: a capture with no recorded account waits for confirmation; cancel
   h.state.account = A
   await h.queue.kick()
   assert.deepEqual(h.sent, [])
-  const item = (await h.store.loadAll())[0]
+  const item = (await h.store.loadAllAccounts())[0]
   assert.equal(h.account.uploadHoldOf(item, stampOf(A)), 'confirmAccount')
   const plan = await h.queue.retryPlan([old])
   assert.deepEqual(plan.needsConfirmation, [old])
@@ -235,7 +236,7 @@ test('Harmony: the account survives every rewrite of the record', async () => {
   assert.equal(r.accountScope, A.scope)
   assert.equal(r.captureSession, undefined)
   assert.equal(r.project.name, '包晴天')
-  const item = (await h.store.loadAll())[0]
+  const item = (await h.store.loadAllAccounts())[0]
   assert.equal(item.accountScope, A.scope)
   await h.store.claimAccount([id], B.scope)
   assert.equal(h.row(id).accountScope, A.scope)
@@ -254,7 +255,7 @@ test('Harmony: a recording keeps the account it was started under; an old draft 
   h.files.set('/tmp/old', 'audio')
   const old = (await h.store.save('audio', '/tmp/old', Date.UTC(2026, 11, 1), null, P1, legacy)).id
   assert.equal(h.row(old).accountScope, undefined)
-  const item = (await h.store.loadAll()).find(i => i.id === old)
+  const item = (await h.store.loadAllAccounts()).find(i => i.id === old)
   assert.equal(h.account.uploadHoldOf(item, stampOf(B)), 'confirmAccount')
   const recorder = read('/services/RecorderService.ets')
   assert.match(recorder, /this\.stamp = await ServiceLocator\.store\.stampNow\(\)/)
@@ -299,7 +300,7 @@ test('Harmony: waiting for the account to be verified is its own hold with a rea
   const h = harness()
   const own = await h.capture(P1, stampOf(A))
   const session = await h.capture(P1, {accountScope: null, captureSession: 'fp-now'})
-  const items = await h.store.loadAll()
+  const items = await h.store.loadAllAccounts()
   const unverified = {accountScope: null, captureSession: 'fp-now'}
   assert.equal(h.account.uploadHoldOf(items.find(i => i.id === own), unverified), 'verifyingAccount')
   assert.equal(h.account.uploadHoldOf(items.find(i => i.id === session), unverified), 'verifyingAccount')
@@ -340,13 +341,14 @@ function queuePage(h, page) {
     .replace('export struct Queue', 'export class Queue').replace(/@(State|StorageProp|StorageLink|Watch)(\([^)]*\))?\s*/g, '')
   const code = ts.transpileModule(source, {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
   const subscribers = []
-  const model = {shared: {account: page.account ?? null, accountGeneration: 0, selectedProject: P1, otherPending: () => 0, currentItems: () => page.items,
+  const model = {shared: {account: page.account ?? null, accountGeneration: 0, selectedProject: P1, otherPending: () => 0, currentItems: () => page.items, hiddenCaptures: {otherAccount: 0, verifying: 0, unrecorded: [], accountScope: null},
+    retryPlan: async () => page.gate === undefined ? page.plan : await page.gate(),
     subscribe: cb => { subscribers.push(cb); return subscribers.length - 1 }, unsubscribe() {}}}
   const locator = {
     session: {current: async () => page.sid ?? 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', region: 'cn',
-    captureStamp: async () => { page.stampAsks++; return page.stamp },
+    sessionStamp: async () => { page.stampAsks++; return page.stamp },
     prefs: {organizationResult: () => undefined},
-    queue: {progress: new Map(), checkDelivered: async () => new Map(), retryPlan: async () => page.gate === undefined ? page.plan : await page.gate(), retry: async (_plan, confirmed) => { page.retries++; page.confirmed = confirmed }},
+    queue: {progress: new Map(), checkDelivered: async () => new Map(), retry: async (_plan, confirmed) => { page.retries++; page.confirmed = confirmed }},
   }
   const mocks = {
     '@kit.CoreFileKit': {fileUri: {}}, '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}},
@@ -361,7 +363,7 @@ function queuePage(h, page) {
       TransferStateOps: {phaseOf: s => s === 'uploaded' ? 'staged' : 'uploading', dotToken: () => '', detail: s => s, whereItIs: s => 'where.' + s}},
     '../services/ServiceLocator': {ServiceLocator: locator}, '../services/CloudEpoch': {verifiedUser: async () => page.user === undefined ? null : await page.user()},
     '../model/AccountRegion': {baseUrlOf: () => '', currentAppLanguage: () => 'en'},
-    '../model/UploadAccount': h.account,
+    '../model/UploadAccount': h.account, '../model/CaptureVisibility': h.load(ETS + '/model/CaptureVisibility.ets'), './HiddenCaptureLines': {},
   }
   const exports = {}
   new Function('require', 'exports', 'NavPathStack', 'setInterval', 'clearInterval', code)(name => {
@@ -380,7 +382,7 @@ test('Harmony: Queue open while the account is verified shows each capture\'s re
   const own = await h.capture(P1, stampOf(A))
   const foreign = await h.capture(P1, stampOf(B))
   await h.store.updateState(own, 'failed', 0, 'boom')
-  const page = {items: await h.store.loadAll(), stamp: {accountScope: null, captureSession: 'fp-a'}, stampAsks: 0,
+  const page = {items: await h.store.loadAllAccounts(), stamp: {accountScope: null, captureSession: 'fp-a'}, stampAsks: 0,
     plan: {account: A.scope, ready: [own], needsConfirmation: [], projects: [], skippedUnassigned: 0, skippedOtherAccount: 0}, retries: 0}
   const {p, notify} = queuePage(h, page)
   p.aboutToAppear(); await settle()
@@ -411,7 +413,7 @@ test('Harmony: Queue open while the account is verified shows each capture\'s re
 async function askingPage(over = {}) {
   const h = harness()
   const id = await h.capture(P1, {accountScope: null, captureSession: null})
-  const page = {items: await h.store.loadAll(), stamp: stampOf(A), stampAsks: 0, retries: 0,
+  const page = {items: await h.store.loadAllAccounts(), stamp: stampOf(A), stampAsks: 0, retries: 0,
     plan: {account: A.scope, ready: [], needsConfirmation: [id], projects: [{name: 'Matter', count: 1}], skippedUnassigned: 0, skippedOtherAccount: 0}, ...over}
   const q = queuePage(h, page)
   q.p.aboutToAppear(); await settle()
@@ -492,7 +494,7 @@ test('Harmony: a capture held for its account has its own section and is not cou
   const h = harness()
   const own = await h.capture(P1, stampOf(A))
   const old = await h.capture(P1, legacy)
-  const items = await h.store.loadAll()
+  const items = await h.store.loadAllAccounts()
   const {p} = queuePage(h, {items, stamp: stampOf(A), stampAsks: 0})
   p.aboutToAppear(); await settle()
   assert.deepEqual(p.sections.map(s => [s.title, s.rows.map(r => r.id)]), [['where.waiting', [old]], ['queue.section.uploading', [own]]])
@@ -507,13 +509,14 @@ test('Harmony: a capture held for its account has its own section and is not cou
 function appModel(h, over) {
   const no = async () => {}
   const locator = {session: {current: async () => 'sid'}, baseUrl: () => 'https://addin.aiworkdeck.com', backend: {logout: no},
-    prefs: {clearOrganization: no, setSelectedProject: no}, store: {loadAll: async () => []}, captureStamp: async () => stampOf(A), ...over}
+    prefs: {clearOrganization: no, setSelectedProject: no, viewedOldCaptures: async () => []}, store: {loadAllAccounts: async () => [], claimAccount: async () => 0}, sessionStamp: async () => stampOf(A), uploadAccount: async () => A,
+    rememberSignedIn: no, ...over}
   const mocks = {
     './services/Prefs': {Prefs: {organizationScope: () => 'scope'}}, './services/ServiceLocator': {ServiceLocator: locator},
     '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}}, './model/AppModelLogic': {otherPendingCount: () => 0},
     './services/AlbumSaver': {AlbumSaver: class {}}, './services/PersonalConversationStore': {PersonalConversationStore: {clear: no}},
     './services/CalendarReminders': {CalendarReminders: {clear: no}}, './model/TransferState': h.mocks['./TransferState'],
-    './model/Envelope': {}, './services/ApiTypes': {}, './model/Loc': {}, './services/RecorderService': {}, './ScreenshotMode': {},
+    './model/Envelope': {}, './services/ApiTypes': {}, './model/Loc': {}, './services/RecorderService': {}, './ScreenshotMode': {ScreenshotMode: {enabled: false}},
   }
   const code = ts.transpileModule(read('/AppModel.ets'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
   const exports = {}
@@ -537,10 +540,168 @@ test('Harmony: the library and the viewer say a held capture is on the phone', a
   const h = harness()
   const old = await h.capture(P1, legacy)
   const own = await h.capture(P1, stampOf(A))
-  const model = appModel(h, {store: h.store})
+  const model = appModel(h, {store: h.store, prefs: {viewedOldCaptures: async () => [old]}})
   await model.refresh()
   const word = id => model.statusOf?.(model.items.find(i => i.id === id))
   assert.equal(word(old), 'where.waiting')
   assert.notEqual(word(own), 'where.waiting')
   for (const page of ['/pages/Library.ets', '/pages/Viewer.ets']) assert.match(read(page), /AppModel\.shared\.statusOf\(/)
+})
+
+/**
+ * One phone (dev-board#3091): the real AppModel, EvidenceStore, UploadQueue and Prefs; accounts sign in and out on it.
+ * `receipts` is what the server has per account; it answers for the signed-in account only.
+ */
+function phone(options = {}) {
+  const h = harness()
+  const kept = new Map()
+  h.mocks['@kit.ArkData'] = {preferences: {getPreferences: async () => ({get: async (k, d) => kept.get(k) ?? d, put: async (k, v) => { kept.set(k, v) }, flush: async () => {}})}}
+  const {Prefs} = h.load(ETS + '/services/Prefs.ets')
+  const prefs = new Prefs({})
+  Object.assign(prefs, {clearOrganization: async () => {}, setSelectedProject: async () => {}, selectedProject: async () => P1})
+  const now = {who: null, verified: false, online: true}
+  const receipts = new Map(), asked = []
+  const locator = {
+    prefs, store: h.store, queue: h.queue,
+    sessionStamp: async () => now.who === null ? {accountScope: null, captureSession: null} : {accountScope: now.verified ? now.who.scope : null, captureSession: now.who.session},
+    uploadAccount: async () => {
+      if (now.who === null) return null
+      if (!now.verified && !now.online) throw new Error('offline')
+      now.verified = true
+      return now.who
+    },
+    rememberSignedIn: async () => { now.verified = true },
+    backend: {logout: async () => { now.who = null; now.verified = false }},
+  }
+  h.queue.account = locator.uploadAccount
+  h.queue.backend = {persistentCloudWritable: async () => true, mediaStatus: async ids => {
+    const who = now.who
+    asked.push(ids)
+    if (options.beforeAnswer) await options.beforeAnswer()
+    if (!now.online) throw new Error('offline')
+    return ids.filter(id => receipts.get(who.scope)?.has(id)).map(id => ({clientMediaId: id, delivered: true, waitingSeconds: 0}))
+  }}
+  const model = appModel(h, locator)
+  model.startHeartbeat = () => {}
+  const signIn = async who => { now.who = who; await model.didLogin({id: 1, displayName: '', username: 'u'}) }
+  const shoot = async project => {
+    const id = await h.capture(project, await (async () => { const s = await locator.sessionStamp(); return {accountScope: s.accountScope, captureSession: s.accountScope === null ? s.captureSession : null} })())
+    await model.refresh()
+    return id
+  }
+  const media = () => [...h.files].filter(([p]) => p.startsWith('/root/media/')).sort()
+  return {...h, model, now, prefs, receipts, asked, signIn, shoot, media, ids: () => model.items.map(i => i.id).sort()}
+}
+const SECRET = {deviceId: 'mac', key: '9', name: '甲的秘密项目'}
+
+test('Harmony library: A → B → A shows B only a number; A gets every capture back and the unsent one goes', async () => {
+  const p = phone()
+  await p.signIn(A)
+  const a = [await p.shoot(SECRET), await p.shoot(SECRET)]
+  const before = p.media()
+  await p.model.signOut()
+  assert.deepEqual(p.model.items, [], 'nothing is left in memory')
+  await p.signIn(B)
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [[], 2])
+  assert.doesNotMatch(JSON.stringify([p.model.items, p.model.hiddenCaptures]), /秘密/)
+  const b = await p.shoot(P1)
+  assert.deepEqual(p.ids(), [b])
+  const plan = await p.model.retryPlan()
+  assert.deepEqual([plan.projects.some(x => x.name === SECRET.name), plan.skippedOtherAccount], [false, 0])
+  await p.queue.kick()
+  assert.deepEqual(p.sent, [b])
+  await p.model.signOut(); await p.signIn({...A, session: 'fp-a-again'})
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [a.slice().sort(), 1])
+  await p.queue.kick()
+  assert.deepEqual(p.sent.slice(1), a)
+  for (const [path, bytes] of before) assert.equal(p.files.get(path), bytes)
+})
+
+test('Harmony library: a sign-out while the phone is being read drops that answer', async () => {
+  const p = phone()
+  await p.signIn(A); await p.shoot(SECRET)
+  const read = p.store.loadAllAccounts.bind(p.store)
+  let go
+  p.store.loadAllAccounts = async () => { const all = await read(); await new Promise(r => { go = r }); return all }
+  const late = p.model.refresh()
+  await settle()
+  p.store.loadAllAccounts = read
+  const release = go
+  await p.model.signOut(); await p.signIn(B)
+  release(); await late
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [[], 1])
+})
+
+test('Harmony library: offline with the account not verified yet, captures of this session show and the rest are counted', async () => {
+  const p = phone()
+  await p.signIn(A); await p.shoot(SECRET)
+  await p.model.signOut()
+  Object.assign(p.now, {who: B, verified: false, online: false}) // restored session, no network
+  const mine = await p.shoot(P1)
+  assert.equal(await p.model.verifyAccount(), false)
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.verifying, p.model.hiddenCaptures.otherAccount], [[mine], 1, 0])
+  p.now.online = true
+  assert.equal(await p.model.verifyAccount(), true)
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.verifying, p.model.hiddenCaptures.otherAccount], [[mine], 0, 1])
+  await settle()
+  assert.equal(p.row(mine).accountScope, B.scope, 'written down before the session ends')
+})
+
+test('Harmony library: one account only, upgraded, opened offline: the old captures are announced, never blank', async () => {
+  const p = phone()
+  const old = [await p.capture(SECRET, legacy), await p.capture(SECRET, legacy)]
+  Object.assign(p.now, {who: A, verified: false, online: false})
+  await p.model.verifyAccount()
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.verifying], [[], 2])
+  p.now.verified = true
+  await p.model.refresh()
+  assert.deepEqual(p.model.hiddenCaptures.unrecorded.slice().sort(), old.slice().sort())
+})
+
+test('Harmony library: old captures show after confirming, only those, only to that account, and get no owner', async () => {
+  const p = phone()
+  const first = await p.capture(SECRET, legacy)
+  await p.signIn(A)
+  const batch = p.model.hiddenCaptures
+  const second = await p.capture(SECRET, legacy)
+  await p.model.viewUnrecorded(batch)
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.unrecorded], [[first], [second]])
+  assert.equal(p.row(first).accountScope, undefined)
+  await p.model.signOut(); await p.signIn(B)
+  await p.model.viewUnrecorded(batch)
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.unrecorded.length], [[], 2])
+  await p.model.signOut(); await p.signIn(A)
+  assert.deepEqual(p.ids(), [first])
+})
+
+test('Harmony library: the server recognises old captures of the asking account only, once per run', async () => {
+  const p = phone()
+  const mine = await p.capture(P1, legacy), theirs = await p.capture(P1, legacy)
+  for (const id of [mine, theirs]) await p.store.updateState(id, 'uploaded', 1, null)
+  p.receipts.set(A.scope, new Set([mine])); p.receipts.set(B.scope, new Set([theirs]))
+  await p.signIn(A)
+  await p.queue.checkDelivered(); await p.queue.checkDelivered(); await p.model.refresh()
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.unrecorded, p.asked.length], [[mine], [theirs], 1])
+  assert.equal(p.row(theirs).accountScope, undefined, 'a missing receipt says nothing')
+})
+
+test('Harmony library: a receipt that arrives after the account changed is dropped', async () => {
+  let p
+  p = phone({beforeAnswer: async () => { p.now.who = B }})
+  const old = await p.capture(P1, legacy)
+  await p.store.updateState(old, 'uploaded', 1, null)
+  p.receipts.set(A.scope, new Set([old]))
+  await p.signIn(A)
+  assert.equal((await p.queue.checkDelivered()).size, 0)
+  assert.deepEqual([p.row(old).accountScope, p.row(old).state], [undefined, 'uploaded'])
+})
+
+test('Harmony library: a deleted account leaves its captures on the phone, counted', async () => {
+  const p = phone()
+  await p.signIn(A); await p.shoot(SECRET)
+  const before = p.media()
+  await p.model.signOut()
+  await p.signIn({scope: 'https://addin.aiworkdeck.com:user:99', session: 'fp-new'}) // the same person, a new account
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [[], 1])
+  assert.deepEqual(p.media(), before)
 })

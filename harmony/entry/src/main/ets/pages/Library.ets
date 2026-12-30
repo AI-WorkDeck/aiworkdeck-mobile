@@ -1,5 +1,7 @@
 import { fileUri } from '@kit.CoreFileKit'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { HiddenCaptures, hasHidden, nothingHidden } from '../model/CaptureVisibility'
+import { HiddenCaptureLines } from './HiddenCaptureLines'
 import { AppModel } from '../AppModel'
 import { GlassBar, StatusDot } from '../design/Components'
 import { tr } from '../design/L10n'
@@ -49,6 +51,7 @@ export struct Library {
   @State sections: DaySection[] = []
   @State count: number = 0
   @State otherPending: number = 0
+  @State hidden: HiddenCaptures = nothingHidden()
   @State columns: number = 2
   @State isGrid: boolean = true
   @State selecting: boolean = false
@@ -211,8 +214,8 @@ export struct Library {
       Text(tr('library.empty'))
         .fontSize(Tk.Ty.body)
         .fontColor(Tk.D.fg)
-      if (this.otherPending > 0) {
-        this.otherPendingLine()
+      if (this.hasNotes()) {
+        this.notes()
       }
     }
     .width('100%')
@@ -243,9 +246,9 @@ export struct Library {
         }, (it: CaptureItem): string => this.cellKey(it))
       }, (s: DaySection): string => s.key)
 
-      if (this.otherPending > 0) {
+      if (this.hasNotes()) {
         GridItem() {
-          this.otherPendingLine()
+          this.notes()
         }
         .columnStart(0)
         .columnEnd(this.columns - 1)
@@ -279,9 +282,9 @@ export struct Library {
         }, (it: CaptureItem): string => this.cellKey(it))
       }, (s: DaySection): string => s.key)
 
-      if (this.otherPending > 0) {
+      if (this.hasNotes()) {
         ListItem() {
-          this.otherPendingLine()
+          this.notes()
         }
       }
     }
@@ -414,14 +417,20 @@ export struct Library {
 
   /** 别的项目里还没落盘的件不能完全藏起来——「没显示」和「没有」是两回事。 */
   @Builder
-  otherPendingLine() {
-    Text(tr('library.otherPending', { 'n': this.otherPending }))
-      .fontSize(Tk.Ty.micro)
-      .fontColor(Tk.D.fgMuted)
-      .width('100%')
-      .padding({
-        left: Tk.Sp.gutter, right: Tk.Sp.gutter, top: Tk.Sp.s4, bottom: Tk.Sp.s4,
-      })
+  notes() {
+    Column() {
+      if (this.otherPending > 0) {
+        Text(tr('library.otherPending', { 'n': this.otherPending }))
+          .fontSize(Tk.Ty.micro)
+          .fontColor(Tk.D.fgMuted)
+          .width('100%')
+      }
+      HiddenCaptureLines({ hidden: this.hidden, dark: true })
+    }
+    .width('100%')
+    .padding({
+      left: Tk.Sp.gutter, right: Tk.Sp.gutter, top: Tk.Sp.s4, bottom: Tk.Sp.s4,
+    })
   }
 
   /** 删除底座。一件都没选时按钮是暗的，左边那行字说清楚为什么暗。 */
@@ -467,6 +476,10 @@ export struct Library {
   private assignable(): boolean {
     const items: CaptureItem[] = AppModel.shared.items.filter((it: CaptureItem): boolean => this.selected.includes(it.id))
     return items.length > 0 && items.every((it: CaptureItem): boolean => it.isUnassignedWaiting)
+  }
+
+  private hasNotes(): boolean {
+    return this.otherPending > 0 || hasHidden(this.hidden)
   }
 
   private checked(item: CaptureItem): boolean {
@@ -577,6 +590,7 @@ export struct Library {
     this.sections = groupByDay(items)
     this.count = items.length
     this.otherPending = model.otherPending()
+    this.hidden = model.hiddenCaptures
     if (this.count === 0 && this.selecting) {
       this.selecting = false
       this.selected = []

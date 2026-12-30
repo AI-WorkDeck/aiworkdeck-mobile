@@ -50,7 +50,7 @@ actor ArchiveMoveQueue {
         repeat {
             runAgain = false
             guard let account = currentAccount() else { return }
-            let items = (try? await store.loadAll()) ?? []
+            let items = (try? await store.loadAllAccounts()) ?? []
             for item in items {
                 guard currentAccount() == account else { return }
                 guard let move = item.archiveMove, move.accountBinding == account.binding,

@@ -118,6 +118,7 @@ import java.util.Locale
 @Composable
 fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val all by model.items.collectAsStateWithLifecycle()
+    val hidden by model.hiddenCaptures.collectAsStateWithLifecycle()
     val expiry by model.cloudExpiry.collectAsStateWithLifecycle()
     val progress by model.uploadProgress.collectAsStateWithLifecycle()
     val organizations by model.organizations.collectAsStateWithLifecycle()
@@ -171,13 +172,17 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                             selectedId = selectedId, expiry = expiry, progress = progress,
                             onSelect = { selectedId = it.id; error = null }, onRetry = retry, onAction = ::startAction, hold = hold,
                         )
+                        if (hidden.verifying > 0) item(key = "verifying") {
+                            StatusLine(tr("library.hiddenVerifying", mapOf("n" to hidden.verifying)),
+                                actions = listOf(tr("project.retry") to { model.verifyAccount(onError = { error = it }) }), actionTags = listOf("verify-account"))
+                        }
                         section(tr("queue.section.failed"), sections.failed, if (onDark) Tk.S.failedOnDark else Tk.S.failed, rows)
                         section(tr("library.unknownProject"), sections.unassigned, unassignedTint, rows)
                         section(tr("where.waiting"), sections.held, unassignedTint, rows)
                         section(tr("queue.section.uploading"), sections.active, if (onDark) Tk.S.waitingOnDark else Tk.S.waiting, rows)
                         section(tr("queue.section.staged"), sections.staged, if (onDark) Tk.S.movingOnDark else Tk.S.moving, rows)
                         section(tr("queue.section.landed"), sections.landed, if (onDark) Tk.S.arrivedOnDark else Tk.S.arrived, rows)
-                        if (all.isEmpty()) item(key = "empty") { Empty() }
+                        if (all.isEmpty() && hidden.verifying == 0) item(key = "empty") { Empty() }
                     }
                 }
             }

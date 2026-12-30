@@ -9,7 +9,7 @@ import { isRecording } from '../../utils/recorder'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSelectedProject, getSession } from '../../utils/api'
-import { listItems, removeItems, subscribe, pollStatus, isAssigned, canAssign, type QueueItem } from '../../utils/queue'
+import { listItems, hiddenCounts, unrecordedCaptures, viewUnrecorded, removeItems, subscribe, pollStatus, isAssigned, canAssign, type QueueItem } from '../../utils/queue'
 import {
   deleteWarning, dotClass, groupByDay, phaseLabels, projectsIn, stateText, tallyOf, PHASE_LABEL, type Tally,
 } from '../../utils/phase'
@@ -118,6 +118,10 @@ Page({
     selectLabel: t('library.select'),
     emptyText: t('library.empty'),
     emptyHint: t('library.emptyHint'),
+    /** 这台手机上没显示出来的件：只写件数和原因 */
+    hiddenTexts: [] as string[],
+    unrecordedText: '',
+    viewOldLabel: t('library.unrecordedView'),
     audioActive: false,
     audioPlaying: false,
     audioTime: 0,
@@ -132,6 +136,8 @@ Page({
 
   unsubscribe: null as (() => void) | null,
   pollTimer: null as number | null,
+  /** 页面上现在这些件是给谁看的；换了人就清掉选择和播放 */
+  viewer: undefined as string | null | undefined,
   selected: new Set<string>(),
   /** 正在播放的录音（同一时刻最多一条） */
   audio: null as WechatMiniprogram.InnerAudioContext | null,
@@ -182,6 +188,13 @@ Page({
   },
 
   refresh() {
+    const viewer = getSession()
+    if (this.viewer !== undefined && this.viewer !== viewer) {
+      this.selected.clear()
+      this.stopAudio()
+      this.setData({ selecting: false, viewingId: '' })
+    }
+    this.viewer = viewer
     const current = getSelectedProject()
     const projects = projectsIn(listItems(), current ?? { deviceId: '', key: '', name: t('library.unknownProject') })
     const viewingId = projects.some((p) => p.id === this.data.viewingId)
@@ -204,6 +217,7 @@ Page({
       checked: this.selected.has(it.clientMediaId),
     }))
     const tally = tallyOf(items.filter(isAssigned))
+    const hidden = hiddenCounts()
     this.setData({
       allLabel: t('library.all'),
       audioLabel: t('library.audio'),
@@ -216,6 +230,13 @@ Page({
       viewA11y: viewA11yFor(this.data.view),
       emptyText: t('library.empty'),
       emptyHint: t('library.emptyHint'),
+      hiddenTexts: [
+        hidden.verifying ? t('library.hiddenVerifying', { n: hidden.verifying }) : '',
+        hidden.signedOut ? t('library.hiddenSignedOut', { n: hidden.signedOut }) : '',
+        hidden.otherAccount ? t('library.hiddenOther', { n: hidden.otherAccount }) : '',
+      ].filter(Boolean),
+      unrecordedText: hidden.unrecorded ? t('library.hiddenUnrecorded', { n: hidden.unrecorded }) : '',
+      viewOldLabel: t('library.unrecordedView'),
       playLabel: t('player.play'),
       pauseLabel: t('player.pause'),
       back15Label: t('player.back15'),
@@ -249,6 +270,20 @@ Page({
         this.setData({ viewingId: this.data.projects[res.tapIndex].id, selecting: false })
         this.refresh()
       },
+    })
+  },
+
+  /** 没记下账号的旧照片：确认过才显示，确认前不给项目名（dev-board#3091） */
+  onViewOld() {
+    const asked = unrecordedCaptures()
+    if (!asked.ids.length) return
+    const confirmText = t('library.unrecordedView')
+    wx.showModal({
+      title: t('library.unrecordedConfirm.title', { n: asked.ids.length }),
+      content: t('library.unrecordedConfirm.text'),
+      // 微信的按钮最多 4 个字，超了整个弹窗弹不出来；这时用微信自己的「确定」
+      ...(confirmText.length <= 4 ? { confirmText } : {}),
+      success: (res) => { if (res.confirm) viewUnrecorded(asked) },
     })
   },
 

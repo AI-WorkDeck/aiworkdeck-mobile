@@ -59,7 +59,7 @@ final class WatchRecorder: NSObject, AVAudioRecorderDelegate, WCSessionDelegate 
                 deviceModel: WKInterfaceDevice.current().model,
                 osVersion: WKInterfaceDevice.current().systemVersion,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
-                complete: false)
+                complete: false, binding: context?.binding)
             try store.save(value)
             draft = value
             let audio = try AVAudioRecorder(url: store.audioURL(value.id), settings: [

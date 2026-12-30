@@ -27,7 +27,7 @@ final class ScratchUploadTests: XCTestCase {
         let none = try await store.claimNextUpload(scratchWritable: .no)
         XCTAssertNil(none)
 
-        let reloaded = try await EvidenceStore(root: root).loadAll()
+        let reloaded = try await EvidenceStore(root: root).loadAllAccounts()
         let local = try XCTUnwrap(reloaded.first { $0.id == photo.id })
         XCTAssertNil(local.project)
         XCTAssertEqual(local.state, .waiting)
@@ -54,7 +54,7 @@ final class ScratchUploadTests: XCTestCase {
 
         let none = try await store.claimNextUpload(scratchWritable: .no)
         XCTAssertNil(none)
-        let all = try await store.loadAll()
+        let all = try await store.loadAllAccounts()
         let local = try XCTUnwrap(all.first { $0.id == item.id })
         XCTAssertNil(local.project)
         XCTAssertEqual(local.state, .waiting)

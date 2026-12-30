@@ -1,11 +1,16 @@
 <nav-bar title="{{titleText}}" subtitle="{{projectName}}" show-back="{{true}}" scroll-top="{{scrollTop}}" />
 
 <view class="page" style="padding-bottom: {{metrics.bottomInset}}px;">
-  <view class="status" wx:if="{{!sections.length}}">
+  <view class="verifying" wx:if="{{verifyingText}}">
+    <text class="verifying__text">{{verifyingText}}</text>
+    <view class="item__retry tappable" bindtap="onRetryAccount"><text>{{retryText}}</text></view>
+  </view>
+
+  <view class="status" wx:if="{{!sections.length && !verifyingText}}">
     <text class="status__text">{{emptyText}}</text>
   </view>
 
-  <view class="list" wx:else>
+  <view class="list" wx:if="{{sections.length}}">
     <view class="section" wx:for="{{sections}}" wx:for-item="section" wx:key="title">
       <view class="section__head">
         <text class="label">{{section.title}}</text>

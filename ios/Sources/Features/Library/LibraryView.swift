@@ -157,6 +157,11 @@ struct LibraryView: View {
                 if items.isEmpty { emptyState.frame(minHeight: geometry.size.height * 0.6) }
                 else if isGrid { grid(width: geometry.size.width) }
                 else { list }
+                if !model.hiddenCaptures.isEmpty {
+                    HiddenCaptureLines(hidden: model.hiddenCaptures) { batch in Task { await model.viewUnrecorded(batch) } }
+                        .padding(.horizontal, T.Sp.gutter)
+                        .padding(.vertical, T.Sp.s4)
+                }
             }
             .scrollPosition(id: $scrollID)
             .scrollIndicators(.hidden)

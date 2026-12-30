@@ -834,5 +834,13 @@
   "queue.confirmUpload": "رفع",
   "queue.scratchUnavailable": "لا تتوفر حاليًا مساحة تخزين سحابي لهذا الحساب، لذلك لا يمكن حفظ الملفات في المشروع المؤقت. اختر مشروعًا على الكمبيوتر لرفعها.",
   "queue.filedTo": "تم التعيين إلى {project}",
-  "queue.openCloudStorage": "تفعيل التخزين السحابي"
+  "queue.openCloudStorage": "تفعيل التخزين السحابي",
+  "library.hiddenOther": "عناصر التُقطت على هذا الهاتف بحساب آخر: {n}. عُد إلى ذلك الحساب لرؤيتها. لم يعد بإمكانك الدخول إليه؟ راسلنا عبر [[support.email]].",
+  "library.hiddenVerifying": "جارٍ تأكيد حسابك. ستظهر العناصر المتبقية ({n}) عند الاتصال بالإنترنت.",
+  "library.hiddenSignedOut": "عناصر أخرى على هذا الهاتف: {n}. سجّل الدخول بالحساب الذي التُقطت به لرؤيتها.",
+  "library.hiddenUnrecorded": "صور قديمة لم يُسجَّل الحساب الذي التقطها: {n}. كلها ما زالت على هذا الهاتف.",
+  "library.unrecordedView": "عرض",
+  "library.unrecordedConfirm.title": "هل تريد عرض هذه الصور القديمة ({n})؟",
+  "library.unrecordedConfirm.text": "ربما التُقطت هذه الصور بحساب آخر. عند العرض ستظهر الصور وأسماء مشاريعها.",
+  "settings.stopRecordingFirst": "هناك تسجيل جارٍ. أوقفه واحفظه أولًا، ثم سجّل الخروج أو احذف الحساب."
 }

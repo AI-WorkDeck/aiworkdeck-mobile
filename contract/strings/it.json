@@ -834,5 +834,13 @@
   "queue.confirmUpload": "Carica",
   "queue.scratchUnavailable": "Questo account non dispone al momento di spazio cloud disponibile, quindi le acquisizioni non possono essere salvate nel progetto temporaneo. Scegli un progetto sul computer per caricarle.",
   "queue.filedTo": "Assegnato a {project}",
-  "queue.openCloudStorage": "Attiva lo spazio cloud"
+  "queue.openCloudStorage": "Attiva lo spazio cloud",
+  "library.hiddenOther": "Elementi acquisiti su questo telefono con un altro account: {n}. Torna a quell’account per vederli. Non riesci più ad accedere? Scrivi a [[support.email]].",
+  "library.hiddenVerifying": "Conferma dell’account in corso. Gli altri elementi ({n}) appariranno quando sarai online.",
+  "library.hiddenSignedOut": "Altri elementi su questo telefono: {n}. Accedi all’account con cui sono stati acquisiti per vederli.",
+  "library.hiddenUnrecorded": "Vecchie foto senza indicazione dell’account che le ha scattate: {n}. Sono tutte ancora su questo telefono.",
+  "library.unrecordedView": "Mostra",
+  "library.unrecordedConfirm.title": "Mostrare queste vecchie foto ({n})?",
+  "library.unrecordedConfirm.text": "Queste foto potrebbero essere state scattate con un altro account. Mostrandole vedrai le foto e i nomi dei loro progetti.",
+  "settings.stopRecordingFirst": "È in corso una registrazione. Interrompila e salvala prima di uscire o eliminare l’account."
 }

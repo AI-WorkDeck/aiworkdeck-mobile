@@ -79,6 +79,26 @@ page {
   color: var(--dk-fg-muted);
 }
 
+/* ---- 没显示出来的件 -------------------------------------------------------- */
+.hidden {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s6) var(--gutter) 0;
+}
+
+.hidden__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.hidden__text {
+  flex: 1;
+  font-size: var(--t-small);
+  color: var(--dk-fg-muted);
+}
+
 /* ---- 日期分段 -------------------------------------------------------------- */
 .day {
   padding: var(--s4) var(--gutter) var(--s2);

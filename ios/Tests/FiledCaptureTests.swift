@@ -16,11 +16,11 @@ final class FiledCaptureTests: XCTestCase {
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
     private func item(_ store: EvidenceStore, _ id: UUID) async throws -> CaptureItem {
-        let all = try await store.loadAll()
+        let all = try await store.loadAllAccounts()
         return try XCTUnwrap(all.first { $0.id == id })
     }
     private func copies(_ store: EvidenceStore, of id: UUID) async throws -> [CaptureItem] {
-        try await store.loadAll().filter { $0.id != id }
+        try await store.loadAllAccounts().filter { $0.id != id }
     }
 
     /// A scratch photo that was attempted, refused and handed back to the phone.
@@ -91,7 +91,7 @@ final class FiledCaptureTests: XCTestCase {
             for _ in 0..<4 { group.addTask { try await store.assignToProject(original.id, target) } }
             try await group.waitForAll()
         }
-        let count = try await store.loadAll().count
+        let count = try await store.loadAllAccounts().count
         XCTAssertEqual(count, 2)
     }
 
@@ -121,7 +121,7 @@ final class FiledCaptureTests: XCTestCase {
         XCTAssertTrue(returned.isUnassignedWaiting && returned.uploadAttempted)
         try await upgraded.assignToProject(saved.id, matter)
         try await upgraded.assignToProject(saved.id, matter)
-        let count = try await upgraded.loadAll().count
+        let count = try await upgraded.loadAllAccounts().count
         XCTAssertEqual(count, 2)
     }
 
