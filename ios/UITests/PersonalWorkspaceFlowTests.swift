@@ -275,6 +275,10 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["capture.shutter"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.alerts.count, 0, "the closed message came back on the camera page")
 
+        // The capture stays on the phone. The workspace opens from the project picker only with cloud storage.
+        app.terminate()
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest"]
+        launchReady(app)
         openPersonalProjects(app)
         let project = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(project.waitForExistence(timeout: 10)); project.tap()
