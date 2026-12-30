@@ -465,6 +465,7 @@
   "personal.assistant": "개인 도우미",
   "personal.calendar": "일정",
   "personal.ask": "오늘 무엇을 찾아볼까요?",
+  "personal.messageTooLong": "메시지는 {max}자를 초과할 수 없습니다(현재 {count}자). 내용을 줄인 후 전송해 주세요.",
   "personal.askShort": "프로젝트에 대해 질문",
   "personal.send": "보내기",
   "personal.processing": "프로젝트 정보를 찾는 중…",
