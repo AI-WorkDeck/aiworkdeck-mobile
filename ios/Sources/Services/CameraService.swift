@@ -3,6 +3,7 @@
 // 隔离由我们自己的 sessionQueue 保证」。
 @preconcurrency import AVFoundation
 import CoreLocation
+import os
 import SwiftUI
 import UIKit
 
@@ -35,6 +36,8 @@ final class CameraService: NSObject {
     var mode: Mode = .photo
 
     let session = AVCaptureSession()
+    /// 全 App 只有这一块取景画面，页面重建时只搬它，不重挂会话（dev-board#3117，见 CameraScreen）。
+    let screen: CameraScreen
     private(set) var device: AVCaptureDevice?
     private(set) var configurationRevision = 0
     private var rotation: AVCaptureDevice.RotationCoordinator?
@@ -44,7 +47,9 @@ final class CameraService: NSObject {
     private var photoRequests = CameraCaptureRequests()
     var isCapturingPhoto: Bool { !photoRequests.isEmpty }
 
-    private let sessionQueue = DispatchQueue(label: "workdeck.session")
+    let sessionQueue = DispatchQueue(label: "workdeck.session")
+    /// 叫停过几次。排队中的启动若在轮到它之前已被叫停，就不再启动。
+    private let stopRequests = OSAllocatedUnfairLock(initialState: 0)
     private let photoOutput = AVCapturePhotoOutput()
     private let movieOutput = AVCaptureMovieFileOutput()
     private var timer: Timer?
@@ -63,6 +68,8 @@ final class CameraService: NSObject {
     var onError: ((String) -> Void)?
 
     private override init() {
+        // 会话从没启动过，这时挂预览层不用等任何东西。
+        screen = CameraScreen(session: session)
         super.init()
         recovery = CameraRecovery(control: self)
         observeSessionHealth()
@@ -341,13 +348,18 @@ final class CameraService: NSObject {
 /// CameraRecovery 决定「做哪几步」，这里是「怎么做」。全部只往 sessionQueue 上排队：
 /// 那是一条串行队列，入队顺序就是执行顺序，不需要另外同步。
 extension CameraService: CameraSessionControl {
+    /// 快速来回切档会排起一串启停，真机上每次都要几百毫秒。跳过已被叫停的启动，
+    /// 切到录音后相机才会马上停，不用等前面每一次都亮一遍（dev-board#3117）。
     func startRunning() {
-        sessionQueue.async { [session] in
+        let stops = stopRequests.withLock { $0 }
+        sessionQueue.async { [session, stopRequests] in
+            guard stopRequests.withLock({ $0 }) == stops else { return }
             if !session.isRunning { session.startRunning() }
         }
     }
 
     func stopRunning() {
+        stopRequests.withLock { $0 += 1 }
         sessionQueue.async { [session] in
             if session.isRunning { session.stopRunning() }
         }
@@ -486,10 +498,68 @@ extension CameraService: AVCaptureFileOutputRecordingDelegate {
 
 // MARK: - 取景预览
 
-/// AVCaptureVideoPreviewLayer 的 SwiftUI 包装。用 layerClass 而不是手动加子 layer，
-/// 这样 layer 会自动跟随 view 的 bounds，旋转和分屏都不用自己处理。
+/// 取景画面，整个 App 共用一块。
+///
+/// 预览层只在会话从没启动过时挂一次，之后不换、不摘。会话运行时，在主线程上挂层、摘层
+/// （包括层被销毁）都会同步等相机管线整条重建；等的时候主线程还会继续处理界面更新，
+/// 于是在 `makeUIView` 里挂层，轻则卡住，重则 SwiftUI 重入崩溃（dev-board#3117）。
+/// 所以切档、重新登录只搬这块视图，不碰会话。
+final class CameraScreen: UIView {
+    private struct Host { weak var view: UIView? }
+    /// 此刻在窗口里的取景位，后来的在后面。
+    private var hosts: [Host] = []
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var observation: NSKeyValueObservation?
+    private var revision = -1
+
+    override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+    var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+
+    init(session: AVCaptureSession) {
+        super.init(frame: .zero)
+        previewLayer.session = session
+        previewLayer.videoGravity = .resizeAspect
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func show(in view: UIView) {
+        hosts.removeAll { $0.view == nil || $0.view === view }
+        hosts.append(Host(view: view))
+        move(to: view)
+    }
+
+    /// 离开的正是画面所在的位置时，还给仍在窗口里的上一个。
+    func leave(_ view: UIView) {
+        hosts.removeAll { $0.view == nil || $0.view === view }
+        if superview === view, let last = hosts.last?.view { move(to: last) }
+    }
+
+    private func move(to view: UIView) {
+        frame = view.bounds
+        view.addSubview(self)
+    }
+
+    func track(_ device: AVCaptureDevice?, revision: Int) {
+        guard let device else { observation = nil; rotation = nil; return }
+        guard rotation?.device !== device || self.revision != revision else { return }
+        self.revision = revision
+        rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
+        observation = rotation?.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] coordinator, _ in
+            let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+            Task { @MainActor [weak self] in
+                guard let connection = self?.previewLayer.connection,
+                      connection.isVideoRotationAngleSupported(angle) else { return }
+                connection.videoRotationAngle = angle
+            }
+        }
+    }
+}
+
+/// 页面上放取景画面的位置。跟着页面建和拆，画面本身由 CameraScreen 搬进来。
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let screen: CameraScreen
     var device: AVCaptureDevice? = nil
     var revision = 0
     var onVisibilityChanged: (UUID, Bool) -> Void = { _, _ in }
@@ -497,41 +567,22 @@ struct CameraPreview: UIViewRepresentable {
     func makeUIView(context: Context) -> PreviewView {
         let v = PreviewView()
         v.onVisibilityChanged = onVisibilityChanged
-        v.previewLayer.session = session
-        v.previewLayer.videoGravity = .resizeAspect
-        v.track(device, revision: revision)
+        v.screen = screen
+        screen.track(device, revision: revision)
         return v
     }
 
-    func updateUIView(_ uiView: PreviewView, context: Context) { uiView.track(device, revision: revision) }
+    func updateUIView(_ uiView: PreviewView, context: Context) { screen.track(device, revision: revision) }
 
     final class PreviewView: UIView {
         var onVisibilityChanged: (UUID, Bool) -> Void = { _, _ in }
+        var screen: CameraScreen?
         private let visibilityID = UUID()
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            if window != nil { screen?.show(in: self) } else { screen?.leave(self) }
             onVisibilityChanged(visibilityID, window != nil)
         }
-        private var rotation: AVCaptureDevice.RotationCoordinator?
-        private var observation: NSKeyValueObservation?
-        private var revision = -1
-        func track(_ device: AVCaptureDevice?, revision: Int) {
-            guard let device else { observation = nil; rotation = nil; return }
-            guard rotation?.device !== device || self.revision != revision else { return }
-            self.revision = revision
-            rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: previewLayer)
-            observation = rotation?.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] coordinator, _ in
-                let angle = coordinator.videoRotationAngleForHorizonLevelPreview
-                Task { @MainActor [weak self] in
-                    guard let connection = self?.previewLayer.connection,
-                          connection.isVideoRotationAngleSupported(angle) else { return }
-                    connection.videoRotationAngle = angle
-                }
-            }
-        }
-
-        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
     }
 }
 
