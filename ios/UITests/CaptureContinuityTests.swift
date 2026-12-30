@@ -15,7 +15,8 @@ final class CaptureContinuityTests: AWDUITestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["-AWDRecordingUITest"]
+        // The notification prompt follows the microphone one and would cover the stop button.
+        app.launchArguments = ["-AWDRecordingUITest", "-AWDNoNotificationPromptUITest"]
         launchReady(app)
         openPersonalCapture(app)
         startAudioRecordingWithOneTap(app)
