@@ -60,16 +60,11 @@ jobs:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-build')
     runs-on: xcode-27
     timeout-minutes: 120
-    # The large-iPhone runner fails for environmental reasons (empty accessibility
-    # trees, app launch failures, timeouts) while the same tests pass locally on the
-    # same device and runtime. It still runs and reports, but does not block the
-    # App Store upload gate; iphone and duo remain blocking. Tracked in the mobile
-    # repo issue "iOS CI: large-iPhone simulator flakiness".
-    continue-on-error: ${{ matrix.device == 'iphone-large' }}
+    # All three devices must pass before an App Store upload (scripts/check-ios-compatibility.py).
     strategy:
       fail-fast: false
       matrix:
-        # PRs run the two blocking devices; the non-blocking large iPhone runs on main and releases.
+        # PRs run two devices to save time; main and releases also run the large iPhone.
         device: ${{ fromJSON(github.event_name == 'pull_request' && '["iphone","duo"]' || '["iphone","iphone-large","duo"]') }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
