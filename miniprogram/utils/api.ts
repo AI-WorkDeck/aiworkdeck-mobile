@@ -846,7 +846,7 @@ export interface AssistantReport {
 }
 
 /** Submit an AI content report via the shared /api/feedback multipart endpoint (aligned with iOS/Android/Harmony). */
-export async function reportAssistant(conversationId: string, description: string): Promise<number> {
+export async function reportAssistant(conversationId: string, description: string, onAccepted?: (reportId: number) => void): Promise<number> {
   const account = getSession()
   if (!account) throw new ApiError(4010, t('error.signInRequired'))
   const id = typeof conversationId === 'string' ? conversationId.trim().toLowerCase() : ''
@@ -886,11 +886,12 @@ export async function reportAssistant(conversationId: string, description: strin
       fail: () => reject(new ApiError(-1, t('error.unreachable'))),
     })
   })
-  if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
   const reportId = receipt?.id
   if (typeof reportId !== 'number' || !Number.isSafeInteger(reportId) || reportId <= 0) {
     throw new ApiError(-1, t('error.badResponse'))
   }
+  onAccepted?.(reportId)
+  if (getSession() !== account) throw new ApiError(4010, t('files.error.closed'))
   return reportId
 }
 

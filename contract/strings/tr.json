@@ -465,6 +465,7 @@
   "personal.assistant": "Kişisel asistan",
   "personal.calendar": "Takvim",
   "personal.ask": "Bugün neye ihtiyacınız var?",
+  "personal.messageTooLong": "Mesaj {max} karakteri aşamaz (şu an {count}). Göndermeden önce lütfen kısaltın.",
   "personal.askShort": "Projeleriniz hakkında sorun",
   "personal.send": "Gönder",
   "personal.processing": "Proje bilgileri aranıyor…",

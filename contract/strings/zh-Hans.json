@@ -465,6 +465,7 @@
   "personal.assistant": "助理",
   "personal.calendar": "日程",
   "personal.ask": "今天想查什么？",
+  "personal.messageTooLong": "内容不能超过 {max} 字（当前 {count} 字），请删减后再发送。",
   "personal.askShort": "问问你的项目",
   "personal.send": "发送",
   "personal.processing": "正在查找项目资料…",

@@ -5,15 +5,9 @@
 // Run after the website's legal pages change: node scripts/sync-mp-legal.mjs, then commit legal/miniprogram.json.
 // Only for the default brand; other brands bring legal/<site>/<lang>/{terms,mobile-privacy}.md in their brand folder.
 import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadMobileBrand } from '../contract/tools/brand.mjs'
-
-const { isDefault, sites: { cn, intl } } = loadMobileBrand()
-if (!isDefault) throw new Error('unset AWD_BRAND_DIR: this script copies the pages of the default brand')
-
-const PAGES = {
-  cn: { terms: cn.web + '/zh/legal/terms?site=cn', privacy: cn.web + '/zh/legal/mobile-privacy?site=cn' },
-  intl: { terms: intl.shortWeb + '/mobile-account/en/terms?site=intl', privacy: intl.shortWeb + '/mobile-account/en/privacy?site=intl' },
-}
 
 const entities = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" }
 const decode = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => e[0] === '#'
@@ -36,7 +30,9 @@ function tokens(html) {
       const raw = html.slice(i + 1, j)
       const close = raw.startsWith('/')
       const name = (raw.slice(close ? 1 : 0).match(/^[a-zA-Z][a-zA-Z0-9]*/)?.[0] ?? '').toLowerCase()
-      out.push({ tag: name, close, self: raw.endsWith('/') })
+      const roleMatch = !close ? raw.match(/\brole\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i) : null
+      const role = (roleMatch?.[1] ?? roleMatch?.[2] ?? roleMatch?.[3] ?? '').toLowerCase()
+      out.push({ tag: name, close, self: raw.endsWith('/'), role })
       i = j + 1
     } else {
       const j = html.indexOf('<', i)
@@ -54,13 +50,42 @@ const SKIP = new Set(['nav', 'script', 'style'])
 export function blocks(html) {
   const out = []
   let inMain = false, sawMain = false, skip = 0, block = null
+  const asideStack = []
+  let noteDepth = 0
+  let noteParts = []
+  const flushNote = () => {
+    if (!noteParts.length) return
+    const value = finish(noteParts)
+    noteParts = []
+    if (value) out.push({ kind: 'text', text: value })
+  }
   for (const t of tokens(html)) {
     if (t.tag === 'main') { inMain = !t.close; sawMain = true; continue }
     if (!inMain) continue
     if (t.tag && SKIP.has(t.tag) && !t.self) { skip += t.close ? -1 : 1; if (skip < 0) skip = 0; continue }
     if (skip) continue
+    if (t.tag === 'aside' && !t.self) {
+      if (!t.close) {
+        const isNote = t.role === 'note'
+        asideStack.push(isNote)
+        if (isNote) noteDepth++
+      } else if (asideStack.length) {
+        const wasNote = asideStack.pop()
+        if (wasNote) {
+          flushNote()
+          noteDepth = Math.max(0, noteDepth - 1)
+        }
+      }
+      continue
+    }
     if (!block) {
-      if (t.tag && !t.close && BLOCKS[t.tag]) block = { tag: t.tag, parts: [], cells: [] }
+      if (t.tag && !t.close && BLOCKS[t.tag]) {
+        if (noteDepth > 0) flushNote()
+        block = { tag: t.tag, parts: [], cells: [] }
+      } else if (noteDepth > 0) {
+        if (t.text !== undefined) noteParts.push(t.text)
+        else noteParts.push(' ')
+      }
       continue
     }
     if (t.text !== undefined) { block.parts.push(t.text); continue }
@@ -81,14 +106,28 @@ export function blocks(html) {
   return out
 }
 
-const result = {}
-for (const [region, kinds] of Object.entries(PAGES)) {
-  result[region] = {}
-  for (const [kind, url] of Object.entries(kinds)) {
-    const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } })
-    if (!res.ok) throw new Error(url + ' ' + res.status)
-    result[region][kind] = blocks(await res.text())
+async function main() {
+  const { isDefault, sites: { cn, intl } } = loadMobileBrand()
+  if (!isDefault) throw new Error('unset AWD_BRAND_DIR: this script copies the pages of the default brand')
+
+  const PAGES = {
+    cn: { terms: cn.web + '/zh/legal/terms?site=cn', privacy: cn.web + '/zh/legal/mobile-privacy?site=cn' },
+    intl: { terms: intl.shortWeb + '/mobile-account/en/terms?site=intl', privacy: intl.shortWeb + '/mobile-account/en/privacy?site=intl' },
   }
+
+  const result = {}
+  for (const [region, kinds] of Object.entries(PAGES)) {
+    result[region] = {}
+    for (const [kind, url] of Object.entries(kinds)) {
+      const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0' } })
+      if (!res.ok) throw new Error(url + ' ' + res.status)
+      result[region][kind] = blocks(await res.text())
+    }
+  }
+  writeFileSync(new URL('../legal/miniprogram.json', import.meta.url), JSON.stringify(result, null, 1) + '\n')
+  console.log(Object.entries(result).map(([r, k]) => `${r}: terms ${k.terms.length} blocks, privacy ${k.privacy.length} blocks`).join('; '))
 }
-writeFileSync(new URL('../legal/miniprogram.json', import.meta.url), JSON.stringify(result, null, 1) + '\n')
-console.log(Object.entries(result).map(([r, k]) => `${r}: terms ${k.terms.length} blocks, privacy ${k.privacy.length} blocks`).join('; '))
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main()
+}

@@ -59,4 +59,14 @@ export function markPendingReportDraftAutoOpened(now = Date.now()): void {
   if (!raw || raw.autoOpened) return
   wx.setStorageSync(REPORT_DRAFT_KEY, { ...raw, autoOpened: true })
 }
+export function clearPendingReportDraftIfMatches(conversationId: string, requestId: string, scope?: string | null): void {
+  const cid = conversationId.trim()
+  const rid = requestId.trim()
+  if (!cid || !rid) return
+  const raw = wx.getStorageSync(REPORT_DRAFT_KEY) as Partial<SavedReportDraft> | undefined
+  if (!raw || typeof raw !== 'object') return
+  if (raw.conversationId !== cid || raw.requestId !== rid) return
+  if (scope && raw.scope !== scope) return
+  removeKey(REPORT_DRAFT_KEY)
+}
 export function clearPendingReportDraft(): void { removeKey(REPORT_DRAFT_KEY) }
