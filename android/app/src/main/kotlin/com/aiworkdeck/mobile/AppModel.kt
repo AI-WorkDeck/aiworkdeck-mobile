@@ -30,7 +30,9 @@ import com.aiworkdeck.mobile.services.UploadWorker
 import com.aiworkdeck.mobile.features.assistants.AssistantsHome
 import com.aiworkdeck.mobile.services.AssistantsService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.util.logging.Logger
@@ -541,7 +544,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun uncopied(): List<CaptureItem> = items.value.filter { !it.savedToAlbum && it.localFile.exists() }
 
     /** Saves a copy of [uncopied] before the account is deleted. What failed stays in [uncopied]; originals stay put. */
-    suspend fun saveCopies() = withContext(kotlinx.coroutines.NonCancellable) {
+    suspend fun saveCopies() = withContext(NonCancellable) {
         val me = backend.identity()
         for (item in uncopied()) {
             if (backend.identity() != me) break
