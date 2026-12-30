@@ -516,7 +516,7 @@ function appModel(h, over) {
     '@kit.PerformanceAnalysisKit': {hilog: {info() {}, warn() {}}}, './model/AppModelLogic': {otherPendingCount: () => 0},
     './services/AlbumSaver': {AlbumSaver: class {}}, './services/PersonalConversationStore': {PersonalConversationStore: {clear: no}},
     './services/CalendarReminders': {CalendarReminders: {clear: no}}, './model/TransferState': h.mocks['./TransferState'],
-    './model/Envelope': {}, './services/ApiTypes': {}, './model/Loc': {}, './services/RecorderService': {}, './ScreenshotMode': {ScreenshotMode: {enabled: false}},
+    './model/Envelope': h.mocks['../model/Envelope'], './services/ApiTypes': {}, './model/Loc': {}, './services/RecorderService': {RecorderService: {shared: h.recorder ??= {isActive: false}}}, './ScreenshotMode': {ScreenshotMode: {enabled: false}},
   }
   const code = ts.transpileModule(read('/AppModel.ets'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
   const exports = {}
@@ -590,7 +590,7 @@ function phone(options = {}) {
     return id
   }
   const media = () => [...h.files].filter(([p]) => p.startsWith('/root/media/')).sort()
-  return {...h, model, now, prefs, receipts, asked, signIn, shoot, media, ids: () => model.items.map(i => i.id).sort()}
+  return {...h, model, locator, now, prefs, receipts, asked, signIn, shoot, media, ids: () => model.items.map(i => i.id).sort()}
 }
 const SECRET = {deviceId: 'mac', key: '9', name: '甲的秘密项目'}
 
@@ -778,3 +778,86 @@ test('a copy before deleting stops when the account changes', async () => {
   assert.equal((await h.left()).length, 3)
   assert.equal(h.asked.files.length, 0)
 })
+
+test('Harmony: a refusal left over from the previous account does not sign the new one out (heartbeat, desktop check)', async () => {
+  const p = phone()
+  await p.signIn(A); await p.model.signOut(); await p.signIn(B)
+  const {Unauthorized} = p.mocks['../model/Envelope']
+  p.locator.backend.hasSession = async () => p.now.who !== null
+  p.locator.backend.myProjects = async () => { throw new Unauthorized() }
+  p.queue.unauthorized = true
+  await p.model.beat()
+  assert.equal(p.now.who, B)
+  assert.equal(p.model.route, 'home')
+  // B's own: the session is gone by the time the refusal is seen.
+  p.locator.backend.myProjects = async () => { p.now.who = null; throw new Unauthorized() }
+  await p.model.beat()
+  assert.equal(p.model.route, 'login')
+})
+
+test('Harmony: an upload the account change interrupted waits, is no failure and signs nobody out', async () => {
+  const p = phone()
+  await p.signIn(A)
+  const id = await p.shoot(P1)
+  p.queue.uploader.upload = async () => { throw new p.account.UploadAccountChanged() }
+  await p.queue.kick()
+  assert.equal(p.row(id).state, 'waiting')
+  assert.equal(p.queue.consumeUnauthorized(), false)
+})
+
+test('Harmony: deleting a selection made before the account changed deletes nothing of the other account', async () => {
+  const p = phone()
+  await p.signIn(A)
+  const a = await p.shoot(SECRET)
+  await p.model.signOut(); await p.signIn(B)
+  const b = await p.shoot(P1)
+  const cleared = []
+  p.prefs.removeOrganizationResults = async ids => { cleared.push(...ids) }
+  await p.model.remove([a, b])
+  assert.ok(p.files.has('/root/manifest/' + a + '.json'))
+  assert.equal(p.media().length, 1, 'the other account\'s photo is still there')
+  assert.deepEqual(cleared, [b])
+  assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [[], 1])
+  assert.match(read('/pages/Library.ets'), /AppModel\.shared\.remove\(ids\)/)
+  assert.doesNotMatch(read('/pages/Library.ets'), /store\.remove\(/)
+})
+
+test('Harmony: a recording or a video being saved holds back sign-out and account deletion, everywhere they are offered', async () => {
+  const p = phone()
+  await p.signIn(A)
+  assert.equal(p.model.isCapturing(), false)
+  p.recorder.isActive = true
+  assert.equal(p.model.isCapturing(), true)
+  p.recorder.isActive = false; p.model.savingVideos = 1
+  assert.equal(p.model.isCapturing(), true)
+  p.model.savingVideos = 0
+  const shown = []
+  const {stopRecordingFirst} = page('/pages/Feedback.ets', {'../AppModel': {AppModel: {shared: p.model}}, '../design/L10n': {tr: k => k}, '../model/Envelope': {}})
+  const ui = {showAlertDialog: o => shown.push(o.message)}
+  assert.equal(stopRecordingFirst(ui), false)
+  p.recorder.isActive = true
+  assert.equal(stopRecordingFirst(ui), true)
+  assert.deepEqual(shown, ['settings.stopRecordingFirst'])
+  for (const file of ['/pages/Settings.ets', '/pages/ProjectPicker.ets']) {
+    const text = read(file)
+    for (const call of text.matchAll(/AppModel\.shared\.(signOut|deleteAccount)\(\)/g))
+      assert.match(text.slice(0, call.index).trimEnd().split('\n').pop(), /if \(stopRecordingFirst\(this\.getUIContext\(\)\)\) return/, file)
+  }
+})
+
+test('Harmony: the recorder counts as active from the first tap until the file is saved', () => {
+  const {RecorderService} = page('/services/RecorderService.ets', {'./RecordingState': {RecordingState: class { isRecording = false }}})
+  const recorder = new RecorderService()
+  assert.equal(recorder.isActive, false)
+  recorder.busy = true
+  assert.equal(recorder.isActive, true)
+  recorder.busy = false; recorder.state.isRecording = true
+  assert.equal(recorder.isActive, true)
+})
+
+function page(file, mocks) {
+  const code = ts.transpileModule(read(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022}}).outputText
+  const exports = {}
+  new Function('require', 'exports', code)(name => mocks[name] ?? {}, exports)
+  return exports
+}

@@ -711,11 +711,12 @@ export struct Home {
     this.videoLoc = null
     this.videoProject = null
     if (this.alive) { this.recordingVideo = false; this.recordingPaused = false }
+    AppModel.shared.savingVideos += 1
     this.camera.stopVideo().then((path: string): Promise<CaptureItem> =>
       AppModel.shared.store(MediaKind.video, path, at, loc, target)
     ).then((): void => this.captureFinished()).catch((e: Object): void => {
       hilog.error(DOMAIN, TAG, 'stopVideo failed: %{public}s', `${e}`)
-    })
+    }).finally((): void => { AppModel.shared.savingVideos -= 1 })
   }
 
   /** Video or audio recordings that are being started right now. */

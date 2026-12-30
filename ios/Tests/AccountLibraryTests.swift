@@ -56,6 +56,30 @@ import XCTest
     }
     private var shown: Set<UUID> { Set(model.items.map(\.id)) }
 
+    /// An empty library on a small phone: the line about the captures not shown is on the screen without scrolling.
+    func testTheHiddenLineIsOnTheFirstScreenOfASmallPhone() async throws {
+        await signIn(1)
+        try await save()
+        await signIn(2)
+        XCTAssertEqual(model.hiddenCaptures.otherAccount, 1)
+        let size = CGSize(width: 320, height: 568)
+        let host = UIHostingController(rootView: LibraryView(onClose: {}).environment(model).frame(width: size.width, height: size.height))
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        try await Task.sleep(for: .milliseconds(500))
+        host.view.layoutIfNeeded()
+        let list = try XCTUnwrap(verticalScroll(in: host.view))
+        let room = list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom
+        XCTAssertGreaterThan(list.contentSize.height, 100, "The empty text and the line must be laid out")
+        XCTAssertLessThanOrEqual(list.contentSize.height, room, "The line is below the first screen")
+    }
+    private func verticalScroll(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.bounds.height > 200 { return scroll }
+        return view.subviews.lazy.compactMap { self.verticalScroll(in: $0) }.first
+    }
+
     func testAnotherAccountSeesOnlyANumberAndTheFirstGetsEverythingBack() async throws {
         await signIn(1)
         let photo = try await save(), audio = try await save(kind: .audio, byte: 9)

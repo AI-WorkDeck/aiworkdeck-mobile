@@ -8,7 +8,7 @@ import { ScreenshotMode } from '../ScreenshotMode'
 import { ServiceLocator } from '../services/ServiceLocator'
 import { AssignmentRequest } from './AssignmentRequest'
 import { ProjectFilesRequest } from './ProjectFilesRequest'
-import { errorText, toast } from './Feedback'
+import { errorText, stopRecordingFirst, toast } from './Feedback'
 
 /**
  * 选归档目标。登录后必走一次——不选项目就不知道照片该往哪去，与其让人先拍完再问，
@@ -97,6 +97,7 @@ export struct ProjectPicker {
           .height(Tk.touchMin)
           .margin({ bottom: Tk.Sp.s4 })
           .onClick((): void => {
+            if (stopRecordingFirst(this.getUIContext())) return
             AppModel.shared.signOut().catch((): void => {})
           })
       }
@@ -298,8 +299,7 @@ export struct ProjectPicker {
     } catch (e) {
       // 会话在别处失效了：回登录页比留在这儿干瞪眼有用
       if (e instanceof Unauthorized) {
-        await AppModel.shared.signOut()
-        return
+        if (await AppModel.shared.sessionExpired()) return
       }
       throw e as Error
     }

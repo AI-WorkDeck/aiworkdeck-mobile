@@ -169,7 +169,7 @@ export class AppModel {
     await this.refreshDesktopOnline()
     if (this.stamp.accountScope === null) await this.verifyAccount()
     else await this.refresh()
-    if (ServiceLocator.queue.consumeUnauthorized()) await this.signOut()
+    if (ServiceLocator.queue.consumeUnauthorized()) await this.sessionExpired()
   }
 
   /** 统一目录长期保留项目；在线状态只认来源位置的真实心跳。 */
@@ -184,7 +184,7 @@ export class AppModel {
       this.emit()
     } catch (e) {
       if (e instanceof Unauthorized) {
-        await this.signOut()
+        await this.sessionExpired()
         return
       }
       // 读不到不等于对面不在——网络抖一下就宣布离线是噪音，交给三分钟窗口自己过期
@@ -222,6 +222,24 @@ export class AppModel {
     this.emit()
     await this.refresh()
     await ServiceLocator.queue.kick()
+  }
+
+  /**
+   * A request was refused with "sign in again". The session it was sent with is gone by then; if there is one, somebody
+   * signed in meanwhile and stays signed in (dev-board#3091). True when this phone was signed out.
+   */
+  async sessionExpired(): Promise<boolean> {
+    if (await ServiceLocator.backend.hasSession()) return false
+    await this.signOut()
+    return true
+  }
+
+  /** Videos that were stopped and are being written to the library. */
+  savingVideos: number = 0
+
+  /** A recording belongs to the account that made it: no signing out until it is stopped and saved (dev-board#3091). */
+  isCapturing(): boolean {
+    return RecorderService.shared.isActive || this.savingVideos > 0
   }
 
   /**
@@ -335,6 +353,16 @@ export class AppModel {
     const unclaimed: string[] = split.visible.filter((i: CaptureItem): boolean =>
       i.accountScope === null && ownsCapture(i, now)).map((i: CaptureItem): string => i.id)
     if (unclaimed.length > 0) await ServiceLocator.store.claimAccount(unclaimed, scope)
+  }
+
+  /** Deletes only what this account can see: a selection can be older than the last sign-in (dev-board#3091). */
+  async remove(ids: string[]): Promise<void> {
+    const seen: string[] = this.items.map((i: CaptureItem): string => i.id).filter((id: string): boolean => ids.includes(id))
+    if (seen.length > 0) {
+      await ServiceLocator.store.remove(seen)
+      await ServiceLocator.prefs.removeOrganizationResults(seen)
+    }
+    await this.refresh()
   }
 
   /** Before another account's page is drawn: nothing of the previous one is left in memory (dev-board#3091). */

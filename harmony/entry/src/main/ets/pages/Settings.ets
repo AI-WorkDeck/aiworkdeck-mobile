@@ -19,7 +19,7 @@ import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
 import { AccountRegion, billingAvailableIn, postpaidShownIn, regionLabelKey, siteOf } from '../model/AccountRegion'
-import { errorText, toast } from './Feedback'
+import { errorText, stopRecordingFirst, toast } from './Feedback'
 import { PrimaryButton } from '../design/Components'
 
 const DOMAIN: number = 0x0000
@@ -123,7 +123,7 @@ export struct Settings {
       this.usage = u
     }).catch((e: Object): void => {
       if (e instanceof Unauthorized) {
-        AppModel.shared.signOut().catch((): void => {})
+        AppModel.shared.sessionExpired().catch((): void => {})
         return
       }
       // 走查发现「—」常驻却查不出原因：其他失败也得留一行日志，不然无从定性
@@ -540,6 +540,7 @@ export struct Settings {
       .height(Tk.touchMin)
       .margin({ top: Tk.Sp.s4 })
       .onClick((): void => {
+        if (stopRecordingFirst(this.getUIContext())) return
         AppModel.shared.signOut().catch((): void => {})
       })
     // 放在退出登录下面、字号更小：它比退出重得多，不该长得一样容易误点
@@ -809,6 +810,7 @@ export struct Settings {
    * Offers to save a copy first (dev-board#3091), then asks again with what is still missing. Never goes on by itself.
    */
   private confirmDelete(copyTried: boolean): void {
+    if (stopRecordingFirst(this.getUIContext())) return
     const left: number = uncopied(AppModel.shared.items).length
     const buttons: AlertDialogButtonOptions[] = []
     if (left > 0) {
@@ -821,6 +823,7 @@ export struct Settings {
       value: this.t('settings.deleteAccount'),
       fontColor: Tk.S.failed,
       action: (): void => {
+        if (stopRecordingFirst(this.getUIContext())) return
         AppModel.shared.deleteAccount().catch((e: Object): void => {
           toast(this.getUIContext(), errorText(e))
         })

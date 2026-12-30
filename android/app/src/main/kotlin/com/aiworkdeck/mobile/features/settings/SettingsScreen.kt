@@ -51,6 +51,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.aiworkdeck.mobile.design.Avatar
+import com.aiworkdeck.mobile.services.RecordingState
 import com.aiworkdeck.mobile.design.ConfirmDialog
 import com.aiworkdeck.mobile.design.KitSheet
 import androidx.compose.foundation.layout.size
@@ -174,6 +175,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     /** A copy was made or tried: the question then says what is still missing. */
     var copyTried by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "delete") }
+    var recordingFirst by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
     var backupEnabled by remember { mutableStateOf<Boolean?>(null) }
@@ -367,11 +369,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 }
 
                 GroupedSection {
-                    row { DestructiveRow(tr("common.signOut"), onClick = { model.signOut(); onClose() }) }
+                    row { DestructiveRow(tr("common.signOut"), onClick = { RecordingState.leaveAccount({ recordingFirst = true }) { model.signOut(); onClose() } }) }
                 }
                 // 各应用商店的账号删除要求（与 App Store 5.1.1(v)）都指向这个入口。
                 // 放在退出登录下面、字号更小：它比退出重得多，不该长得一样容易误点。
-                TextLinkButton(tr("settings.deleteAccount"), { copyTried = false; scope.launch { model.refresh(); confirmingDelete = true } }, color = Tk.L.fgMuted, small = true,
+                TextLinkButton(tr("settings.deleteAccount"), { RecordingState.leaveAccount({ recordingFirst = true }) { copyTried = false; scope.launch { model.refresh(); confirmingDelete = true } } }, color = Tk.L.fgMuted, small = true,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Tk.Sp.s3))
             }
         }
@@ -433,6 +435,8 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         }
         if (cloudConsentFailed) ConfirmDialog(tr("cloudConsent.setting"), tr("cloudConsent.failed"), confirm = tr("common.ok"),
             onConfirm = { cloudConsentFailed = false }, onDismiss = { cloudConsentFailed = false }, dismiss = null)
+        if (recordingFirst) ConfirmDialog(tr("settings.stopRecordingFirst"), null, confirm = tr("common.ok"),
+            onConfirm = { recordingFirst = false }, onDismiss = { recordingFirst = false }, dismiss = null)
         deleteError?.let { message ->
             ConfirmDialog(tr("settings.deleteAccount.failed"), message, confirm = tr("common.ok"), onConfirm = { deleteError = null },
                 onDismiss = { deleteError = null }, dismiss = null)
@@ -458,6 +462,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 },
                 destructive = true, enabled = !deleting, onDismiss = { if (!deleting) confirmingDelete = false },
                 onConfirm = {
+                    RecordingState.leaveAccount({ confirmingDelete = false; recordingFirst = true }) {
                     deleting = true
                     scope.launch {
                         try {
@@ -469,6 +474,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                             deleteError = userFacingMessage(e)
                         }
                         deleting = false
+                    }
                     }
                 })
         }
