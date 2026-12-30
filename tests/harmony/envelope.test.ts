@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkEnvelope, ApiError, Unauthorized } from '../../harmony/entry/src/main/ets/model/Envelope.ets'
+import { checkEnvelope, refusesUploads, ApiError, Unauthorized } from '../../harmony/entry/src/main/ets/model/Envelope.ets'
 
 test('code 4010 抛 Unauthorized', () => {
   assert.throws(() => checkEnvelope({ code: 4010, message: 'not logged in' }), Unauthorized)
@@ -28,4 +28,20 @@ test('code 0 不抛', () => {
 
 test('无 code 的裸响应不抛', () => {
   assert.doesNotThrow(() => checkEnvelope({ deviceId: 'd1', key: 'k1' }))
+})
+
+test('kind 随 ApiError 带出，没有就是空串', () => {
+  const kindOf = (o: Record<string, Object>): string => {
+    try { checkEnvelope(o) } catch (e) { return (e as ApiError).kind }
+    return 'did not throw'
+  }
+  assert.equal(kindOf({ code: 1, kind: 'UPLOAD_RESTRICTED', message: 'kept' }), 'UPLOAD_RESTRICTED')
+  assert.equal(kindOf({ code: 1, message: 'other' }), '')
+})
+
+test('案卷不收和问不清只能手动重试，缺许可照常自动重试', () => {
+  assert.equal(refusesUploads('UPLOAD_RESTRICTED'), true)
+  assert.equal(refusesUploads('UPLOAD_POLICY_UNKNOWN'), true)
+  assert.equal(refusesUploads('UPLOAD_PERMIT_REQUIRED'), false)
+  assert.equal(refusesUploads(''), false)
 })

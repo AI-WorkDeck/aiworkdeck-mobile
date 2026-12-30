@@ -31,7 +31,8 @@ const networkListeners: Array<(res: { isConnected: boolean; networkType: string 
   uploadFile: (o: any) => { uploads.push({ id: o.formData.clientMediaId, epoch: o.header['X-Cloud-Epoch'] }); o.success({ statusCode: 200, data: JSON.stringify({ code: 0 }) }); return {} },
   onNetworkStatusChange: (cb: any) => { networkListeners.push(cb) },
   offNetworkStatusChange: (cb: any) => { const i = networkListeners.indexOf(cb); if (i >= 0) networkListeners.splice(i, 1) },
-  request: (o: any) => o.url.endsWith('/auth/me') ? (meAsks++, meReachable ? o.success({ statusCode: 200, data: { code: 0, data: { id: me, username: 'user' + me, displayName: '合成律师' + me } } }) : o.fail({ errMsg: 'request:fail' }))
+  request: (o: any) => o.url.endsWith('/media/permits') ? o.success({ statusCode: 200, data: { code: 0, permit: 'synthetic-permit' } })
+    : o.url.endsWith('/auth/me') ? (meAsks++, meReachable ? o.success({ statusCode: 200, data: { code: 0, data: { id: me, username: 'user' + me, displayName: '合成律师' + me } } }) : o.fail({ errMsg: 'request:fail' }))
     : o.url.endsWith('/billing/cloud-state') ? o.success({ statusCode: 200, data: { cloudAccess: { epoch: 3 } } })
     : o.url.endsWith('/media/usage') ? (usageAsks++, onUsage(o))
     : o.success({ statusCode: 200, data: {} }),

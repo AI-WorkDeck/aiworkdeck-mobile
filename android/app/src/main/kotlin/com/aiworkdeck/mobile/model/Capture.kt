@@ -69,6 +69,8 @@ data class StoredRow(
     val captureSession: String? = null,
     val scratchReleased: Boolean = false,
     val filedTo: FiledCopy? = null,
+    /** The project takes no phone uploads (dev-board#484): only the user's own retry sends it again. */
+    val retryByHand: Boolean = false,
 )
 
 data class CaptureItem(
@@ -83,6 +85,8 @@ data class CaptureItem(
     val captureSession: String? = null,
     val scratchReleased: Boolean = false,
     val filedTo: FiledCopy? = null,
+    /** The project takes no phone uploads (dev-board#484): only the user's own retry sends it again. */
+    val retryByHand: Boolean = false,
 ) {
     val isUnassignedWaiting: Boolean get() = project == null && filedTo == null && state == TransferState.waiting
     /** Stays on the phone and is not on its way anywhere: not filed yet, or filed as a copy. The one test for "not uploading". */

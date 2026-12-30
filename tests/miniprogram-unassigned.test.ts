@@ -19,7 +19,7 @@ const project = { deviceId: 'synthetic-desktop', key: '7', projectUid: 'syntheti
   uploadFile: (o: any) => { uploads.push(o); o.success({ statusCode: 200, data: JSON.stringify({ code: 0 }) }); return {} },
   navigateTo: (o: any) => routes.push(o.url), navigateBack: () => { back++ },
   reLaunch: (o: any) => routes.push(o.url), showToast() {},
-  request: (o: any) => o.url.endsWith('/auth/me') ? o.success({statusCode:200,data:{code:0,data:{id:71}}}) : o.url.endsWith('/billing/cloud-state') ? o.success({statusCode:404,data:{}}) : o.success({ statusCode: 200, data: [{ ...project, locations: [{ kind: 'desktop', deviceId: project.deviceId, key: project.key, online: true }] }] }),
+  request: (o: any) => o.url.endsWith('/media/permits') ? o.success({ statusCode: 200, data: { code: 0, permit: 'synthetic-permit' } }) : o.url.endsWith('/auth/me') ? o.success({statusCode:200,data:{code:0,data:{id:71}}}) : o.url.endsWith('/billing/cloud-state') ? o.success({statusCode:404,data:{}}) : o.success({ statusCode: 200, data: [{ ...project, locations: [{ kind: 'desktop', deviceId: project.deviceId, key: project.key, online: true }] }] }),
 }
 let definition: any
 ;(globalThis as any).Page = (page: any) => { definition = page }

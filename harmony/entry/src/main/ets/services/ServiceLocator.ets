@@ -149,7 +149,9 @@ export class ServiceLocator {
     const backend: Backend = new Backend(region, session)
     const store: EvidenceStore = new EvidenceStore(`${ctx.filesDir}/FieldEvidence`, facts)
     const uploader: Uploader = new Uploader(ctx, region, session, prefs,
-      async (current: string): Promise<string> => (await backend.cloudConsent(current)).state)
+      async (current: string): Promise<string> => (await backend.cloudConsent(current)).state,
+      (current: string, deviceId: string, projectKey: string, mediaType: string): Promise<string | null> =>
+        backend.uploadPermit(current, deviceId, projectKey, mediaType))
     ServiceLocator.sessionRef = session
     ServiceLocator.prefsRef = prefs
     ServiceLocator.factsRef = facts

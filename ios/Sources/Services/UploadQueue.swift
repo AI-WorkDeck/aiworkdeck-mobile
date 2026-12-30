@@ -93,6 +93,12 @@ actor UploadQueue {
                 try await store.updateState(item.id, to: .uploaded, progress: 1)
                 autoRetryBackoff = 60
                 await onChange?()
+            } catch let refused as APIError where Self.refusesUploads(refused.kind) {
+                // This project takes no uploads (dev-board#484): the capture stays here until the user retries it.
+                // Nothing is wrong with the connection, so the captures behind it still go and no backoff is added.
+                try? await store.updateState(item.id, to: .failed, progress: 0,
+                                             error: userFacingMessage(for: refused), retryByHand: true)
+                await onChange?()
             } catch {
                 // 失败退回 failed 而不是 waiting：否则会立刻被下一轮捞起来无限重试，
                 // 把弱网下本来能成的那几条也挤掉。重试由用户或下次启动触发。
@@ -110,17 +116,22 @@ actor UploadQueue {
         if scratchWritable == .no { await onChange?() }
     }
 
+    /// The two answers that only the user can do something about; every other failure is retried automatically.
+    nonisolated static func refusesUploads(_ kind: String?) -> Bool {
+        kind == "UPLOAD_RESTRICTED" || kind == "UPLOAD_POLICY_UNKNOWN"
+    }
+
     /// 周期性自愈（AppModel 每分钟叫一次，回前台立刻叫）：滞留/待传直接续跑，
     /// 失败按退避自动重排——现场没人会盯着队列页点重试。dev-board#241。
     func autoKick() async {
         guard !running, let account = await accountProvider() else { return }
         let items = ((try? await store.loadAll()) ?? []).filter { !$0.restsOnPhone && Self.sendable($0, for: account) }
-        let hasFailed = items.contains { $0.state == .failed }
+        let hasFailed = items.contains { $0.state == .failed && !$0.retryByHand }
         let hasWork = items.contains { $0.state == .waiting || $0.state == .uploading }
         if hasFailed {
             let waited = lastFailedRoundAt.map { Date().timeIntervalSince($0) } ?? .infinity
             if waited >= autoRetryBackoff {
-                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired {
+                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired && !f.retryByHand {
                     try? await store.updateState(f.id, to: .waiting, progress: 0)
                 }
                 await onChange?()

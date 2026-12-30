@@ -134,16 +134,35 @@ class Backend(
 
     suspend fun upload(file: File, deviceId: String, projectKey: String, clientMediaId: String, fileName: String,
                        mediaType: String, capturedAt: String, organize: Boolean = false, onProgress: (Double) -> Unit): UploadResult = withContext(Dispatchers.IO) {
+        // Asked before the file is sent, also on every retry (dev-board#484).
+        val permit = uploadPermit(deviceId, projectKey, mediaType)
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("deviceId", deviceId).addFormDataPart("projectKey", projectKey)
             .addFormDataPart("clientMediaId", clientMediaId).addFormDataPart("fileName", fileName)
             .addFormDataPart("mediaType", mediaType).addFormDataPart("capturedAt", capturedAt)
             .addFormDataPart("organize", organize.toString())
             .addFormDataPart("file", fileName, ProgressBody(file, onProgress)).build()
-        val text = execute(Request.Builder().url(baseUrl + "/api/mobile/media").post(body), upload = true)
+        val request = Request.Builder().url(baseUrl + "/api/mobile/media").post(body)
+        permit?.let { request.header("X-Upload-Permit", it) }
+        val text = execute(request, upload = true)
         val el = json.parseToJsonElement(text).jsonObject
         checkEnvelopeCode(el)
         json.decodeFromJsonElement<UploadResult>(el)
+    }
+
+    /**
+     * Whether this project takes phone uploads now. Null: a server from before permits (HTTP 404), upload as before.
+     * A refusal throws [ApiError] with the server's message and its [EnvelopeKind].
+     */
+    private suspend fun uploadPermit(deviceId: String, projectKey: String, mediaType: String): String? {
+        val text = try {
+            post("/api/mobile/media/permits", buildJsonObject {
+                put("deviceId", deviceId); put("projectKey", projectKey); put("mediaType", mediaType)
+            })
+        } catch (e: ApiError) { if (e.code == 404) return null else throw e }
+        val result = json.parseToJsonElement(text).jsonObject
+        checkEnvelopeCode(result)
+        return result["permit"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotEmpty() } ?: throw ApiError(1, tr("error.badResponse"))
     }
 
     // MARK: - 已上传件改投项目（镜像 iOS API.registerMove / moveStatus / retryMove / uploadMoveTarget）

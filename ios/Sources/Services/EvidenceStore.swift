@@ -149,6 +149,7 @@ actor EvidenceStore {
                 item.progress = 0
                 item.lastError = nil
                 item.cloudResumeRequired = false
+                item.retryByHand = false
                 item.scratchReleased = true
                 try writeManifest(item)
             }
@@ -237,6 +238,7 @@ actor EvidenceStore {
                   item.state == .failed || item.state == .waiting,
                   plan.account == nil || item.belongs(to: plan.account!, watchBinding: currentWatchBinding) else { continue }
             item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false
+            item.retryByHand = false
             try writeManifest(item)
             count += 1
         }
@@ -329,7 +331,7 @@ actor EvidenceStore {
     }
 
     func updateState(_ id: UUID, to state: TransferState, progress: Double = 0,
-                     error: String? = nil, cloudResumeRequired: Bool? = nil) throws {
+                     error: String? = nil, cloudResumeRequired: Bool? = nil, retryByHand: Bool = false) throws {
         guard var item = try? loadOne(id), !item.moveBlocksMutation else { return }
         if let cloudResumeRequired { item.cloudResumeRequired = cloudResumeRequired }
         if item.cloudResumeRequired {
@@ -337,6 +339,7 @@ actor EvidenceStore {
             try writeManifest(item); return
         }
         item.state = state
+        item.retryByHand = state == .failed && retryByHand
         item.progress = progress
         // 成功时清掉旧的失败原因，否则界面会一直挂着上次那条已经不成立的错
         item.lastError = state == .failed ? error : nil
@@ -488,6 +491,7 @@ actor EvidenceStore {
             savedToAlbum: row.savedToAlbum ?? false,
             project: row.project,
             cloudResumeRequired: row.cloudResumeRequired ?? false,
+            retryByHand: row.retryByHand ?? false,
             uploadAttempted: row.uploadAttempted ?? (row.project != nil),
             watchAccountBinding: row.watchAccountBinding,
             accountScope: row.accountScope, captureSession: row.captureSession,
@@ -501,7 +505,7 @@ actor EvidenceStore {
         let row = StoredRow(kind: item.kind, state: item.state, progress: item.progress,
                             manifest: item.manifest, lastError: item.lastError,
                             savedToAlbum: item.savedToAlbum, project: item.project,
-                            cloudResumeRequired: item.cloudResumeRequired, uploadAttempted: item.uploadAttempted, watchAccountBinding: item.watchAccountBinding,
+                            cloudResumeRequired: item.cloudResumeRequired, retryByHand: item.retryByHand, uploadAttempted: item.uploadAttempted, watchAccountBinding: item.watchAccountBinding,
                             accountScope: item.accountScope, captureSession: item.captureSession,
                             scratchReleased: item.scratchReleased,
                             archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId,
@@ -542,6 +546,7 @@ private struct StoredRow: Codable {
     /// 归档去向。未归类记录等待用户手动指定。
     var project: RelayProject?
     var cloudResumeRequired: Bool?
+    var retryByHand: Bool?
     var uploadAttempted: Bool?
     var watchAccountBinding: String?
     var accountScope: String?

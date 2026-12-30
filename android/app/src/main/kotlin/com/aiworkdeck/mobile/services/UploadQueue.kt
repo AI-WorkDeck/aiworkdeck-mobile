@@ -108,14 +108,14 @@ class UploadQueue(
 
     /** 还有没有等着退避到期自动重排的失败件——对 Worker 来说同样算「这一轮没干完」。 */
     suspend fun hasRetryableFailed(): Boolean = withContext(Dispatchers.IO) {
-        sendable().any { it.state == TransferState.failed && it.project != null }
+        sendable().any { it.state == TransferState.failed && it.project != null && !it.retryByHand }
     }
 
     /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
     suspend fun autoKick() = withContext(Dispatchers.IO) {
         if (mutex.isLocked) return@withContext
         val items = sendable()
-        val hasFailed = items.any { it.state == TransferState.failed }
+        val hasFailed = items.any { it.state == TransferState.failed && !it.retryByHand }
         val hasWork = items.any { it.state == TransferState.waiting || it.state == TransferState.uploading }
         if (hasFailed && clock() >= nextAutoKickAt) {
             autoRetryFailed()
@@ -270,6 +270,11 @@ class UploadQueue(
             lastUnauthorized = userFacingMessage(e)
             recordFailure(item.id, userFacingMessage(e), backoff = false)
             false
+        } catch (e: ApiError) {
+            // The project takes no uploads: nothing is wrong with the connection, so the captures behind it still go.
+            val refused = e.kind?.refusesUploads == true
+            recordFailure(item.id, userFacingMessage(e), backoff = !refused, retryByHand = refused)
+            refused
         } catch (e: IOException) {
             recordFailure(item.id, userFacingMessage(e), backoff = true)
             false
@@ -280,9 +285,9 @@ class UploadQueue(
     }
 
     /** 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。 */
-    private suspend fun recordFailure(id: String, message: String?, backoff: Boolean) {
+    private suspend fun recordFailure(id: String, message: String?, backoff: Boolean, retryByHand: Boolean = false) {
         attempts[id] = (attempts[id] ?: 0) + 1
-        store.updateState(id, TransferState.failed, error = message)
+        store.updateState(id, TransferState.failed, error = message, retryByHand = retryByHand)
         clearProgress(id)
         if (backoff) {
             nextAutoKickAt = clock() + backoffSeconds * 1000
@@ -294,7 +299,7 @@ class UploadQueue(
     /** 自动重排：走契约的 retry_auto 事件与 guard（attempts <= maxAutoRetries），
      * 超过次数的件留在 failed，等用户手动 retryFailed()。 */
     private suspend fun autoRetryFailed() {
-        val failed = sendable().filter { !it.cloudResumeRequired && it.state == TransferState.failed }
+        val failed = sendable().filter { !it.cloudResumeRequired && !it.retryByHand && it.state == TransferState.failed }
         var any = false
         for (f in failed) {
             val n = attempts[f.id] ?: 0

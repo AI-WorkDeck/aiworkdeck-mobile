@@ -4,8 +4,10 @@ import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.MediaKind
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.model.TransferState
+import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.CloudWritable
 import com.aiworkdeck.mobile.services.DeviceFacts
+import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.EvidenceStore
 import com.aiworkdeck.mobile.services.KickResult
 import com.aiworkdeck.mobile.services.MediaStatus
@@ -38,6 +40,8 @@ class UploadQueueTest {
 
     private class FakeUploader : Uploader {
         var shouldThrow: (() -> Exception)? = null
+        var refusal: (RelayProject) -> Exception? = { null }
+        var asked = 0
         var statusResponses: List<MediaStatus> = emptyList()
         var onUpload: suspend () -> Unit = {}
         val calls = mutableListOf<UploadCall>()
@@ -46,6 +50,8 @@ class UploadQueueTest {
             item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit,
         ): UploadResult {
             onUpload()
+            asked++
+            refusal(project)?.let { throw it }
             shouldThrow?.let { throw it() }
             calls += UploadCall(item.id, fileName, project.key)
             onProgress(1.0)
@@ -217,6 +223,58 @@ class UploadQueueTest {
         queue.kick()
         assertEquals(TransferState.failed, store.loadAll().first { it.id == second.id }.state)
         assertEquals(now + 60_000, queue.nextAutoKickAt)
+    }
+
+    // dev-board#484: a project that takes no phone uploads. The captures behind it still go, nothing is retried by
+    // itself, also after a restart, and the user's own retry sends it.
+    @Test fun aRefusedCaptureWaitsForTheUserAndHoldsUpNothing() = runTest {
+        for (kind in listOf(EnvelopeKind.UPLOAD_RESTRICTED, EnvelopeKind.UPLOAD_POLICY_UNKNOWN)) {
+            val store = newStore()
+            val closed = store.save(MediaKind.audio, tempFile("closed-$kind.m4a"), Instant.parse("2026-01-01T00:00:00Z"), null,
+                RelayProject(deviceId = "dev-1", deviceName = null, key = "closed", name = "受限案卷"))
+            val open = store.save(MediaKind.photo, tempFile("open-$kind.jpg"), Instant.parse("2026-01-02T00:00:00Z"), null, project())
+            var now = 1_000_000L
+            val uploader = FakeUploader()
+            uploader.refusal = { if (it.key == "closed") ApiError(1, "synthetic reason", kind) else null }
+
+            UploadQueue(store, uploader, clock = { now }).kick()
+            assertEquals(listOf(open.id), uploader.calls.map { it.itemId })
+            val kept = store.loadAll().single { it.id == closed.id }
+            assertEquals(TransferState.failed, kept.state)
+            assertEquals("synthetic reason", kept.lastError)
+            assertTrue(kept.retryByHand)
+            assertTrue(kept.localFile.exists())
+
+            val restarted = UploadQueue(store, uploader, clock = { now })
+            val asked = uploader.asked
+            now += 24 * 3_600_000L
+            restarted.autoKick()
+            assertFalse(restarted.hasRetryableFailed())
+            assertEquals(asked, uploader.asked)
+
+            uploader.refusal = { null }
+            restarted.retryFailed()
+            val sent = store.loadAll().single { it.id == closed.id }
+            assertEquals(TransferState.uploaded, sent.state)
+            assertFalse(sent.retryByHand)
+        }
+    }
+
+    // An ordinary refusal, a missing permit included, is still retried by itself.
+    @Test fun anyOtherRefusalIsRetriedAutomatically() = runTest {
+        val store = newStore()
+        store.save(MediaKind.photo, tempFile("again.jpg"), Instant.now(), null, project())
+        var now = 1_000_000L
+        val uploader = FakeUploader()
+        uploader.refusal = { ApiError(1, "synthetic", EnvelopeKind.UPLOAD_PERMIT_REQUIRED) }
+        val queue = UploadQueue(store, uploader, clock = { now })
+        queue.kick()
+        assertFalse(store.loadAll().single().retryByHand)
+        assertTrue(queue.hasRetryableFailed())
+        uploader.refusal = { null }
+        now += 60_000
+        queue.autoKick()
+        assertEquals(TransferState.uploaded, store.loadAll().single().state)
     }
 
     // ③ kick 开头把滞留的 uploading 件回拨 waiting，再在同一次 kick 里传完

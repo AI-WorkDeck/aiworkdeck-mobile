@@ -5,11 +5,22 @@
 
 export class ApiError extends Error {
   code: number
+  /** Machine-readable reason of the envelope, '' when it gave none. */
+  kind: string
 
-  constructor(code: number, message: string) {
+  constructor(code: number, message: string, kind: string = '') {
     super(message)
     this.code = code
+    this.kind = kind
   }
+}
+
+/**
+ * The server says this file must not leave the phone (case kept on the computer, or not known whether it is):
+ * sending it again by itself would get the same answer, so it waits for a manual retry (dev-board#484).
+ */
+export function refusesUploads(kind: string): boolean {
+  return kind === 'UPLOAD_RESTRICTED' || kind === 'UPLOAD_POLICY_UNKNOWN'
 }
 
 export class Unauthorized extends Error {
@@ -28,5 +39,6 @@ export function checkEnvelope(obj: Record<string, Object>): void {
   if (code === 0) return
   const rawMessage: Object | undefined = obj['message']
   const message: string = typeof rawMessage === 'string' ? rawMessage as string : `code ${code}`
-  throw new ApiError(code, message)
+  const rawKind: Object | undefined = obj['kind']
+  throw new ApiError(code, message, typeof rawKind === 'string' ? rawKind as string : '')
 }

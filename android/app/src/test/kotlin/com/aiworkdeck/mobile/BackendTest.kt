@@ -3,6 +3,7 @@ package com.aiworkdeck.mobile
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.Backend
+import com.aiworkdeck.mobile.services.EnvelopeKind
 import com.aiworkdeck.mobile.services.MemorySessionStore
 import com.aiworkdeck.mobile.services.Unauthorized
 import kotlinx.coroutines.test.runTest
@@ -154,6 +155,7 @@ class BackendTest {
 
     @Test fun uploadSendsMultipartFieldsAndSessionHeader() = runTest {
         session.save("sess-2")
+        server.enqueue(MockResponse().setBody("""{"code":0,"permit":"synthetic-permit"}"""))
         server.enqueue(MockResponse().setBody("""{"code":0,"id":9,"clientMediaId":"c1","delivered":false}"""))
         val file = File.createTempFile("upload", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
 
@@ -163,12 +165,50 @@ class BackendTest {
         assertEquals("c1", result.clientMediaId)
         assertFalse(result.delivered)
 
+        val asked = server.takeRequest()
+        assertEquals("/api/mobile/media/permits", asked.path)
+        assertEquals("sess-2", asked.getHeader("X-Session-Id"))
+        assertEquals("""{"deviceId":"d1","projectKey":"k1","mediaType":"image"}""", asked.body.readUtf8())
         val request = server.takeRequest()
+        assertEquals("/api/mobile/media", request.path)
+        assertEquals("synthetic-permit", request.getHeader("X-Upload-Permit"))
         assertEquals("sess-2", request.getHeader("X-Session-Id"))
         val body = request.body.readUtf8()
         for (field in listOf("deviceId", "projectKey", "clientMediaId", "fileName", "mediaType", "capturedAt", "file")) {
             assertTrue("missing multipart field $field", body.contains("name=\"$field\""))
         }
+    }
+
+    /** dev-board#484: whatever is not a permit is not a yes, and then no file leaves the phone. */
+    @Test fun noFileIsSentWithoutAPermit() = runTest {
+        val file = File.createTempFile("upload", ".m4a").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        suspend fun refused(answer: MockResponse): ApiError {
+            server.enqueue(answer)
+            val before = server.requestCount
+            val error = runCatching { backend.upload(file, "d1", "k1", "c1", "a.m4a", "audio", "2026-09-02T00:00:00+08:00") {} }.exceptionOrNull()
+            assertEquals("only the question went out", before + 1, server.requestCount)
+            assertEquals("/api/mobile/media/permits", server.takeRequest().path)
+            return error as ApiError
+        }
+        val restricted = refused(MockResponse().setBody("""{"code":1,"kind":"UPLOAD_RESTRICTED","message":"synthetic reason"}"""))
+        assertEquals(EnvelopeKind.UPLOAD_RESTRICTED, restricted.kind)
+        assertEquals("synthetic reason", restricted.message)
+        assertEquals(EnvelopeKind.UPLOAD_POLICY_UNKNOWN,
+            refused(MockResponse().setBody("""{"code":1,"kind":"UPLOAD_POLICY_UNKNOWN","message":"m"}""")).kind)
+        assertNull(refused(MockResponse().setResponseCode(500)).kind)
+        assertNull(refused(MockResponse().setBody("""{"code":0}""")).kind)
+        assertArrayEquals(byteArrayOf(1, 2, 3), file.readBytes())
+        file.delete()
+    }
+
+    @Test fun aServerWithoutPermitsGetsTheFileAsBefore() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(MockResponse().setBody("""{"code":0,"id":9,"clientMediaId":"c1","delivered":false}"""))
+        val file = File.createTempFile("upload", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        assertEquals(9L, backend.upload(file, "d1", "k1", "c1", "a.jpg", "image", "2026-09-02T00:00:00+08:00") {}.id)
+        server.takeRequest()
+        assertNull(server.takeRequest().getHeader("X-Upload-Permit"))
+        file.delete()
     }
 
     @Test fun businessErrorThrowsApiErrorWithMessage() = runTest {
@@ -200,11 +240,13 @@ class BackendTest {
         val file = File.createTempFile("capture-organize", ".m4a").apply { writeBytes(original) }
         try {
             for (state in listOf("ready", "needs_review", "failed")) {
+                server.enqueue(MockResponse().setBody("""{"code":0,"permit":"synthetic-permit"}"""))
                 server.enqueue(MockResponse().setBody("""{"code":0,"id":9,"clientMediaId":"audio-id","delivered":false,"organization":{"state":"$state","originalName":"audio.m4a","fileName":"Interview.m4a","archiveName":"Interview-audio-id.m4a","tags":["Interview"]}}"""))
                 val result = backend.upload(file, "desktop", "project", "audio-id", "audio.m4a", "audio", "2026-10-30T10:00:00+08:00", organize = true) {}
                 assertEquals(state, result.organization?.state)
                 assertEquals("Interview-audio-id.m4a", result.organization?.archiveName)
                 assertArrayEquals(original, file.readBytes())
+                server.takeRequest() // the permit
                 val body = server.takeRequest().body.readUtf8()
                 assertTrue(body.contains("name=\"organize\"\r\n\r\ntrue"))
                 assertTrue(body.contains("name=\"clientMediaId\"\r\n\r\naudio-id"))
