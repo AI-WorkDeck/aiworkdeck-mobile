@@ -160,6 +160,13 @@ export function viewUnrecorded(asked: { viewer: string; ids: string[] }): void {
   notify()
 }
 
+/** The project to look at so that at least one of these captures is on the page: the one on the page if it has one, else that of the newest. */
+export function projectShowing(ids: string[], viewing: string): string | null {
+  const asked = listItems().filter((it) => ids.includes(it.clientMediaId))
+  if (!asked.length) return null
+  return asked.some((it) => projectId(it) === viewing) ? viewing : projectId(asked[0])
+}
+
 /** 新 → 旧。给 projectId 则只要该项目的。只含当前账号能看的（dev-board#3091）。 */
 export function listItems(projectIdFilter?: string): QueueItem[] {
   return visibleItems()

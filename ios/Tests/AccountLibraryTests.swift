@@ -190,6 +190,27 @@ import XCTest
         XCTAssertEqual(shown, [a.id, b.id])
     }
 
+    /// The library shows one project: after "view" it goes to one the old captures are in, not to a page without them.
+    func testAfterViewingTheLibraryGoesToAProjectTheOldCapturesAreIn() async throws {
+        let other = RelayProject(deviceId: "mac", deviceName: "Mac", key: "8", name: "合成旧项目")
+        func old(_ project: RelayProject?, at time: TimeInterval) async throws -> UUID {
+            try await store.save(data: Data([1]), kind: .photo, capturedAt: Date(timeIntervalSince1970: time), location: nil, device: device, project: project, stamp: self.old).id
+        }
+        await signIn(1)
+        let own = try await save()
+        let first = try await old(other, at: 1_000), newest = try await old(nil, at: 2_000), here = try await old(matter, at: 500)
+        await model.refresh()
+        func showing(_ ids: Set<UUID>) -> String? { LibraryGrouping.projectShowing(ids, of: model.items, viewing: matter.id, current: matter) }
+        XCTAssertNil(showing([first, newest, here]), "nothing to go to before the user agreed")
+        await model.viewUnrecorded(model.hiddenCaptures)
+        XCTAssertEqual(showing([first]), other.id)
+        XCTAssertEqual(showing([first, newest]), LibraryProject.unknownID)
+        XCTAssertEqual(showing([first, newest, here]), matter.id, "stays where some are already on the page")
+        XCTAssertEqual(LibraryGrouping.items(model.items, in: other.id).map(\.id), [first])
+        XCTAssertEqual(LibraryGrouping.items(model.items, in: LibraryProject.unknownID).map(\.id), [newest])
+        XCTAssertTrue(shown.contains(own.id))
+    }
+
     func testViewingOldCapturesIsForThatBatchAndThatAccountOnly() async throws {
         let a = try await save(old)
         await signIn(1)

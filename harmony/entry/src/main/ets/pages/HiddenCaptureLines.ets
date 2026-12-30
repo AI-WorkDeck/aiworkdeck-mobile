@@ -13,6 +13,9 @@ export struct HiddenCaptureLines {
   /** The queue page offers another try at verifying the account; the library only says what is going on. */
   @Prop retry: boolean = false
 
+  /** Not given on the queue page: the old captures may be in other projects, so they are shown from the library. */
+  onView?: (batch: HiddenCaptures) => void
+
   // Counts go straight into build(): a by-value @Builder parameter would not follow them.
   build() {
     Column() {
@@ -30,7 +33,7 @@ export struct HiddenCaptureLines {
           .fontColor(this.dark ? Tk.D.fgMuted : Tk.L.fgMuted)
           .width('100%')
           .padding({ top: Tk.Sp.s3 })
-        this.action(tr('library.unrecordedView'), (): void => this.ask())
+        if (this.onView !== undefined) this.action(tr('library.unrecordedView'), (): void => this.ask())
       }
       if (this.hidden.otherAccount > 0) {
         Text(tr('library.hiddenOther', { 'n': this.hidden.otherAccount }))
@@ -71,7 +74,7 @@ export struct HiddenCaptureLines {
       primaryButton: { value: tr('common.cancel'), action: (): void => {} },
       secondaryButton: {
         value: tr('library.unrecordedView'),
-        action: (): void => { AppModel.shared.viewUnrecorded(batch).catch((): void => {}) },
+        action: (): void => { this.onView?.(batch) },
       },
     })
   }

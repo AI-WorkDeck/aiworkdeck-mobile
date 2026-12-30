@@ -209,6 +209,24 @@ class AccountLibraryTest {
         assertTrue(model.retryPrompt.value!!.text.contains("别人的案件"))
     }
 
+    /** The library shows one project: after "view" it goes to one the old captures are in, not to a page without them. */
+    @Test fun afterViewingTheLibraryGoesToAProjectTheOldCapturesAreIn() = runBlocking {
+        val current = project("乙的案件")
+        val named = old("旧案"); delay(5)
+        val unfiled = old(null)
+        signIn("s-yi"); shoot("乙的案件"); model.refresh()
+        fun showing(ids: Set<String>) = LibraryGrouping.projectShowing(ids, model.items.value, current.id, current)
+        assertNull("nothing to go to before the user agreed", showing(setOf(named.id, unfiled.id)))
+        var after: String? = null
+        model.viewUnrecorded(model.hiddenCaptures.value) { after = showing(setOf(named.id)) }; delay(100)
+        assertEquals("the page is told once they can be seen", project("旧案").id, after)
+        assertEquals("the newest", LibraryGrouping.UNKNOWN_PROJECT, showing(setOf(named.id, unfiled.id)))
+        assertEquals(listOf(named.id), LibraryGrouping.itemsIn(model.items.value, after, current).map { it.id })
+        val here = old("乙的案件"); model.refresh()
+        model.viewUnrecorded(model.hiddenCaptures.value); delay(100)
+        assertEquals("stays where some are already on the page", current.id, showing(setOf(named.id, here.id)))
+    }
+
     @Test fun viewingShowsOnlyTheBatchThatWasAskedAboutAndOnlyToThatAccount() = runBlocking {
         val first = old("旧案一")
         signIn("s-yi"); model.refresh()

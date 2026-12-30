@@ -151,6 +151,18 @@ struct LibraryView: View {
         }
     }
 
+    /// Shows the old captures, and goes to a project they are in: otherwise the line goes away and nothing appears.
+    private func viewOld(_ batch: HiddenCaptures) {
+        Task {
+            await model.viewUnrecorded(batch)
+            guard let id = LibraryGrouping.projectShowing(batch.unrecorded, of: model.items, viewing: viewing.id, current: model.selectedProject) else { return }
+            viewingID = id
+            audioOnly = false
+            selected = []
+            selecting = false
+        }
+    }
+
     private var browser: some View {
         GeometryReader { geometry in
             ScrollView {
@@ -158,7 +170,7 @@ struct LibraryView: View {
                 else if isGrid { grid(width: geometry.size.width) }
                 else { list }
                 if !model.hiddenCaptures.isEmpty {
-                    HiddenCaptureLines(hidden: model.hiddenCaptures) { batch in Task { await model.viewUnrecorded(batch) } }
+                    HiddenCaptureLines(hidden: model.hiddenCaptures, onView: fixedProject == nil ? { viewOld($0) } : nil)
                         .padding(.horizontal, T.Sp.gutter)
                         .padding(.vertical, T.Sp.s4)
                 }

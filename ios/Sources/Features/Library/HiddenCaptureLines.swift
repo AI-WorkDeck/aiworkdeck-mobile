@@ -5,7 +5,8 @@ import SwiftUI
 /// Says how many captures on this phone the signed-in account does not see, and why (dev-board#3091).
 struct HiddenCaptureLines: View {
     let hidden: HiddenCaptures
-    var onView: (HiddenCaptures) -> Void
+    /// Nil on a page of one project: the old captures may be in others, so they are shown from the library.
+    var onView: ((HiddenCaptures) -> Void)?
     /// The batch the question was asked about: a capture found later is not shown by an answer given earlier.
     @State private var asked: HiddenCaptures?
 
@@ -19,9 +20,11 @@ struct HiddenCaptureLines: View {
                 VStack(alignment: .leading, spacing: 0) {
                     StatusLine(text: tr("library.hiddenUnrecorded", ["n": String(hidden.unrecorded.count)]))
                         .accessibilityIdentifier("library.hiddenUnrecorded")
-                    Button(tr("library.unrecordedView")) { asked = hidden }
-                        .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
-                        .accessibilityIdentifier("library.unrecordedView")
+                    if onView != nil {
+                        Button(tr("library.unrecordedView")) { asked = hidden }
+                            .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                            .accessibilityIdentifier("library.unrecordedView")
+                    }
                 }
             }
             if hidden.otherAccount > 0 {
@@ -32,7 +35,7 @@ struct HiddenCaptureLines: View {
         .alert(tr("library.unrecordedConfirm.title", ["n": String(asked?.unrecorded.count ?? 0)]), isPresented: Binding(
             get: { asked != nil }, set: { if !$0 { asked = nil } }
         ), presenting: asked) { batch in
-            Button(tr("library.unrecordedView")) { onView(batch) }
+            Button(tr("library.unrecordedView")) { onView?(batch) }
             Button(tr("common.cancel"), role: .cancel) {}
         } message: { _ in Text(tr("library.unrecordedConfirm.text")) }
     }

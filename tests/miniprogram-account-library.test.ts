@@ -186,6 +186,26 @@ test('old captures: shown after confirming, only those, only to that account; th
   assert.deepEqual(shown(), ['o1', 'o2'])
 })
 
+test('after viewing, the library goes to a project the old captures are in, not to a page without them', async () => {
+  const other = { projectKey: '8', projectUid: 'synthetic-old', projectName: '合成旧项目' }
+  await reset(71, [kept('own', { accountScope: scope(71) }), kept('o1', { ...other, createdAt: 2 })]); online = false
+  storage['awd.selectedProject'] = undefined
+  const gallery = open(galleryPage)
+  gallery.setData({ viewingId: pid, audioOnly: true }); gallery.refresh()
+  gallery.onViewOld()
+  assert.equal(gallery.data.viewingId, pid, 'cancelled')
+  assert.ok(!drawn(gallery).includes('合成旧项目'))
+  answer = true; gallery.onViewOld()
+  const cells = () => gallery.data.days.flatMap((d: any) => d.items).map((c: any) => c.clientMediaId)
+  assert.deepEqual(cells(), ['o1'])
+  assert.equal(gallery.data.viewingName, '合成旧项目')
+  // Some are already on the page: stay.
+  storage['awd.queue'].push(kept('o2', { ...other, createdAt: 3 }), kept('o3', { createdAt: 9 })); gallery.refresh()
+  gallery.onViewOld()
+  assert.equal(gallery.data.viewingName, '合成旧项目')
+  assert.deepEqual(cells(), ['o2', 'o1'])
+})
+
 test('the server recognises old captures of the asking account only, 50 at a time, once per run', async () => {
   const many = Array.from({ length: 60 }, (_, i) => kept('s' + i, { state: i % 2 ? 'arrived' : 'uploaded' }))
   await reset(71, [...many, kept('unsent', { state: 'waiting' }), kept('theirs', { accountScope: scope(72), state: 'uploaded' })])

@@ -674,6 +674,22 @@ test('Harmony library: old captures show after confirming, only those, only to t
   assert.deepEqual(p.ids(), [first])
 })
 
+test('Harmony library: after viewing, the page goes to a project the old captures are in; the queue offers no viewing', async () => {
+  const p = phone()
+  const {projectShowing, itemsIn, UNKNOWN_PROJECT} = p.load(ETS + '/model/LibraryGrouping.ets')
+  const named = await p.capture(SECRET, legacy), unfiled = await p.capture(null, legacy), here = await p.capture(P1, legacy)
+  await p.signIn(A)
+  const showing = (...ids) => projectShowing(ids, p.model.items, 'mac:7', P1)
+  assert.equal(showing(named, unfiled, here), null, 'nothing to go to before the user agreed')
+  await p.model.viewUnrecorded(p.model.hiddenCaptures)
+  assert.equal(showing(named), 'mac:9')
+  assert.deepEqual(itemsIn(p.model.items, 'mac:9', P1).map(i => i.id), [named])
+  assert.equal(showing(named, unfiled), UNKNOWN_PROJECT, 'the newest')
+  assert.equal(showing(named, unfiled, here), 'mac:7', 'stays where some are already on the page')
+  assert.match(read('/pages/Library.ets'), /onView: \(batch: HiddenCaptures\): void => this\.viewOld\(batch\)/)
+  assert.doesNotMatch(read('/pages/Queue.ets'), /onView/)
+})
+
 test('Harmony library: the server recognises old captures of the asking account only, once per run', async () => {
   const p = phone()
   const mine = await p.capture(P1, legacy), theirs = await p.capture(P1, legacy)

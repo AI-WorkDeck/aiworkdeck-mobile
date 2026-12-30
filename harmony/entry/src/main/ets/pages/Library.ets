@@ -9,7 +9,7 @@ import { Tk } from '../design/Tokens'
 import { CaptureItem, MediaKind, RelayProject } from '../model/Capture'
 import { formatHm } from '../model/Format'
 import {
-  DaySection, deleteWarning, groupByDay, itemsIn, ProjectChoice, projectsIn,
+  DaySection, deleteWarning, groupByDay, itemsIn, ProjectChoice, projectsIn, projectShowing,
 } from '../model/LibraryGrouping'
 import { TransferState, TransferStateOps } from '../model/TransferState'
 import { LIBRARY_VIEW_GRID, LIBRARY_VIEW_LIST } from '../services/Prefs'
@@ -425,7 +425,7 @@ export struct Library {
           .fontColor(Tk.D.fgMuted)
           .width('100%')
       }
-      HiddenCaptureLines({ hidden: this.hidden, dark: true })
+      HiddenCaptureLines({ hidden: this.hidden, dark: true, onView: (batch: HiddenCaptures): void => this.viewOld(batch) })
     }
     .width('100%')
     .padding({
@@ -569,6 +569,20 @@ export struct Library {
   /** ForEach redraws only when the key changes, so the key carries what the status word depends on. */
   private cellKey(item: CaptureItem): string {
     return `${item.id}|${item.state}|${AppModel.shared.isHeld(item)}`
+  }
+
+  /** Shows the old captures, and goes to a project they are in: otherwise the line goes away and nothing appears. */
+  private viewOld(batch: HiddenCaptures): void {
+    const model: AppModel = AppModel.shared
+    model.viewUnrecorded(batch).then((): void => {
+      const id: string | null = projectShowing(batch.unrecorded, model.items, this.viewingId, model.selectedProject)
+      if (id === null) return
+      this.viewingId = id
+      this.audioOnly = false
+      this.selecting = false
+      this.selected = []
+      this.syncModel()
+    }).catch((): void => {})
   }
 
   private syncModel(): void {
