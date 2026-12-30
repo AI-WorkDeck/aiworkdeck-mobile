@@ -261,6 +261,7 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
         launchReady(app)
         defer { app.terminate() }
+        dismissEarlierRecordingNotice(in: app)
         startAudioRecordingWithOneTap(app)
         app.buttons["capture.shutter"].tap()
         XCTAssertTrue(app.buttons["Recording saved · Open library to play"].waitForExistence(timeout: 15))
@@ -282,7 +283,8 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         openPersonalProjects(app)
         let project = app.buttons["workspace.project.alpha"]
         XCTAssertTrue(project.waitForExistence(timeout: 10)); project.tap()
-        let queue = app.buttons["Upload queue"].firstMatch
+        // On Duo the covered camera page stays in the tree with a queue button of the same name.
+        let queue = app.buttons.matching(NSPredicate(format: "label == 'Upload queue' AND identifier != 'capture.queue'")).firstMatch
         XCTAssertTrue(queue.waitForExistence(timeout: 10)); queue.tap()
         failedRetries(app, from: "workspace")
     }
