@@ -13,7 +13,8 @@ let usage: any = { usedBytes: 0, quotaBytes: 200, persistentUsedBytes: 9000, per
   getFileSystemManager: () => ({ saveFile: (o: any) => o.success({ savedFilePath: '/saved/' + o.tempFilePath }), removeSavedFile() {} }),
   showModal() {}, showToast() {}, reLaunch() {}, navigateTo() {},
   uploadFile: (o: any) => { uploads.push(o.formData?.projectKey ?? ''); o.success({ statusCode: 200, data: JSON.stringify({ code: 0 }) }); return {} },
-  request: (o: any) => o.url.endsWith('/auth/me') ? o.success({ statusCode: 200, data: { code: 0, data: { id: 71 } } })
+  request: (o: any) => o.url.endsWith('/media/permits') ? o.success({ statusCode: 200, data: { code: 0, permit: 'synthetic-permit' } })
+    : o.url.endsWith('/auth/me') ? o.success({ statusCode: 200, data: { code: 0, data: { id: 71 } } })
     : o.url.endsWith('/media/usage') ? o.success({ statusCode: 200, data: usage })
     : o.url.endsWith('/billing/cloud-state') ? o.success({ statusCode: 404, data: {} })
     : o.success({ statusCode: 200, data: {} }),

@@ -73,7 +73,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
 
     suspend fun loadAll(): List<CaptureItem> = withContext(Dispatchers.IO) { mutex.withLock { loadAllLocked() } }
 
-    suspend fun updateState(id: String, to: TransferState, progress: Double = 0.0, error: String? = null, cloudResumeRequired: Boolean? = null) = withContext(Dispatchers.IO) {
+    suspend fun updateState(id: String, to: TransferState, progress: Double = 0.0, error: String? = null, cloudResumeRequired: Boolean? = null, retryByHand: Boolean = false) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val row = readRowLocked(id) ?: return@withLock
             // 远端移动进行中：这件归移动事务管，上传链与暂停都不许改它
@@ -83,7 +83,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             // 一旦进了「上传中」，服务端就可能已经收到——之后改项目只能走副本或远端移动
             val attempted = row.uploadAttempted ?: (row.project != null)
             val updated = row.copy(cloudResumeRequired = paused, state = if (paused) TransferState.failed.raw else to.raw, progress = if (paused) 0.0 else progress, lastError = if (paused) tr("postpaid.uploadPaused") else if (to == TransferState.failed) error else null,
-                uploadAttempted = attempted || (!paused && to == TransferState.uploading))
+                uploadAttempted = attempted || (!paused && to == TransferState.uploading),
+                retryByHand = retryByHand && !paused && to == TransferState.failed)
             writeRowLocked(id, updated)
         }
     }
@@ -98,7 +99,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             for (item in loadAllLocked()) {
                 if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
-                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true,
+                writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true, retryByHand = false,
                     uploadAttempted = item.uploadAttempted))
                 n++
             }
@@ -185,7 +186,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
     }
 
     private fun moveLocked(id: String, row: StoredRow, project: RelayProject) = writeRowLocked(id, row.copy(project = project,
-        state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = false))
+        state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = false, retryByHand = false))
 
     /** 已发出的件保留原回执；字节复制成一件独立的新传输，服务端的幂等键不会被悄悄改道。 */
     suspend fun copyToProject(id: String, project: RelayProject): CaptureItem = withContext(Dispatchers.IO) {
@@ -357,7 +358,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             uploadAttempted = row.uploadAttempted ?: (row.project != null), archiveMove = row.archiveMove,
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
             accountScope = row.accountScope, captureSession = row.captureSession,
-            scratchReleased = row.scratchReleased, filedTo = row.filedTo,
+            scratchReleased = row.scratchReleased, filedTo = row.filedTo, retryByHand = row.retryByHand,
         )
     }
 

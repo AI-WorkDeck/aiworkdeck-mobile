@@ -130,6 +130,6 @@ class BillingFixturesTest {
                 err.kind?.let { seenKinds += it }
             }
         }
-        assertEquals("夹具应覆盖全部 8 个 kind", EnvelopeKind.entries.toSet(), seenKinds)
+        assertEquals("夹具应覆盖计费的全部 8 个 kind", EnvelopeKind.entries.filterNot { it.name.startsWith("UPLOAD_") }.toSet(), seenKinds)
     }
 }

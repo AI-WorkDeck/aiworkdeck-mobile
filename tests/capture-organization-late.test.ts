@@ -26,7 +26,7 @@ test('delayed mini-program upload cannot recreate results after logout or same-u
       setStorageSync: (key: string, value: unknown) => storage.set(key, structuredClone(value)),
       removeStorageSync: (key: string) => storage.delete(key),
       getFileSystemManager: () => ({ unlink() {} }),
-      request: (options: any) => { if(options.url.endsWith('/auth/me')) {options.success({statusCode:200,data:{code:0,data:{id:71}}});return} assert.ok(options.url.endsWith('/billing/cloud-state')); options.success({statusCode:404,data:{}}) },
+      request: (options: any) => { if(options.url.endsWith('/media/permits')) { options.success({ statusCode: 200, data: { code: 0, permit: 'synthetic-permit' } }); return } if(options.url.endsWith('/auth/me')) {options.success({statusCode:200,data:{code:0,data:{id:71}}});return} assert.ok(options.url.endsWith('/billing/cloud-state')); options.success({statusCode:404,data:{}}) },
     uploadFile: (options: any) => { pending = options; return {} },
     }
     processQueue()

@@ -131,6 +131,27 @@ export class Backend {
     return consent
   }
 
+  /**
+   * Permission to send one file of this project, asked before any byte of it leaves the phone (dev-board#484).
+   * null = the server has no such address (older self-hosted server), upload as before. A refusal throws.
+   */
+  async uploadPermit(expectedSession: string, deviceId: string, projectKey: string, mediaType: string): Promise<string | null> {
+    const body: Record<string, Object> = { 'deviceId': deviceId, 'projectKey': projectKey, 'mediaType': mediaType }
+    let text: string
+    try {
+      text = await this.execute('/api/mobile/media/permits', http.RequestMethod.POST, ArkJson.stringify(body), expectedSession)
+    } catch (e) {
+      if (e instanceof ApiError && (e as ApiError).code === 404) return null
+      throw e as Error
+    }
+    const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
+    if (o !== null) await this.check(o)
+    const permit: Object | undefined = o === null ? undefined : o['permit']
+    if (typeof permit !== 'string' || (permit as string).length === 0) throw new ApiError(1, 'Invalid permit response')
+    if (await this.session.current() !== expectedSession) throw new Unauthorized()
+    return permit as string
+  }
+
   async backupConsent(): Promise<BackupConsent> {
     return decodeBackupConsent(await this.bare('/api/mobile/backup-consent'))
   }

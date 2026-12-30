@@ -85,7 +85,12 @@ data class ProQuote(
  * 的 Envelope.kind 同一套。
  */
 enum class EnvelopeKind {
-    DISABLED, UNAVAILABLE, NOT_CONNECTED, NOT_FOUND, REJECTED, REVIEW_ACCOUNT, ALREADY_PAID, IDEMPOTENCY_CONFLICT;
+    DISABLED, UNAVAILABLE, NOT_CONNECTED, NOT_FOUND, REJECTED, REVIEW_ACCOUNT, ALREADY_PAID, IDEMPOTENCY_CONFLICT,
+    /** Uploads (dev-board#484): the project uses local AI only / its desktop has not said yet / no valid permit was sent. */
+    UPLOAD_RESTRICTED, UPLOAD_POLICY_UNKNOWN, UPLOAD_PERMIT_REQUIRED;
+
+    /** Only the user can do something about these two; every other failed upload is retried automatically. */
+    val refusesUploads: Boolean get() = this == UPLOAD_RESTRICTED || this == UPLOAD_POLICY_UNKNOWN
 
     companion object {
         /** 未知/缺席的 kind 一律解成 null，不猜、不抛——调用方按「读不到」降级。 */

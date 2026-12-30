@@ -109,6 +109,8 @@ struct CaptureItem: Identifiable, Sendable {
     /// Even a failed request may have reached the server. Never silently reroute
     /// its idempotency key after the first upload attempt.
     var cloudResumeRequired = false
+    /// The project takes no phone uploads (dev-board#484): only the user's own retry sends it again.
+    var retryByHand = false
     var uploadAttempted = false
     /// Watch recordings and moved remote receipts must stay bound to their owner.
     var watchAccountBinding: String? = nil

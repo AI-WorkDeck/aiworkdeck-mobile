@@ -69,21 +69,26 @@ export class Uploader {
   private readonly prefs: Prefs
   /** State of the separate consent for AI in the cloud (dev-board#2650). */
   private readonly consentState: (session: string) => Promise<string>
+  /** Asked before every upload, retries included (dev-board#484); see Backend.uploadPermit. */
+  private readonly permit: (session: string, deviceId: string, projectKey: string, mediaType: string) => Promise<string | null>
 
   constructor(ctx: common.Context, region: () => AccountRegion, session: SessionStore, prefs: Prefs,
-    consentState: (session: string) => Promise<string>) {
+    consentState: (session: string) => Promise<string>,
+    permit: (session: string, deviceId: string, projectKey: string, mediaType: string) => Promise<string | null>) {
     this.ctx = ctx
     this.region = region
     this.session = session
     this.prefs = prefs
     this.consentState = consentState
+    this.permit = permit
   }
 
   async upload(item: CaptureItem, project: RelayProject, fileName: string,
     onProgress: (p: number) => void, expectedGeneration?: number): Promise<UploadResult> {
     const sid: string | null = await this.session.current()
     if (sid === null) throw new Unauthorized()
-    const deviceId: string = await this.prefs.deviceId()
+    // The computer this project is on, not this phone: the desktop only fetches what is addressed to it.
+    const deviceId: string = project.deviceId
     const clientMediaId: string = item.manifest.clientMediaId
     const region: AccountRegion = this.region()
     // The account of the session this upload really uses, not the one the queue saw when it picked the capture.
@@ -97,19 +102,21 @@ export class Uploader {
     // Without the consent the capture is uploaded as usual, only not sorted.
     const organize: boolean = organizeWanted && await this.consentState(sid) === 'ok'
     if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
+    const permit: string | null = await this.permit(sid, deviceId, project.key, MediaKindOps.mediaType(item.kind))
+    if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
 
     let copiedPath: string | null = null
     let task: request.agent.Task
     try {
       task = await request.agent.create(this.ctx,
-        this.config(item.localPath, fileName, sid, deviceId, project, item, organize, region, epoch))
+        this.config(item.localPath, fileName, sid, deviceId, project, item, organize, region, epoch, permit))
     } catch (e) {
       hilog.warn(DOMAIN, TAG, 'sandbox path rejected, copying to cache: %{public}s', (e as Error).message)
       copiedPath = `${this.ctx.cacheDir}/upload-${clientMediaId}.${MediaKindOps.ext(item.kind)}`
       fs.copyFileSync(item.localPath, copiedPath)
       task = await request.agent.create(this.ctx,
         this.config(`internal://cache/upload-${clientMediaId}.${MediaKindOps.ext(item.kind)}`,
-          fileName, sid, deviceId, project, item, organize, region, epoch))
+          fileName, sid, deviceId, project, item, organize, region, epoch, permit))
     }
 
     const tid: string = task.tid
@@ -216,7 +223,8 @@ export class Uploader {
   // ---- 内部 ----
 
   private config(path: string, fileName: string, sid: string, deviceId: string,
-    project: RelayProject, item: CaptureItem, organize: boolean, region: AccountRegion, epoch: string | null): request.agent.Config {
+    project: RelayProject, item: CaptureItem, organize: boolean, region: AccountRegion, epoch: string | null,
+    permit: string | null): request.agent.Config {
     const file: request.agent.FileSpec = {
       path: path, filename: fileName, mimeType: mimeOf(item.kind),
     }
@@ -232,6 +240,7 @@ export class Uploader {
     ]
     const headers: Record<string, string> = { 'X-Session-Id': sid, 'X-App-Language': currentAppLanguage(region) }
     if (epoch !== null) headers['X-Cloud-Epoch'] = epoch
+    if (permit !== null) headers['X-Upload-Permit'] = permit
     const conf: request.agent.Config = {
       action: request.agent.Action.UPLOAD,
       url: `${baseUrlOf(region)}/api/mobile/media`,

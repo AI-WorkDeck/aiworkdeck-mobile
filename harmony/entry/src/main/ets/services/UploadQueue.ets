@@ -5,7 +5,7 @@ import { RelayProject } from '../model/Capture'
 import { StatusMerge, TransferEvent, TransferState, TransferStateOps } from '../model/TransferState'
 import { Backoff } from '../model/Backoff'
 import { uploadFileName } from '../model/UploadNaming'
-import { ApiError, Unauthorized } from '../model/Envelope'
+import { ApiError, refusesUploads, Unauthorized } from '../model/Envelope'
 import { RetryPlan, UploadAccount, UploadAccountChanged, sameAccount, sendableFor } from '../model/UploadAccount'
 import { tr } from '../design/L10n'
 import { EvidenceStore } from './EvidenceStore'
@@ -114,7 +114,7 @@ export class UploadQueue {
   async autoKick(): Promise<void> {
     if (this.running) return
     const items: CaptureItem[] = await this.store.loadAll()
-    const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed)
+    const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed && !i.retryByHand)
     const hasWork: boolean = items.some((i: CaptureItem): boolean =>
       i.state === TransferState.waiting || i.state === TransferState.uploading)
     if (hasFailed && Date.now() >= this.nextAutoKickAt) {
@@ -274,7 +274,7 @@ export class UploadQueue {
     return { open: true, account: account }
   }
 
-  /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
+  /** 一件的上传。成功 true；案卷不收这一件也 true（接着传后面的）；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
   private async uploadOne(item: CaptureItem, generation: number): Promise<boolean> {
     const project: RelayProject | null = item.project
     if (project === null) return false
@@ -305,6 +305,10 @@ export class UploadQueue {
       if (e instanceof Unauthorized) {
         this.unauthorized = true
         await this.recordFailure(item.id, messageOf(e), false)
+      } else if (e instanceof ApiError && refusesUploads((e as ApiError).kind)) {
+        // About this file's case, not the network: it stays on the phone and the next captures go on.
+        await this.recordFailure(item.id, messageOf(e), false, true)
+        return true
       } else {
         await this.recordFailure(item.id, messageOf(e), true)
       }
@@ -313,9 +317,9 @@ export class UploadQueue {
   }
 
   /** 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。 */
-  private async recordFailure(id: string, message: string, backoff: boolean): Promise<void> {
+  private async recordFailure(id: string, message: string, backoff: boolean, retryByHand: boolean = false): Promise<void> {
     this.attempts.set(id, this.attemptsOf(id) + 1)
-    await this.store.updateState(id, TransferState.failed, 0, message)
+    await this.store.updateState(id, TransferState.failed, 0, message, null, retryByHand)
     this.progress.delete(id)
     if (backoff) {
       this.backoff.onFailure(Date.now())
@@ -333,7 +337,7 @@ export class UploadQueue {
     if (!gate.open) return
     const account: UploadAccount | null = gate.account
     const items: CaptureItem[] = await this.store.loadAll()
-    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired &&
+    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired && !i.retryByHand &&
       i.state === TransferState.failed && (account === null || sendableFor(i, account)))
     let any: boolean = false
     for (const f of failed) {

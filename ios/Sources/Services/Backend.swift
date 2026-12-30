@@ -225,6 +225,8 @@ protocol UserFacingError: LocalizedError {}
 
 struct APIError: UserFacingError {
     let message: String
+    /// The server's machine-readable reason (`Envelope.kind`), when it gave one.
+    var kind: String? = nil
     var errorDescription: String? { message }
 }
 
@@ -339,6 +341,7 @@ struct RelayProject: Codable, Identifiable, Hashable, Sendable {
 struct CodeOnly: Decodable {
     let code: Int
     let message: String?
+    var kind: String? = nil
 }
 
 struct AccountUser: Decodable, Sendable {
@@ -471,6 +474,12 @@ actor API: ArchiveMoveServing {
             ("capturedAt", iso.string(from: item.capturedAt)),
         ]
 
+        // Asked before anything of the capture is prepared or sent, also on every retry (dev-board#484).
+        if let permit = try await uploadPermit(baseURL: baseURL, sessionID: sessionID, project: project,
+                                               mediaType: mediaType, cloudGeneration: uploadRevision) {
+            req.setValue(permit, forHTTPHeaderField: "X-Upload-Permit")
+        }
+
         // 用 fromFile 而不是把整份读进内存：现场录像几百 MB，读进内存会被系统杀掉。
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("up-\(UUID().uuidString)")
@@ -492,7 +501,7 @@ actor API: ArchiveMoveServing {
             throw APIError(message: tr("error.badResponse"))
         }
         if let env = try? JSONDecoder().decode(CodeOnly.self, from: data), env.code != 0 {
-            throw APIError(message: env.message ?? tr("error.uploadRejected"))
+            throw APIError(message: env.message ?? tr("error.uploadRejected"), kind: env.kind)
         }
         struct OrganizationEnvelope: Decodable { let organization: CaptureOrganization? }
         let result = (try? JSONDecoder().decode(OrganizationEnvelope.self, from: data))?.organization
@@ -508,6 +517,34 @@ actor API: ArchiveMoveServing {
                 CaptureOrganizationStore.save(result ?? CaptureOrganization(state: "unknown"), id: item.effectiveClientMediaId, scope: organizationScope)
             }
         }
+    }
+
+    /// Asks whether this project takes phone uploads now. Nil: a server from before permits (HTTP 404), upload as before.
+    /// A refusal throws the server's message with its `kind`; any other failure is an ordinary failed upload.
+    private func uploadPermit(baseURL: URL, sessionID: String?, project: RelayProject, mediaType: String,
+                              cloudGeneration: Int) async throws -> String? {
+        var request = Self.request(baseURL.appendingPathComponent("/api/mobile/media/permits"))
+        request.setValue(sessionID, forHTTPHeaderField: "X-Session-Id")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "deviceId": project.deviceId, "projectKey": project.key, "mediaType": mediaType])
+        let (data, response) = try await session.data(
+            for: try await CloudEpoch.shared.authorize(request, session: session, expectedGeneration: cloudGeneration))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        if status == 404 { return nil }
+        guard (200...299).contains(status) else {
+            throw APIError(message: tr("error.uploadFailed", ["code": String(status)]))
+        }
+        struct Answer: Decodable { let code: Int; let message: String?; let kind: String?; let permit: String? }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else {
+            throw APIError(message: tr("error.badResponse"))
+        }
+        guard answer.code == 0 else {
+            throw APIError(message: answer.message ?? tr("error.uploadRejected"), kind: answer.kind)
+        }
+        guard let permit = answer.permit, !permit.isEmpty else { throw APIError(message: tr("error.badResponse")) }
+        return permit
     }
 
     func verifiedAccount(sessionID: String, baseURL: URL) async throws -> AccountUser {

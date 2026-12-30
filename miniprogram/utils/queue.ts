@@ -415,7 +415,9 @@ export function processQueue(): void {
         // 不重复弹窗、不继续处理队列（登录后由页面重新触发）。
         return
       }
-      const attempts = (next.attempts ?? 0) + 1
+      // 案卷不收手机上传：再传多少次都一样，次数直接记满，留给用户改投别的项目或以后手动重试。
+      const refused = e instanceof ApiError && (e.kind === 'UPLOAD_RESTRICTED' || e.kind === 'UPLOAD_POLICY_UNKNOWN')
+      const attempts = refused ? MAX_AUTO_RETRIES + 1 : (next.attempts ?? 0) + 1
       updateItem(next.clientMediaId, (it) => {
         it.state = 'failed'
         it.errorMessage = e instanceof Error ? e.message : t('state.failed')

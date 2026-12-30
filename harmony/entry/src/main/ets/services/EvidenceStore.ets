@@ -66,6 +66,7 @@ function decodeRow(o: Record<string, Object>): StoredRow | null {
     progress: getNumber(o, 'progress') ?? 0,
     manifest: manifest,
     cloudResumeRequired: getBoolean(o, 'cloudResumeRequired'),
+    retryByHand: getBoolean(o, 'retryByHand'),
     scratchReleased: getBoolean(o, 'scratchReleased'),
     lastError: getString(o, 'lastError'),
     savedToAlbum: getBoolean(o, 'savedToAlbum'),
@@ -161,7 +162,8 @@ export class EvidenceStore {
     return await this.run<CaptureItem[]>(async (): Promise<CaptureItem[]> => this.loadAllLocked())
   }
 
-  async updateState(id: string, to: TransferState, progress: number, error: string | null, cloudResumeRequired: boolean | null = null): Promise<void> {
+  async updateState(id: string, to: TransferState, progress: number, error: string | null, cloudResumeRequired: boolean | null = null,
+    retryByHand: boolean = false): Promise<void> {
     await this.run<void>(async (): Promise<void> => {
       const row: StoredRow | null = this.readRow(id)
       if (row === null) return
@@ -170,6 +172,7 @@ export class EvidenceStore {
       const updated: StoredRow = {
         scratchReleased: row.scratchReleased,
         cloudResumeRequired: paused,
+        retryByHand: retryByHand && !paused && to === TransferState.failed,
         kind: row.kind, state: paused ? TransferState.failed : to, progress: paused ? 0 : progress, manifest: row.manifest,
         lastError: paused ? tr('postpaid.uploadPaused') : to === TransferState.failed && error !== null ? error : undefined,
         savedToAlbum: row.savedToAlbum, project: row.project,
@@ -213,7 +216,7 @@ export class EvidenceStore {
       if (row === null || row.project !== undefined || row.state !== TransferState.waiting) return
       const updated: StoredRow = {
         scratchReleased: row.scratchReleased,
-        cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
+        cloudResumeRequired: row.cloudResumeRequired, retryByHand: row.retryByHand, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: p,
         accountScope: row.accountScope, captureSession: row.captureSession,
       }
@@ -227,7 +230,7 @@ export class EvidenceStore {
       if (row === null) return
       const updated: StoredRow = {
         scratchReleased: row.scratchReleased,
-        cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
+        cloudResumeRequired: row.cloudResumeRequired, retryByHand: row.retryByHand, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: true, project: row.project,
         accountScope: row.accountScope, captureSession: row.captureSession,
       }
@@ -384,7 +387,7 @@ export class EvidenceStore {
       if (ids === null && (session === null || row.captureSession !== session)) continue
       const updated: StoredRow = {
         scratchReleased: row.scratchReleased,
-        cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress,
+        cloudResumeRequired: row.cloudResumeRequired, retryByHand: row.retryByHand, kind: row.kind, state: row.state, progress: row.progress,
         manifest: row.manifest, lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: row.project,
         accountScope: scope, captureSession: undefined,
       }
@@ -467,6 +470,7 @@ export class EvidenceStore {
     item.accountScope = row.accountScope ?? null
     item.captureSession = row.captureSession ?? null
     item.scratchReleased = row.scratchReleased === true
+    item.retryByHand = row.retryByHand === true
     return item
   }
 }

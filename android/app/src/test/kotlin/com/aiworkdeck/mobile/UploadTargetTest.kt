@@ -39,8 +39,10 @@ class UploadTargetTest {
     }
 
     private suspend fun sentDeviceId(project: RelayProject): String {
+        server.enqueue(MockResponse().setBody("""{"code":0,"permit":"synthetic-permit"}"""))
         server.enqueue(MockResponse().setBody("""{"code":0,"id":1,"clientMediaId":"cm-1","delivered":false}"""))
         uploader.upload(item(), project, "a.jpg") {}
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"deviceId\":\"${project.deviceId}\""))
         val body = server.takeRequest().body.readUtf8()
         return Regex("name=\"deviceId\"\\r\\n(?:[^\\r\\n]*\\r\\n)*?\\r\\n([^\\r\\n]*)").find(body)!!.groupValues[1]
     }

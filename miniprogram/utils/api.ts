@@ -30,6 +30,9 @@ export type ApiErrorKind =
   | 'REVIEW_ACCOUNT'
   | 'ALREADY_PAID'
   | 'IDEMPOTENCY_CONFLICT'
+  | 'UPLOAD_RESTRICTED'
+  | 'UPLOAD_POLICY_UNKNOWN'
+  | 'UPLOAD_PERMIT_REQUIRED'
 
 /** 统一错误：code 是信封里的业务 code；网络层/HTTP 层失败固定为 -1。
  *  kind 是可选的机器可读判别位（缺席多半是非 billing 专有的失败，走通用 handler）；
@@ -679,6 +682,28 @@ export function mediaStatus(ids: string[]): Promise<MediaStatus[]> {
   return request<MediaStatus[]>('/api/mobile/media/status', 'GET', { clientMediaIds: ids.join(',') })
 }
 
+/**
+ * 传一件之前先问这个案卷现在收不收（dev-board#484），每次重试都重新问。不收时抛带 kind 的 ApiError，
+ * 影像不离开手机。返回 null = 服务器还没有这个接口，照原来的方式传。
+ */
+function uploadPermit(headers: Record<string, string>, deviceId: string, projectKey: string, mediaType: string): Promise<string | null> {
+  return new Promise((resolve, reject) => wx.request({
+    url: BASE_URL + '/api/mobile/media/permits', method: 'POST', timeout: 30000,
+    data: { deviceId, projectKey, mediaType },
+    header: { ...headers, 'Content-Type': 'application/json' },
+    success: (res) => {
+      if (res.statusCode === 404) { resolve(null); return }
+      try {
+        readEnvelope<void>(res.statusCode, res.data)
+        const permit = (res.data as { permit?: unknown }).permit
+        if (typeof permit !== 'string' || !permit) throw new ApiError(-1, t('error.badResponse'))
+        resolve(permit)
+      } catch (e) { reject(e) }
+    },
+    fail: () => reject(new ApiError(-1, t('error.unreachable'))),
+  }))
+}
+
 /** 上传一件现场影像到中转区。幂等键是 clientMediaId，弱网重传不会产生重复件。 */
 export async function uploadMedia(opts: {
   filePath: string
@@ -699,6 +724,9 @@ export async function uploadMedia(opts: {
   // 等的时候换了账户：这一件是上一个人的，不带着他的回答发给后一个人
   if (session !== getSession() || generation !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
   const headers = await cloudWriteHeaders('/api/mobile/media', 'POST', false, opts.accountScope)
+  const permit = await uploadPermit(headers, opts.deviceId, opts.projectKey, opts.mediaType)
+  if (session !== getSession() || generation !== cloudGeneration) throw new ApiError(1, t('postpaid.refresh'))
+  if (permit) headers['X-Upload-Permit'] = permit
   return new Promise((resolve, reject) => {
     const task = wx.uploadFile({
       url: BASE_URL + '/api/mobile/media',

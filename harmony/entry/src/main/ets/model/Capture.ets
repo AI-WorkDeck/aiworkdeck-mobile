@@ -80,6 +80,8 @@ export function sameProject(a: RelayProject, b: RelayProject): boolean {
 export interface StoredRow {
   scratchReleased?: boolean
   cloudResumeRequired?: boolean
+  /** The server refused this file (see refusesUploads): only a manual retry sends it again. */
+  retryByHand?: boolean
   kind: string
   state: string
   progress: number
@@ -108,6 +110,7 @@ export class CaptureItem {
   accountScope: string | null = null
   captureSession: string | null = null
   scratchReleased: boolean = false
+  retryByHand: boolean = false
 
   get isUnassignedWaiting(): boolean { return this.project === null && this.state === TransferState.waiting }
   get queueCaption(): string { return this.isUnassignedWaiting ? tr('queue.unassigned') : TransferStateOps.caption(this.state) }
