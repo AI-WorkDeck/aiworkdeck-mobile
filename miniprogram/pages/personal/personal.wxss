@@ -43,6 +43,16 @@ button.report-secondary[disabled] { background: var(--track); color: var(--fg-fa
 .report-sent { font-size: 32rpx; font-weight: 600; color: var(--accent); }
 .report-response { display: flex; flex-direction: column; gap: 12rpx; padding: 24rpx; background: var(--bg-grouped); border-radius: var(--r-sm); }
 .report-response__body { font-size: 28rpx; color: var(--fg); line-height: 1.5; white-space: pre-wrap; }
+/* The text scrolls; the two answers stay in view at any text size. */
+.consent-sheet { max-height: 88vh; overflow: hidden; }
+.consent-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28rpx; }
+.consent-body > * { flex-shrink: 0; }
+.consent-section { display: flex; flex-direction: column; gap: 8rpx; }
+.consent-section__title { font-size: 30rpx; font-weight: 600; color: var(--fg); line-height: 1.5; }
+.consent-section__text { font-size: 28rpx; color: var(--fg); line-height: 1.6; }
+.consent-link { display: flex; align-items: center; min-height: 44px; font-size: 28rpx; color: var(--accent); }
+.consent-actions { flex-shrink: 0; display: flex; flex-direction: column; gap: 16rpx; }
+button.consent-action { height: auto; padding: 20rpx 32rpx; white-space: normal; }
 .event { display: flex; flex-direction: column; gap: 12rpx; }
 .event-title { font-size: 32rpx; font-weight: 600; }
 .welcome { padding: 50rpx 0; font-size: 36rpx; display: flex; flex-direction: column; gap: 18rpx; }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { PersonalConversation, personalCopyDestinations, desktopCopyNeedsUpgrade } from '../miniprogram/utils/personal.ts'
 import { t } from '../miniprogram/utils/i18n.ts'
 let definition: any
@@ -65,6 +66,58 @@ test('assistant disable clears current conversation only after settings succeeds
   assert.equal(page.data.messages.length, 0)
   assert.equal(page.data.draft, '')
   assert.equal(page.conversation.pending, undefined)
+})
+test('assistant disable also clears the over-limit warning when the status refresh then fails', async () => {
+  const { page } = fixture()
+  page.onInput({ detail: { value: '测'.repeat(8100) } })
+  assert.equal(page.data.draftOverLimit, true)
+  const request = (globalThis as any).wx.request
+  ;(globalThis as any).wx.request = (opts: any) => opts.url.endsWith('/assistant/status') ? opts.fail() : request(opts)
+  await page.onConsent({ currentTarget: { dataset: { feature: 'assistant', enabled: false } } })
+  assert.equal(page.data.draft, '')
+  assert.equal(page.data.draftOverLimit, false)
+  assert.equal(page.data.draftLimitError, '')
+})
+const turnOn = { currentTarget: { dataset: { feature: 'assistant', enabled: true } } }
+test('turning the assistant on shows the four parts and sends nothing until the user agrees', async () => {
+  const { page, calls } = fixture()
+  const opened: string[] = []
+  ;(globalThis as any).wx.navigateTo = (opts: any) => { opened.push(opts.url) }
+  await page.onConsent(turnOn)
+  assert.equal(page.data.consentOpen, true)
+  assert.deepEqual(page.data.consentSections, ['content', 'processor', 'billing', 'off'].map(part => ({
+    title: t(`personal.assistantConsent.${part}.title`),
+    text: t(part === 'content' ? 'personal.assistantConsent.content' : part === 'processor' ? 'personal.assistantConsent.processor.cn' : `personal.assistantConsent.${part}`),
+  })))
+  page.onConsentPrivacy()
+  assert.deepEqual(opened, ['/pages/legal/legal?kind=privacy&region=cn'])
+  page.onConsentDecline()
+  assert.equal(page.data.consentOpen, false)
+  await page.onConsentAgree()
+  assert.equal(calls.length, 0)
+
+  await page.onConsent(turnOn)
+  await page.onConsentAgree()
+  assert.equal(page.data.consentOpen, false)
+  const writes = calls.filter(call => call.method !== 'GET')
+  assert.equal(writes.length, 1)
+  assert.ok(writes[0].url.endsWith('/assistant/settings'))
+  assert.equal(writes[0].method, 'PUT')
+  assert.equal(writes[0].data.enabled, true)
+})
+test('an answer given after the account changed is not saved for the new account', async () => {
+  const { page, calls, changeAccount } = fixture()
+  await page.onConsent(turnOn); changeAccount(); await page.onConsentAgree()
+  assert.equal(calls.length, 0)
+})
+test('the answers stay outside the scrolling text and the texts are readable by a screen reader', () => {
+  const wxml = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
+  const body = wxml.indexOf('class="consent-body"'), actions = wxml.indexOf('class="consent-actions"')
+  assert.ok(body > 0 && body < wxml.indexOf('onConsentPrivacy') && wxml.indexOf('onConsentPrivacy') < actions)
+  assert.ok(actions < wxml.indexOf('bindtap="onConsentAgree"') && wxml.includes('bindtap="onConsentDecline"'))
+  const wxss = readFileSync(new URL('../miniprogram/pages/personal/personal.wxss', import.meta.url), 'utf8')
+  assert.match(wxss, /\.consent-body \{[^}]*overflow-y: auto/)
+  assert.match(wxss, /\.consent-actions \{ flex-shrink: 0/)
 })
 test('disabled assistant never sends entered text', async () => {
   const { page, calls } = fixture(); page.data.status.enabled = false

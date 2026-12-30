@@ -1257,6 +1257,23 @@ test('submit success deletes matching draft even after page unload or session lo
     await submitting2
     assert.equal((storage['awd.personalReportDraft'] as any)?.conversationId, OTHER_CONV)
   }
+
+  // K4: the account changed while the report was in flight; the new account's draft stays even with the same conversation and request.
+  {
+    const { page, storage, setHandler, setSession, setUser } = createFixture()
+    const held: any[] = []
+    setHandler(opts => { held.push(opts) })
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Report of account 71' } })
+    const submitting = page.onSubmitReport()
+    assert.equal(held.length, 1)
+    setSession('session-72'); setUser(72)
+    const other = { scope: 'https://addin.aiworkdeck.com:72', conversationId: CONV_ID, requestId: REQ_1, description: 'Draft of account 72', savedAt: Date.now(), autoOpened: false }
+    storage['awd.personalReportDraft'] = other
+    held[0].success({ statusCode: 200, data: { code: 0, data: { id: 955 } } })
+    await submitting
+    assert.deepEqual(storage['awd.personalReportDraft'], other)
+  }
 })
 
 test('autoOpened marker works independently for auto-reopen without cancel and for typing then cancelling before reopen', async () => {
