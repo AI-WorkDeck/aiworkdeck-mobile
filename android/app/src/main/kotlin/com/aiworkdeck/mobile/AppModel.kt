@@ -665,30 +665,30 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The one place that turns the phone's captures into what the signed-in account sees (dev-board#3091).
      * 从磁盘重读一遍并派生出各个视图值。读不出来不清空界面——宁可显示上一次的状态。 */
-    suspend fun refresh() = refreshing.withLock { readCaptures() }
-
-    private suspend fun readCaptures() {
-        if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
-        val stored = try { evidence.loadAllAccounts() } catch (_: Exception) { return }
-        val selected = _selectedProject.value
-        // Read after the disk, with no suspension from here on: the split is always for the account signed in now.
-        val now = com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs)
-        val (all, hidden) = if (ScreenshotMode.enabled) stored to HiddenCaptures()
-            else CaptureVisibility.split(stored, now, prefs.viewedOldCaptures(now.accountScope))
-        _hiddenCaptures.value = hidden
-        val hold = { item: CaptureItem -> com.aiworkdeck.mobile.services.UploadAccounts.hold(item, now) }
-        _uploadHolds.value = hold
-        _items.value = all
-        _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
-        _tally.value = TransferTally.of(_currentItems.value, hold)
-        _otherPendingCount.value = otherPendingCount(all, selected)
-        val scope = backend.personalAccountScope()
-        _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->
-            prefs.organizationResult(scope, item.effectiveClientMediaId)?.let { item.id to it }
-        }.toMap()
-        // Taken in this session before its account was known: write the account down before the session ends.
-        val verified = now.accountScope
-        val unclaimed = all.filter { it.accountScope == null && it.captureSession != null && it.captureSession == now.captureSession }
-        if (verified != null && unclaimed.isNotEmpty()) evidence.claimAccount(unclaimed.map { it.id }.toSet(), verified)
+    suspend fun refresh() {
+        refreshing.withLock {
+            if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
+            val stored = try { evidence.loadAllAccounts() } catch (_: Exception) { return }
+            val selected = _selectedProject.value
+            // Read after the disk, with no suspension from here on: the split is always for the account signed in now.
+            val now = com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs)
+            val (all, hidden) = if (ScreenshotMode.enabled) stored to HiddenCaptures()
+                else CaptureVisibility.split(stored, now, prefs.viewedOldCaptures(now.accountScope))
+            _hiddenCaptures.value = hidden
+            val hold = { item: CaptureItem -> com.aiworkdeck.mobile.services.UploadAccounts.hold(item, now) }
+            _uploadHolds.value = hold
+            _items.value = all
+            _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
+            _tally.value = TransferTally.of(_currentItems.value, hold)
+            _otherPendingCount.value = otherPendingCount(all, selected)
+            val scope = backend.personalAccountScope()
+            _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->
+                prefs.organizationResult(scope, item.effectiveClientMediaId)?.let { item.id to it }
+            }.toMap()
+            // Taken in this session before its account was known: write the account down before the session ends.
+            val verified = now.accountScope
+            val unclaimed = all.filter { it.accountScope == null && it.captureSession != null && it.captureSession == now.captureSession }
+            if (verified != null && unclaimed.isNotEmpty()) evidence.claimAccount(unclaimed.map { it.id }.toSet(), verified)
+        }
     }
 }
