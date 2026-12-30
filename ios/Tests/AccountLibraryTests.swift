@@ -64,14 +64,22 @@ import XCTest
         XCTAssertEqual(model.hiddenCaptures.otherAccount, 1)
         let size = CGSize(width: 320, height: 568)
         let host = UIHostingController(rootView: LibraryView(onClose: {}).environment(model).frame(width: size.width, height: size.height))
-        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        // Without a scene the window is never laid out while we wait, and a half-done first layout gets measured.
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true; window.rootViewController = nil }
-        try await Task.sleep(for: .milliseconds(500))
-        host.view.layoutIfNeeded()
+        var height: CGFloat = 0, steady = 0
+        for _ in 0..<100 where steady < 5 {
+            try await Task.sleep(for: .milliseconds(50))
+            let now = verticalScroll(in: host.view)?.contentSize.height ?? 0
+            steady = now > 100 && now == height ? steady + 1 : 0
+            height = now
+        }
+        XCTAssertEqual(steady, 5, "The page never came to rest")
         let list = try XCTUnwrap(verticalScroll(in: host.view))
-        let room = list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom
+        let room = min(list.bounds.height, size.height) - list.adjustedContentInset.top - list.adjustedContentInset.bottom
         XCTAssertGreaterThan(list.contentSize.height, 100, "The empty text and the line must be laid out")
         XCTAssertLessThanOrEqual(list.contentSize.height, room, "The line is below the first screen")
     }
