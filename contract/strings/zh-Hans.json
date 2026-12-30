@@ -834,5 +834,13 @@
   "queue.confirmUpload": "上传",
   "queue.scratchUnavailable": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
   "queue.filedTo": "已归类到 {project}",
-  "queue.openCloudStorage": "开通云存储"
+  "queue.openCloudStorage": "开通云存储",
+  "library.hiddenOther": "这台手机上还有 {n} 件是用别的账号拍的，换回那个账号就能看到。那个账号进不去了，请联系 [[support.email]]。",
+  "library.hiddenVerifying": "正在确认登录账号，连上网后显示其余 {n} 件。",
+  "library.hiddenSignedOut": "这台手机上还有 {n} 件，登录拍摄时的账号就能看到。",
+  "library.hiddenUnrecorded": "有 {n} 件旧照片没记下是哪个账号拍的，照片都还在这台手机上。",
+  "library.unrecordedView": "查看",
+  "library.unrecordedConfirm.title": "查看这 {n} 件旧照片？",
+  "library.unrecordedConfirm.text": "这些照片可能是别的账号拍的。查看后会显示照片和项目名。",
+  "settings.stopRecordingFirst": "正在录音或录像。请先停止并保存，再退出或注销账号。"
 }

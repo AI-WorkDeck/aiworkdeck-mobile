@@ -62,7 +62,7 @@ class ArchiveMoveQueueTest {
         val item = store.save(MediaKind.photo, temp, Instant.parse("2026-11-01T08:00:00Z"), null, source)
         store.updateState(item.id, TransferState.uploading)
         store.updateState(item.id, TransferState.uploaded, progress = 1.0)
-        return store.loadAll().single { it.id == item.id }
+        return store.loadAllAccounts().single { it.id == item.id }
     }
 
     @Test fun movesUploadedItemThroughRegisterUploadAndDone() = runTest {
@@ -75,7 +75,7 @@ class ArchiveMoveQueueTest {
         val queue = ArchiveMoveQueue(store, service) { account }
 
         queue.begin(item.id, target)
-        val pending = store.loadAll().single()
+        val pending = store.loadAllAccounts().single()
         assertTrue(pending.moveBlocksMutation)
         assertEquals(TransferState.uploading, pending.queueState)
         assertEquals(item.manifest.clientMediaId, pending.archiveMove!!.sourceClientMediaId)
@@ -83,7 +83,7 @@ class ArchiveMoveQueueTest {
         queue.kick()
         assertEquals(listOf("register", "upload", "status"), service.calls)
         assertEquals(pending.archiveMove!!.targetClientMediaId, service.uploads.single().second)
-        val done = store.loadAll().single()
+        val done = store.loadAllAccounts().single()
         assertEquals(ArchiveMoveStatus.done, done.archiveMove!!.status)
         assertEquals("uid-b", done.project!!.projectUid)
         assertEquals(TransferState.arrived, done.state)
@@ -102,7 +102,7 @@ class ArchiveMoveQueueTest {
         val queue = ArchiveMoveQueue(store, service) { account }
         queue.begin(item.id, target)
         queue.kick()
-        val failed = store.loadAll().single()
+        val failed = store.loadAllAccounts().single()
         assertEquals(ArchiveMoveStatus.failed, failed.archiveMove!!.status)
         assertTrue(failed.archiveMove!!.registrationRejected)
         assertEquals("not registered", failed.queueError)
@@ -121,13 +121,13 @@ class ArchiveMoveQueueTest {
         val queue = ArchiveMoveQueue(store, service) { account }
         queue.begin(item.id, target)
         queue.kick()
-        val uncertain = store.loadAll().single()
+        val uncertain = store.loadAllAccounts().single()
         assertFalse(uncertain.archiveMove!!.registered)
         assertNotNull(uncertain.archiveMove!!.lastError)
         assertTrue(uncertain.moveBlocksMutation)
         fail = false
         queue.kick()
-        val waiting = store.loadAll().single()
+        val waiting = store.loadAllAccounts().single()
         assertEquals(ArchiveMoveStatus.waitingSource, waiting.archiveMove!!.status)
         assertTrue(waiting.archiveMove!!.targetUploaded)
         assertNull(waiting.archiveMove!!.lastError)
@@ -156,7 +156,7 @@ class ArchiveMoveQueueTest {
         val queue = ArchiveMoveQueue(store, service) { account }
         queue.begin(item.id, target)
         queue.kick()
-        val failed = store.loadAll().single()
+        val failed = store.loadAllAccounts().single()
         assertEquals(ArchiveMoveStatus.failed, failed.archiveMove!!.status)
         assertEquals(TransferState.failed, failed.queueState)
         assertEquals("relay expired", failed.queueError)
@@ -169,7 +169,7 @@ class ArchiveMoveQueueTest {
         queue.retry(item.id)
         queue.kick()
         assertEquals(listOf("retry", "upload", "status"), service.calls)
-        assertEquals(ArchiveMoveStatus.done, store.loadAll().single().archiveMove!!.status)
+        assertEquals(ArchiveMoveStatus.done, store.loadAllAccounts().single().archiveMove!!.status)
     }
 
     @Test fun beginRefusesSameProjectUnattemptedAndInProgress() = runTest {
@@ -178,7 +178,7 @@ class ArchiveMoveQueueTest {
         val item = uploadedItem(store)
         try { queue.begin(item.id, source.copy(name = "改名")); fail() } catch (e: ApiError) {}
         val fresh = store.save(MediaKind.photo, tmp.newFile().apply { writeText("x") }, Instant.now(), null, source)
-        assertTrue(store.loadAll().single { it.id == fresh.id }.canMoveToProject)
+        assertTrue(store.loadAllAccounts().single { it.id == fresh.id }.canMoveToProject)
         try { queue.begin(fresh.id, target); fail("未上传过的件直接改目标，不走远端移动") } catch (e: ApiError) {}
         queue.begin(item.id, target)
         try { queue.begin(item.id, target); fail() } catch (e: ApiError) {}
@@ -189,14 +189,14 @@ class ArchiveMoveQueueTest {
         val item = uploadedItem(store)
         val queue = ArchiveMoveQueue(store, FakeService()) { account }
         queue.begin(item.id, target)
-        val move = store.loadAll().single().archiveMove!!
+        val move = store.loadAllAccounts().single().archiveMove!!
         try {
             store.applyArchiveMoveReply(item.id, move.requestId, ArchiveMoveReply(move.requestId, ArchiveMoveStatus.done, "other-target"))
             fail("目标回执对不上要报错")
         } catch (_: ApiError) {}
         store.applyArchiveMoveReply(item.id, move.requestId, FakeService.reply(move, ArchiveMoveStatus.done))
         store.applyArchiveMoveReply(item.id, move.requestId, FakeService.reply(move, ArchiveMoveStatus.waitingTarget))
-        assertEquals(ArchiveMoveStatus.done, store.loadAll().single().archiveMove!!.status)
+        assertEquals(ArchiveMoveStatus.done, store.loadAllAccounts().single().archiveMove!!.status)
     }
 
     @Test fun corruptedLocalCopyFailsBeforeUploadingTarget() = runTest {
@@ -208,7 +208,7 @@ class ArchiveMoveQueueTest {
         item.localFile.writeText("tampered")
         queue.kick()
         assertEquals(listOf("register"), service.calls)
-        val pending = store.loadAll().single()
+        val pending = store.loadAllAccounts().single()
         assertTrue(pending.moveBlocksMutation)
         assertFalse(pending.archiveMove!!.targetUploaded)
         assertNotNull(pending.archiveMove!!.lastError)
@@ -220,8 +220,8 @@ class ArchiveMoveQueueTest {
         ArchiveMoveQueue(store, FakeService()) { account }.begin(item.id, target)
         store.updateState(item.id, TransferState.waiting)
         store.updateState(item.id, TransferState.failed, cloudResumeRequired = true)
-        assertEquals(TransferState.uploaded, store.loadAll().single().state)
-        assertFalse(store.loadAll().single().cloudResumeRequired)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
+        assertFalse(store.loadAllAccounts().single().cloudResumeRequired)
 
         val uploads = mutableListOf<String>()
         val uploader = object : Uploader {
@@ -233,20 +233,20 @@ class ArchiveMoveQueueTest {
         UploadQueue(store, uploader).run { kick(); retryFailed(); checkDelivered() }
         assertTrue(uploads.isEmpty())
         assertFalse(store.delete(setOf(item.id)))
-        assertEquals(1, store.loadAll().size)
+        assertEquals(1, store.loadAllAccounts().size)
     }
 
     @Test fun moveToProjectOnlyBeforeFirstUploadAttempt() = runTest {
         val store = newStore()
         val fresh = store.save(MediaKind.photo, tmp.newFile().apply { writeText("x") }, Instant.now(), null, null)
-        assertTrue(store.loadAll().single().canMoveToProject)
+        assertTrue(store.loadAllAccounts().single().canMoveToProject)
         store.moveToProject(fresh.id, target)
-        val moved = store.loadAll().single()
+        val moved = store.loadAllAccounts().single()
         assertEquals("uid-b", moved.project!!.projectUid)
         assertEquals(TransferState.waiting, moved.state)
         store.updateState(fresh.id, TransferState.uploading)
         store.updateState(fresh.id, TransferState.failed, error = "x")
-        assertTrue(store.loadAll().single().uploadAttempted)
+        assertTrue(store.loadAllAccounts().single().uploadAttempted)
         try { store.moveToProject(fresh.id, source); fail("尝试过上传就不能悄悄改去向") } catch (_: ApiError) {}
     }
 
@@ -261,7 +261,7 @@ class ArchiveMoveQueueTest {
         assertEquals(TransferState.waiting, copy.state)
         assertFalse(copy.uploadAttempted)
         assertEquals("original-bytes", copy.localFile.readText())
-        val original = store.loadAll().single { it.id == item.id }
+        val original = store.loadAllAccounts().single { it.id == item.id }
         assertEquals(TransferState.uploaded, original.state)
         assertEquals("uid-a", original.project!!.projectUid)
     }
@@ -272,7 +272,7 @@ class ArchiveMoveQueueTest {
         val item = store.save(MediaKind.photo, tmp.newFile().apply { writeText("x") }, Instant.now(), null, source)
         val manifest = java.io.File(root, "manifest/${item.id}.json")
         manifest.writeText(manifest.readText().replace(Regex(",?\\s*\"uploadAttempted\":\\s*false"), ""))
-        assertTrue(EvidenceStore(root, DeviceFacts("x", "x", "x")).loadAll().single().uploadAttempted)
+        assertTrue(EvidenceStore(root, DeviceFacts("x", "x", "x")).loadAllAccounts().single().uploadAttempted)
     }
 
     @Test fun decodeMoveResponseOnlyUnlocksExplicitRejection() {

@@ -41,7 +41,7 @@ final class RecordingRecoveryTests: XCTestCase {
         XCTAssertFalse(service.isRecording)
         XCTAssertEqual(service.lastSavedID, draft.id)
         XCTAssertTrue(service.notice?.contains(tr("rec.recovery.saved", ["count": "1"])) == true)
-        let items = try await store.loadAll()
+        let items = try await store.loadAllAccounts()
         let saved = try XCTUnwrap(items.first { $0.id == draft.id })
         let player = try AVAudioPlayer(contentsOf: saved.localURL)
         XCTAssertGreaterThan(player.duration, 0)

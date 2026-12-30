@@ -29,7 +29,7 @@ final class AccountScopeUploadTests: XCTestCase {
     }
 
     private func row(_ store: EvidenceStore, _ id: UUID) async throws -> CaptureItem {
-        let rows = try await store.loadAll()
+        let rows = try await store.loadAllAccounts()
         return try XCTUnwrap(rows.first { $0.id == id })
     }
 
@@ -249,7 +249,7 @@ final class AccountScopeRoundTwoTests: XCTestCase {
     }
 
     private func row(_ store: EvidenceStore, _ id: UUID) async throws -> CaptureItem {
-        let rows = try await store.loadAll()
+        let rows = try await store.loadAllAccounts()
         return try XCTUnwrap(rows.first { $0.id == id })
     }
 
@@ -412,7 +412,7 @@ final class AccountScopeEpochTests: XCTestCase {
         let authorized = try await gate.authorize(write("synthetic-a"), session: session)
         XCTAssertEqual(authorized.value(forHTTPHeaderField: "X-Cloud-Epoch"), "3")
         XCTAssertEqual(defaults.string(forKey: "cloudEpoch.v1.https://addin.aiworkdeck.com:41"), "3")
-        let v14 = try await store.loadAll().first { $0.id == item.id }
+        let v14 = try await store.loadAllAccounts().first { $0.id == item.id }
         let row = try XCTUnwrap(v14)
         XCTAssertFalse(row.cloudResumeRequired)
         XCTAssertEqual(row.state, .waiting)
@@ -430,7 +430,7 @@ final class AccountScopeEpochTests: XCTestCase {
             stamp: CaptureStamp(accountScope: "account-a", captureSession: "session-a"))
         ScopeEpochProtocol.epoch = 7
         do { _ = try await CloudEpoch(defaults: defaults, store: store).authorize(write("synthetic-a"), session: session); XCTFail("changed generation") } catch {}
-        let v15 = try await store.loadAll().first { $0.id == item.id }
+        let v15 = try await store.loadAllAccounts().first { $0.id == item.id }
         let row = try XCTUnwrap(v15)
         XCTAssertTrue(row.cloudResumeRequired)
         XCTAssertEqual(row.state, .failed)
@@ -447,7 +447,7 @@ final class AccountScopeEpochTests: XCTestCase {
         let gate = CloudEpoch(defaults: defaults, store: store)
         let before = await gate.revision()
         try await gate.accountChanged()
-        let v16 = try await store.loadAll().first { $0.id == item.id }
+        let v16 = try await store.loadAllAccounts().first { $0.id == item.id }
         let row = try XCTUnwrap(v16)
         XCTAssertFalse(row.cloudResumeRequired)
         XCTAssertEqual(row.state, .waiting)

@@ -834,5 +834,13 @@
   "queue.confirmUpload": "上傳",
   "queue.scratchUnavailable": "此帳號目前沒有可用的雲端儲存空間，資料無法放入臨時專案。請選擇電腦端專案後上傳。",
   "queue.filedTo": "已歸類到 {project}",
-  "queue.openCloudStorage": "開通雲端儲存空間"
+  "queue.openCloudStorage": "開通雲端儲存空間",
+  "library.hiddenOther": "這支手機上還有 {n} 件是用別的帳號拍的，切換回那個帳號就能看到。那個帳號無法登入了，請聯絡 [[support.email]]。",
+  "library.hiddenVerifying": "正在確認登入帳號，連上網路後顯示其餘 {n} 件。",
+  "library.hiddenSignedOut": "這支手機上還有 {n} 件，登入拍攝時的帳號就能看到。",
+  "library.hiddenUnrecorded": "有 {n} 件舊照片沒記下是哪個帳號拍的，照片都還在這支手機上。",
+  "library.unrecordedView": "查看",
+  "library.unrecordedConfirm.title": "查看這 {n} 件舊照片？",
+  "library.unrecordedConfirm.text": "這些照片可能是別的帳號拍的。查看後會顯示照片和專案名稱。",
+  "settings.stopRecordingFirst": "正在錄音或錄影。請先停止並儲存，再登出或刪除帳號。"
 }

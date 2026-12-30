@@ -834,5 +834,13 @@
   "queue.confirmUpload": "Upload",
   "queue.scratchUnavailable": "This account currently has no available cloud storage, so captures cannot be stored in the temporary project. Choose a desktop project to upload.",
   "queue.filedTo": "Assigned to {project}",
-  "queue.openCloudStorage": "Turn on cloud storage"
+  "queue.openCloudStorage": "Turn on cloud storage",
+  "library.hiddenOther": "Captured on this phone with another account: {n}. Switch back to that account to see them. Can't sign in to it any more? Email [[support.email]].",
+  "library.hiddenVerifying": "Confirming your account. The remaining items ({n}) appear once you're online.",
+  "library.hiddenSignedOut": "More items on this phone: {n}. Sign in to the account they were captured with to see them.",
+  "library.hiddenUnrecorded": "Older photos with no record of which account took them: {n}. They are all still on this phone.",
+  "library.unrecordedView": "View",
+  "library.unrecordedConfirm.title": "View these older photos ({n})?",
+  "library.unrecordedConfirm.text": "These photos may have been taken with another account. Viewing them shows the photos and their project names.",
+  "settings.stopRecordingFirst": "A recording is in progress. Stop and save it first, then sign out or delete the account."
 }

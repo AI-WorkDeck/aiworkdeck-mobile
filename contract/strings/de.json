@@ -834,5 +834,13 @@
   "queue.confirmUpload": "Hochladen",
   "queue.scratchUnavailable": "Für dieses Konto ist derzeit kein Cloud-Speicher verfügbar. Aufnahmen können daher nicht im temporären Projekt gespeichert werden. Wählen Sie zum Hochladen ein Desktop-Projekt.",
   "queue.filedTo": "Zugewiesen an {project}",
-  "queue.openCloudStorage": "Cloud-Speicher aktivieren"
+  "queue.openCloudStorage": "Cloud-Speicher aktivieren",
+  "library.hiddenOther": "Auf diesem Telefon mit einem anderen Konto aufgenommen: {n}. Wechseln Sie zu diesem Konto zurück, um sie zu sehen. Kein Zugang mehr zu diesem Konto? Schreiben Sie an [[support.email]].",
+  "library.hiddenVerifying": "Ihr Konto wird bestätigt. Die übrigen Aufnahmen ({n}) erscheinen, sobald Sie online sind.",
+  "library.hiddenSignedOut": "Weitere Aufnahmen auf diesem Telefon: {n}. Melden Sie sich mit dem Konto an, mit dem sie aufgenommen wurden, um sie zu sehen.",
+  "library.hiddenUnrecorded": "Ältere Fotos ohne Angabe, mit welchem Konto sie aufgenommen wurden: {n}. Sie sind alle noch auf diesem Telefon.",
+  "library.unrecordedView": "Ansehen",
+  "library.unrecordedConfirm.title": "Diese älteren Fotos ({n}) ansehen?",
+  "library.unrecordedConfirm.text": "Diese Fotos wurden möglicherweise mit einem anderen Konto aufgenommen. Beim Ansehen werden die Fotos und ihre Projektnamen angezeigt.",
+  "settings.stopRecordingFirst": "Eine Aufnahme läuft. Stoppen und speichern Sie sie zuerst, bevor Sie sich abmelden oder das Konto löschen."
 }

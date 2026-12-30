@@ -24,7 +24,7 @@ export function invalidateCloudEpoch(): void { generation++; snapshots.clear() }
 async function pauseCloud(): Promise<void> {
   const store: EvidenceStore | null = evidence
   if (store === null) throw new ApiError(1, tr('postpaid.refresh'))
-  for (const item of await store.loadAll()) if (item.state === TransferState.waiting || item.state === TransferState.uploading || item.state === TransferState.failed) {
+  for (const item of await store.loadAllAccounts()) if (item.state === TransferState.waiting || item.state === TransferState.uploading || item.state === TransferState.failed) {
     await store.updateState(item.id, TransferState.failed, 0, null, true)
   }
 }

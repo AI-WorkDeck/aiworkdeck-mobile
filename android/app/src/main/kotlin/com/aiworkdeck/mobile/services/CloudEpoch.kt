@@ -31,7 +31,7 @@ object CloudEpoch {
     fun accountChanged() { invalidate() }
     @Synchronized fun invalidate() { generation++; snapshots.clear() }
     private fun pause() = runBlocking {
-        store?.loadAll()?.filter { it.state in setOf(TransferState.waiting, TransferState.uploading, TransferState.failed) }?.forEach {
+        store?.loadAllAccounts()?.filter { it.state in setOf(TransferState.waiting, TransferState.uploading, TransferState.failed) }?.forEach {
             store?.updateState(it.id, TransferState.failed, cloudResumeRequired = true)
         }
     }

@@ -13,7 +13,7 @@ test('Harmony cloud handshake freezes epoch by origin and session; unavailable s
   '@kit.NetworkKit':{http:{RequestMethod:{GET:'GET'},HttpDataType:{STRING:'STRING'},createHttp:()=>({request:async(url,opts)=>{if(url.endsWith('/auth/me'))return {responseCode:200,result:JSON.stringify({code:0,data:{id:opts.header['X-Session-Id'].charCodeAt(0)}})};calls++;return {responseCode:200,result:JSON.stringify({cloudAccess:available?{epoch}:{canWrite:false}})}},destroy(){}})}},
   '@kit.ArkTS':{JSON}, './ApiTypes':{asRecord:v=>v&&typeof v==='object'?v:null,decodeAccountUser:o=>o},'../model/Envelope':{ApiError:Error},'../design/L10n':{tr:k=>k},
  })
- const bindings=new Map();gate.configureCloudEpoch({cloudEpochBinding:async k=>bindings.get(k)??'',setCloudEpochBinding:async(k,v)=>bindings.set(k,v)},{loadAll:async()=>[]})
+ const bindings=new Map();gate.configureCloudEpoch({cloudEpochBinding:async k=>bindings.get(k)??'',setCloudEpochBinding:async(k,v)=>bindings.set(k,v)},{loadAllAccounts:async()=>[]})
  assert.equal(await gate.cloudEpoch('https://cn.invalid','a','en'),'3')
  epoch=4;assert.equal(await gate.cloudEpoch('https://cn.invalid','a','en'),'3');assert.equal(calls,1)
  assert.equal(await gate.cloudEpoch('https://cn.invalid','b','en'),'4')
@@ -22,7 +22,7 @@ test('Harmony cloud handshake freezes epoch by origin and session; unavailable s
 test('Harmony queue restores paused jobs only through manual retry, including a new queue instance',async()=>{
  let saved={id:'old',state:'waiting',cloudResumeRequired:false,project:{key:'p'},kind:'photo',localPath:'/retained',capturedAtMs:()=>0}
  let uploads=0
- const store={loadAll:async()=>[{...saved}],updateState:async(id,state,progress,error,paused)=>{if(paused!=null)saved.cloudResumeRequired=paused;saved.state=saved.cloudResumeRequired?'failed':state},
+ const store={loadAllAccounts:async()=>[{...saved}],updateState:async(id,state,progress,error,paused)=>{if(paused!=null)saved.cloudResumeRequired=paused;saved.state=saved.cloudResumeRequired?'failed':state},
   // dev-board#2949: the retry plan lives in EvidenceStore (covered for real in account-scope.test.mjs).
   retryPlan:async(ids,account)=>({account,ready:saved.state==='failed'?[saved.id]:[],needsConfirmation:[],projects:[],skippedUnassigned:0,skippedOtherAccount:0}),
   retry:async plan=>{for(const id of plan.ready)if(id===saved.id){saved.cloudResumeRequired=false;saved.state='waiting'}return plan.ready}}

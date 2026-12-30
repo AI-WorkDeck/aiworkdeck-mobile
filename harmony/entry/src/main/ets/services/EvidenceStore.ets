@@ -156,8 +156,9 @@ export class EvidenceStore {
     })
   }
 
-  /** 按采集时刻降序。解析不了的 manifest 跳过并记日志——不把坏记录变成界面上的空格子。 */
-  async loadAll(): Promise<CaptureItem[]> {
+  /** Every account's captures (dev-board#3091): pages take theirs from AppModel, which shows only the signed-in account's.
+   * 按采集时刻降序。解析不了的 manifest 跳过并记日志——不把坏记录变成界面上的空格子。 */
+  async loadAllAccounts(): Promise<CaptureItem[]> {
     return await this.run<CaptureItem[]>(async (): Promise<CaptureItem[]> => this.loadAllLocked())
   }
 
@@ -299,8 +300,8 @@ export class EvidenceStore {
   /**
    * 清理孤儿原件：有文件没 manifest，说明上次写到一半崩了；没有哈希与采集环境，留着只会误导。
    *
-   * 保留名单按磁盘上的 manifest **文件名**算，而不是 loadAll 解析出来的记录：解析不了的
-   * manifest（写坏了、字段对不上）会被 loadAll 跳过，照那份名单扫就等于把还有 manifest 的
+   * 保留名单按磁盘上的 manifest **文件名**算，而不是 loadAllAccounts 解析出来的记录：解析不了的
+   * manifest（写坏了、字段对不上）会被 loadAllAccounts 跳过，照那份名单扫就等于把还有 manifest 的
    * 原件也删了——现场不可复现，宁可留着一份待人工捞的原件。
    */
   async sweepOrphans(): Promise<number> {

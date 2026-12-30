@@ -14,7 +14,7 @@
  */
 
 import type { RelayProject } from './api'
-import { enqueueCapture } from './queue'
+import { enqueueCapture, captureOwner, type CaptureOwner } from './queue'
 import { t } from './i18n'
 import { Mp3VoiceDetector, SilenceWindow } from './silence-monitor'
 
@@ -38,6 +38,7 @@ export interface RecorderCallbacks {
 interface Session extends RecorderCallbacks {
   id: number
   project: RelayProject | null
+  owner: CaptureOwner
   segmentIndex: number
   manualStop: boolean
   /** 被系统中断（通话等），停止后必须提示 */
@@ -96,7 +97,7 @@ function getManager(): WechatMiniprogram.RecorderManager {
           if (s.interrupted || !s.manualStop) notice = t('rec.interruption.saved')
           s.onFinish()
         }
-      })
+      }, s.owner)
     } catch { finishError(s) }
   })
 
@@ -235,7 +236,7 @@ export async function startRecording(project: RelayProject | null, callbacks: Re
   try {
     const ok = await ensureRecordAuth()
     if (!ok) return false
-    session = { id: ++nextSessionId, project, segmentIndex: 1, manualStop: false, interrupted: false, finalizing: false, segmentStarted: false, errorTimer: null,
+    session = { id: ++nextSessionId, project, owner: captureOwner(), segmentIndex: 1, manualStop: false, interrupted: false, finalizing: false, segmentStarted: false, errorTimer: null,
       elapsedMs: 0, resumedAt: null, paused: false, pauseIntent: null, detector: null,
       silence: new SilenceWindow(), monitorUnavailable: false, lastFrameAt: Date.now(), monitorTimer: null, ...callbacks }
     const current = session

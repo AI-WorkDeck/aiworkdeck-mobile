@@ -834,5 +834,13 @@
   "queue.confirmUpload": "アップロード",
   "queue.scratchUnavailable": "このアカウントでは現在クラウドストレージを利用できないため、撮影した資料を一時プロジェクトに保存できません。パソコン側のプロジェクトを選択してアップロードしてください。",
   "queue.filedTo": "{project} に割り当て済み",
-  "queue.openCloudStorage": "クラウドストレージを有効にする"
+  "queue.openCloudStorage": "クラウドストレージを有効にする",
+  "library.hiddenOther": "この端末には別のアカウントで撮影したものが {n} 件あります。そのアカウントに戻すと表示されます。そのアカウントに入れなくなった場合は [[support.email]] までご連絡ください。",
+  "library.hiddenVerifying": "アカウントを確認しています。インターネットに接続すると残りの {n} 件が表示されます。",
+  "library.hiddenSignedOut": "この端末にはほかに {n} 件あります。撮影時のアカウントでサインインすると表示されます。",
+  "library.hiddenUnrecorded": "どのアカウントで撮影したか記録のない古い写真が {n} 件あります。写真はすべてこの端末に残っています。",
+  "library.unrecordedView": "表示",
+  "library.unrecordedConfirm.title": "この古い写真 {n} 件を表示しますか？",
+  "library.unrecordedConfirm.text": "別のアカウントで撮影された写真の可能性があります。表示すると、写真とプロジェクト名が見えるようになります。",
+  "settings.stopRecordingFirst": "録音または録画中です。先に停止して保存してから、サインアウトまたはアカウントの削除を行ってください。"
 }

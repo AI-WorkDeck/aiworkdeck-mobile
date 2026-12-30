@@ -53,6 +53,8 @@ final class AudioRecorderService: NSObject {
     private var draft: RecordingDraft?
     /// The destination captured at start, including an explicitly unassigned recording.
     var activeDraft: RecordingDraft? { draft }
+    /// Takes the lock-screen card away; the recording goes on.
+    func endActivity() { activity.end() }
     private var clock = RecordingClock()
     private var timer: Timer?
     private let activity = RecordingActivityController()

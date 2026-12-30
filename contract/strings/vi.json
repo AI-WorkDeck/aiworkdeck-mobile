@@ -834,5 +834,13 @@
   "queue.confirmUpload": "Tải lên",
   "queue.scratchUnavailable": "Tài khoản này hiện không có dung lượng lưu trữ đám mây khả dụng nên không thể lưu nội dung đã ghi vào dự án tạm thời. Hãy chọn một dự án trên máy tính để tải lên.",
   "queue.filedTo": "Đã gán vào {project}",
-  "queue.openCloudStorage": "Bật lưu trữ đám mây"
+  "queue.openCloudStorage": "Bật lưu trữ đám mây",
+  "library.hiddenOther": "Có {n} mục được chụp trên điện thoại này bằng tài khoản khác. Chuyển lại tài khoản đó để xem. Không đăng nhập được nữa? Email [[support.email]].",
+  "library.hiddenVerifying": "Đang xác nhận tài khoản của bạn. {n} mục còn lại sẽ hiện khi có Internet.",
+  "library.hiddenSignedOut": "Còn {n} mục khác trên điện thoại này. Đăng nhập tài khoản đã dùng khi chụp để xem.",
+  "library.hiddenUnrecorded": "Có {n} ảnh cũ không ghi lại được chụp bằng tài khoản nào. Tất cả vẫn còn trên điện thoại này.",
+  "library.unrecordedView": "Xem",
+  "library.unrecordedConfirm.title": "Xem {n} ảnh cũ này?",
+  "library.unrecordedConfirm.text": "Những ảnh này có thể được chụp bằng tài khoản khác. Khi xem, ảnh và tên dự án sẽ hiện ra.",
+  "settings.stopRecordingFirst": "Đang ghi âm hoặc quay video. Hãy dừng và lưu trước, rồi đăng xuất hoặc xóa tài khoản."
 }

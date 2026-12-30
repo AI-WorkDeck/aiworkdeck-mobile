@@ -13,7 +13,7 @@ final class AudioRecorderIntegrationTests: XCTestCase {
         let callback = service.onStored
         service.onStored = nil
         defer { service.onStored = callback }
-        let before = try await EvidenceStore.shared.loadAll().count
+        let before = try await EvidenceStore.shared.loadAllAccounts().count
         await service.toggle(project: nil, location: nil)
         XCTAssertTrue(service.isRecording, service.lastError ?? "Recording did not start")
         guard service.isRecording else { return }
@@ -45,7 +45,7 @@ final class AudioRecorderIntegrationTests: XCTestCase {
         XCTAssertFalse(service.isInterrupted)
         XCTAssertFalse(service.isBusy)
         let id = try XCTUnwrap(service.lastSavedID)
-        let items = try await EvidenceStore.shared.loadAll()
+        let items = try await EvidenceStore.shared.loadAllAccounts()
         XCTAssertEqual(items.count, before + 1)
         let item = try XCTUnwrap(items.first { $0.id == id })
         let duration = try await AVURLAsset(url: item.localURL).load(.duration)

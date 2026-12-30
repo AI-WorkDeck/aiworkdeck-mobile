@@ -49,8 +49,9 @@ class QueueChangesTest {
 
     @Test fun aRefusedScratchProjectLeavesTheCameraAtOnce() = runBlocking {
         val store = EvidenceStore(tmp.newFolder(), DeviceFacts(model = "x", osVersion = "14", appVersion = "1.0.0"))
-        val photo = store.save(MediaKind.photo, tmp.newFile().apply { writeText("x") }, Instant.now(), null, scratch)
-        val backend = Backend("http://127.0.0.1:9", MemorySessionStore())
+        val backend = Backend("http://127.0.0.1:9", MemorySessionStore().also { it.save("synthetic") })
+        val photo = store.save(MediaKind.photo, tmp.newFile().apply { writeText("x") }, Instant.now(), null, scratch,
+            captureSession = ArchiveMoveAccount.sessionFingerprint("http://127.0.0.1:9", "synthetic"))
         val queue = UploadQueue(store, object : Uploader {
             override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit) = error("not sent")
             override suspend fun mediaStatus(ids: List<String>) = emptyList<MediaStatus>()

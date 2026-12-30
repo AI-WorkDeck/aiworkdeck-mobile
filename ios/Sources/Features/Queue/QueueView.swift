@@ -46,6 +46,12 @@ struct QueueView: View {
                 let isEmpty = [sections.failed, sections.unassigned, sections.held, sections.active, sections.staged, sections.landed].allSatisfy(\.isEmpty)
                 ScrollView {
                     LazyVStack(spacing: 0) {
+                        if model.hiddenCaptures.verifying > 0 {
+                            StatusLine(text: tr("library.hiddenVerifying", ["n": String(model.hiddenCaptures.verifying)]),
+                                       retry: { Task { await model.verifyAccount() } }, retryID: "queue.verifyAccount")
+                                .padding(.horizontal, T.Sp.s5)
+                                .padding(.vertical, T.Sp.s3)
+                        }
                         if !sections.failed.isEmpty { section(tr("queue.section.failed"), sections.failed, tint: T.LD.danger) }
                         if !sections.unassigned.isEmpty { section(tr("library.unknownProject"), sections.unassigned, tint: T.LD.fgMuted) }
                         if !sections.held.isEmpty { section(tr("where.waiting"), sections.held, tint: T.LD.fgMuted) }
@@ -55,7 +61,7 @@ struct QueueView: View {
                     }
                     .padding(.bottom, T.Sp.s6)
                 }
-                .overlay { if isEmpty { empty } }
+                .overlay { if isEmpty && model.hiddenCaptures.verifying == 0 { empty } }
                 .safeAreaInset(edge: .top, spacing: 0) { errorLine }
                 .background(T.LD.page.ignoresSafeArea())
                 .foldAwareSidebarWidth(in: geometry, minimum: 280, ideal: 340)

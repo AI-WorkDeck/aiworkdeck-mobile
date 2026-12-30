@@ -3,6 +3,8 @@ import { fileUri } from '@kit.CoreFileKit'
 import { Prefs } from '../services/Prefs'
 import { CaptureOrganization, organizationCaptionKey, organizationNotice } from '../services/ApiTypes'
 import { hilog } from '@kit.PerformanceAnalysisKit'
+import { HiddenCaptures, hasHidden, nothingHidden } from '../model/CaptureVisibility'
+import { HiddenCaptureLines } from './HiddenCaptureLines'
 import { AppModel } from '../AppModel'
 import { StatusDot } from '../design/Components'
 import { tr } from '../design/L10n'
@@ -86,6 +88,7 @@ export struct Queue {
   @State total: number = 0
   @State canRetryAll: boolean = false
   @State otherPending: number = 0
+  @State hidden: HiddenCaptures = nothingHidden()
   @State projectName: string = EMPTY
   /**
    * 回执带回来的中转区到期时刻（键 clientMediaId 小写）。不放 @State：Map 的内容变化
@@ -149,12 +152,17 @@ export struct Queue {
             .divider({ strokeWidth: 1, color: Tk.L.rule })
           }, (s: QueueSection): string => s.key)
 
-          if (this.total === 0) {
+          if (this.total === 0 && this.hidden.verifying === 0) {
             ListItem() {
               Text(tr('library.empty'))
                 .fontSize(Tk.Ty.body)
                 .fontColor(Tk.L.fg)
                 .margin({ top: Tk.Sp.s16 })
+            }
+          }
+          if (hasHidden(this.hidden)) {
+            ListItem() {
+              HiddenCaptureLines({ hidden: this.hidden, retry: true })
             }
           }
           // 队列只看当前项目，但别的项目的未落盘件不能完全藏起来——至少说一声有多少
@@ -348,7 +356,7 @@ export struct Queue {
     // The page, the account and the request itself can change during every wait below.
     const current = (): boolean =>
       this.alive && asked === this.retrySeq && generation === AppModel.shared.accountGeneration
-    ServiceLocator.queue.retryPlan(null).then(async (plan: RetryPlan): Promise<void> => {
+    AppModel.shared.retryPlan().then(async (plan: RetryPlan): Promise<void> => {
       if (!current()) return
       const skipped: string[] = this.skippedLines(plan)
       if (plan.needsConfirmation.length === 0) {
@@ -440,7 +448,7 @@ export struct Queue {
   /** Reads the session's stamp, then rebuilds the rows. syncModel never calls back here, so there is no loop. */
   private refreshStamp(): void {
     const seq: number = ++this.stampSeq
-    ServiceLocator.captureStamp().then((stamp: CaptureStamp): void => {
+    ServiceLocator.sessionStamp().then((stamp: CaptureStamp): void => {
       if (!this.alive) return
       if (seq > this.stampShown) {
         this.stamp = stamp
@@ -511,6 +519,7 @@ export struct Queue {
         return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount
       })
     this.otherPending = model.otherPending()
+    this.hidden = model.hiddenCaptures
     const p: RelayProject | null = model.selectedProject
     this.projectName = p === null ? EMPTY : p.name
   }

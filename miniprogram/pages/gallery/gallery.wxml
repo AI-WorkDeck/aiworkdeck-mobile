@@ -119,6 +119,15 @@
       </view>
     </view>
   </block>
+
+  <!-- 这台手机上没显示出来的件：只写件数，不露照片和项目名 -->
+  <view class="hidden" wx:if="{{hiddenTexts.length || unrecordedText}}">
+    <text class="hidden__text" wx:for="{{hiddenTexts}}" wx:key="*this">{{item}}</text>
+    <view class="hidden__row" wx:if="{{unrecordedText}}">
+      <text class="hidden__text">{{unrecordedText}}</text>
+      <view class="tools__btn tappable" bindtap="onViewOld"><text class="tools__text">{{viewOldLabel}}</text></view>
+    </view>
+  </view>
 </view>
 
 <!-- 录音播放条：拖动定位、已播 / 总长、±15 秒。录像走 previewMedia 系统播放器，自带进度条。 -->

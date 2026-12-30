@@ -834,5 +834,13 @@
   "queue.confirmUpload": "Muat naik",
   "queue.scratchUnavailable": "Akaun ini tiada storan awan yang tersedia buat masa ini, jadi rakaman tidak dapat disimpan dalam projek sementara. Pilih projek komputer untuk memuat naik.",
   "queue.filedTo": "Telah ditugaskan ke {project}",
-  "queue.openCloudStorage": "Aktifkan storan awan"
+  "queue.openCloudStorage": "Aktifkan storan awan",
+  "library.hiddenOther": "Dirakam di telefon ini dengan akaun lain: {n}. Kembali ke akaun itu untuk melihatnya. Tidak dapat log masuk lagi? E-mel [[support.email]].",
+  "library.hiddenVerifying": "Akaun anda sedang disahkan. Item selebihnya ({n}) muncul apabila anda dalam talian.",
+  "library.hiddenSignedOut": "Item lain di telefon ini: {n}. Log masuk ke akaun yang digunakan semasa merakamnya untuk melihatnya.",
+  "library.hiddenUnrecorded": "Foto lama tanpa rekod akaun yang mengambilnya: {n}. Semuanya masih ada di telefon ini.",
+  "library.unrecordedView": "Lihat",
+  "library.unrecordedConfirm.title": "Lihat foto lama ini ({n})?",
+  "library.unrecordedConfirm.text": "Foto ini mungkin diambil dengan akaun lain. Apabila dilihat, foto dan nama projeknya akan dipaparkan.",
+  "settings.stopRecordingFirst": "Rakaman sedang berjalan. Hentikan dan simpan dahulu, kemudian log keluar atau padam akaun."
 }

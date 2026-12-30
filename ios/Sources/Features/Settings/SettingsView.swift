@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
+    @State private var recordingFirst = false
     @State private var showFirm = false
     @State private var showDiagnostics = false
     @State private var deleting = false
@@ -262,11 +263,15 @@ struct SettingsView: View {
 
                     VStack(spacing: T.Sp.s2) {
                         GroupedSection {
-                            DestructiveRow(title: tr("common.signOut")) { model.signOut(); onClose() }
+                            DestructiveRow(title: tr("common.signOut")) {
+                                if AppModel.isRecording { recordingFirst = true } else { model.signOut(); onClose() }
+                            }
                         }
                         // 审核指南 5.1.1(v)：支持注册就必须在 App 内能删账号。
                         // 放在退出登录下面、字号更小、颜色更淡，是因为它比退出重得多，不该跟退出长得一样容易误点。
-                        Button(tr("settings.deleteAccount")) { confirmDelete = true }
+                        Button(tr("settings.deleteAccount")) {
+                            if AppModel.isRecording { recordingFirst = true } else { confirmDelete = true }
+                        }
                             .font(T.F.small())
                             .foregroundStyle(T.LD.fgMuted)
                             .frame(minHeight: T.touchMin)
@@ -337,6 +342,7 @@ struct SettingsView: View {
             }
             // 不可逆，所以用 alert 而不是直接执行；文案要把「删什么、不删什么」
             // 都说全——只写「无法恢复」等于没说清代价。
+            .alert(tr("settings.stopRecordingFirst"), isPresented: $recordingFirst) { Button(tr("common.ok"), role: .cancel) {} }
             .alert(tr("settings.deleteAccount.title"), isPresented: $confirmDelete) {
                 Button(tr("common.cancel"), role: .cancel) {}
                 Button(tr("settings.deleteAccount.action"), role: .destructive) { Task { await runDelete() } }
