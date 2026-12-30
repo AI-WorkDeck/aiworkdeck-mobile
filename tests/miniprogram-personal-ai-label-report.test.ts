@@ -1164,3 +1164,189 @@ test('round 3 mutation guards: wxPhoneLogin prune, direct foreign read, missing 
     assert.equal(conv.messages[1].requestId, REQ_3)
   }
 })
+
+test('submit success deletes matching draft even after page unload or session loss, without deleting another draft', async () => {
+  const wait = () => new Promise(r => setTimeout(r, 20))
+
+  // K1: page unloads while report submit is in flight -> server accepts -> matching draft is deleted so reopening does not pop up sent text.
+  {
+    const { page, makePage, storage, setHandler } = createFixture()
+    const held: any[] = []
+    setHandler(opts => {
+      if (opts.url.endsWith('/api/feedback')) { held.push(opts); return }
+      if (opts.url.endsWith('/assistant/status')) { opts.success({ statusCode: 200, data: { code: 0, data: { enabled: true, backupEnabled: true, subscriptionActive: true, summaryCount: 1 } } }); return }
+      if (opts.url.endsWith('/calendar/events')) { opts.success({ statusCode: 200, data: { code: 0, data: { enabled: false, subscriptionActive: true, events: [] } } }); return }
+      if (opts.url.includes('/assistant/conversations/')) {
+        opts.success({ statusCode: 200, data: { code: 0, data: { conversationId: CONV_ID, messages: [{ role: 'user', content: 'Q1', requestId: REQ_1 }, { role: 'assistant', content: 'A1' }] } } })
+        return
+      }
+      opts.success({ statusCode: 200, data: { code: 0, data: [] } })
+    })
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Sent before unload' } })
+    const submitting = page.onSubmitReport()
+    assert.equal(held.length, 1)
+    page.onUnload()
+    held[0].success({ statusCode: 200, data: { code: 0, data: { id: 951 } } })
+    await submitting
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+
+    const reopened = makePage()
+    reopened.onLoad()
+    reopened.onShow()
+    await wait()
+    assert.equal(reopened.data.reportOpen, false)
+    assert.equal(reopened.data.reportDescription, '')
+  }
+
+  // K2: session disappears while report submit is in flight -> server accepts -> matching draft is deleted.
+  {
+    const { page, storage, setHandler, setSession } = createFixture()
+    const held: any[] = []
+    setHandler(opts => { held.push(opts) })
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Sent before session cleared' } })
+    const submitting = page.onSubmitReport()
+    assert.equal(held.length, 1)
+    setSession(null)
+    held[0].success({ statusCode: 200, data: { code: 0, data: { id: 952 } } })
+    await submitting
+    assert.equal(storage['awd.personalReportDraft'], undefined)
+  }
+
+  // K3: submit success for REQ_1 must NOT delete a stored draft belonging to another requestId or conversationId.
+  {
+    const { page, storage, setHandler } = createFixture()
+    const held: any[] = []
+    setHandler(opts => {
+      if (opts.url.endsWith('/api/feedback')) { held.push(opts); return }
+      opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: 953, status: 'NEW', aiContentReport: true }] } } })
+    })
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Report for REQ_1' } })
+    const submitting = page.onSubmitReport()
+    // Another answer's draft is currently stored in local storage.
+    storage['awd.personalReportDraft'] = {
+      scope: 'https://addin.aiworkdeck.com:71',
+      conversationId: CONV_ID,
+      requestId: REQ_2,
+      description: 'Draft for REQ_2 must stay',
+      savedAt: Date.now(),
+      autoOpened: false,
+    }
+    held[0].success({ statusCode: 200, data: { code: 0, data: { id: 953 } } })
+    await submitting
+    assert.equal((storage['awd.personalReportDraft'] as any)?.requestId, REQ_2)
+    assert.equal((storage['awd.personalReportDraft'] as any)?.description, 'Draft for REQ_2 must stay')
+
+    // Different conversationId with same requestId must also not be deleted.
+    const OTHER_CONV = '99999999-9999-4999-8999-999999999991'
+    page.data.reportSubmitted = false
+    page.data.reportId = 0
+    page.data.reportDescription = 'Second try'
+    const submitting2 = page.onSubmitReport()
+    storage['awd.personalReportDraft'] = {
+      scope: 'https://addin.aiworkdeck.com:71',
+      conversationId: OTHER_CONV,
+      requestId: REQ_1,
+      description: 'Other conversation draft must stay',
+      savedAt: Date.now(),
+      autoOpened: false,
+    }
+    held[1].success({ statusCode: 200, data: { code: 0, data: { id: 954 } } })
+    await submitting2
+    assert.equal((storage['awd.personalReportDraft'] as any)?.conversationId, OTHER_CONV)
+  }
+})
+
+test('autoOpened marker works independently for auto-reopen without cancel and for typing then cancelling before reopen', async () => {
+  const wait = () => new Promise(r => setTimeout(r, 25))
+  const setupServer = (setHandler: any) => setHandler((opts: any) => {
+    const ok = (data: any) => opts.success({ statusCode: 200, data: { code: 0, data } })
+    if (opts.url.endsWith('/assistant/status')) return ok({ enabled: true, consentEnabled: true, backupEnabled: true, subscriptionActive: true, summaryCount: 1 })
+    if (opts.url.endsWith('/calendar/events')) return ok({ enabled: false, subscriptionActive: true, events: [] })
+    if (opts.url.endsWith('/desktop-copies')) return ok([])
+    if (opts.url.includes('/assistant/conversations/')) {
+      return ok({ conversationId: CONV_ID, messages: [{ role: 'user', content: 'Q1', requestId: REQ_1 }, { role: 'assistant', content: 'A1' }] })
+    }
+    return ok({})
+  })
+
+  // Case 2a: auto-opened once, user leaves WITHOUT tapping Cancel -> second reopen must NOT auto-open again, manual open still has draft.
+  {
+    const { page, makePage, setHandler } = createFixture()
+    setupServer(setHandler)
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Auto-opened without cancel' } })
+
+    const firstReopen = makePage()
+    firstReopen.onLoad()
+    firstReopen.onShow()
+    await wait()
+    assert.equal(firstReopen.data.reportOpen, true)
+    assert.equal(firstReopen.data.reportDescription, 'Auto-opened without cancel')
+
+    // Leave directly WITHOUT calling firstReopen.onCloseReport()
+    const secondReopen = makePage()
+    secondReopen.onLoad()
+    secondReopen.onShow()
+    await wait()
+    assert.equal(secondReopen.data.reportOpen, false, 'leaving without cancel must not auto-open a second time')
+    secondReopen.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    assert.equal(secondReopen.data.reportDescription, 'Auto-opened without cancel')
+  }
+
+  // Case 2b: user types draft and taps Cancel -> first reopen must NOT auto-open, manual open still has draft.
+  {
+    const { page, makePage, setHandler } = createFixture()
+    setupServer(setHandler)
+    page.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    page.onReportInput({ detail: { value: 'Typed then cancelled' } })
+    page.onCloseReport()
+
+    const reopened = makePage()
+    reopened.onLoad()
+    reopened.onShow()
+    await wait()
+    assert.equal(reopened.data.reportOpen, false, 'cancelling before leaving must prevent auto-open on reopen')
+    reopened.onOpenReport({ currentTarget: { dataset: { requestId: REQ_1 } } })
+    assert.equal(reopened.data.reportDescription, 'Typed then cancelled')
+  }
+})
+
+test('composer enforces 8000-character server limit with clear warning and without silently truncating pasted text', async () => {
+  const wxml = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
+  assert.equal(wxml.includes('maxlength="12000"'), false, 'composer must not keep obsolete 12000 limit')
+  assert.ok(wxml.includes('maxlength="-1"'), 'composer textarea must not silently truncate pasted text via native maxlength')
+  assert.ok(wxml.includes('draftLimitError'), 'personal.wxml must render clear over-limit prompt')
+
+  const { page, calls, setHandler } = createFixture()
+  setLocale('zh-Hans')
+  page.data.assistantAllowed = true
+  setHandler(opts => {
+    if (opts.url.endsWith('/auth/me')) { opts.success({ statusCode: 200, data: { code: 0, data: { id: 71 } } }); return }
+    if (opts.url.endsWith('/billing/cloud-state')) { opts.success({ statusCode: 404, data: {} }); return }
+    if (opts.url.endsWith('/assistant/chat')) {
+      opts.success({ statusCode: 200, data: { code: 0, data: { status: 'completed', requestId: opts.data.requestId, conversationId: CONV_ID, answer: 'OK', sources: [] } } })
+      return
+    }
+    opts.success({ statusCode: 200, data: { code: 0, data: {} } })
+  })
+
+  // Pasting 8001 chars keeps full text intact (no silent truncation), displays clear prompt, and blocks send.
+  const over = '测'.repeat(8001)
+  page.onInput({ detail: { value: over } })
+  assert.equal(page.data.draft.length, 8001)
+  assert.equal(page.data.draftOverLimit, true)
+  assert.ok(page.data.draftLimitError.includes('8000') && page.data.draftLimitError.includes('8001'))
+  await page.onSend()
+  assert.equal(calls.filter(c => c.url.endsWith('/assistant/chat')).length, 0)
+
+  // Trimming to exactly 8000 chars (even with surrounding spaces, matching server trim() before length check) clears warning and allows send.
+  const exact = '  ' + '测'.repeat(8000) + '  '
+  page.onInput({ detail: { value: exact } })
+  assert.equal(page.data.draftOverLimit, false)
+  assert.equal(page.data.draftLimitError, '')
+  await page.onSend()
+  assert.equal(calls.filter(c => c.url.endsWith('/assistant/chat')).length, 1)
+})

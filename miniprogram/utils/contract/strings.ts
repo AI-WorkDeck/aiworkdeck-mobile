@@ -10260,6 +10260,28 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "hi": "आज आपको क्या चाहिए?",
     "ar": "ماذا تحتاج اليوم؟"
   },
+  "personal.messageTooLong": {
+    "zh-Hans": "内容不能超过 {max} 字（当前 {count} 字），请删减后再发送。",
+    "zh-Hant": "內容不能超過 {max} 字（目前 {count} 字），請刪減後再發送。",
+    "en": "Message cannot exceed {max} characters (currently {count}). Please shorten it before sending.",
+    "ja": "メッセージは{max}文字以内で入力してください（現在{count}文字）。短くしてから送信してください。",
+    "ko": "메시지는 {max}자를 초과할 수 없습니다(현재 {count}자). 내용을 줄인 후 전송해 주세요.",
+    "th": "ข้อความต้องไม่เกิน {max} ตัวอักษร (ปัจจุบัน {count} ตัวอักษร) โปรดย่อให้สั้นลงก่อนส่ง",
+    "ms": "Mesej tidak boleh melebihi {max} aksara (kini {count}). Sila pendekkan sebelum menghantar.",
+    "id": "Pesan tidak boleh melebihi {max} karakter (saat ini {count}). Harap persingkat sebelum mengirim.",
+    "vi": "Tin nhắn không được vượt quá {max} ký tự (hiện tại {count}). Vui lòng rút gọn trước khi gửi.",
+    "fr": "Le message ne peut pas dépasser {max} caractères (actuellement {count}). Veuillez le raccourcir avant d’envoyer.",
+    "de": "Die Nachricht darf höchstens {max} Zeichen lang sein (aktuell {count}). Bitte kürzen Sie sie vor dem Senden.",
+    "es": "El mensaje no puede superar los {max} caracteres (actualmente {count}). Acórtalo antes de enviarlo.",
+    "pt-BR": "A mensagem não pode ultrapassar {max} caracteres (atualmente {count}). Encurte antes de enviar.",
+    "it": "Il messaggio non può superare i {max} caratteri (attualmente {count}). Accorcialo prima di inviarlo.",
+    "ru": "Сообщение не может превышать {max} символов (сейчас {count}). Сократите текст перед отправкой.",
+    "el": "Το μήνυμα δεν μπορεί να υπερβαίνει τους {max} χαρακτήρες (τώρα {count}). Συντομεύστε το πριν την αποστολή.",
+    "tr": "Mesaj {max} karakteri aşamaz (şu an {count}). Göndermeden önce lütfen kısaltın.",
+    "nl": "Het bericht mag niet langer zijn dan {max} tekens (nu {count}). Kort het in voordat je het verzendt.",
+    "hi": "संदेश {max} अक्षरों से अधिक नहीं हो सकता (अभी {count} अक्षर हैं)। भेजने से पहले कृपया इसे छोटा करें।",
+    "ar": "لا يمكن أن تتجاوز الرسالة {max} حرفًا (حاليًا {count}). يرجى اختصارها قبل الإرسال."
+  },
   "personal.askShort": {
     "zh-Hans": "问问你的项目",
     "zh-Hant": "問問你的專案",

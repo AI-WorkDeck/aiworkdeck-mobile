@@ -465,6 +465,7 @@
   "personal.assistant": "Pembantu peribadi",
   "personal.calendar": "Kalendar",
   "personal.ask": "Apa yang anda perlukan hari ini?",
+  "personal.messageTooLong": "Mesej tidak boleh melebihi {max} aksara (kini {count}). Sila pendekkan sebelum menghantar.",
   "personal.askShort": "Tanya tentang projek anda",
   "personal.send": "Hantar",
   "personal.processing": "Mencari maklumat projek…",

@@ -465,6 +465,7 @@
   "personal.assistant": "パーソナルアシスタント",
   "personal.calendar": "予定",
   "personal.ask": "今日は何を調べますか?",
+  "personal.messageTooLong": "メッセージは{max}文字以内で入力してください（現在{count}文字）。短くしてから送信してください。",
   "personal.askShort": "案件について質問",
   "personal.send": "送信",
   "personal.processing": "案件情報を検索しています…",

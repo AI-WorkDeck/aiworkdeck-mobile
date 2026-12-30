@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type PostpaidEntry } from '../../utils/cloud-access'
-import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
-import { PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
+import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
+import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
-import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, type SavedReportDraft } from '../../utils/personal-storage'
+import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
@@ -25,8 +25,16 @@ const REPORT_RESET = {
   reporting: false, reportSubmitted: false, reportId: 0, reportError: '', reportNeedsLogin: false,
   reportProgress: null as ReportProgressView | null, reportRefreshing: false, reportProgressError: '', reportProgressNeedsLogin: false,
 }
+const draftLimitState = (draft: string) => {
+  const count = draft.trim().length
+  const over = count > PERSONAL_QUESTION_MAX_LENGTH
+  return {
+    draftOverLimit: over,
+    draftLimitError: over ? t('personal.messageTooLong', { max: PERSONAL_QUESTION_MAX_LENGTH, count }) : '',
+  }
+}
 /** Everything one account's session shows; cleared on account change and when signed out. */
-const SIGNED_OUT_VIEW = { draft: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
+const SIGNED_OUT_VIEW = { draft: '', draftOverLimit: false, draftLimitError: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => {
   let turnRequestId = ''
   return messages.map(m => {
@@ -63,7 +71,7 @@ Page({
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
     copyTargets: [] as PersonalCopyDestination[], copyReady: false, copyUpgrade: false, copyStatus: '', copyCanRetry: false, copySuccess: '',
     ...REPORT_RESET,
-    draft: '', busy: false, loading: false, error: '', calendarError: '', summary: '',
+    draft: '', draftOverLimit: false, draftLimitError: '', busy: false, loading: false, error: '', calendarError: '', summary: '',
     guest: false, guestTitle: '', guestText: '', loginText: '', guestTexts: {} as Record<string, string>,
   },
   conversation: new PersonalConversation(),
@@ -124,7 +132,7 @@ Page({
     }
     this.returningFromReportLogin = false
     this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
-    this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
+    this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', ...draftLimitState(this.data.draft), sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
   onUnload() { this.active = false },
   alive() { return this.active && this.session === getSession() },
@@ -135,7 +143,7 @@ Page({
     let entry: PostpaidEntry = 'unknown'
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
       this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
-      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', draftOverLimit: false, draftLimitError: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     if (!this.alive() || this.session !== account) return
@@ -159,7 +167,8 @@ Page({
       this.conversation.conversationId = saved.conversationId
       this.conversation.pending = saved.pending
       this.conversation.desktopCopy = saved.desktopCopy
-      this.setData({ draft: saved.pending?.message ?? '', conversationId: saved.conversationId ?? '' })
+      const savedDraft = saved.pending?.message ?? ''
+      this.setData({ draft: savedDraft, ...draftLimitState(savedDraft), conversationId: saved.conversationId ?? '' })
       this.renderCopy()
     }
     if (pendingDraft && !this.conversation.conversationId) {
@@ -219,7 +228,7 @@ Page({
             clearPendingReportDraft()
           }
         }
-        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft: '', error: '' })
+        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft: '', draftOverLimit: false, draftLimitError: '', error: '' })
         if (!this.conversation.desktopCopy) {
           try {
             const receipts = await personalRequest<DesktopCopyReceipt[]>('assistant/conversations/' + encodeURIComponent(id) + '/desktop-copies')
@@ -236,14 +245,22 @@ Page({
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
   onTab(e: { currentTarget: { dataset: { tab: string } } }) { this.setData({ tab: e.currentTarget.dataset.tab }) },
-  onInput(e: { detail: { value: string } }) { this.setData({ draft: e.detail.value }) },
+  onInput(e: { detail: { value: string } }) {
+    const draft = String(e.detail?.value ?? '')
+    this.setData({ draft, ...draftLimitState(draft) })
+  },
   onDays(e: { currentTarget: { dataset: { days: string } } }) { this.setData({ days: Number(e.currentTarget.dataset.days) }); this.filter() },
   onProject(e: { detail: { value: string } }) { this.setData({ projectIndex: Number(e.detail.value) }); this.filter() },
   filter() { this.setData({ events: upcoming(this.data.calendar?.events ?? [], this.data.days, this.data.projects[this.data.projectIndex]?.id ?? '') }) },
   async onSend() {
-    if (this.data.busy || this.data.loading || !this.data.draft.trim() || !this.data.status?.enabled || !cloudCanUse(this.data.status)) return
+    const trimmed = this.data.draft.trim()
+    if (trimmed.length > PERSONAL_QUESTION_MAX_LENGTH) {
+      this.setData(draftLimitState(this.data.draft))
+      return
+    }
+    if (this.data.busy || this.data.loading || !trimmed || !this.data.status?.enabled || !cloudCanUse(this.data.status)) return
     const account = this.session
-    const question = this.conversation.question(this.data.draft.trim(), uuid)
+    const question = this.conversation.question(trimmed, uuid)
     this.setData({ busy: true, error: '' })
     try {
       this.saveRecent()
@@ -259,7 +276,7 @@ Page({
       this.saveRecent()
       const nextId = this.conversation.conversationId ?? ''
       const reportPatch = this.reportConversationScope && this.reportConversationScope !== nextId ? this.resetReport() : {}
-      this.setData({ ...reportPatch, draft: '', conversationId: nextId, messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
+      this.setData({ ...reportPatch, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: nextId, messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
     } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
@@ -408,16 +425,19 @@ Page({
   },
   async onSubmitReport() {
     const account = this.session
+    const scope = personalAccountScope()
     const id = this.data.reportConversationId
     const targetKey = this.data.reportTargetKey
+    const requestId = requestIdFromReportKey(targetKey, id)
     const text = this.data.reportDescription.trim()
     if (this.data.reporting || this.data.reportSubmitted || !id || !targetKey || !text || !this.alive()) return
     this.setData({ reporting: true, reportError: '', reportNeedsLogin: false })
     try {
-      const submittedId = await reportAssistant(id, text)
+      const submittedId = await reportAssistant(id, text, () => {
+        if (requestId) clearPendingReportDraftIfMatches(id, requestId, scope)
+      })
       if (!this.alive() || this.session !== account || this.data.reportConversationId !== id || this.data.reportTargetKey !== targetKey) return
       this.reportConversationScope = id
-      clearPendingReportDraft()
       this.saveAnswerReport(targetKey, { description: '', reportId: submittedId, submitted: true, progress: null, error: '', needsLogin: false, progressError: '', progressNeedsLogin: false })
       this.setData({ reportId: submittedId, reportDescription: '', reportCanSubmit: false, reportSubmitted: true, reportProgress: null, reportProgressError: '', reportProgressNeedsLogin: false, reporting: false })
       await this.onRefreshReportProgress()

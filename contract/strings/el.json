@@ -465,6 +465,7 @@
   "personal.assistant": "Προσωπικός βοηθός",
   "personal.calendar": "Ημερολόγιο",
   "personal.ask": "Τι χρειάζεστε σήμερα;",
+  "personal.messageTooLong": "Το μήνυμα δεν μπορεί να υπερβαίνει τους {max} χαρακτήρες (τώρα {count}). Συντομεύστε το πριν την αποστολή.",
   "personal.askShort": "Ρωτήστε για τα έργα σας",
   "personal.send": "Αποστολή",
   "personal.processing": "Αναζήτηση πληροφοριών έργων…",
