@@ -635,7 +635,7 @@ final class AppModel {
     }
 
     /// Photos and videos go to the album; recordings need the user to pick a place (`RecordingExport`).
-    /// Returns why something could not be saved. What failed stays in `uncopied`.
+    /// Returns what the user can do about it: allow access to the album. What failed stays in `uncopied`.
     func copyPhotosToAlbum() async -> String? {
         let generation = accountGeneration
         var failure: String?
@@ -644,7 +644,8 @@ final class AppModel {
             do {
                 try await albumSave(item.localURL, item.kind)
                 try await evidence.markSavedToAlbum(item.id)
-            } catch { failure = userFacingMessage(for: error) }
+            } catch AlbumSaver.SaveError.denied { failure = tr("album.denied")
+            } catch {}  // counted as missing
         }
         await refresh()
         return failure
