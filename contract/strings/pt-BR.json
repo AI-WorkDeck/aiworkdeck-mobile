@@ -465,6 +465,7 @@
   "personal.assistant": "Assistente pessoal",
   "personal.calendar": "Calendário",
   "personal.ask": "Do que você precisa hoje?",
+  "personal.messageTooLong": "A mensagem não pode ultrapassar {max} caracteres (atualmente {count}). Encurte antes de enviar.",
   "personal.askShort": "Pergunte sobre seus projetos",
   "personal.send": "Enviar",
   "personal.processing": "Buscando informações do projeto…",

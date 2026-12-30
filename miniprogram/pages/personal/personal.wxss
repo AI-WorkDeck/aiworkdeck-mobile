@@ -51,6 +51,7 @@ button.report-secondary[disabled] { background: var(--track); color: var(--fg-fa
 .error { color: var(--st-failed); font-size: 26rpx; }
 .composer { padding: 20rpx; border: 1rpx solid var(--rule); border-radius: 16rpx; }
 .composer textarea { flex: 1; width: auto; max-height: 240rpx; font-size: 28rpx; }
+.composer-limit { display: block; line-height: 1.4; }
 .composer button,.source { font-size: 24rpx; }
 .actions button { flex: 1; }
 .filter { padding: 18rpx; border-bottom: 1rpx solid var(--rule); }

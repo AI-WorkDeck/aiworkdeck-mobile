@@ -465,6 +465,7 @@
   "personal.assistant": "Persoonlijke assistent",
   "personal.calendar": "Agenda",
   "personal.ask": "Wat zoek je vandaag?",
+  "personal.messageTooLong": "Het bericht mag niet langer zijn dan {max} tekens (nu {count}). Kort het in voordat je het verzendt.",
   "personal.askShort": "Vraag over je projecten",
   "personal.send": "Versturen",
   "personal.processing": "Projectinformatie zoeken…",

@@ -465,6 +465,7 @@
   "personal.assistant": "Asisten pribadi",
   "personal.calendar": "Kalender",
   "personal.ask": "Apa yang Anda perlukan hari ini?",
+  "personal.messageTooLong": "Pesan tidak boleh melebihi {max} karakter (saat ini {count}). Harap persingkat sebelum mengirim.",
   "personal.askShort": "Tanya tentang proyek Anda",
   "personal.send": "Kirim",
   "personal.processing": "Mencari informasi proyek…",

@@ -465,6 +465,7 @@
   "personal.assistant": "المساعد الشخصي",
   "personal.calendar": "التقويم",
   "personal.ask": "ماذا تحتاج اليوم؟",
+  "personal.messageTooLong": "لا يمكن أن تتجاوز الرسالة {max} حرفًا (حاليًا {count}). يرجى اختصارها قبل الإرسال.",
   "personal.askShort": "اسأل عن مشاريعك",
   "personal.send": "إرسال",
   "personal.processing": "جارٍ البحث عن معلومات المشاريع…",

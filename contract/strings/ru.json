@@ -465,6 +465,7 @@
   "personal.assistant": "Личный помощник",
   "personal.calendar": "Календарь",
   "personal.ask": "Что нужно найти сегодня?",
+  "personal.messageTooLong": "Сообщение не может превышать {max} символов (сейчас {count}). Сократите текст перед отправкой.",
   "personal.askShort": "Спросите о проектах",
   "personal.send": "Отправить",
   "personal.processing": "Поиск информации о проектах…",

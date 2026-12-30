@@ -465,6 +465,7 @@
   "personal.assistant": "ผู้ช่วยส่วนตัว",
   "personal.calendar": "ปฏิทิน",
   "personal.ask": "วันนี้อยากค้นหาอะไร",
+  "personal.messageTooLong": "ข้อความต้องไม่เกิน {max} ตัวอักษร (ปัจจุบัน {count} ตัวอักษร) โปรดย่อให้สั้นลงก่อนส่ง",
   "personal.askShort": "ถามเกี่ยวกับโครงการ",
   "personal.send": "ส่ง",
   "personal.processing": "กำลังค้นหาข้อมูลโครงการ…",
