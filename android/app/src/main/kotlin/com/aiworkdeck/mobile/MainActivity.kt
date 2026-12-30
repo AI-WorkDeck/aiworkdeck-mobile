@@ -186,7 +186,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { model.bootstrap() }
             }
             if (accepted) {
-                Root(model, calendarEventId)
+                val uploadHolds by model.uploadHolds.collectAsStateWithLifecycle()
+                CompositionLocalProvider(com.aiworkdeck.mobile.design.LocalUploadHolds provides uploadHolds) { Root(model, calendarEventId) }
             } else {
                 val consentLightBars = !com.aiworkdeck.mobile.design.systemDark()
                 val consentView = androidx.compose.ui.platform.LocalView.current

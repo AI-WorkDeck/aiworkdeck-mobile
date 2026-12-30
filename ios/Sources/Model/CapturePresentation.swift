@@ -45,10 +45,26 @@ func hasActiveUploads(_ items: [CaptureItem]) -> Bool {
 }
 
 /// The status lines on a capture's detail page.
-func queueDetailLines(_ item: CaptureItem) -> [String] {
+func queueDetailLines(_ item: CaptureItem, hold: UploadHold? = nil) -> [String] {
     let moving = item.archiveMove != nil && item.archiveMove?.status != .done
     if !moving && item.restsOnPhone { return [item.queueCaption, item.unassignedHint].compactMap { $0 } }
+    if !moving && isHeld(item, hold) { return [item.state.whereItIs] }
     return [moving ? item.queueCaption : item.state.detail, item.state.whereItIs]
+}
+
+/// The first line of a capture's row on the queue page.
+func queueTitle(_ item: CaptureItem, hold: UploadHold?) -> String {
+    let moving = item.archiveMove != nil && item.archiveMove?.status != .done
+    return !moving && isHeld(item, hold) ? item.state.whereItIs : item.queueCaption
+}
+
+/// Waiting for the account, not for its turn: "uploading" would be untrue. The reason is shown next to it.
+func isHeld(_ item: CaptureItem, _ hold: UploadHold?) -> Bool { hold != nil && item.state == .waiting }
+
+/// The status line in the viewer's details.
+func viewerStatus(_ item: CaptureItem, hold: UploadHold?) -> String {
+    if item.restsOnPhone { return item.queueCaption }
+    return isHeld(item, hold) ? item.state.whereItIs : item.state.detail + " · " + item.state.whereItIs
 }
 
 /// "File to project" is offered for this capture.
@@ -63,18 +79,19 @@ func queueSelection(_ selected: UUID?, after item: UUID, carrier: UUID, copied: 
     copied || selected == item ? carrier : selected
 }
 
-/// The queue page's five sections. A capture that was filed as a copy is in none of them: its copy is.
+/// The queue page's six sections; `held` waits for its account and is not uploading (dev-board#2949). A capture that was filed as a copy is in none of them: its copy is.
 struct QueueSections {
-    var failed: [CaptureItem] = [], unassigned: [CaptureItem] = [], active: [CaptureItem] = []
+    var failed: [CaptureItem] = [], unassigned: [CaptureItem] = [], held: [CaptureItem] = [], active: [CaptureItem] = []
     var staged: [CaptureItem] = [], landed: [CaptureItem] = []
 
-    static func of(_ items: [CaptureItem]) -> QueueSections {
+    static func of(_ items: [CaptureItem], hold: (CaptureItem) -> UploadHold? = { _ in nil }) -> QueueSections {
         var s = QueueSections()
         for i in items {
             if i.archiveMove?.status == .failed { s.failed.append(i) }
             else if i.moveBlocksMutation { s.active.append(i) }
             else if i.isUnassignedWaiting { s.unassigned.append(i) }
             else if i.restsOnPhone { continue }
+            else if isHeld(i, hold(i)) { s.held.append(i) }
             else {
                 switch i.state {
                 case .failed: s.failed.append(i)

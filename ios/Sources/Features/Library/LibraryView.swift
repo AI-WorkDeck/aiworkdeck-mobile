@@ -59,7 +59,7 @@ struct LibraryView: View {
         LibraryGrouping.items(model.items, in: viewing.id, project: fixedProject ?? (model.selectedProject?.id == viewing.id ? model.selectedProject : nil)).filter { !audioOnly || $0.kind == .audio }
     }
     private var days: [LibraryGrouping.DaySection] { LibraryGrouping.days(items) }
-    private var tally: TransferTally { TransferTally.of(items) }
+    private var tally: TransferTally { TransferTally.of(items, hold: model.uploadHolds()) }
     private var selectedItems: [CaptureItem] { items.filter { selected.contains($0.id) } }
     private var isGrid: Bool { viewMode == "grid" }
 
@@ -280,6 +280,8 @@ struct LibraryView: View {
     private func cell(_ item: CaptureItem, in day: LibraryGrouping.DaySection) -> some View {
         let checked = selected.contains(item.id)
         let isAudio = item.kind == .audio
+        let hold = model.uploadHold(item)
+        let saysWhere = item.restsOnPhone || isHeld(item, hold)
         return Button {
             if selecting { toggle(item.id) } else { open(item, in: day) }
         } label: {
@@ -289,7 +291,7 @@ struct LibraryView: View {
                     if isAudio { Rectangle().stroke(T.LD.rule, lineWidth: 0.75) }
                 }
                 .overlay(alignment: .topTrailing) {
-                    StatusDot(item: item, onDark: isAudio ? onDark : true)
+                    StatusDot(item: item, hold: hold, onDark: isAudio ? onDark : true)
                         .padding(2.5)
                         .background(isAudio && !onDark ? T.LD.page.opacity(0.9) : Color.black.opacity(0.75), in: Circle())
                         .padding(6)
@@ -307,8 +309,8 @@ struct LibraryView: View {
                 }
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        if item.restsOnPhone {
-                            Text(item.queueCaption).font(T.F.small()).foregroundStyle(isAudio ? T.LD.fg : .white)
+                        if saysWhere {
+                            Text(queueTitle(item, hold: hold)).font(T.F.small()).foregroundStyle(isAudio ? T.LD.fg : .white)
                         }
                         Text(isAudio ? (audioDurations[item.id] ?? RelativeTime.clock(item.capturedAt)) : RelativeTime.clock(item.capturedAt))
                             .font(T.F.small()).monospacedDigit()
@@ -316,7 +318,7 @@ struct LibraryView: View {
                     }
                     .padding(T.Sp.s2)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(item.restsOnPhone && !isAudio ? Color.black.opacity(0.65) : .clear)
+                    .background(saysWhere && !isAudio ? Color.black.opacity(0.65) : .clear)
                 }
                 .task(id: isAudio ? item.id : nil) {
                     guard isAudio, audioDurations[item.id] == nil else { return }
@@ -349,7 +351,7 @@ struct LibraryView: View {
         .accessibilityElement()
         .accessibilityIdentifier("library.item.\(item.id)")
         .accessibilityLabel(
-            [kindLabel(item.kind), RelativeTime.clock(item.capturedAt), item.queueCaption, item.unassignedHint].compactMap { $0 }.joined(separator: "，")
+            [kindLabel(item.kind), RelativeTime.clock(item.capturedAt), queueTitle(item, hold: hold), item.unassignedHint].compactMap { $0 }.joined(separator: "，")
         )
         .accessibilityAddTraits(selecting && checked ? [.isButton, .isSelected] : .isButton)
     }
@@ -406,8 +408,8 @@ struct LibraryView: View {
                 .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s1) {
-                    StatusDot(item: item, size: 5, onDark: onDark)
-                    Text(item.queueCaption)
+                    StatusDot(item: item, hold: model.uploadHold(item), size: 5, onDark: onDark)
+                    Text(queueTitle(item, hold: model.uploadHold(item)))
                         .font(T.F.lead())
                         .foregroundStyle(T.LD.fg)
                     let timeLabel = item.kind == .audio
@@ -557,10 +559,12 @@ struct LibraryView: View {
     }
 
     private var tallyRow: some View {
+        let tally = tally
         let activeUploading = tally.uploading - tally.failed
         let unassignedCount = items.filter(\.isUnassignedWaiting).count
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
             if unassignedCount > 0 { pill(unassignedCount, tr("library.unknownProject"), T.LD.fgMuted) }
+            if tally.held > 0 { pill(tally.held, tr("where.waiting"), T.LD.fgMuted) }
             if activeUploading > 0 { pill(activeUploading, TransferPhase.uploading.caption, T.LD.warning) }
             if tally.failed > 0 {
                 Text(tr("tally.failedSuffix", ["m": String(tally.failed)]))
@@ -569,7 +573,7 @@ struct LibraryView: View {
                     .padding(.trailing, T.Sp.s2)
             }
             if tally.staged > 0 { pill(tally.staged, TransferPhase.staged.caption, T.LD.moving) }
-            if tally.landed > 0 || (unassignedCount == 0 && activeUploading == 0 && tally.staged == 0) {
+            if tally.landed > 0 || (unassignedCount == 0 && tally.held == 0 && activeUploading == 0 && tally.staged == 0) {
                 pill(tally.landed, TransferPhase.landed.caption, T.LD.arrived)
             }
         }

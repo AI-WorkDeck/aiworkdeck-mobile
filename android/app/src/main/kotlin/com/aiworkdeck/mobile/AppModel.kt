@@ -222,6 +222,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(60_000)
                 if (!_isSignedIn.value) continue
+                refreshMissingAccount()
                 queue.autoKick()
                 _cloudExpiry.value = queue.checkDelivered()
                 kickArchiveMoves()
@@ -258,6 +259,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun didLogin(result: LoginResult) {
         if (!backend.hasSession()) throw SessionSaveFailed()
         backend.identity()?.let { (url, session) -> prefs.rememberVerifiedUser(result.user.id, session, url) }
+        retryGate.accountChanged()
         _account.value = result.user
         _isSignedIn.value = true
         replayPendingPlayPurchases()
@@ -272,10 +274,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun refreshAccount() {
         if (ScreenshotMode.enabled || !backend.hasSession()) return
+        viewModelScope.launch { fetchAccount() }
+    }
+
+    /** On the heartbeat: a start without network leaves the session without its account until something asks again. */
+    internal fun refreshMissingAccount() {
+        if (accountName(_account.value) == null) refreshAccount()
+    }
+
+    /** The signed-in account from the server, shown from now on; null when it cannot be read or the session changed meanwhile. */
+    private suspend fun fetchAccount(): AccountUser? {
         val snapshot = backend.accountSnapshot()
-        viewModelScope.launch {
-            restoredAccount(snapshot)?.let { if (_isSignedIn.value && backend.personalAccountScope() == snapshot.personalAccountScope()) _account.value = it }
-        }
+        return restoredAccount(snapshot)?.takeIf { _isSignedIn.value && backend.personalAccountScope() == snapshot.personalAccountScope() }
+            ?.also { _account.value = it }
     }
 
     private fun recordingDrafts() = com.aiworkdeck.mobile.services.RecordingDrafts(File(getApplication<Application>().filesDir, "recording-drafts"))
@@ -439,6 +450,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         queue.consumeScratchRefused()   // an answer for the account that is leaving
         // 排着的上传任务也撤掉：会话没了再被唤起只会对着每一件打一次 401
         runCatching { WorkManager.getInstance(getApplication()).cancelUniqueWork("upload") }
+        retryGate.accountChanged()
         _isSignedIn.value = false
         _account.value = null
         prefs.selectedProject = null
@@ -491,46 +503,36 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return item
     }
 
-    /** Why the queue page shows a capture as held (dev-board#2949); no network. */
-    fun uploadHold(item: CaptureItem): com.aiworkdeck.mobile.services.UploadHold? =
-        com.aiworkdeck.mobile.services.UploadAccounts.hold(item, com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs))
+    private val _uploadHolds = MutableStateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?>({ null })
+    /** Why a capture is not being sent (dev-board#2949); no network. Renewed by every [refresh], with the session read once. */
+    val uploadHolds: StateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?> = _uploadHolds.asStateFlow()
 
-    /** A retry that needs the user to confirm the account first (dev-board#2949). */
-    data class RetryPrompt(val plan: com.aiworkdeck.mobile.services.RetryPlan, val title: String, val text: String)
-
-    private fun accountName(): String = _account.value?.let { it.displayName.ifBlank { it.username } } ?: ""
-
-    private fun skippedLines(plan: com.aiworkdeck.mobile.services.RetryPlan): List<String> = listOfNotNull(
-        plan.skippedUnassigned.takeIf { it > 0 }?.let { tr("queue.skippedUnassigned", mapOf("count" to it.toString())) },
-        plan.skippedOtherAccount.takeIf { it > 0 }?.let { tr("queue.skippedOtherAccount", mapOf("count" to it.toString())) },
+    /** Retries of the upload queue; asks the user to confirm the account by name when a capture has none recorded (dev-board#2949). */
+    private val retryGate = RetryGate(
+        account = { _account.value },
+        fetchAccount = { fetchAccount() },
+        plan = { queue.retryPlan(it) },
+        send = { plan, confirmed ->
+            queue.retry(plan, confirmed)
+            refresh()
+            UploadWorker.enqueue(getApplication<Application>())
+        },
     )
+    val retryPrompt: StateFlow<RetryPrompt?> get() = retryGate.prompt
+    fun dismissRetryPrompt() = retryGate.dismiss()
 
-    private fun retryPrompt(plan: com.aiworkdeck.mobile.services.RetryPlan, single: Boolean): RetryPrompt {
-        val account = accountName()
-        if (single) {
-            val project = plan.projects.firstOrNull()?.first ?: ""
-            return RetryPrompt(plan, tr("queue.confirmOne.title"), tr("queue.confirmOne.text", mapOf("account" to account, "project" to project)))
-        }
-        val count = plan.ready.size + plan.needsConfirmation.size
-        val lines = plan.projects.map { (project, n) -> tr("queue.confirmAll.project", mapOf("project" to project, "count" to n.toString())) } +
-            tr("queue.confirmAll.note") + skippedLines(plan)
-        return RetryPrompt(plan, tr("queue.confirmAll.title", mapOf("count" to count.toString(), "account" to account)), lines.joinToString("\n"))
-    }
-
-    /** Sends a retry; [confirmed] = the user confirmed the account in a [RetryPrompt]. */
-    fun confirmRetry(plan: com.aiworkdeck.mobile.services.RetryPlan, confirmed: Boolean = true, onError: (String) -> Unit = {}) {
+    private fun saying(onError: (String) -> Unit, work: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                queue.retry(plan, confirmed)
-                refresh()
-                UploadWorker.enqueue(getApplication<Application>())
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            try { work() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { onError(userFacingMessage(e)) }
         }
     }
 
+    /** Sends the captures of [prompt] to the account it names; refused once that account is no longer the signed-in one. */
+    fun confirmRetry(prompt: RetryPrompt, onError: (String) -> Unit = {}) = saying(onError) { retryGate.confirm(prompt) }
+
     /** 单件重试。队列页每行都有，不用为了一条失败去点「全部重试」。 */
-    fun retry(id: String, onError: (String) -> Unit = {}, onConfirm: (RetryPrompt) -> Unit = {}) {
+    fun retry(id: String, onError: (String) -> Unit = {}) {
         val move = _items.value.firstOrNull { it.id == id }?.archiveMove
         if (move != null && move.status != ArchiveMoveStatus.done) {
             viewModelScope.launch {
@@ -544,33 +546,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // dev-board#2949: the retry also clears the cloud pause, and only sends the capture to the account it belongs to
-        viewModelScope.launch {
-            try {
-                val plan = queue.retryPlan(setOf(id))
-                when {
-                    plan.needsConfirmation.isNotEmpty() -> onConfirm(retryPrompt(plan, single = true))
-                    plan.isEmpty -> skippedLines(plan).firstOrNull()?.let(onError)
-                    else -> confirmRetry(plan, confirmed = false, onError = onError)
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { onError(userFacingMessage(e)) }
-        }
+        saying(onError) { retryGate.retry(setOf(id), onError) }
     }
 
     /** One confirmation for every capture without a recorded account; skipped captures are said, not hidden. */
-    fun retryFailedUploads(onError: (String) -> Unit = {}, onConfirm: (RetryPrompt) -> Unit = {}) {
-        viewModelScope.launch {
-            try {
-                val plan = queue.retryPlan(null)
-                if (plan.needsConfirmation.isNotEmpty()) onConfirm(retryPrompt(plan, single = false))
-                else {
-                    skippedLines(plan).takeIf { it.isNotEmpty() }?.let { onError(it.joinToString("\n")) }
-                    if (!plan.isEmpty) confirmRetry(plan, confirmed = false, onError = onError)
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { onError(userFacingMessage(e)) }
-        }
-    }
+    fun retryFailedUploads(onError: (String) -> Unit = {}) = saying(onError) { retryGate.retry(null, onError) }
 
     fun checkDelivered() {
         viewModelScope.launch {
@@ -599,9 +579,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
         val all = try { evidence.loadAll() } catch (_: Exception) { return }
         val selected = _selectedProject.value
+        val now = com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs)
+        val hold = { item: CaptureItem -> com.aiworkdeck.mobile.services.UploadAccounts.hold(item, now) }
+        _uploadHolds.value = hold
         _items.value = all
         _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
-        _tally.value = TransferTally.of(_currentItems.value)
+        _tally.value = TransferTally.of(_currentItems.value, hold)
         _otherPendingCount.value = otherPendingCount(all, selected)
         val scope = backend.personalAccountScope()
         _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->

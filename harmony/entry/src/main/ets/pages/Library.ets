@@ -240,7 +240,7 @@ export struct Library {
             this.selecting = true
             this.selected = [it.id]
           }))
-        }, (it: CaptureItem): string => it.id)
+        }, (it: CaptureItem): string => this.cellKey(it))
       }, (s: DaySection): string => s.key)
 
       if (this.otherPending > 0) {
@@ -276,7 +276,7 @@ export struct Library {
             this.selecting = true
             this.selected = [it.id]
           }))
-        }, (it: CaptureItem): string => it.id)
+        }, (it: CaptureItem): string => this.cellKey(it))
       }, (s: DaySection): string => s.key)
 
       if (this.otherPending > 0) {
@@ -323,8 +323,8 @@ export struct Library {
       .width('100%')
       .height('100%')
 
-      if (item.isUnassignedWaiting) {
-        Text(item.queueCaption).fontSize(Tk.Ty.nano).fontColor(Tk.D.fg)
+      if (item.isUnassignedWaiting || AppModel.shared.isHeld(item)) {
+        Text(AppModel.shared.statusOf(item)).fontSize(Tk.Ty.nano).fontColor(Tk.D.fg)
           .padding(CELL_INSET).backgroundColor(Tk.D.bg).width('100%')
       } else {
         StatusDot({ color: Tk.color(TransferStateOps.dotToken(item.state), true) })
@@ -336,7 +336,7 @@ export struct Library {
     .backgroundColor(Tk.D.surface)
     .borderWidth(this.selecting && this.checked(item) ? 2 : 0)
     .borderColor(Tk.S.movingOnDark)
-    .accessibilityText(item.queueCaption + (item.unassignedHint.length > 0 ? ' · ' + item.unassignedHint : ''))
+    .accessibilityText(AppModel.shared.statusOf(item) + (item.unassignedHint.length > 0 ? ' · ' + item.unassignedHint : ''))
   }
 
   /** 列表一行：格子看画面，列表看核对信息——状态、时刻、类别都摊开。 */
@@ -361,8 +361,8 @@ export struct Library {
 
       Column({ space: Tk.Sp.s1 }) {
         Row({ space: Tk.Sp.s1 }) {
-          StatusDot({ color: item.isUnassignedWaiting ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), true) })
-          Text(item.queueCaption)
+          StatusDot({ color: item.isUnassignedWaiting || AppModel.shared.isHeld(item) ? Tk.D.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), true) })
+          Text(AppModel.shared.statusOf(item))
             .fontSize(Tk.Ty.small)
             .fontColor(Tk.D.fg)
           Text(formatHm(item.capturedAtMs()))
@@ -552,6 +552,11 @@ export struct Library {
   }
 
   // MARK: - 同步
+
+  /** ForEach redraws only when the key changes, so the key carries what the status word depends on. */
+  private cellKey(item: CaptureItem): string {
+    return `${item.id}|${item.state}|${AppModel.shared.isHeld(item)}`
+  }
 
   private syncModel(): void {
     const model: AppModel = AppModel.shared

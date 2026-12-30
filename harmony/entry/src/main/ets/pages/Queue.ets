@@ -16,7 +16,7 @@ import { verifiedUser } from '../services/CloudEpoch'
 import { AccountUser } from '../services/ApiTypes'
 import { baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
 import {
-  CaptureStamp, ProjectCount, RetryPlan, UploadHold, holdMessageKey, retryPlanIsEmpty, uploadHoldOf,
+  CaptureStamp, ProjectCount, RetryPlan, UploadHold, holdMessageKey, isHeldOnPhone, retryPlanIsEmpty, uploadHoldOf,
 } from '../model/UploadAccount'
 
 const DOMAIN: number = 0x0000
@@ -102,6 +102,10 @@ export struct Queue {
   /** Stamp reads are numbered: an older answer arriving late must not bring back an old note. */
   private stampSeq: number = 0
   private stampShown: number = 0
+  /** The retry being prepared; only the last one asked for may answer. */
+  private retrySeq: number = 0
+  /** The confirmation is on screen; a second one must not open over it. */
+  private asking: boolean = false
 
   aboutToAppear(): void {
     this.alive = true
@@ -338,7 +342,14 @@ export struct Queue {
    * account are skipped with the reason. (This page has no per-row retry.)
    */
   private retryAll(): void {
+    if (this.asking) return
+    const generation: number = AppModel.shared.accountGeneration
+    const asked: number = ++this.retrySeq
+    // The page, the account and the request itself can change during every wait below.
+    const current = (): boolean =>
+      this.alive && asked === this.retrySeq && generation === AppModel.shared.accountGeneration
     ServiceLocator.queue.retryPlan(null).then(async (plan: RetryPlan): Promise<void> => {
+      if (!current()) return
       const skipped: string[] = this.skippedLines(plan)
       if (plan.needsConfirmation.length === 0) {
         if (skipped.length > 0) this.toast(skipped.join('\n'))
@@ -346,27 +357,47 @@ export struct Queue {
         this.refreshStamp()
         return
       }
-      const account: string = await this.accountName()
-      if (!this.alive) return
+      const account: string | null = await this.accountName()
+      if (!current()) return
+      if (account === null) {
+        this.toast(tr('queue.accountUnverified'))
+        return
+      }
       const lines: string[] = plan.projects.map((p: ProjectCount): string =>
         tr('queue.confirmAll.project', { 'project': p.name, 'count': p.count }))
       lines.push(tr('queue.confirmAll.note'))
       for (const line of skipped) lines.push(line)
+      this.asking = true
       this.getUIContext().showAlertDialog({
         title: tr('queue.confirmAll.title', {
           'count': plan.ready.length + plan.needsConfirmation.length, 'account': account,
         }),
         message: lines.join('\n'),
         autoCancel: true,
-        primaryButton: { value: tr('common.cancel'), action: (): void => {} },
+        cancel: (): void => { this.asking = false },
+        primaryButton: { value: tr('common.cancel'), action: (): void => { this.asking = false } },
         secondaryButton: {
           value: tr('queue.confirmUpload'),
           action: (): void => {
-            ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
+            this.asking = false
+            this.confirmRetry(plan, account, generation)
           },
         },
       })
-    }).catch((e: Object): void => this.retryFailedWith(e))
+    }).catch((e: Object): void => { if (current()) this.retryFailedWith(e) })
+  }
+
+  /** Sends the captures to the account the user confirmed by name; refused without a name, and once somebody signed in or out. */
+  private confirmRetry(plan: RetryPlan, account: string, generation: number): void {
+    if (account.trim().length === 0) {
+      this.toast(tr('queue.accountUnverified'))
+      return
+    }
+    if (generation !== AppModel.shared.accountGeneration) {
+      this.toast(tr('queue.retryAccountChanged'))
+      return
+    }
+    ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
   }
 
   private retryFailedWith(e: Object): void {
@@ -381,22 +412,25 @@ export struct Queue {
     return out
   }
 
-  /** Name shown for the account captures go to: display name, else username, else just "signed in". */
-  private async accountName(): Promise<string> {
-    let a: AccountUser | null = AppModel.shared.account
-    if (a === null) {
-      const sid: string | null = await ServiceLocator.session.current()
-      if (sid !== null) {
-        try {
-          a = await verifiedUser(baseUrlOf(ServiceLocator.region), sid, currentAppLanguage(ServiceLocator.region))
-        } catch (e) {
-          hilog.info(DOMAIN, TAG, 'account name unavailable: %{public}s', `${e}`)
-        }
-      }
+  /** Name shown for the account captures go to: display name, else username; null when there is none to show. */
+  private async accountName(): Promise<string | null> {
+    const known: string | null = this.nameOf(AppModel.shared.account)
+    if (known !== null) return known
+    const sid: string | null = await ServiceLocator.session.current()
+    if (sid === null) return null
+    try {
+      const user: AccountUser | null = await verifiedUser(baseUrlOf(ServiceLocator.region), sid, currentAppLanguage(ServiceLocator.region))
+      return await ServiceLocator.session.current() === sid ? this.nameOf(user) : null
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, 'account name unavailable: %{public}s', `${e}`)
+      return null
     }
-    if (a === null) return tr('settings.signedIn')
-    const name: string = a.displayName.trim().length > 0 ? a.displayName.trim() : a.username.trim()
-    return name.length > 0 ? name : tr('settings.signedIn')
+  }
+
+  private nameOf(user: AccountUser | null): string | null {
+    if (user === null) return null
+    const name: string = user.displayName.trim().length > 0 ? user.displayName.trim() : user.username.trim()
+    return name.length > 0 ? name : null
   }
 
   private toast(message: string): void {
@@ -434,7 +468,7 @@ export struct Queue {
   // MARK: - 同步
 
   /**
-   * 把模型摊成四段视图数据。分桶走契约的 `phaseOf`，只把 `failed` 单独摘出来——
+   * 把模型摊成各段视图数据。分桶走契约的 `phaseOf`，只把 `failed` 单独摘出来——
    * 契约把失败也归在 uploading 这一相里，但用户要先看到「需要处理」的那一堆。
    */
   private syncModel(): void {
@@ -442,6 +476,7 @@ export struct Queue {
     const scoped: CaptureItem[] = model.currentItems()
     const failed: CaptureItem[] = []
     const unassigned: CaptureItem[] = []
+    const held: CaptureItem[] = []
     const active: CaptureItem[] = []
     const staged: CaptureItem[] = []
     const landed: CaptureItem[] = []
@@ -451,6 +486,7 @@ export struct Queue {
         failed.push(it)
         continue
       }
+      if (isHeldOnPhone(it, this.stamp)) { held.push(it); continue }
       const phase: TransferPhase = TransferStateOps.phaseOf(it.state)
       if (phase === TransferPhase.uploading) active.push(it)
       else if (phase === TransferPhase.staged) staged.push(it)
@@ -461,6 +497,7 @@ export struct Queue {
     const built: QueueSection[] = []
     this.pushSection(built, tr('library.unknownProject'), Tk.L.fgMuted, unassigned, now)
     this.pushSection(built, tr('queue.section.failed'), Tk.S.failed, failed, now)
+    this.pushSection(built, tr('where.waiting'), Tk.L.fgMuted, held, now)
     this.pushSection(built, tr('queue.section.uploading'), Tk.S.waiting, active, now)
     this.pushSection(built, tr('queue.section.staged'), Tk.S.moving, staged, now)
     this.pushSection(built, tr('queue.section.landed'), Tk.S.arrived, landed, now)
@@ -469,7 +506,7 @@ export struct Queue {
     this.total = scoped.length
     // Waiting captures that need the account confirmed can only move through a retry, so offer it for them too.
     this.canRetryAll = failed.length > 0 ||
-      active.some((i: CaptureItem): boolean => {
+      held.some((i: CaptureItem): boolean => {
         const hold: UploadHold | null = uploadHoldOf(i, this.stamp)
         return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount
       })
@@ -513,8 +550,9 @@ export struct Queue {
       key: `${item.id}|${item.state}|${item.queueCaption}|${item.unassignedHint}|${progress}|${error}|${expires}|${organization}`,
       isAudio: item.kind === MediaKind.audio,
       localPath: item.localPath,
-      dotColor: item.isUnassignedWaiting ? Tk.L.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), false),
-      detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading') : TransferStateOps.detail(item.state),
+      dotColor: item.isUnassignedWaiting || isHeldOnPhone(item, this.stamp) ? Tk.L.fgMuted : Tk.color(TransferStateOps.dotToken(item.state), false),
+      detail: item.isUnassignedWaiting ? item.queueCaption : uploading ? tr('organize.uploading')
+        : isHeldOnPhone(item, this.stamp) ? TransferStateOps.whereItIs(item.state) : TransferStateOps.detail(item.state),
       organization: organization,
       time: formatHm(item.capturedAtMs()),
       showProgress: uploading,

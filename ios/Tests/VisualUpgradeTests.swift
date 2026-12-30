@@ -169,7 +169,7 @@ final class VisualUpgradeTests: XCTestCase {
     }
 }
 
-private actor AsyncGate {
+actor AsyncGate {
     private var opened = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
     func wait() async {

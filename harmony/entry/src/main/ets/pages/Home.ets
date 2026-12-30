@@ -875,5 +875,6 @@ export struct Home {
 /** 三桶计数一句话。失败件不单列一桶，它是「上传中」桶里的异常，追加在上传中后面。 */
 function tallySummary(t: Tally): string {
   const failed: string = t.failed > 0 ? tr('tally.summary.failedPart', { 'm': t.failed }) : ''
-  return tr('tally.summary', { 'u': t.uploading, 'f': failed, 's': t.staged, 'l': t.landed })
+  const held: string = t.held > 0 ? `${t.held} ${tr('where.waiting')} · ` : ''
+  return held + tr('tally.summary', { 'u': t.uploading, 'f': failed, 's': t.staged, 'l': t.landed })
 }

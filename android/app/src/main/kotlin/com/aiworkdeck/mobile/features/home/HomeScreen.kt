@@ -392,7 +392,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
             projectName = com.aiworkdeck.mobile.captureProjectName(project),
             enabled = !camera.isRecording,
             hasProject = project != null,
-            queueAttention = tally.uploading > 0 || tally.failed > 0,
+            queueAttention = tally.uploading > 0 || tally.failed > 0 || tally.held > 0,
             queueFailed = tally.failed > 0,
             account = account,
             onProjects = { onOpen(Overlay.Projects) },
