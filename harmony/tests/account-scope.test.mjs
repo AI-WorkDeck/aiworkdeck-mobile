@@ -14,7 +14,7 @@ const ETS = resolve(dirname(fileURLToPath(import.meta.url)), '../entry/src/main/
 function memoryFs() {
   const files = new Map(), dirs = new Set()
   const fs = {
-    OpenMode: {READ_WRITE: 2, CREATE: 64, TRUNC: 512},
+    OpenMode: {WRITE_ONLY: 1, READ_WRITE: 2, CREATE: 64, TRUNC: 512},
     accessSync: p => files.has(p) || dirs.has(p),
     mkdirSync: p => { dirs.add(p) },
     listFileSync: d => [...files.keys()].filter(p => dirname(p) === d).map(p => p.slice(d.length + 1)),
@@ -720,4 +720,61 @@ test('Harmony library: a deleted account leaves its captures on the phone, count
   await p.signIn({scope: 'https://addin.aiworkdeck.com:user:99', session: 'fp-new'}) // the same person, a new account
   assert.deepEqual([p.ids(), p.model.hiddenCaptures.otherAccount], [[], 1])
   assert.deepEqual(p.media(), before)
+})
+
+// dev-board#3091: a copy before the account is deleted.
+async function copies(count) {
+  const h = harness()
+  const asked = {album: [], files: []}
+  const answer = {album: uris => uris.map((_, i) => 'file://album/' + asked.album.length + '-' + i), files: names => names.map(n => 'file://docs/' + n)}
+  h.mocks['@kit.MediaLibraryKit'] = {photoAccessHelper: {PhotoType: {IMAGE: 1, VIDEO: 2}, getPhotoAccessHelper: () => ({
+    showAssetsCreationDialog: async uris => { asked.album.push(uris); return answer.album(uris) }})}}
+  const kit = h.mocks['@kit.CoreFileKit']
+  kit.fileUri = {getUriFromPath: p => 'file://app' + p}
+  kit.picker = {DocumentSaveOptions: class {}, DocumentViewPicker: class { async save(o) { asked.files.push(o.newFileNames); return answer.files(o.newFileNames) } }}
+  h.mocks['./ServiceLocator'] = {ServiceLocator: {store: h.store, ctx: {}}}
+  const album = h.load(ETS + '/services/AlbumSaver.ets')
+  h.state.stamp = {accountScope: A.scope, captureSession: A.session}
+  const ids = []
+  for (let i = 0; i < count; i++) ids.push(await h.capture(P1, h.state.stamp))
+  h.files.set('/tmp/audio', 'sound')
+  const audio = (await h.store.save('audio', '/tmp/audio', Date.UTC(2026, 11, 2), null, P1)).id
+  const items = () => h.store.loadAllAccounts()
+  const left = async () => album.uncopied(await items()).map(i => i.id).sort()
+  return {...h, asked, answer, ids, audio, items, left, save: async (same = () => true) => new album.AlbumSaver().saveCopies(await items(), same)}
+}
+
+test('a copy before deleting: refused or failed ones stay missing, only those are asked again', async () => {
+  const h = await copies(3)
+  const originals = (await h.items()).map(i => [i.localPath, h.files.get(i.localPath)])
+  h.answer.album = uris => uris.map((_, i) => i === 1 ? '-203' : 'file://album/' + i)
+  h.answer.files = () => []
+  await h.save()
+  assert.equal((await h.left()).length, 2)
+  assert.ok((await h.left()).includes(h.audio), 'a cancelled recording is not saved')
+  assert.equal(h.files.has('-203'), false)
+
+  h.answer.album = uris => uris.map((_, i) => 'file://album/again-' + i)
+  h.answer.files = names => names.map(n => 'file://docs/' + n)
+  await h.save()
+  assert.equal(h.asked.album[1].length, 1, 'only what is missing')
+  assert.deepEqual(await h.left(), [])
+  assert.equal(h.files.get('file://docs/x.jpg'), 'sound')
+  for (const [path, bytes] of originals) assert.equal(h.files.get(path), bytes, 'originals are only read')
+})
+
+test('a copy before deleting: a refused batch does not stop the next, at most 100 at a time', async () => {
+  const h = await copies(101)
+  h.answer.album = uris => uris.length === 100 ? [] : ['file://album/last']
+  await h.save()
+  assert.deepEqual(h.asked.album.map(b => b.length), [100, 1])
+  assert.equal((await h.left()).length, 100)
+})
+
+test('a copy before deleting stops when the account changes', async () => {
+  const h = await copies(3)
+  let checks = 0
+  await h.save(() => ++checks <= 2)
+  assert.equal((await h.left()).length, 3)
+  assert.equal(h.asked.files.length, 0)
 })

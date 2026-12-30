@@ -8,11 +8,13 @@ import { BackupConsent, postpaidEntry } from '../model/ProjectFiles'
 import { CloudConsentQuestion, CloudConsentService } from '../services/CloudConsentService'
 import { CloudConsent } from '../services/ApiTypes'
 import { AppModel } from '../AppModel'
+import { uncopied } from '../services/AlbumSaver'
 import { L10n, LOCALE_SYSTEM, LOCALE_ZH, trIn } from '../design/L10n'
 import { Tk } from '../design/Tokens'
 import { formatBytes } from '../model/Format'
 import { formatMoney } from '../model/Money'
 import { RelayProject } from '../model/Capture'
+import { HiddenCaptures } from '../model/CaptureVisibility'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
@@ -78,6 +80,8 @@ export struct Settings {
   @State postpaidBusy: boolean = false
   @State postpaidError: string = ''
   @State postpaidOpen: boolean = false
+  /** A copy is being saved before the account is deleted (dev-board#3091). */
+  @State copying: boolean = false
   private postpaidSession: string = ''
   private token: number = -1
   /** 这一屏还在不在。异步回调回来时组件可能已经销毁，往里写 @State 是错误日志甚至崩溃。 */
@@ -539,11 +543,14 @@ export struct Settings {
         AppModel.shared.signOut().catch((): void => {})
       })
     // 放在退出登录下面、字号更小：它比退出重得多，不该长得一样容易误点
-    Text(this.t('settings.deleteAccount'))
+    Text(this.t(this.copying ? 'settings.deleteAccount.saving' : 'settings.deleteAccount'))
       .fontSize(Tk.Ty.micro)
       .fontColor(Tk.L.fgMuted)
       .height(Tk.touchMin)
-      .onClick((): void => this.confirmDelete())
+      .enabled(!this.copying)
+      .onClick((): void => {
+        AppModel.shared.refresh().catch((): void => {}).then((): void => { if (this.alive) this.confirmDelete(false) })
+      })
   }
 
   @Builder
@@ -798,25 +805,54 @@ export struct Settings {
   /**
    * 不可逆，所以走二次确认；文案把「删什么、不删什么」都说全——
    * 只写「无法恢复」等于没说清代价。
+   *
+   * Offers to save a copy first (dev-board#3091), then asks again with what is still missing. Never goes on by itself.
    */
-  private confirmDelete(): void {
+  private confirmDelete(copyTried: boolean): void {
+    const left: number = uncopied(AppModel.shared.items).length
+    const buttons: AlertDialogButtonOptions[] = []
+    if (left > 0) {
+      buttons.push({
+        value: this.t(copyTried ? 'settings.deleteAccount.saveAgain' : 'settings.deleteAccount.save'),
+        action: (): void => this.copyFirst(),
+      })
+    }
+    buttons.push({
+      value: this.t('settings.deleteAccount'),
+      fontColor: Tk.S.failed,
+      action: (): void => {
+        AppModel.shared.deleteAccount().catch((e: Object): void => {
+          toast(this.getUIContext(), errorText(e))
+        })
+      },
+    })
+    buttons.push({ value: this.t('common.cancel'), action: (): void => {} })
     this.getUIContext().showAlertDialog({
       title: this.t('settings.deleteAccount.title'),
-      message: this.t('settings.deleteAccount.confirm'),
+      message: this.deleteMessage(copyTried, left),
       autoCancel: true,
-      primaryButton: {
-        value: this.t('common.cancel'),
-        action: (): void => {},
-      },
-      secondaryButton: {
-        value: this.t('settings.deleteAccount'),
-        fontColor: Tk.S.failed,
-        action: (): void => {
-          AppModel.shared.deleteAccount().catch((e: Object): void => {
-            toast(this.getUIContext(), errorText(e))
-          })
-        },
-      },
+      buttons: buttons,
+    })
+  }
+
+  private deleteMessage(copyTried: boolean, left: number): string {
+    if (copyTried) {
+      return left === 0 ? this.t('settings.deleteAccount.saved') : this.t('settings.deleteAccount.saveLeft', { 'n': left })
+    }
+    const hidden: HiddenCaptures = AppModel.shared.hiddenCaptures
+    const parts: string[] = [this.t('settings.deleteAccount.confirm')]
+    if (left > 0) parts.push(this.t('settings.deleteAccount.saveHint', { 'n': left }))
+    if (hidden.unrecorded.length > 0) parts.push(this.t('library.hiddenUnrecorded', { 'n': hidden.unrecorded.length }))
+    if (hidden.verifying > 0) parts.push(this.t('library.hiddenVerifying', { 'n': hidden.verifying }))
+    return parts.join('\n\n')
+  }
+
+  private copyFirst(): void {
+    this.copying = true
+    AppModel.shared.saveCopies().catch((): void => {}).then((): void => {
+      if (!this.alive) return
+      this.copying = false
+      this.confirmDelete(true)
     })
   }
 }

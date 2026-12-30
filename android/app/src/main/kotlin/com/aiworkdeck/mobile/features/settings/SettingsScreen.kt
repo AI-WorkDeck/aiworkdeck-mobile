@@ -170,6 +170,9 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     }
     var showLanguagePicker by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "language") }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var copying by remember { mutableStateOf(false) }
+    /** A copy was made or tried: the question then says what is still missing. */
+    var copyTried by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "delete") }
     var deleting by remember { mutableStateOf(false) }
     var deleteError by remember { mutableStateOf<String?>(null) }
@@ -368,7 +371,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 }
                 // 各应用商店的账号删除要求（与 App Store 5.1.1(v)）都指向这个入口。
                 // 放在退出登录下面、字号更小：它比退出重得多，不该长得一样容易误点。
-                TextLinkButton(tr("settings.deleteAccount"), { confirmingDelete = true }, color = Tk.L.fgMuted, small = true,
+                TextLinkButton(tr("settings.deleteAccount"), { copyTried = false; scope.launch { model.refresh(); confirmingDelete = true } }, color = Tk.L.fgMuted, small = true,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Tk.Sp.s3))
             }
         }
@@ -414,10 +417,10 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         }
 
         // 注销进行中：整屏遮住，免得在等服务端时又点了别的（与 iOS 同）
-        if (deleting) Box(Modifier.fillMaxSize().background(Tk.L.groupedPage.copy(alpha = 0.94f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
+        if (deleting || copying) Box(Modifier.fillMaxSize().background(Tk.L.groupedPage.copy(alpha = 0.94f)).clickable(enabled = true, onClick = {}), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Tk.Sp.s3)) {
                 CircularProgressIndicator(color = Tk.L.accentText, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-                Text(tr("settings.deleteAccount.deleting"), style = Fonts.body(), color = Tk.L.fg)
+                Text(tr(if (deleting) "settings.deleteAccount.deleting" else "settings.deleteAccount.saving"), style = Fonts.body(), color = Tk.L.fg)
             }
         }
         cloudQuestion?.let { question ->
@@ -436,7 +439,23 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
         }
         // 不可逆，所以走二次确认；文案把「删什么、不删什么」都说全——只写「无法恢复」等于没说清代价。
         if (confirmingDelete) {
-            ConfirmDialog(tr("settings.deleteAccount.title"), tr("settings.deleteAccount.confirm"), confirm = tr("settings.deleteAccount"),
+            val left = model.uncopied().size
+            val hidden = model.hiddenCaptures.value
+            val message = when {
+                copyTried && left == 0 -> tr("settings.deleteAccount.saved")
+                copyTried -> tr("settings.deleteAccount.saveLeft", mapOf("n" to left))
+                else -> listOfNotNull(tr("settings.deleteAccount.confirm"),
+                    if (left > 0) tr("settings.deleteAccount.saveHint", mapOf("n" to left)) else null,
+                    if (hidden.unrecorded.isNotEmpty()) tr("library.hiddenUnrecorded", mapOf("n" to hidden.unrecorded.size)) else null,
+                    if (hidden.verifying > 0) tr("library.hiddenVerifying", mapOf("n" to hidden.verifying)) else null).joinToString("\n\n")
+            }
+            ConfirmDialog(tr("settings.deleteAccount.title"), message, confirm = tr("settings.deleteAccount"),
+                extra = if (left == 0) null else tr(if (copyTried) "settings.deleteAccount.saveAgain" else "settings.deleteAccount.save"),
+                // Saves, then asks again. Never goes on to delete by itself.
+                onExtra = {
+                    confirmingDelete = false; copying = true
+                    scope.launch { model.saveCopies(); copying = false; copyTried = true; confirmingDelete = true }
+                },
                 destructive = true, enabled = !deleting, onDismiss = { if (!deleting) confirmingDelete = false },
                 onConfirm = {
                     deleting = true

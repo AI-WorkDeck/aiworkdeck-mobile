@@ -842,5 +842,11 @@
   "library.unrecordedView": "Lihat",
   "library.unrecordedConfirm.title": "Lihat foto lama ini ({n})?",
   "library.unrecordedConfirm.text": "Foto-foto ini mungkin diambil dengan akun lain. Jika dilihat, foto dan nama proyeknya akan ditampilkan.",
-  "settings.stopRecordingFirst": "Perekaman sedang berlangsung. Hentikan dan simpan dulu, lalu keluar atau hapus akun."
+  "settings.stopRecordingFirst": "Perekaman sedang berlangsung. Hentikan dan simpan dulu, lalu keluar atau hapus akun.",
+  "settings.deleteAccount.saveHint": "Item di ponsel ini yang belum disimpan ke album foto atau File: {n}. Setelah akun dihapus, Anda tidak bisa melihatnya di aplikasi. Simpan salinannya dulu: foto dan video ke album, rekaman ke File.",
+  "settings.deleteAccount.save": "Simpan dulu ke ponsel",
+  "settings.deleteAccount.saving": "Menyimpan ke ponsel",
+  "settings.deleteAccount.saved": "Tersimpan: foto dan video ada di album, rekaman ada di File.",
+  "settings.deleteAccount.saveLeft": "Belum tersimpan: {n}. Jika akun dihapus sekarang, item tetap ada di ponsel ini, tetapi tidak terlihat di aplikasi.",
+  "settings.deleteAccount.saveAgain": "Simpan lagi"
 }

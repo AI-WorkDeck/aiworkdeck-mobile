@@ -86,6 +86,64 @@ import XCTest
         XCTAssertNotNil(next.map { before[$0.id] }, "the first account can still send them")
     }
 
+    /// Saving a copy before the account is deleted: what failed is counted and only that is tried again.
+    func testACopyBeforeDeletingLeavesTheOriginalsAndCountsWhatFailed() async throws {
+        await signIn(2)
+        let theirs = try await save(byte: 7)
+        await signIn(1)
+        let a = try await save(byte: 1), b = try await save(byte: 2), audio = try await save(kind: .audio, byte: 9)
+        await model.refresh()
+        let before = try await disk()
+        var asked: [URL] = []
+        model.albumSave = { url, _ in
+            asked.append(url)
+            if url == b.localURL { throw AlbumSaver.SaveError.denied }
+        }
+        let failure = await model.copyPhotosToAlbum()
+        XCTAssertEqual(failure, tr("album.denied"))
+        XCTAssertEqual(Set(asked), [a.localURL, b.localURL], "neither the recording nor another account's photo")
+        XCTAssertEqual(Set(model.uncopied.map(\.id)), [b.id, audio.id])
+
+        asked = []
+        model.albumSave = { url, _ in asked.append(url) }
+        let second = await model.copyPhotosToAlbum()
+        XCTAssertNil(second)
+        XCTAssertEqual(asked, [b.localURL], "only what is missing")
+
+        let export = try XCTUnwrap(RecordingExport(model.uncopied))
+        XCTAssertEqual(export.files.map(\.capture), [audio.id])
+        XCTAssertNotEqual(export.files[0].url, audio.localURL, "Files gets a copy")
+        XCTAssertEqual(try Data(contentsOf: export.files[0].url), Data([9, 2, 3]))
+        XCTAssertEqual(export.captures(savedAt: []), [], "cancelled is not saved")
+        await model.markCopied(export.captures(savedAt: []))
+        XCTAssertEqual(model.uncopied.map(\.id), [audio.id])
+        await model.markCopied(export.captures(savedAt: [URL(fileURLWithPath: "/elsewhere/renamed.m4a")]))
+        XCTAssertEqual(model.uncopied.map(\.id), [])
+        XCTAssertNil(RecordingExport(model.uncopied))
+        try FileManager.default.removeItem(at: export.folder)
+
+        XCTAssertNotNil(model.account, "saving never deletes the account or signs out")
+        let after = try await disk()
+        XCTAssertEqual(after, before)
+        let other = try await store.loadAllAccounts().first { $0.id == theirs.id }
+        XCTAssertEqual(other?.savedToAlbum, false)
+    }
+
+    func testCopyingStopsWhenTheAccountChanges() async throws {
+        await signIn(1)
+        try await save(byte: 1); try await save(byte: 2)
+        await model.refresh()
+        var asked = 0
+        model.albumSave = { [weak self] _, _ in
+            asked += 1
+            await self?.signIn(2)
+        }
+        _ = await model.copyPhotosToAlbum()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(model.uncopied.count, 0)
+        XCTAssertEqual(model.hiddenCaptures.otherAccount, 2)
+    }
+
     func testADeletedAccountsCapturesStayOnThePhoneAsANumber() async throws {
         await signIn(1)
         try await save()

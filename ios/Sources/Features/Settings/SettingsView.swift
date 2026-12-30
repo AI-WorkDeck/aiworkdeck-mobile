@@ -6,6 +6,14 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var confirmDelete = false
     @State private var recordingFirst = false
+    @State private var copying = false
+    /// After a copy was made or tried: ask again before deleting, with what is still missing.
+    @State private var askAfterCopy = false
+    @State private var copyFailure: String?
+    @State private var recordingExport: RecordingExport?
+    /// The same export, kept until its sheet has closed.
+    @State private var exported: RecordingExport?
+    @State private var storedRecordings: [URL] = []
     @State private var showFirm = false
     @State private var showDiagnostics = false
     @State private var deleting = false
@@ -270,7 +278,7 @@ struct SettingsView: View {
                         // 审核指南 5.1.1(v)：支持注册就必须在 App 内能删账号。
                         // 放在退出登录下面、字号更小、颜色更淡，是因为它比退出重得多，不该跟退出长得一样容易误点。
                         Button(tr("settings.deleteAccount")) {
-                            if AppModel.isRecording { recordingFirst = true } else { confirmDelete = true }
+                            if AppModel.isRecording { recordingFirst = true } else { Task { await model.refresh(); confirmDelete = true } }
                         }
                             .font(T.F.small())
                             .foregroundStyle(T.LD.fgMuted)
@@ -345,9 +353,26 @@ struct SettingsView: View {
             .alert(tr("settings.stopRecordingFirst"), isPresented: $recordingFirst) { Button(tr("common.ok"), role: .cancel) {} }
             .alert(tr("settings.deleteAccount.title"), isPresented: $confirmDelete) {
                 Button(tr("common.cancel"), role: .cancel) {}
+                if !model.uncopied.isEmpty { Button(tr("settings.deleteAccount.save")) { Task { await copyFirst() } } }
                 Button(tr("settings.deleteAccount.action"), role: .destructive) { Task { await runDelete() } }
             } message: {
-                Text(tr("settings.deleteAccount.confirm") + (ContractBrand.sellsPlan ? "\n\n" + tr("subscription.store.deleteWarning") : ""))
+                Text(deleteMessage)
+            }
+            .alert(tr("settings.deleteAccount.title"), isPresented: $askAfterCopy) {
+                Button(tr("common.cancel"), role: .cancel) {}
+                if !model.uncopied.isEmpty { Button(tr("settings.deleteAccount.saveAgain")) { Task { await copyFirst() } } }
+                Button(tr("settings.deleteAccount.action"), role: .destructive) { Task { await runDelete() } }
+            } message: {
+                Text(model.uncopied.isEmpty ? tr("settings.deleteAccount.saved")
+                     : [copyFailure, tr("settings.deleteAccount.saveLeft", ["n": String(model.uncopied.count)])].compactMap { $0 }.joined(separator: "\n\n"))
+            }
+            // Closed in any way, also by swiping it down: what was not stored counts as missing.
+            .sheet(item: $recordingExport, onDismiss: { Task { await finishCopy() } }) { export in
+                RecordingExportPicker(export: export) { urls in
+                    storedRecordings = urls
+                    recordingExport = nil
+                }
+                .ignoresSafeArea()
             }
             .alert(tr("settings.deleteAccount.failed"), isPresented: Binding(
                 get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
@@ -356,10 +381,10 @@ struct SettingsView: View {
                 Text(deleteError ?? "")
             }
             .overlay {
-                if deleting {
+                if deleting || copying {
                     ZStack {
                         Color.black.opacity(0.25).ignoresSafeArea()
-                        ProgressView(tr("settings.deleteAccount.deleting"))
+                        ProgressView(tr(deleting ? "settings.deleteAccount.deleting" : "settings.deleteAccount.saving"))
                     }
                 }
             }
@@ -539,6 +564,34 @@ struct SettingsView: View {
         } else {
             balanceState = .failed(nil)
         }
+    }
+
+    private var deleteMessage: String {
+        var parts = [tr("settings.deleteAccount.confirm")]
+        if !model.uncopied.isEmpty { parts.append(tr("settings.deleteAccount.saveHint", ["n": String(model.uncopied.count)])) }
+        let hidden = model.hiddenCaptures
+        if !hidden.unrecorded.isEmpty { parts.append(tr("library.hiddenUnrecorded", ["n": String(hidden.unrecorded.count)])) }
+        if hidden.verifying > 0 { parts.append(tr("library.hiddenVerifying", ["n": String(hidden.verifying)])) }
+        if ContractBrand.sellsPlan { parts.append(tr("subscription.store.deleteWarning")) }
+        return parts.joined(separator: "\n\n")
+    }
+
+    /// Saves a copy, then asks again. Never goes on to delete by itself.
+    private func copyFirst() async {
+        copying = true
+        try? await Task.sleep(for: .milliseconds(400))  // the alert that was tapped has to close before the next one opens
+        copyFailure = await model.copyPhotosToAlbum()
+        copying = false
+        if let export = RecordingExport(model.uncopied) { exported = export; recordingExport = export } else { askAfterCopy = true }
+    }
+
+    private func finishCopy() async {
+        if let export = exported {
+            await model.markCopied(export.captures(savedAt: storedRecordings))
+            try? FileManager.default.removeItem(at: export.folder)
+        }
+        exported = nil; storedRecordings = []
+        askAfterCopy = true
     }
 
     /// 注销成功后直接关掉设置页——账号没了，停在这一页没有意义，

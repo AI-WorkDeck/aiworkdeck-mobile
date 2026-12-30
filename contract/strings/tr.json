@@ -842,5 +842,11 @@
   "library.unrecordedView": "Görüntüle",
   "library.unrecordedConfirm.title": "Bu eski fotoğraflar ({n}) görüntülensin mi?",
   "library.unrecordedConfirm.text": "Bu fotoğraflar başka bir hesapla çekilmiş olabilir. Görüntülediğinizde fotoğraflar ve proje adları görünür.",
-  "settings.stopRecordingFirst": "Kayıt sürüyor. Önce durdurup kaydedin, sonra çıkış yapın veya hesabı silin."
+  "settings.stopRecordingFirst": "Kayıt sürüyor. Önce durdurup kaydedin, sonra çıkış yapın veya hesabı silin.",
+  "settings.deleteAccount.saveHint": "Bu telefonda henüz fotoğraf albümüne veya Dosyalar’a kaydedilmemiş öğeler: {n}. Hesabı sildikten sonra bunları uygulamada göremezsiniz. Önce bir kopya kaydedin: fotoğraf ve videolar albüme, ses kayıtları Dosyalar’a kaydedilir.",
+  "settings.deleteAccount.save": "Önce telefona kaydet",
+  "settings.deleteAccount.saving": "Telefona kaydediliyor",
+  "settings.deleteAccount.saved": "Kaydedildi: fotoğraf ve videolar albümde, ses kayıtları Dosyalar’da.",
+  "settings.deleteAccount.saveLeft": "Henüz kaydedilmeyenler: {n}. Hesabı şimdi silerseniz bu telefonda kalırlar ama uygulamada göremezsiniz.",
+  "settings.deleteAccount.saveAgain": "Yeniden kaydet"
 }

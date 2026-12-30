@@ -159,6 +159,41 @@ class AccountLibraryTest {
         assertEquals("the originals are the same", before, originals().filterKeys { it in before })
     }
 
+    /** Saving a copy before the account is deleted: what failed is counted and only that is tried again. */
+    @Test fun aCopyBeforeDeletingLeavesTheOriginalsAndCountsWhatFailed() = runBlocking {
+        signIn("s-yi"); val theirs = shoot("乙的案件")
+        signOut(); signIn("s-jia"); model.refresh()
+        val a = shoot("甲的案件"); val b = shoot("甲的案件")
+        val stamp = UploadAccounts.stamp(backend, prefs)
+        val audio = store.save(MediaKind.audio, tmp.newFile().apply { writeText("audio") }, Instant.now(), null, null,
+            accountScope = stamp.accountScope, captureSession = stamp.captureSession)
+        model.refresh()
+        val before = originals()
+        val asked = mutableListOf<String>()
+        model.copySaver = { asked += it.id; if (it.id == b.id) error("no room") else it.id != audio.id }
+        model.saveCopies()
+        assertEquals("a recording is saved too, another account's photo is not", setOf(a.id, b.id, audio.id), asked.toSet())
+        assertEquals(setOf(b.id, audio.id), model.uncopied().map { it.id }.toSet())
+
+        asked.clear()
+        model.copySaver = { asked += it.id; true }
+        model.saveCopies()
+        assertEquals("only what is missing", setOf(b.id, audio.id), asked.toSet())
+        assertTrue(model.uncopied().isEmpty())
+        assertEquals("saving never deletes the account or signs out", "s-jia", session.current())
+        assertEquals(before, originals())
+        assertFalse(store.loadAllAccounts().single { it.id == theirs.id }.savedToAlbum)
+    }
+
+    @Test fun copyingStopsWhenTheAccountChanges() = runBlocking {
+        signIn("s-jia"); shoot("甲的案件"); shoot("甲的案件")
+        var asked = 0
+        model.copySaver = { asked++; session.save("s-yi"); true }
+        model.saveCopies()
+        assertEquals(1, asked)
+        assertEquals(1, store.loadAllAccounts().count { it.savedToAlbum })
+    }
+
     @Test fun retryAllNamesOnlyProjectsInSight() = runBlocking {
         val secret = old("别人的案件")
         signIn("s-yi"); model.refresh()

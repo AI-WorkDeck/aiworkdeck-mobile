@@ -155,6 +155,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        model.copySaver = { item ->
+            AlbumSaver.save(applicationContext, item.localFile, item.kind, com.aiworkdeck.mobile.services.UploadNaming.fileName(item))
+        }
         // 上架截图模式（debug-only，见 ScreenshotMode）。必须在 bootstrap 之前定下来。
         ScreenshotMode.configure(
             on = intent.getBooleanExtra(ScreenshotMode.EXTRA, false),

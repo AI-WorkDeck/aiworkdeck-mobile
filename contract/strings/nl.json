@@ -842,5 +842,11 @@
   "library.unrecordedView": "Bekijken",
   "library.unrecordedConfirm.title": "Deze oudere foto's ({n}) bekijken?",
   "library.unrecordedConfirm.text": "Deze foto's zijn mogelijk met een ander account gemaakt. Als je ze bekijkt, zie je de foto's en hun projectnamen.",
-  "settings.stopRecordingFirst": "Er loopt een opname. Stop en bewaar die eerst voordat je uitlogt of het account verwijdert."
+  "settings.stopRecordingFirst": "Er loopt een opname. Stop en bewaar die eerst voordat je uitlogt of het account verwijdert.",
+  "settings.deleteAccount.saveHint": "Items op deze telefoon die nog niet in je fotoalbum of Bestanden staan: {n}. Na het verwijderen van je account zie je ze niet meer in de app. Bewaar eerst een kopie: foto’s en video’s in het album, opnamen in Bestanden.",
+  "settings.deleteAccount.save": "Eerst bewaren",
+  "settings.deleteAccount.saving": "Bewaren op telefoon",
+  "settings.deleteAccount.saved": "Bewaard: foto’s en video’s staan in het album, opnamen in Bestanden.",
+  "settings.deleteAccount.saveLeft": "Nog niet bewaard: {n}. Als je je account nu verwijdert, blijven ze op deze telefoon staan, maar zie je ze niet meer in de app.",
+  "settings.deleteAccount.saveAgain": "Opnieuw bewaren"
 }

@@ -842,5 +842,11 @@
   "library.unrecordedView": "Ver",
   "library.unrecordedConfirm.title": "Ver estas fotos antigas ({n})?",
   "library.unrecordedConfirm.text": "Estas fotos podem ter sido tiradas com outra conta. Ao vê-las, aparecem as fotos e os nomes dos projetos.",
-  "settings.stopRecordingFirst": "Há uma gravação em andamento. Pare e salve antes de sair ou excluir a conta."
+  "settings.stopRecordingFirst": "Há uma gravação em andamento. Pare e salve antes de sair ou excluir a conta.",
+  "settings.deleteAccount.saveHint": "Itens neste telefone ainda não salvos no álbum de fotos nem em Arquivos: {n}. Depois de excluir a conta, você não os verá mais no aplicativo. Salve uma cópia antes: fotos e vídeos vão para o álbum e gravações para Arquivos.",
+  "settings.deleteAccount.save": "Salvar antes",
+  "settings.deleteAccount.saving": "Salvando no telefone",
+  "settings.deleteAccount.saved": "Tudo salvo: fotos e vídeos estão no álbum e as gravações em Arquivos.",
+  "settings.deleteAccount.saveLeft": "Ainda não salvos: {n}. Se você excluir a conta agora, eles continuam neste telefone, mas você não os verá mais no aplicativo.",
+  "settings.deleteAccount.saveAgain": "Salvar de novo"
 }

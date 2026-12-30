@@ -842,5 +842,11 @@
   "library.unrecordedView": "Afficher",
   "library.unrecordedConfirm.title": "Afficher ces anciennes photos ({n}) ?",
   "library.unrecordedConfirm.text": "Ces photos ont peut-être été prises avec un autre compte. Les afficher montre les photos et les noms de leurs projets.",
-  "settings.stopRecordingFirst": "Un enregistrement est en cours. Arrêtez-le et enregistrez-le avant de vous déconnecter ou de supprimer le compte."
+  "settings.stopRecordingFirst": "Un enregistrement est en cours. Arrêtez-le et enregistrez-le avant de vous déconnecter ou de supprimer le compte.",
+  "settings.deleteAccount.saveHint": "Éléments de ce téléphone pas encore enregistrés dans l’album photo ou dans Fichiers : {n}. Une fois le compte supprimé, vous ne les verrez plus dans l’application. Enregistrez d’abord une copie : photos et vidéos dans l’album, enregistrements audio dans Fichiers.",
+  "settings.deleteAccount.save": "Enregistrer d’abord",
+  "settings.deleteAccount.saving": "Enregistrement sur le téléphone",
+  "settings.deleteAccount.saved": "C’est enregistré : photos et vidéos dans l’album, enregistrements audio dans Fichiers.",
+  "settings.deleteAccount.saveLeft": "Pas encore enregistrés : {n}. Si vous supprimez le compte maintenant, ils restent sur ce téléphone, mais vous ne les verrez plus dans l’application.",
+  "settings.deleteAccount.saveAgain": "Réessayer l’enregistrement"
 }

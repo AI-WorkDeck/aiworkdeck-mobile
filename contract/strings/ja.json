@@ -842,5 +842,11 @@
   "library.unrecordedView": "表示",
   "library.unrecordedConfirm.title": "この古い写真 {n} 件を表示しますか？",
   "library.unrecordedConfirm.text": "別のアカウントで撮影された写真の可能性があります。表示すると、写真とプロジェクト名が見えるようになります。",
-  "settings.stopRecordingFirst": "録音または録画中です。先に停止して保存してから、サインアウトまたはアカウントの削除を行ってください。"
+  "settings.stopRecordingFirst": "録音または録画中です。先に停止して保存してから、サインアウトまたはアカウントの削除を行ってください。",
+  "settings.deleteAccount.saveHint": "この端末には、写真アルバムにも「ファイル」にも保存していないものが {n} 件あります。アカウントを削除すると、アプリでは見られなくなります。先にコピーを保存してください。写真と動画はアルバムに、録音は「ファイル」に保存します。",
+  "settings.deleteAccount.save": "先に端末に保存",
+  "settings.deleteAccount.saving": "端末に保存しています",
+  "settings.deleteAccount.saved": "保存しました。写真と動画はアルバムに、録音は「ファイル」にあります。",
+  "settings.deleteAccount.saveLeft": "まだ {n} 件保存できていません。今アカウントを削除すると、この端末には残りますが、アプリでは見られなくなります。",
+  "settings.deleteAccount.saveAgain": "もう一度保存"
 }
