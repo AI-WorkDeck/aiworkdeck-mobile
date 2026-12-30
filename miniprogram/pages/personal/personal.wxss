@@ -46,7 +46,7 @@ button.report-secondary[disabled] { background: var(--track); color: var(--fg-fa
 /* The text scrolls; the two answers stay in view at any text size. */
 .consent-sheet { max-height: 88vh; overflow: hidden; }
 .consent-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 28rpx; }
-.consent-body > * { flex-shrink: 0; }
+.consent-body .report-sheet__title, .consent-section, .consent-link { flex-shrink: 0; }
 .consent-section { display: flex; flex-direction: column; gap: 8rpx; }
 .consent-section__title { font-size: 30rpx; font-weight: 600; color: var(--fg); line-height: 1.5; }
 .consent-section__text { font-size: 28rpx; color: var(--fg); line-height: 1.6; }

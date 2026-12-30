@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { PersonalConversation, personalCopyDestinations, desktopCopyNeedsUpgrade } from '../miniprogram/utils/personal.ts'
 import { t } from '../miniprogram/utils/i18n.ts'
 let definition: any
@@ -118,6 +118,17 @@ test('the answers stay outside the scrolling text and the texts are readable by 
   const wxss = readFileSync(new URL('../miniprogram/pages/personal/personal.wxss', import.meta.url), 'utf8')
   assert.match(wxss, /\.consent-body \{[^}]*overflow-y: auto/)
   assert.match(wxss, /\.consent-actions \{ flex-shrink: 0/)
+})
+
+// WeChat's style compiler rejects the universal selector, and one such rule stops every page from opening.
+test('mini program styles never use the universal selector', () => {
+  const root = new URL('../miniprogram/', import.meta.url)
+  const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.wxss'))
+  assert.ok(files.length > 10)
+  for (const name of files) {
+    const css = readFileSync(new URL(name, root), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const [, selector] of css.matchAll(/([^{};]+)\{/g)) assert.ok(!selector.includes('*'), `${name}: ${selector.trim()}`)
+  }
 })
 test('disabled assistant never sends entered text', async () => {
   const { page, calls } = fixture(); page.data.status.enabled = false
