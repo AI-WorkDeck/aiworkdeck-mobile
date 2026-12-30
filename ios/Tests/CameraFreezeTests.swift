@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import AVFoundation
+@preconcurrency import AVFoundation
 import SwiftUI
 import XCTest
 @testable import Workdeck
@@ -143,5 +143,23 @@ final class CameraFreezeTests: XCTestCase {
         XCTAssertEqual(screen.frame, pages[0].bounds)
         pages[0].frame.size.width = 250
         XCTAssertEqual(screen.frame.width, 250)
+    }
+
+    /// 页面更新时换了画面或回调，都要跟上，不能停在刚建时的那一份。
+    func testAnUpdatedPageUsesTheNewViewfinderAndCallback() throws {
+        let screens = [CameraScreen(session: AVCaptureSession()), CameraScreen(session: AVCaptureSession())]
+        var heard: [Int] = []
+        let host = UIHostingController(rootView: CameraPreview(screen: screens[0]) { _, _ in heard.append(0) })
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        let page = try XCTUnwrap(screens[0].superview)
+        host.rootView = CameraPreview(screen: screens[1]) { _, _ in heard.append(1) }
+        window.layoutIfNeeded()
+        XCTAssertTrue(screens[1].superview === page)
+        XCTAssertNil(screens[0].superview)
+        heard = []
+        page.removeFromSuperview()
+        XCTAssertEqual(heard, [1])
     }
 }

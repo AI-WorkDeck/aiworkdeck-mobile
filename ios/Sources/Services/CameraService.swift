@@ -572,11 +572,22 @@ struct CameraPreview: UIViewRepresentable {
         return v
     }
 
-    func updateUIView(_ uiView: PreviewView, context: Context) { screen.track(device, revision: revision) }
+    func updateUIView(_ uiView: PreviewView, context: Context) {
+        uiView.onVisibilityChanged = onVisibilityChanged
+        uiView.screen = screen
+        screen.track(device, revision: revision)
+    }
 
     final class PreviewView: UIView {
         var onVisibilityChanged: (UUID, Bool) -> Void = { _, _ in }
-        var screen: CameraScreen?
+        var screen: CameraScreen? {
+            didSet {
+                guard window != nil, screen !== oldValue else { return }
+                oldValue?.leave(self)
+                if oldValue?.superview === self { oldValue?.removeFromSuperview() }
+                screen?.show(in: self)
+            }
+        }
         private let visibilityID = UUID()
         override func didMoveToWindow() {
             super.didMoveToWindow()
