@@ -2,7 +2,7 @@
 # 品牌值取自品牌文件夹（fastlane/brand.rb）。默认品牌的 bundle id 里 .cn 后缀与 App 备案绑定，不可改。
 # 凭据走 ASC API Key（见 Fastfile 的 asc_key），apple_id 只有走 Apple ID
 # 交互登录的动作才用得上，平时留空。
-require_relative "brand"
+require File.expand_path("brand") # fastlane 用裸 eval 读本文件，require_relative 不可用；读的时候当前目录就是 fastlane/
 app_identifier brand_ios["bundleId"]
 apple_id       ENV["APPLE_ID"]
 team_id        ENV["APPLE_TEAM_ID"] || brand_ios["teamId"]
