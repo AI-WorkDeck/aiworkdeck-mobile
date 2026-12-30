@@ -237,6 +237,7 @@ final class PersonalWorkspaceFlowTests: AWDUITestCase {
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDNoCloudStorageUITest"]
         launchReady(app)
         defer { app.terminate() }
+        dismissEarlierRecordingNotice(in: app)
         startAudioRecordingWithOneTap(app)
         app.buttons["capture.shutter"].tap()
         XCTAssertTrue(app.buttons["Recording saved · Open library to play"].waitForExistence(timeout: 15))
