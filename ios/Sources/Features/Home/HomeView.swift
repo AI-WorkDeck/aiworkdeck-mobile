@@ -290,7 +290,7 @@ struct HomeView: View {
                 }
                 .overlay(alignment: .bottomLeading) { watermark }
             } else {
-                CameraPreview(session: camera.session, device: camera.device, revision: camera.configurationRevision,
+                CameraPreview(screen: camera.screen, device: camera.device, revision: camera.configurationRevision,
                               onVisibilityChanged: { id, visible in
                                   if visible { visiblePreviews.insert(id) }
                                   else { visiblePreviews.remove(id) }

@@ -26,10 +26,10 @@ final class CapturePostureLayoutTests: XCTestCase {
 
     private struct Host: View {
         let posture: Posture
-        let session: AVCaptureSession
+        let screen: CameraScreen
         var body: some View {
             CaptureLayout(viewport: posture.size, audio: posture.audio, reservedAreas: posture.reserved) {
-                CameraPreview(session: session)
+                CameraPreview(screen: screen)
                 ControlProbe()
             }
             .frame(width: posture.size.width, height: posture.size.height)
@@ -39,7 +39,7 @@ final class CapturePostureLayoutTests: XCTestCase {
 
     func testBookAndTabletopAvoidReservedAreasWithoutReplacingPreview() async throws {
         let posture = Posture()
-        let host = UIHostingController(rootView: Host(posture: posture, session: AVCaptureSession()))
+        let host = UIHostingController(rootView: Host(posture: posture, screen: CameraScreen(session: AVCaptureSession())))
         let window = UIWindow(frame: CGRect(origin: .zero, size: posture.size))
         window.rootViewController = host
         window.makeKeyAndVisible()

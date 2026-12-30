@@ -14,13 +14,13 @@ final class CameraPreviewLifecycleTests: XCTestCase {
 
     private struct PreviewHost: View {
         let probe: Probe
-        let session: AVCaptureSession
+        let screen: CameraScreen
         @State private var visiblePreviews: Set<UUID> = []
         @Environment(\.scenePhase) private var scenePhase
         private var shouldRun: Bool { !visiblePreviews.isEmpty && scenePhase == .active }
 
         var body: some View {
-            CameraPreview(session: session, onVisibilityChanged: { id, visible in
+            CameraPreview(screen: screen, onVisibilityChanged: { id, visible in
                 if visible { visiblePreviews.insert(id) }
                 else { visiblePreviews.remove(id) }
             })
@@ -33,11 +33,11 @@ final class CameraPreviewLifecycleTests: XCTestCase {
 
     private struct PresentationHost: View {
         @Bindable var probe: Probe
-        let session: AVCaptureSession
+        let screen: CameraScreen
         var body: some View {
             Text("Projects")
                 .fullScreenCover(isPresented: $probe.presented) {
-                    PreviewHost(probe: probe, session: session)
+                    PreviewHost(probe: probe, screen: screen)
                 }
         }
     }
@@ -61,7 +61,7 @@ final class CameraPreviewLifecycleTests: XCTestCase {
 
     func testSwiftUIStateStartsCameraOnInitialWindowAttachment() async {
         let probe = Probe()
-        let window = window(hosting: PreviewHost(probe: probe, session: AVCaptureSession()))
+        let window = window(hosting: PreviewHost(probe: probe, screen: CameraScreen(session: AVCaptureSession())))
         defer { window.isHidden = true; window.rootViewController = nil }
         await waitUntil { probe.starts > 0 }
         XCTAssertEqual(probe.starts, 1, "Initial window attachment must reach SwiftUI's camera startup task")
@@ -69,7 +69,7 @@ final class CameraPreviewLifecycleTests: XCTestCase {
 
     func testProjectFullScreenPresentationAndReopeningStartWithoutModeSwitch() async {
         let probe = Probe()
-        let window = window(hosting: PresentationHost(probe: probe, session: AVCaptureSession()))
+        let window = window(hosting: PresentationHost(probe: probe, screen: CameraScreen(session: AVCaptureSession())))
         defer { window.isHidden = true; window.rootViewController = nil }
         try? await Task.sleep(for: .milliseconds(300))
         probe.presented = true
