@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { common, Want } from '@kit.AbilityKit'
 import { http } from '@kit.NetworkKit'
 import { pasteboard } from '@kit.BasicServicesKit'
 import { util } from '@kit.ArkTS'
@@ -12,6 +13,8 @@ import { PersonalCopyTarget, PersonalDesktopCopy, DesktopCopyRequest, DesktopCop
 import { ProjectFilesRequest } from './ProjectFilesRequest'
 import { RelayProject } from '../model/Capture'
 import { PostpaidEntry, cloudNoticeKey, personalGateKey } from '../model/ProjectFiles'
+import { AccountRegion, privacyUrlOf } from '../model/AccountRegion'
+import { PrimaryButton } from '../design/Components'
 import { Tk } from '../design/Tokens'
 import { trIn, LOCALE_ZH, L10n } from '../design/L10n'
 import { errorText } from './Feedback'
@@ -44,6 +47,7 @@ export struct Personal {
   @State calendarError: string = ''
   @State busy: boolean = false
   @State loading: boolean = false
+  @State consentOpen: boolean = false
   @State days: number = 3
   @State project: string = ''
   @State copyTargets: PersonalCopyTarget[] = []
@@ -182,7 +186,25 @@ export struct Personal {
     } catch (e) { if (this.alive && version === this.version) { if (feature === 'calendar') this.calendarError = errorText(e as Object); else this.error = errorText(e as Object) } }
     finally { if (version === this.version) this.loading = false }
   }
+  /** Titles and texts of what the user agrees to before the assistant is turned on; each site names its own processor. */
+  private consentSections(): string[][] {
+    const key: string = 'personal.assistantConsent'
+    return [
+      [key + '.content.title', key + '.content'],
+      [key + '.processor.title', key + '.processor.' + (ServiceLocator.region === AccountRegion.intl ? 'intl' : 'cn')],
+      [key + '.billing.title', key + '.billing'],
+      [key + '.off.title', key + '.off'],
+    ]
+  }
+  private agreeAssistant(): void { this.consentOpen = false; this.configure('assistant', true) }
+  private openPrivacy(): void {
+    const want: Want = { action: 'ohos.want.action.viewData', entities: ['entity.system.browsable'], uri: privacyUrlOf(ServiceLocator.region) }
+    const context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext
+    context.startAbility(want).catch((): void => { this.getUIContext().getPromptAction().showToast({ message: this.t('login.webError') }) })
+  }
   private consent(feature: string): void {
+    // The assistant's own page only opens here: nothing is sent until the user agrees in it.
+    if (feature === 'assistant') { this.consentOpen = true; return }
     this.getUIContext().showAlertDialog({ title: this.t('personal.' + feature), message: this.t('personal.' + feature + 'Consent'), primaryButton: { value: this.t('common.cancel'), action: (): void => {} }, secondaryButton: { value: this.t('common.ok'), action: (): void => { this.configure(feature, true) } } })
   }
   private async send(): Promise<void> {
@@ -437,6 +459,36 @@ export struct Personal {
           if (this.calendarEnabled) Button(this.t('personal.turnOff')).onClick((): void => { this.configure('calendar', false); CalendarReminders.clear(); this.reminders = false })
         }
       }.padding(Tk.Sp.s3).width('100%').height('100%').backgroundColor(Tk.L.bg).direction(L10n.isRtl(this.locale) ? Direction.Rtl : Direction.Ltr)
+      .bindSheet(this.consentOpen, this.assistantConsentSheet(), {
+        height: SheetSize.LARGE,
+        backgroundColor: Tk.L.bg,
+        title: { title: this.t('personal.assistantConsent.title') },
+        onDisappear: (): void => { this.consentOpen = false },
+      })
     }.hideTitleBar(true).onShown((): void => { this.alive = true; this.load(); this.openNotification() }).onHidden((): void => { this.alive = false; this.version++; this.busy = false; this.loading = false })
+  }
+
+  /** The text scrolls, the two buttons stay below it, so a small screen or large type never hides them. */
+  @Builder
+  assistantConsentSheet() {
+    Column() {
+      Scroll() {
+        Column({ space: Tk.Sp.s4 }) {
+          ForEach(this.consentSections(), (section: string[]): void => {
+            Column({ space: Tk.Sp.s1 }) {
+              Text(this.t(section[0])).fontSize(Tk.Ty.body).fontWeight(FontWeight.Medium).fontColor(Tk.L.fg)
+              Text(this.t(section[1])).fontSize(Tk.Ty.body).fontColor(Tk.L.fg)
+            }.width('100%').alignItems(HorizontalAlign.Start)
+          }, (section: string[]): string => section[1])
+          Text(this.t('privacy.policy')).fontSize(Tk.Ty.body).fontColor(Tk.L.accent).decoration({ type: TextDecorationType.Underline })
+            .constraintSize({ minHeight: Tk.touchMin }).onClick((): void => { this.openPrivacy() })
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(Tk.Sp.s4)
+      }.layoutWeight(1).width('100%')
+      Column({ space: Tk.Sp.s2 }) {
+        PrimaryButton({ label: this.t('backup.enable'), isEnabled: !this.loading && !this.busy, onTap: (): void => { this.agreeAssistant() } })
+        Text(this.t('backup.decline')).fontSize(Tk.Ty.body).fontColor(Tk.L.fgMuted).textAlign(TextAlign.Center).width('100%')
+          .constraintSize({ minHeight: Tk.touchMin }).onClick((): void => { this.consentOpen = false })
+      }.width('100%').padding(Tk.Sp.s4)
+    }.width('100%').height('100%').direction(L10n.isRtl(this.locale) ? Direction.Rtl : Direction.Ltr)
   }
 }

@@ -21,6 +21,8 @@ function openPage(region: unknown, request: (path: string) => Promise<unknown>, 
   const output = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
   const mocks: Record<string, unknown> = {
     '../model/ProjectFiles': files,
+    '../model/AccountRegion': { AccountRegion },
+    'contract': { ContractCapabilities: { personalConsentVersion: 'synthetic' } },
     '../model/PersonalWorkspace': { personalEvents: () => [] },
     '../services/ServiceLocator': { ServiceLocator: { region, baseUrl: () => '', backend: { personalRequest: request, postpaidEntry: entry } } },
     '../design/L10n': { LOCALE_ZH: 'zh', trIn: (_: string, key: string) => key },
@@ -100,4 +102,37 @@ test('Personal: with access but not turned on, each tab asks for its consent; tu
   on.restoreConversation = async () => {}
   await on.load()
   assert.deepEqual(shown(on), NOTHING)
+})
+
+test('Personal: opening or closing the assistant consent sends nothing; only agreeing in it turns the assistant on', async () => {
+  const requests: string[] = []
+  const page = openPage(AccountRegion.cn, async (path) => { requests.push(path); return { ...denied, enabled: true } }, never)
+  page.restoreConversation = async () => {}
+  page.consent('assistant'); await settle()
+  assert.equal(page.consentOpen, true)
+  page.consentOpen = false; await settle()
+  assert.deepEqual(requests, [])
+  page.consent('assistant'); page.agreeAssistant(); await settle()
+  assert.equal(page.consentOpen, false)
+  assert.equal(requests[0], 'assistant/settings')
+})
+
+test('Personal: a question is not sent while the assistant is off', async () => {
+  const requests: string[] = []
+  const page = openPage(AccountRegion.cn, async (path) => { requests.push(path); return {} }, never)
+  page.draft = 'Private question'
+  await page.send()
+  assert.deepEqual(requests, [])
+})
+
+test('Personal: the assistant consent has four parts and names the processor of the account site', () => {
+  for (const [region, site] of [[AccountRegion.cn, 'cn'], [AccountRegion.intl, 'intl']] as const) {
+    const key = 'personal.assistantConsent'
+    assert.deepEqual(openPage(region, never, never).consentSections(), [
+      [key + '.content.title', key + '.content'], [key + '.processor.title', key + '.processor.' + site],
+      [key + '.billing.title', key + '.billing'], [key + '.off.title', key + '.off']])
+  }
+  assert.match(layout, /bindSheet\(this\.consentOpen, this\.assistantConsentSheet\(\)/)
+  assert.match(layout, /this\.t\('privacy\.policy'\)[\s\S]*this\.openPrivacy\(\)/)
+  assert.match(source, /uri: privacyUrlOf\(ServiceLocator\.region\)/)
 })

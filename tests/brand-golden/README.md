@@ -17,5 +17,6 @@ First recorded from be050b2, the last commit before the brand work. Accepted cha
 | 5 | generated `Capabilities.*` and the HarmonyOS index: case library, firm portals and filing number moved to the brand file | no, same values |
 | 1 | keychain name of the firm trial code is made from the session name | no, same value; `testSessionKeychainNameNeverChanges` |
 | 3 | the product ids and amounts moved from `contract/products.json` to `pricing.json` of the brand, so the three generated `Products` files are no longer tracked | no, same values; `tests/fixtures/products-default.json` |
+| 40 new | `personal.assistantConsent.processor.cn` and `.intl` in all 20 languages: who processes the content, shown before the Assistant is turned on (dev-board#3076) | yes |
 
 Ids, names, team, hosts, colours and the mini program project file: no difference.

@@ -370,9 +370,9 @@ struct AssistantView: View {
                 }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: sendTick)
-            .alert(tr("personal.assistant"), isPresented: $showConsent) {
-                Button(tr("common.ok")) { Task { await model.configure("assistant", enabled: true) } }; Button(tr("common.cancel"), role: .cancel) {}
-            } message: { Text(tr("personal.assistantConsent")) }
+            .sheet(isPresented: $showConsent) {
+                AssistantConsentView { Task { await model.configure("assistant", enabled: true) } }
+            }
             .sheet(isPresented: $showCopy, onDismiss: { if copied { copyCompleted = true } }) {
                 ConversationCopyView(model: model, files: account.workspaceFiles(), onClose: { showCopy = false }, onCloudCopied: { copied = true })
             }
@@ -513,7 +513,7 @@ struct AssistantView: View {
             } else if !status.backupEnabled {
                 Button(tr("backup.title")) { showBackup = true }.buttonStyle(PrimaryButtonStyle())
             } else {
-                Button(tr("personal.turnOn")) { showConsent = true }.buttonStyle(PrimaryButtonStyle()).disabled(model.loading)
+                Button(tr("personal.turnOn")) { showConsent = true }.buttonStyle(PrimaryButtonStyle()).disabled(model.loading).accessibilityIdentifier("personal.turnOn")
             }
         }
     }

@@ -487,6 +487,38 @@ final class PersonalWorkspaceTests: XCTestCase {
         XCTAssertTrue(model.messages.isEmpty); XCTAssertNil(model.pending); XCTAssertEqual(model.draft, "")
     }
 
+    // MARK: Consent before the Assistant is turned on (dev-board#3076)
+
+    func testConsentHasFourPartsAndNamesTheProcessorOfTheAccountSite() {
+        let key = "personal.assistantConsent"
+        for region in [AccountRegion.cn, .intl] {
+            let sections = AssistantConsentView.sections(region)
+            XCTAssertEqual(sections.map(\.text), [key + ".content", key + ".processor." + region.rawValue, key + ".billing", key + ".off"])
+            for name in sections.flatMap({ [$0.title, $0.text] }) { XCTAssertNotEqual(tr(name), name, "No text for \(name)") }
+        }
+        XCTAssertTrue(tr(key + ".processor.intl").contains("OpenRouter")); XCTAssertFalse(tr(key + ".processor.cn").contains("OpenRouter"))
+    }
+
+    @MainActor func testNothingIsSentBeforeTheUserAgrees() async throws {
+        nonisolated(unsafe) var writes: [String] = []
+        PersonalTestProtocol.handler = { request in
+            let path = request.url!.path
+            if request.httpMethod != "GET" { writes.append("\(request.httpMethod ?? "") \(path)") }
+            if path.hasSuffix("settings") { return Data(#"{"code":0,"data":{"enabled":true,"subscriptionActive":true}}"#.utf8) }
+            if path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":false,"consentEnabled":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"#.utf8) }
+            if path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
+            throw URLError(.badURL)
+        }
+        let model = PersonalWorkspaceModel(); model.service = service()
+        await model.load()
+        XCTAssertEqual(model.status?.enabled, false)
+        model.draft = "Private question"
+        await model.send()
+        XCTAssertEqual(writes, [], "Loading the page or asking before the consent must not send anything")
+        await model.configure("assistant", enabled: true)
+        XCTAssertEqual(writes, ["PUT /api/mobile/assistant/settings"])
+    }
+
     // MARK: Optimistic send (visual upgrade spec 3, C7)
 
     private static let enabledStatus = AssistantStatus(enabled: true, subscriptionActive: true, backupEnabled: true, summaryCount: 1, reason: nil, consentEnabled: true, notice: nil)

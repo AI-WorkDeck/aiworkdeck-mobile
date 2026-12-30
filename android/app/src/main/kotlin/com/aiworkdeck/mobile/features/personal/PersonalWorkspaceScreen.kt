@@ -423,9 +423,11 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     if (state.reportConversationId != null) ReportSheet(state)
     state.copyTargets?.let { targets -> CopySheet(state, targets) }
     if (proOpen) ProScreen(onClose = { paid -> proOpen = false; if (paid) scope.launch { state.load(context) } })
-    consent?.let { feature ->
-        ConfirmDialog(tr("personal." + feature), tr("personal." + feature + "Consent"), confirm = tr("personal.turnOn"),
-            onConfirm = { consent = null; scope.launch { state.configure(feature, true, context) } }, onDismiss = { consent = null })
+    when (consent) {
+        "assistant" -> AssistantConsentScreen(ServiceLocator.prefs.accountRegion,
+            onAgree = { scope.launch { state.configure("assistant", true, context) } }, onDismiss = { consent = null })
+        "calendar" -> ConfirmDialog(tr("personal.calendar"), tr("personal.calendarConsent"), confirm = tr("personal.turnOn"),
+            onConfirm = { consent = null; scope.launch { state.configure("calendar", true, context) } }, onDismiss = { consent = null })
     }
     state.selected?.let { event -> EventSheet(event, onDismiss = { state.selected = null }, onFiles = {
         state.selected = null; onProject(RelayProject(event.deviceId, null, event.projectKey, event.projectName, event.projectUid))
