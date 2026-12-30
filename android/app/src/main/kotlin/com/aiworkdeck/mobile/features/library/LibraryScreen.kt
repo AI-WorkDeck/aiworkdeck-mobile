@@ -92,6 +92,7 @@ import com.aiworkdeck.mobile.model.ProjectChoice
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.model.TransferState
 import com.aiworkdeck.mobile.model.TransferTally
+import com.aiworkdeck.mobile.services.HiddenCaptures
 import com.aiworkdeck.mobile.services.ServiceLocator
 
 /**
@@ -114,12 +115,6 @@ fun LibraryScreen(
     val otherPending by model.otherPendingCount.collectAsStateWithLifecycle()
     val hidden by model.hiddenCaptures.collectAsStateWithLifecycle()
     val hasNotes = otherPending > 0 || hidden.otherAccount + hidden.verifying + hidden.unrecorded.size > 0
-    val notes: @Composable () -> Unit = {
-        Column {
-            if (otherPending > 0) OtherPending(otherPending)
-            HiddenCaptureLines(hidden, onView = model::viewUnrecorded)
-        }
-    }
 
     // 「怎么看」落在 Prefs 里而不是只 rememberSaveable：后者跨不过进程被杀（见 Prefs.libraryColumns）
     val prefs = ServiceLocator.prefs
@@ -143,6 +138,21 @@ fun LibraryScreen(
     val viewing = projects.firstOrNull { it.id == viewingId } ?: projects.firstOrNull()
     val items = LibraryGrouping.itemsIn(all, viewing?.id, fixedProject ?: current).filter { !audioOnly || it.kind == MediaKind.audio }
     val days = LibraryGrouping.groupByDay(items)
+    // Goes to a project the old captures are in: otherwise the line goes away and nothing appears.
+    val viewOld: (HiddenCaptures) -> Unit = { batch ->
+        model.viewUnrecorded(batch) {
+            LibraryGrouping.projectShowing(batch.unrecorded, model.items.value, viewing?.id, current)?.let { id ->
+                viewingId = id; prefs.libraryViewingProject = id
+                audioOnly = false; selecting = false; selected = emptySet()
+            }
+        }
+    }
+    val notes: @Composable () -> Unit = {
+        Column {
+            if (otherPending > 0) OtherPending(otherPending)
+            HiddenCaptureLines(hidden, onView = if (fixedProject == null) viewOld else null)
+        }
+    }
     val selectedItems = items.filter { selected.contains(it.id) }
     val isGrid = viewMode == VIEW_GRID
     val density = LocalDensity.current

@@ -15,17 +15,21 @@ import com.aiworkdeck.mobile.services.HiddenCaptures
 
 /** Says how many captures on this phone the signed-in account does not see, and why (dev-board#3091). */
 @Composable
-internal fun HiddenCaptureLines(hidden: HiddenCaptures, onView: (HiddenCaptures) -> Unit) {
+internal fun HiddenCaptureLines(
+    hidden: HiddenCaptures,
+    /** Null on a page of one project: the old captures may be in others, so they are shown from the library. */
+    onView: ((HiddenCaptures) -> Unit)?,
+) {
     // The batch the question was asked about: a capture found later is not shown by an answer given earlier.
     var asked by remember { mutableStateOf<HiddenCaptures?>(null) }
     Column {
         if (hidden.verifying > 0) StatusLine(tr("library.hiddenVerifying", mapOf("n" to hidden.verifying)))
         if (hidden.unrecorded.isNotEmpty()) StatusLine(tr("library.hiddenUnrecorded", mapOf("n" to hidden.unrecorded.size)),
-            actions = listOf(tr("library.unrecordedView") to { asked = hidden }), actionTags = listOf("view-unrecorded"))
+            actions = if (onView == null) emptyList() else listOf(tr("library.unrecordedView") to { asked = hidden }), actionTags = listOf("view-unrecorded"))
         if (hidden.otherAccount > 0) StatusLine(tr("library.hiddenOther", mapOf("n" to hidden.otherAccount)))
     }
     asked?.let { batch ->
         ConfirmDialog(tr("library.unrecordedConfirm.title", mapOf("n" to batch.unrecorded.size)), tr("library.unrecordedConfirm.text"),
-            confirm = tr("library.unrecordedView"), onConfirm = { asked = null; onView(batch) }, onDismiss = { asked = null })
+            confirm = tr("library.unrecordedView"), onConfirm = { asked = null; onView?.invoke(batch) }, onDismiss = { asked = null })
     }
 }

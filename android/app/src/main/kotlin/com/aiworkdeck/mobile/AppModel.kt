@@ -317,11 +317,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Shows the captures without a recorded account that the user was asked about, to the account that was asked. */
-    fun viewUnrecorded(asked: HiddenCaptures) {
+    fun viewUnrecorded(asked: HiddenCaptures, shown: () -> Unit = {}) {
         val scope = asked.accountScope ?: return
         if (scope != archiveMoveBinding()) return
         prefs.addViewedOldCaptures(scope, asked.unrecorded)
-        viewModelScope.launch { refresh() }
+        viewModelScope.launch { refresh(); shown() }
     }
 
     /** A copy of a capture this account asked to see has no recorded account either, and stays in sight. */

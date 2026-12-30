@@ -9,7 +9,7 @@ import { isRecording } from '../../utils/recorder'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSelectedProject, getSession } from '../../utils/api'
-import { listItems, hiddenCounts, unrecordedCaptures, viewUnrecorded, removeItems, subscribe, pollStatus, isAssigned, canAssign, type QueueItem } from '../../utils/queue'
+import { listItems, hiddenCounts, unrecordedCaptures, viewUnrecorded, projectShowing, removeItems, subscribe, pollStatus, isAssigned, canAssign, type QueueItem } from '../../utils/queue'
 import {
   deleteWarning, dotClass, groupByDay, phaseLabels, projectsIn, stateText, tallyOf, PHASE_LABEL, type Tally,
 } from '../../utils/phase'
@@ -283,7 +283,16 @@ Page({
       content: t('library.unrecordedConfirm.text'),
       // 微信的按钮最多 4 个字，超了整个弹窗弹不出来；这时用微信自己的「确定」
       ...(confirmText.length <= 4 ? { confirmText } : {}),
-      success: (res) => { if (res.confirm) viewUnrecorded(asked) },
+      success: (res) => {
+        if (!res.confirm) return
+        viewUnrecorded(asked)
+        // Goes to a project they are in: otherwise the line goes away and nothing appears.
+        const viewingId = projectShowing(asked.ids, this.data.viewingId)
+        if (viewingId === null) return
+        this.selected.clear()
+        this.setData({ viewingId, audioOnly: false, selecting: false })
+        this.refresh()
+      },
     })
   },
 
