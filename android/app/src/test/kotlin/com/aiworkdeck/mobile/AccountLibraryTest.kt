@@ -70,7 +70,7 @@ class AccountLibraryTest {
     }
 
     @After fun stop() {
-        model.viewModelScope.cancel()
+        runBlocking { model.viewModelScope.coroutineContext.job.cancelAndJoin() } // nothing may still run once Main is gone
         server.shutdown()
         Dispatchers.resetMain()
     }
