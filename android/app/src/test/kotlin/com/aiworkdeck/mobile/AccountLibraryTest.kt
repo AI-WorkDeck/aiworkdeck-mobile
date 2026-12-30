@@ -122,8 +122,8 @@ class AccountLibraryTest {
         return store.save(MediaKind.photo, tmp.newFile().apply { writeText("photo $project") }, Instant.now(), null, project?.let(::project),
             accountScope = stamp.accountScope, captureSession = stamp.captureSession).also { model.refresh() }
     }
-    private suspend fun old(project: String?, state: TransferState = TransferState.waiting): CaptureItem {
-        val item = store.save(MediaKind.photo, tmp.newFile().apply { writeText("old $project") }, Instant.now(), null, project?.let(::project))
+    private suspend fun old(project: String?, state: TransferState = TransferState.waiting, at: Instant = Instant.now()): CaptureItem {
+        val item = store.save(MediaKind.photo, tmp.newFile().apply { writeText("old $project") }, at, null, project?.let(::project))
         if (state != TransferState.waiting) store.updateState(item.id, state, 1.0)
         return item
     }
@@ -177,8 +177,8 @@ class AccountLibraryTest {
     /** The library shows one project: after "view" it goes to one the old captures are in, not to a page without them. */
     @Test fun afterViewingTheLibraryGoesToAProjectTheOldCapturesAreIn() = runBlocking {
         val current = project("乙的案件")
-        val named = old("旧案"); delay(5)
-        val unfiled = old(null)
+        val named = old("旧案", at = Instant.ofEpochSecond(1_000)) // times are kept to the second
+        val unfiled = old(null, at = Instant.ofEpochSecond(2_000))
         signIn("s-yi"); shoot("乙的案件"); model.refresh()
         fun showing(ids: Set<String>) = LibraryGrouping.projectShowing(ids, model.items.value, current.id, current)
         assertNull("nothing to go to before the user agreed", showing(setOf(named.id, unfiled.id)))
