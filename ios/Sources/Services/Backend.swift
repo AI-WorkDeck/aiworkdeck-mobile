@@ -583,7 +583,7 @@ actor API: ArchiveMoveServing {
         }
         guard (200...299).contains(statusCode), let envelope,
               envelope.code == 0, let result = envelope.data else {
-            throw APIError(message: envelope?.message ?? tr("queue.moveUnavailable"))
+            throw APIError(message: envelope?.message ?? tr("queue.moveUnavailable"), status: statusCode)
         }
         return result
     }

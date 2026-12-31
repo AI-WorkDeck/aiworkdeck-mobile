@@ -83,7 +83,7 @@ class ArchiveMoveQueue(
     private suspend fun advance(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount): Boolean {
         val isCurrent = { currentAccount() == account }
         // True while the request on its way sends something again, not while it only asks.
-        var sending = false
+        var sending = !move.registered || move.retryRequested
         try {
             if (!isCurrent()) return true
             val reply: ArchiveMoveReply = when {
@@ -92,6 +92,7 @@ class ArchiveMoveQueue(
                 move.retryRequested -> service.retryMove(move, account)
                 else -> service.moveStatus(move, account)
             }
+            sending = false
             if (!isCurrent()) return true
             store.applyArchiveMoveReply(item.id, move.requestId, reply, isCurrent)
             onChange?.invoke()

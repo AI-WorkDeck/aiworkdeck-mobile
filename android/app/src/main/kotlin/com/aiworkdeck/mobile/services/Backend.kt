@@ -269,7 +269,7 @@ class Backend(
             val data = envelope?.get("data")
             val reply = if (statusCode in 200..299 && code == 0 && data != null && data !is JsonNull)
                 runCatching { moveJson.decodeFromJsonElement<ArchiveMoveReply>(data) }.getOrNull() else null
-            return reply ?: throw ApiError(1, message ?: tr("queue.moveUnavailable"))
+            return reply ?: throw ApiError(if (statusCode == 502) 502 else 1, message ?: tr("queue.moveUnavailable"))
         }
     }
 

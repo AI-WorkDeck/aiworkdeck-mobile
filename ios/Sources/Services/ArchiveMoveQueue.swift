@@ -67,7 +67,7 @@ actor ArchiveMoveQueue {
         let provider = currentAccount
         let isCurrent: @Sendable () -> Bool = { provider() == account }
         // True while the request on its way sends something again, not while it only asks.
-        var sending = false
+        var sending = !move.registered || move.retryRequested
         do {
             guard isCurrent() else { return true }
             let reply: ArchiveMoveReply
@@ -79,6 +79,7 @@ actor ArchiveMoveQueue {
             } else {
                 reply = try await service.moveStatus(move, account: account)
             }
+            sending = false
             guard isCurrent() else { return true }
             try await store.applyArchiveMoveReply(item.id, requestID: move.requestID, reply: reply,
                                                   accountIsCurrent: isCurrent)

@@ -402,11 +402,81 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(Set(log.ids), [item.id])
     }
 
+    func test502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let account = ArchiveMoveAccount(binding: "acct-1", baseURL: host, sessionID: "s-1"), moves = Moves()
+        func queue() -> ArchiveMoveQueue { ArchiveMoveQueue(store: EvidenceStore(root: root), service: moves, currentAccount: { account }) }
+        let store = EvidenceStore(root: root), item = try await photo(store)
+        try await store.updateState(item.id, to: .uploading); try await store.updateState(item.id, to: .uploaded, progress: 1)
+        func round() async throws -> ArchiveMove {
+            await queue().kick()
+            let row = try await EvidenceStore(root: root).archiveMoveItem(item.id)
+            return try XCTUnwrap(row?.archiveMove)
+        }
+        func count() async throws -> Int { try await round().gatewayFailures ?? 0 }
+        func expect(_ expected: Int, _ message: String = "", line: UInt = #line) async throws {
+            let n = try await count(); XCTAssertEqual(n, expected, message, line: line)
+        }
+        let gateway = APIError(message: "synthetic 502", status: 502)
+        try await queue().begin(item.id, target: RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案"))
+        // One count for the whole move: two at the registration, two at the capture.
+        moves.set("register", gateway); try await expect(1)
+        moves.set("register", URLError(.notConnectedToInternet)); try await expect(1)
+        moves.set("register", MaintenanceError(message: "synthetic")); try await expect(1)
+        moves.set("register", gateway); try await expect(2)
+        moves.set("register", nil); moves.set("upload", gateway); try await expect(3)
+        moves.set("status", gateway); try await expect(3, "only asking is not counted")
+        moves.set("status", nil)
+        let stopped = try await round()
+        XCTAssertEqual(stopped.status, .failed); XCTAssertEqual(stopped.lastError, "synthetic 502"); XCTAssertTrue(stopped.registered)
+        let sent = moves.asked.count
+        for _ in 0..<3 { _ = try await round() }
+        XCTAssertEqual(moves.asked.count, sent, "nothing goes out by itself any more")
+        // By hand, four times 502 again.
+        moves.set("retry", gateway)
+        try await queue().retry(item.id)
+        for n in 1...3 { try await expect(n) }
+        let again = try await round(); XCTAssertEqual(again.status, .failed)
+        _ = try await round(); XCTAssertEqual(moves.asked.count, sent + 4)
+        moves.set("retry", nil); moves.set("upload", nil)
+        try await queue().retry(item.id)
+        let done = try await round(); XCTAssertTrue(done.targetUploaded)
+        XCTAssertEqual(Set(moves.asked.map { $0.split(separator: " ").dropFirst().joined(separator: " ") }).count, 1, "one request number and one capture number throughout")
+    }
+
+    func testAMoveAnswerSaysItWasA502() async {
+        for registration in [true, false] {
+            for body in ["<html>", #"{"code":502,"message":"x"}"#] {
+                let error = await error { _ = try API.decodeMoveResponse(Data(body.utf8), statusCode: 502, registration: registration) }
+                XCTAssertEqual((error as? APIError)?.status, 502)
+            }
+        }
+    }
+
     private final class Failure: @unchecked Sendable {
         private let lock = NSLock()
         private var next: Error?
         var error: Error? { get { lock.withLock { next } } set { lock.withLock { next = newValue } } }
         func check() throws { if let error { throw error } }
+    }
+
+    /// Answers a move as the server would, one step 502 at a time.
+    private final class Moves: ArchiveMoveServing, @unchecked Sendable {
+        private let lock = NSLock()
+        private var errors: [String: Error] = [:]
+        private var log: [String] = []
+        var asked: [String] { lock.withLock { log } }
+        func set(_ step: String, _ error: Error?) { lock.withLock { errors[step] = error } }
+        private func answer(_ step: String, _ move: ArchiveMove) throws -> ArchiveMoveReply {
+            let error = lock.withLock { log.append("\(step) \(move.requestID) \(move.targetClientMediaID)"); return errors[step] }
+            if let error { throw error }
+            return ArchiveMoveReply(requestId: move.requestID, status: .waitingTarget, targetClientMediaId: move.targetClientMediaID, error: nil)
+        }
+        func registerMove(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { try answer("register", move) }
+        func moveStatus(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { try answer("status", move) }
+        func retryMove(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { try answer("retry", move) }
+        func uploadMoveTarget(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async throws { _ = try answer("upload", move) }
     }
 
     // MARK: uploads

@@ -377,6 +377,67 @@ class MaintenanceTest {
         assertEquals(setOf(id), uploads.sent.toSet())
     }
 
+    /** Answers a move as the server would, one step 502 at a time. */
+    private class Moves : ArchiveMoveService {
+        var register: Exception? = null; var retry: Exception? = null; var upload: Exception? = null; var status: Exception? = null
+        val asked = mutableListOf<String>()
+        private fun answer(step: String, move: ArchiveMove, error: Exception?): ArchiveMoveReply {
+            asked += "$step ${move.requestId} ${move.targetClientMediaId}"
+            error?.let { throw it }
+            return ArchiveMoveReply(move.requestId, ArchiveMoveStatus.waitingTarget, move.targetClientMediaId)
+        }
+        override suspend fun registerMove(move: ArchiveMove, account: ArchiveMoveAccount) = answer("register", move, register)
+        override suspend fun moveStatus(move: ArchiveMove, account: ArchiveMoveAccount) = answer("status", move, status)
+        override suspend fun retryMove(move: ArchiveMove, account: ArchiveMoveAccount) = answer("retry", move, retry)
+        override suspend fun uploadMoveTarget(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) { answer("upload", move, upload) }
+    }
+
+    @Test fun a502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() = runTest {
+        val root = tmp.newFolder()
+        fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
+        val item = reopened().let { store ->
+            store.save(MediaKind.photo, tmp.newFile("m.jpg").apply { writeText("m") }, Instant.parse("2026-01-01T00:00:00Z"), null, project.copy(projectUid = "uid-a"))
+                .also { store.updateState(it.id, TransferState.uploading); store.updateState(it.id, TransferState.uploaded, progress = 1.0) }
+        }
+        val moves = Moves(); val gateway = ApiError(502, "synthetic 502")
+        fun queue() = ArchiveMoveQueue(reopened(), moves) { ArchiveMoveAccount("acct-1", "https://example.test", "s-1") }
+        suspend fun round(): ArchiveMove { queue().kick(); return reopened().archiveMoveItem(item.id)!!.archiveMove!! }
+        queue().begin(item.id, RelayProject(deviceId = "dev-2", key = "p-2", name = "乙案", projectUid = "uid-b"))
+        // One count for the whole move: two at the registration, two at the capture.
+        moves.register = gateway
+        assertEquals(1, round().gatewayFailures)
+        moves.register = IOException("offline"); assertEquals(1, round().gatewayFailures)
+        moves.register = MaintenanceException("synthetic"); assertEquals(1, round().gatewayFailures)
+        moves.register = gateway; assertEquals(2, round().gatewayFailures)
+        moves.register = null; moves.upload = gateway
+        assertEquals(3, round().gatewayFailures)
+        moves.status = gateway; assertEquals("only asking is not counted", 3, round().gatewayFailures)
+        moves.status = null
+        val stopped = round()
+        assertEquals(ArchiveMoveStatus.failed, stopped.status); assertEquals("synthetic 502", stopped.lastError); assertTrue(stopped.registered)
+        val sent = moves.asked.size
+        repeat(3) { round() }
+        assertEquals("nothing goes out by itself any more", sent, moves.asked.size)
+        // By hand, four times 502 again.
+        moves.retry = gateway
+        queue().retry(item.id)
+        repeat(3) { assertEquals(it + 1, round().gatewayFailures) }
+        assertEquals(ArchiveMoveStatus.failed, round().status)
+        assertEquals(sent + 4, moves.asked.size)
+        round(); assertEquals(sent + 4, moves.asked.size)
+        moves.retry = null; moves.upload = null
+        queue().retry(item.id)
+        assertTrue(round().targetUploaded)
+        assertEquals("one request number and one capture number throughout", 1, moves.asked.map { it.substringAfter(' ') }.toSet().size)
+    }
+
+    @Test fun aMoveAnswerSaysItWasA502() {
+        for (registration in listOf(true, false)) for (body in listOf("<html>", """{"code":502,"message":"x"}""")) {
+            assertEquals(502, (runCatching { Backend.decodeMoveResponse(body, 502, registration) }.exceptionOrNull() as ApiError).code)
+            assertEquals(1, (runCatching { Backend.decodeMoveResponse(body, 504, registration) }.exceptionOrNull() as ApiError).code)
+        }
+    }
+
     @Test fun retryDuringMaintenanceNamesItInsteadOfTheAccount() = runTest {
         val store = store()
         val queue = UploadQueue(store, Uploads(maintenance(), backend(maintenance())), account = { null }, maintenance = { "synthetic" })
