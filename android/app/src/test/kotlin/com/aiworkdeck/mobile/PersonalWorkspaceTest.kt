@@ -42,6 +42,42 @@ class PersonalWorkspaceTest {
         } finally { server.shutdown() }
     }
 
+    private fun assistant(on: Boolean) =
+        MockResponse().setBody("""{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"subscriptionActive":true,"backupEnabled":true,"summaryCount":${if (on) 5 else 0}}}""")
+
+    @Test fun assistantStaysOffWhenTurningItOnFails() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            val state = PersonalWorkspaceState(backend)
+            server.enqueue(assistant(false)); server.enqueue(MockResponse().setResponseCode(500))
+            state.read({}, {})
+            server.enqueue(MockResponse().setResponseCode(500))
+            assertTrue(runCatching { state.save("assistant", true) {} }.isFailure)
+            assertEquals(false, state.status?.enabled)
+        } finally { server.shutdown() }
+    }
+
+    /** The server answers a saved setting with the whole state, so a failed refresh cannot leave the old one on screen. */
+    @Test fun assistantShowsWhatWasSavedWhenTheRefreshFails() = runTest {
+        for (on in listOf(true, false)) {
+            val server = MockWebServer(); server.start()
+            try {
+                val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+                val state = PersonalWorkspaceState(backend)
+                server.enqueue(assistant(!on)); server.enqueue(MockResponse().setResponseCode(500))
+                state.read({}, {})
+                assertEquals(!on, state.status?.enabled)
+                server.enqueue(assistant(on)); repeat(2) { server.enqueue(MockResponse().setResponseCode(500)) }
+                state.save("assistant", on) {}
+                state.read({}, {})
+                assertEquals(on, state.status?.enabled)
+                assertEquals(if (on) 5 else 0, state.status?.summaryCount)
+                assertEquals(tr("error.network"), state.error)
+            } finally { server.shutdown() }
+        }
+    }
+
     /** R1 D8: truncated:true shows the line; false, absent, null or a wrong type do not, and never fail the calendar. */
     @Test fun calendarTruncatedFlag() = runTest {
         val server = MockWebServer(); server.start()

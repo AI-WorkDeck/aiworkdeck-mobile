@@ -11,11 +11,12 @@ import * as files from '../../harmony/entry/src/main/ets/model/ProjectFiles.ets'
 import { AccountRegion } from '../../harmony/entry/src/main/ets/model/AccountRegion.ets'
 
 const source = readFileSync(new URL('../../harmony/entry/src/main/ets/pages/Personal.ets', import.meta.url), 'utf8')
+const components = readFileSync(new URL('../../harmony/entry/src/main/ets/design/Components.ets', import.meta.url), 'utf8')
 const end = source.indexOf('\n  build() {')
 const layout = source.slice(end)
 
 /** The page's own fields and methods; ArkUI cannot be drawn here, so `shown` runs the conditions written in build(). */
-function openPage(region: unknown, request: (path: string) => Promise<unknown>, entry: () => Promise<string>) {
+function openPage(region: unknown, request: (path: string, method: string, body: any) => Promise<unknown>, entry: () => Promise<string>) {
   const code = (source.slice(0, end) + '\n}').replace(/@Component\s+export struct/, 'export class')
     .replace(/@(?:StorageProp|StorageLink|Watch)\([^)]*\)\s*|@State\s+/g, '')
   const output = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
@@ -26,7 +27,8 @@ function openPage(region: unknown, request: (path: string) => Promise<unknown>, 
     '../model/PersonalWorkspace': { personalEvents: () => [] },
     '../services/ServiceLocator': { ServiceLocator: { region, baseUrl: () => '', backend: { personalRequest: request, postpaidEntry: entry } } },
     '../design/L10n': { LOCALE_ZH: 'zh', trIn: (_: string, key: string) => key },
-    '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET' } } },
+    '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET', PUT: 'PUT' } } },
+    '../services/PersonalConversationStore': { PersonalConversationStore: { clear: async () => {} } },
     './Feedback': { errorText: () => 'error.network' },
   }
   const module = { exports: {} as any }
@@ -105,8 +107,8 @@ test('Personal: with access but not turned on, each tab asks for its consent; tu
 })
 
 test('Personal: opening or closing the assistant consent sends nothing; only agreeing in it turns the assistant on', async () => {
-  const requests: string[] = []
-  const page = openPage(AccountRegion.cn, async (path) => { requests.push(path); return { ...denied, enabled: true } }, never)
+  const requests: unknown[] = []
+  const page = openPage(AccountRegion.cn, async (path, method, body) => { requests.push([method, path, body]); return { ...denied, enabled: true } }, never)
   page.restoreConversation = async () => {}
   page.consent('assistant'); await settle()
   assert.equal(page.consentOpen, true)
@@ -114,7 +116,45 @@ test('Personal: opening or closing the assistant consent sends nothing; only agr
   assert.deepEqual(requests, [])
   page.consent('assistant'); page.agreeAssistant(); await settle()
   assert.equal(page.consentOpen, false)
-  assert.equal(requests[0], 'assistant/settings')
+  assert.deepEqual(requests[0], ['PUT', 'assistant/settings', { enabled: true, consentVersion: 'synthetic' }])
+})
+
+const assistantOff = { enabled: false, consentEnabled: false, subscriptionActive: true, backupEnabled: true, summaryCount: 0 }
+const assistantOn = { ...assistantOff, enabled: true, consentEnabled: true, summaryCount: 5 }
+
+test('Personal: when turning the assistant on fails it stays off and the reason is shown', async () => {
+  const page = openPage(AccountRegion.cn, async (_, method) => { if (method === 'PUT') throw new Error('offline'); return assistantOff }, never)
+  await page.load()
+  await page.configure('assistant', true)
+  assert.equal(page.assistantEnabled, false)
+  assert.equal(page.error, 'error.network')
+  assert.equal(page.loading, false)
+})
+
+test('Personal: the assistant shows as on or off as the server saved it, even when the status refresh then fails', async () => {
+  for (const [before, saved] of [[assistantOff, assistantOn], [assistantOn, assistantOff]]) {
+    let written = false
+    const page = openPage(AccountRegion.cn, async (path, method) => {
+      if (method === 'PUT') { written = true; return saved }
+      if (written) throw new Error('offline')
+      return path === 'assistant/status' ? before : { subscriptionActive: true }
+    }, never)
+    page.restoreConversation = async () => {}
+    await page.load()
+    assert.equal(page.assistantEnabled, before.enabled)
+    await page.configure('assistant', saved.enabled)
+    assert.equal(page.assistantEnabled, saved.enabled)
+    assert.equal(page.summaryCount, saved.summaryCount)
+    assert.equal(page.error, 'error.network')
+  }
+})
+
+test('Personal: the button that agrees grows with its label', () => {
+  const button = components.slice(components.indexOf('export struct PrimaryButton'))
+  const body = button.slice(0, button.indexOf('@Component'))
+  assert.match(source.slice(source.indexOf('assistantConsentSheet() {')), /PrimaryButton\(\{ label: this\.t\('backup\.enable'\)/)
+  assert.match(body, /constraintSize\(\{ minHeight: Tk\.touchMin \}\)/)
+  assert.doesNotMatch(body, /\.height\(/)
 })
 
 test('Personal: a question is not sent while the assistant is off', async () => {

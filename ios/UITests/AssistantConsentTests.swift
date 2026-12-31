@@ -14,10 +14,10 @@ final class AssistantConsentTests: AWDUITestCase {
         XCUIDevice.shared.orientation = .portrait
     }
 
-    @MainActor private func openConsent(_ language: String, region: String, type: String? = nil) -> XCUIApplication {
+    @MainActor private func openConsent(_ language: String, region: String, type: String? = nil, failing attempt: Int = 0) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDWorkspaceDemoNames", "-AWDNoRecordingRecovery", "-AWDAssistantGate",
-                               "-accountRegion", region, "-AWDUITestLocale", language, "-AppleLanguages", "(\(language))"]
+                               "-AWDAssistantSettingsFail", String(attempt), "-accountRegion", region, "-AWDUITestLocale", language, "-AppleLanguages", "(\(language))"]
             + (type.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         launchReady(app)
         let tab = app.buttons.containing(NSPredicate(format: "identifier IN %@", ["bubble.left.and.bubble.right", "bubble.left.and.bubble.right.fill"])).firstMatch
@@ -63,6 +63,28 @@ final class AssistantConsentTests: AWDUITestCase {
         XCTAssertTrue(app.buttons["assistantConsent.decline"].isHittable)
         scrollToPolicy(app)
         XCTAssertTrue(app.buttons["assistantConsent.agree"].isHittable)
+    }
+
+    @MainActor func testAFailureIsShownWhereTheAssistantIsTurnedOnAndCanBeTriedAgain() {
+        let app = openConsent("en", region: "intl", failing: 1)
+        app.buttons["assistantConsent.agree"].tap()
+        XCTAssertTrue(app.buttons["personal.gateRetry"].waitForExistence(timeout: 8))
+        if let folder = env["AWD_SHOT_DIR"] { shot("gate-error", folder) }
+        app.buttons["personal.gateRetry"].tap()
+        XCTAssertTrue(app.buttons["personal.gateRetry"].waitForNonExistence(timeout: 8))
+        XCTAssertFalse(app.textFields["personal.input"].exists || app.textViews["personal.input"].exists, "Retry reads the state, it never agrees for the user")
+        turnOn(app)
+        app.buttons["assistantConsent.agree"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.waitForExistence(timeout: 8))
+    }
+
+    @MainActor func testTappingAgreeTwiceSendsOneAnswer() {
+        // A second answer would fail and leave its error on the page.
+        let app = openConsent("en", region: "intl", failing: 2)
+        app.buttons["assistantConsent.agree"].doubleTap()
+        XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.waitForExistence(timeout: 8))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(app.buttons["Retry"].exists)
     }
 
     @MainActor func testShots() throws {

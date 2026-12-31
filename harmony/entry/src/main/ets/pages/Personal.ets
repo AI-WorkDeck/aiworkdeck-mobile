@@ -138,6 +138,11 @@ export struct Personal {
     if (this.host !== ServiceLocator.baseUrl()) throw new Error(this.t('files.error.closed'))
     return await ServiceLocator.backend.personalRequest(path, method, body, this.session)
   }
+  /** The status request and a saved setting answer with the same state. */
+  private showAssistant(status: Record<string, Object>, entry: PostpaidEntry): void {
+    this.assistantEnabled = status['enabled'] === true; this.assistantSubscribed = this.cloudAllowed(status, 'canUse'); this.assistantNotice = cloudNoticeKey('personal.subscription', status, ServiceLocator.region, entry); this.backupEnabled = status['backupEnabled'] === true
+    this.summaryCount = typeof status['summaryCount'] === 'number' ? status['summaryCount'] as number : 0; this.error = ''
+  }
   private async load(): Promise<void> {
     if (this.loading || this.busy || !this.alive || this.session.length === 0) return
     const version: number = this.version
@@ -149,8 +154,7 @@ export struct Personal {
         const status: Record<string, Object> = await this.request('assistant/status')
         if (!this.cloudAllowed(status, 'canUse')) entry = await ServiceLocator.backend.postpaidEntry()
         if (!this.alive || version !== this.version) return
-        this.assistantEnabled = status['enabled'] === true; this.assistantSubscribed = this.cloudAllowed(status, 'canUse'); this.assistantNotice = cloudNoticeKey('personal.subscription', status, ServiceLocator.region, entry); this.backupEnabled = status['backupEnabled'] === true
-        this.summaryCount = typeof status['summaryCount'] === 'number' ? status['summaryCount'] as number : 0; this.error = ''
+        this.showAssistant(status, entry)
         if (status['consentEnabled'] === false) {
           await PersonalConversationStore.clear()
           if (!this.alive || version !== this.version) return
@@ -178,9 +182,14 @@ export struct Personal {
     this.loading = true
     try {
       const body: Record<string, Object> = { 'enabled': enabled, 'consentVersion': ContractCapabilities.personalConsentVersion }
-      await this.request(feature + '/settings', http.RequestMethod.PUT, body)
+      const saved: Record<string, Object> = await this.request(feature + '/settings', http.RequestMethod.PUT, body)
       if (this.alive && version === this.version) {
         if (feature === 'assistant' && !enabled) { await PersonalConversationStore.clear(); this.conversationStore = null; this.resetConversation() }
+        if (feature === 'assistant') {
+          const entry: PostpaidEntry = this.cloudAllowed(saved, 'canUse') ? 'unknown' : await ServiceLocator.backend.postpaidEntry()
+          if (!this.alive || version !== this.version) return
+          this.showAssistant(saved, entry)
+        }
         this.loading = false; await this.load()
       }
     } catch (e) { if (this.alive && version === this.version) { if (feature === 'calendar') this.calendarError = errorText(e as Object); else this.error = errorText(e as Object) } }

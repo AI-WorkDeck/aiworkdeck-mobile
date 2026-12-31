@@ -475,7 +475,7 @@ final class PersonalWorkspaceTests: XCTestCase {
         let model = PersonalWorkspaceModel(); model.service = service()
         model.draft = "Private draft"
         PersonalTestProtocol.handler = { request in
-            if request.url!.path.hasSuffix("settings") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true}}"#.utf8) }
+            if request.url!.path.hasSuffix("settings") { return Self.assistant(on: false) }
             if request.url!.path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"#.utf8) }
             if request.url!.path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
             XCTFail("Disabled assistant must not send chat"); throw URLError(.badURL)
@@ -504,7 +504,7 @@ final class PersonalWorkspaceTests: XCTestCase {
         PersonalTestProtocol.handler = { request in
             let path = request.url!.path
             if request.httpMethod != "GET" { writes.append("\(request.httpMethod ?? "") \(path)") }
-            if path.hasSuffix("settings") { return Data(#"{"code":0,"data":{"enabled":true,"subscriptionActive":true}}"#.utf8) }
+            if path.hasSuffix("settings") { return Self.assistant(on: true) }
             if path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":false,"consentEnabled":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"#.utf8) }
             if path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
             throw URLError(.badURL)
@@ -517,6 +517,67 @@ final class PersonalWorkspaceTests: XCTestCase {
         XCTAssertEqual(writes, [], "Loading the page or asking before the consent must not send anything")
         await model.configure("assistant", enabled: true)
         XCTAssertEqual(writes, ["PUT /api/mobile/assistant/settings"])
+    }
+
+    private static func assistant(on: Bool) -> Data {
+        Data(#"{"code":0,"data":{"enabled":\#(on),"consentEnabled":\#(on),"subscriptionActive":true,"backupEnabled":true,"summaryCount":\#(on ? 5 : 0)}}"#.utf8)
+    }
+
+    @MainActor func testAssistantStaysOffAndSaysWhyWhenTurningItOnFails() async {
+        let model = PersonalWorkspaceModel(service: service())
+        PersonalTestProtocol.handler = { request in
+            if request.url!.path.hasSuffix("status") { return Self.assistant(on: false) }
+            throw URLError(.networkConnectionLost)
+        }
+        await model.load()
+        XCTAssertNil(model.error)
+        await model.configure("assistant", enabled: true)
+        XCTAssertEqual(model.status?.enabled, false)
+        XCTAssertNotNil(model.error)
+        XCTAssertFalse(model.loading)
+    }
+
+    /// The server answers a saved setting with the whole state, so a failed refresh cannot leave the old one on screen.
+    @MainActor func testAssistantShowsWhatWasSavedWhenTheRefreshFails() async {
+        for on in [true, false] {
+            let model = PersonalWorkspaceModel(service: service())
+            PersonalTestProtocol.handler = { request in
+                if request.url!.path.hasSuffix("status") { return Self.assistant(on: !on) }
+                throw URLError(.networkConnectionLost)
+            }
+            await model.load()
+            XCTAssertEqual(model.status?.enabled, !on)
+            PersonalTestProtocol.handler = { request in
+                if request.httpMethod == "PUT" { return Self.assistant(on: on) }
+                throw URLError(.networkConnectionLost)
+            }
+            await model.configure("assistant", enabled: on)
+            XCTAssertEqual(model.status?.enabled, on)
+            XCTAssertEqual(model.status?.summaryCount, on ? 5 : 0)
+            XCTAssertNotNil(model.error)
+        }
+    }
+
+    /// An answer given for one account is never saved for the account or the site that replaced it.
+    @MainActor func testAnAnswerIsNotSentAfterTheAccountOrSiteChanged() async {
+        for change in ["account", "site"] {
+            nonisolated(unsafe) var account = "first"
+            nonisolated(unsafe) var site = "https://synthetic.invalid"
+            nonisolated(unsafe) var writes = 0
+            PersonalTestProtocol.handler = { request in
+                if request.httpMethod == "PUT" { writes += 1; return Self.assistant(on: true) }
+                if request.url!.path.hasSuffix("status") { return Self.assistant(on: false) }
+                throw URLError(.networkConnectionLost)
+            }
+            let model = PersonalWorkspaceModel(service: PersonalWorkspaceService(session: session, baseURL: { URL(string: site)! }, sessionID: { account }))
+            await model.load()
+            XCTAssertEqual(model.status?.enabled, false)
+            if change == "account" { account = "second" } else { site = "https://other.invalid" }
+            await model.configure("assistant", enabled: true)
+            XCTAssertEqual(writes, 0, change)
+            XCTAssertEqual(model.status?.enabled, false, change)
+            XCTAssertNil(model.error, change)
+        }
     }
 
     // MARK: Optimistic send (visual upgrade spec 3, C7)
