@@ -844,5 +844,19 @@
   "queue.confirmUpload": "Subir",
   "queue.scratchUnavailable": "Esta cuenta no tiene almacenamiento en la nube disponible actualmente, por lo que las capturas no se pueden guardar en el proyecto temporal. Elige un proyecto de escritorio para subirlas.",
   "queue.filedTo": "Asignado a {project}",
-  "queue.openCloudStorage": "Activar el almacenamiento en la nube"
+  "queue.openCloudStorage": "Activar el almacenamiento en la nube",
+  "library.hiddenOther": "Capturados en este teléfono con otra cuenta: {n}. Vuelve a esa cuenta para verlos. ¿Ya no puedes entrar en ella? Escribe a [[support.email]].",
+  "library.hiddenVerifying": "Confirmando tu cuenta. Los demás elementos ({n}) aparecerán cuando tengas conexión.",
+  "library.hiddenSignedOut": "Más elementos en este teléfono: {n}. Inicia sesión en la cuenta con la que se capturaron para verlos.",
+  "library.hiddenUnrecorded": "Fotos antiguas sin registro de la cuenta con la que se tomaron: {n}. Todas siguen en este teléfono.",
+  "library.unrecordedView": "Ver",
+  "library.unrecordedConfirm.title": "¿Ver estas fotos antiguas ({n})?",
+  "library.unrecordedConfirm.text": "Es posible que estas fotos se tomaran con otra cuenta. Al verlas se mostrarán las fotos y los nombres de sus proyectos.",
+  "settings.stopRecordingFirst": "Hay una grabación en curso. Detenla y guárdala antes de cerrar sesión o eliminar la cuenta.",
+  "settings.deleteAccount.saveHint": "Elementos de este teléfono que aún no están guardados en el álbum de fotos ni en Archivos: {n}. Cuando elimines la cuenta, no los verás en la aplicación. Guarda antes una copia: las fotos y los vídeos van al álbum y las grabaciones a Archivos.",
+  "settings.deleteAccount.save": "Guardar antes",
+  "settings.deleteAccount.saving": "Guardando en el teléfono",
+  "settings.deleteAccount.saved": "Guardado: las fotos y los vídeos están en el álbum y las grabaciones en Archivos.",
+  "settings.deleteAccount.saveLeft": "Sin guardar: {n}. Si eliminas la cuenta ahora, seguirán en este teléfono, pero no los verás en la aplicación.",
+  "settings.deleteAccount.saveAgain": "Guardar de nuevo"
 }

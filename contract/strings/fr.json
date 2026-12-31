@@ -844,5 +844,19 @@
   "queue.confirmUpload": "Téléverser",
   "queue.scratchUnavailable": "Ce compte ne dispose actuellement d’aucun stockage cloud disponible. Les captures ne peuvent donc pas être conservées dans le projet temporaire. Choisissez un projet sur ordinateur pour les envoyer.",
   "queue.filedTo": "Attribué à {project}",
-  "queue.openCloudStorage": "Activer le stockage cloud"
+  "queue.openCloudStorage": "Activer le stockage cloud",
+  "library.hiddenOther": "Éléments capturés sur ce téléphone avec un autre compte : {n}. Revenez à ce compte pour les voir. Vous n’y avez plus accès ? Écrivez à [[support.email]].",
+  "library.hiddenVerifying": "Confirmation de votre compte en cours. Les autres éléments ({n}) s’afficheront une fois en ligne.",
+  "library.hiddenSignedOut": "Autres éléments sur ce téléphone : {n}. Connectez-vous au compte utilisé pour les capturer afin de les voir.",
+  "library.hiddenUnrecorded": "Anciennes photos dont le compte n’a pas été noté : {n}. Elles sont toutes encore sur ce téléphone.",
+  "library.unrecordedView": "Afficher",
+  "library.unrecordedConfirm.title": "Afficher ces anciennes photos ({n}) ?",
+  "library.unrecordedConfirm.text": "Ces photos ont peut-être été prises avec un autre compte. Les afficher montre les photos et les noms de leurs projets.",
+  "settings.stopRecordingFirst": "Un enregistrement est en cours. Arrêtez-le et enregistrez-le avant de vous déconnecter ou de supprimer le compte.",
+  "settings.deleteAccount.saveHint": "Éléments de ce téléphone pas encore enregistrés dans l’album photo ou dans Fichiers : {n}. Une fois le compte supprimé, vous ne les verrez plus dans l’application. Enregistrez d’abord une copie : photos et vidéos dans l’album, enregistrements audio dans Fichiers.",
+  "settings.deleteAccount.save": "Enregistrer d’abord",
+  "settings.deleteAccount.saving": "Enregistrement sur le téléphone",
+  "settings.deleteAccount.saved": "C’est enregistré : photos et vidéos dans l’album, enregistrements audio dans Fichiers.",
+  "settings.deleteAccount.saveLeft": "Pas encore enregistrés : {n}. Si vous supprimez le compte maintenant, ils restent sur ce téléphone, mais vous ne les verrez plus dans l’application.",
+  "settings.deleteAccount.saveAgain": "Réessayer l’enregistrement"
 }

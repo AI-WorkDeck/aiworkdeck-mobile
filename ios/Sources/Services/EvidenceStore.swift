@@ -122,7 +122,7 @@ actor EvidenceStore {
             device: DeviceFacts(model: recording.deviceModel, osVersion: recording.osVersion,
                                 appVersion: recording.appVersion),
             project: target, id: recording.id,
-            watchAccountBinding: recording.destination?.binding ?? "",
+            watchAccountBinding: recording.destination?.binding ?? recording.binding ?? "",
             // A watch recording is owned by its watch binding alone (dev-board#2949): never the phone's account.
             stamp: CaptureStamp(accountScope: nil, captureSession: nil))
     }
@@ -141,7 +141,7 @@ actor EvidenceStore {
         if let account { try claimSameSession(account) }
         if scratchWritable == .no {
             // `scratchWritable` answers for `account` only: another account's scratch capture keeps its destination.
-            for var item in try loadAll() where !item.moveBlocksMutation && item.project?.isScratch == true
+            for var item in try loadAllAccounts() where !item.moveBlocksMutation && item.project?.isScratch == true
                 && (item.state == .waiting || item.state == .failed)
                 && (account == nil || item.belongs(to: account!, watchBinding: currentWatchBinding)) {
                 item.project = nil
@@ -153,13 +153,13 @@ actor EvidenceStore {
                 try writeManifest(item)
             }
         }
-        for var item in try loadAll() where !item.moveBlocksMutation && item.state == .waiting && item.project != nil &&
+        for var item in try loadAllAccounts() where !item.moveBlocksMutation && item.state == .waiting && item.project != nil &&
             item.watchAccountBinding != nil && item.watchAccountBinding != currentWatchBinding {
             item.state = .failed
             item.lastError = tr("watch.accountChanged")
             try writeManifest(item)
         }
-        guard var item = try loadAll().last(where: { !$0.moveBlocksMutation && !$0.cloudResumeRequired && $0.state == .waiting && $0.project != nil &&
+        guard var item = try loadAllAccounts().last(where: { !$0.moveBlocksMutation && !$0.cloudResumeRequired && $0.state == .waiting && $0.project != nil &&
             (scratchWritable != .unknown || $0.project?.isScratch != true) &&
             ($0.watchAccountBinding == nil || $0.watchAccountBinding == currentWatchBinding) &&
             (account == nil || $0.belongs(to: account!, watchBinding: currentWatchBinding)) }) else { return nil }
@@ -173,7 +173,7 @@ actor EvidenceStore {
 
     /// Captures taken in `account`'s session before its account was verified belong to that account.
     private func claimSameSession(_ account: UploadAccount) throws {
-        for var item in try loadAll() where item.watchAccountBinding == nil && item.accountScope == nil
+        for var item in try loadAllAccounts() where item.watchAccountBinding == nil && item.accountScope == nil
             && item.captureSession == account.session {
             item.accountScope = account.binding
             item.captureSession = nil
@@ -199,6 +199,14 @@ actor EvidenceStore {
         return owned
     }
 
+    /// Watch recordings that carry the mark of `session` because its account was not verified yet: now it is.
+    func claimWatchRecordings(session: String, binding: String) throws {
+        for var item in try loadAllAccounts() where !session.isEmpty && item.watchAccountBinding == session && !item.moveBlocksMutation {
+            item.watchAccountBinding = binding
+            try writeManifest(item)
+        }
+    }
+
     /// What retrying `ids` (nil: every failed capture) would send for `account` (nil: no account gate, tests only).
     /// Captures without a project and captures of another account are only counted; captures without a recorded
     /// account, taken outside this session, need the user's confirmation.
@@ -207,7 +215,7 @@ actor EvidenceStore {
                    currentWatchBinding: String? = WatchAccountScope.current) throws -> RetryPlan {
         var ready: [UUID] = [], unconfirmed: [UUID] = [], names: [String] = [], counts: [String: Int] = [:]
         var unassigned = 0, otherAccount = 0
-        for item in try loadAll().reversed() where !item.moveBlocksMutation && (ids == nil || ids!.contains(item.id)) &&
+        for item in try loadAllAccounts().reversed() where !item.moveBlocksMutation && (ids == nil || ids!.contains(item.id)) &&
             (item.state == .failed || (item.state == .waiting && account != nil && item.watchAccountBinding == nil && item.accountScope != account?.binding)) {
             if item.project == nil { if item.filedTo == nil { unassigned += 1 }; continue }
             if let bound = item.watchAccountBinding, account != nil {
@@ -263,7 +271,7 @@ actor EvidenceStore {
     @discardableResult
     func assignToProject(_ id: UUID, _ project: RelayProject,
                          currentWatchBinding: String? = WatchAccountScope.current) throws -> CaptureItem {
-        guard var item = try loadAll().first(where: { $0.id == id }) else { throw APIError(message: tr("library.moveMissing")) }
+        guard var item = try loadAllAccounts().first(where: { $0.id == id }) else { throw APIError(message: tr("library.moveMissing")) }
         guard item.isUnassignedWaiting, !item.moveBlocksMutation else {
             return try item.filedTo.flatMap { try loadOne($0.copyId) } ?? item
         }
@@ -312,7 +320,7 @@ actor EvidenceStore {
     func delete(ids: [UUID]) -> Bool {
         guard ids.allSatisfy({ (try? loadOne($0))?.moveBlocksMutation != true }) else { return false }
         // A deleted copy that was never received takes its filing with it; a received one stays recorded on the original.
-        let all = (try? loadAll()) ?? []
+        let all = (try? loadAllAccounts()) ?? []
         for var original in all where !ids.contains(original.id) {
             guard let filed = original.filedTo, ids.contains(filed.copyId) else { continue }
             let state = all.first { $0.id == filed.copyId }?.state
@@ -343,6 +351,7 @@ actor EvidenceStore {
         try writeManifest(item)
     }
 
+    /// A copy is outside the app: in the album, or for a recording in Files.
     func markSavedToAlbum(_ id: UUID) throws {
         guard var item = try? loadOne(id) else { return }
         item.savedToAlbum = true
@@ -427,7 +436,9 @@ actor EvidenceStore {
 
     // MARK: - 读取
 
-    func loadAll() throws -> [CaptureItem] {
+    /// Every capture on the phone, of every account. Screens never use this: they read `AppModel.items`, which is
+    /// only what the signed-in account may see (dev-board#3091, guarded by tests/account-scope-guard.test.ts).
+    func loadAllAccounts() throws -> [CaptureItem] {
         try ensureDirs()
         let files = (try? fm.contentsOfDirectory(at: manifestDir, includingPropertiesForKeys: nil)) ?? []
         let items = files
@@ -459,7 +470,7 @@ actor EvidenceStore {
     /// 这类文件没有哈希与采集环境，作为证据不成立，留着只会误导。
     func sweepOrphans() throws {
         try ensureDirs()
-        let known = Set(try loadAll().map { $0.localURL.lastPathComponent })
+        let known = Set(try loadAllAccounts().map { $0.localURL.lastPathComponent })
         let files = (try? fm.contentsOfDirectory(at: mediaDir, includingPropertiesForKeys: nil)) ?? []
         for f in files where !known.contains(f.lastPathComponent) {
             try? fm.removeItem(at: f)

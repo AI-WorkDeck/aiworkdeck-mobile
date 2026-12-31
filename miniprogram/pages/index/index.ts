@@ -14,7 +14,7 @@ import { askCloudConsentAfterCapture } from '../../utils/cloud-consent'
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSession, getSelectedProject, type RelayProject } from '../../utils/api'
-import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, lastEnqueuedAt, type QueueItem } from '../../utils/queue'
+import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, captureOwner, lastEnqueuedAt, type CaptureOwner, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
 import { reportDiag } from '../../utils/diag'
@@ -173,6 +173,8 @@ Page({
   /** 手动停止意图：timeoutCallback 恰好赶上时不再续下一段 */
   manualStopping: false,
   videoProject: null as RelayProject | null,
+  /** 开录时的账号：中途退出登录，这段仍归开录的人 */
+  videoOwner: undefined as CaptureOwner | undefined,
   videoPauseRequested: false,
   videoElapsedMs: 0,
   videoResumedAt: 0,
@@ -530,6 +532,7 @@ Page({
   startVideo() {
     recordingSince = Date.now()
     this.videoProject = getSelectedProject()
+    this.videoOwner = captureOwner()
     this.videoElapsedMs = 0
     this.videoResumedAt = Date.now()
     this.videoPauseRequested = false
@@ -591,6 +594,7 @@ Page({
 
     this.freezeVideoClock()
     const project = this.videoProject
+    const owner = this.videoOwner
     const segment = this.data.recordSegment
     const generation = this.videoGeneration
     const finish = (saved: boolean, noFile = false) => {
@@ -611,7 +615,7 @@ Page({
     const videoPath = res.tempVideoPath
     const thumbPath = res.tempThumbPath
     this.saveToAlbumIfEnabled(videoPath, 'video').then(() => {
-      const item = enqueueCapture(videoPath, 'video', project, segment, finish)
+      const item = enqueueCapture(videoPath, 'video', project, segment, finish, owner)
       if (thumbPath) setVideoThumb(item.clientMediaId, thumbPath)
     })
   },

@@ -71,7 +71,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
         }
     }
 
-    suspend fun loadAll(): List<CaptureItem> = withContext(Dispatchers.IO) { mutex.withLock { loadAllLocked() } }
+    /** Every capture on the phone, whoever took it. Screens read [com.aiworkdeck.mobile.AppModel.items] instead (dev-board#3091). */
+    suspend fun loadAllAccounts(): List<CaptureItem> = withContext(Dispatchers.IO) { mutex.withLock { loadAllLocked() } }
 
     suspend fun updateState(id: String, to: TransferState, progress: Double = 0.0, error: String? = null, cloudResumeRequired: Boolean? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {

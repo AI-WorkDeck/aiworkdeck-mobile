@@ -53,6 +53,8 @@ final class AudioRecorderService: NSObject {
     private var draft: RecordingDraft?
     /// The destination captured at start, including an explicitly unassigned recording.
     var activeDraft: RecordingDraft? { draft }
+    /// Takes the lock-screen card away; the recording goes on.
+    func endActivity() { activity.end() }
     private var clock = RecordingClock()
     private var timer: Timer?
     private let activity = RecordingActivityController()
@@ -258,6 +260,7 @@ final class AudioRecorderService: NSObject {
             // Request notification permission only outside automated screenshot/walkthrough runs so an OS alert never interrupts live recording.
 #if DEBUG
             let suppressPrompt = Shot.isOn || WorkspaceUITestSeed.isOn || ProcessInfo.processInfo.arguments.contains("-AWDNoRecordingRecovery")
+                || ProcessInfo.processInfo.arguments.contains("-AWDNoNotificationPromptUITest")
 #else
             let suppressPrompt = false
 #endif

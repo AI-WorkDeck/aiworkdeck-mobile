@@ -253,7 +253,7 @@ export function setSelectedProject(p: RelayProject | null): void {
  * export 仅为了 tests/contract.test.ts 拿 contract/fixtures/billing.json 的
  * envelope 夹具直接跑判读逻辑，不是给业务代码外部调用的公开 API。
  */
-export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean } = {}): T {
+export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean; session?: string | null } = {}): T {
   if (statusCode < 200 || statusCode >= 300) {
     const error = new ApiError(-1, t('error.httpStatus', { code: statusCode }))
     error.httpStatus = statusCode
@@ -273,8 +273,12 @@ export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?
     }
     if (env.code === 4010) {
       // 鉴权失败是 HTTP 200 + {code:4010}，不是 401——实测行为，见契约红线。
-      setSession(null)
-      wx.reLaunch({ url: '/pages/login/login' })
+      // Only for the sign-in the request was sent with: a late answer for the previous account must not
+      // sign out whoever is signed in now.
+      if (opts.session === undefined || opts.session === getSession()) {
+        setSession(null)
+        wx.reLaunch({ url: '/pages/login/login' })
+      }
       throw new ApiError(4010, t('error.signInRequired'))
     }
     throw new ApiError(env.code, env.message || t('error.generic'), env.kind ?? null, env.outTradeNo ?? null)
@@ -362,7 +366,7 @@ async function request<T>(
       },
       success: (res) => {
         try {
-          const value = readEnvelope<T>(res.statusCode, res.data, opts)
+          const value = readEnvelope<T>(res.statusCode, res.data, { bare: opts.bare, session: headers['X-Session-Id'] ?? null })
           resolve(opts.rootEnvelope ? res.data as T : value)
         } catch (e) {
           reject(e)
@@ -724,7 +728,7 @@ export async function uploadMedia(opts: {
           } catch {
             throw new ApiError(-1, t('error.badResponse'))
           }
-          readEnvelope<void>(res.statusCode, body)
+          readEnvelope<void>(res.statusCode, body, { session: headers['X-Session-Id'] ?? null })
           const value = (body as { organization?: CaptureOrganization }).organization
           resolve(value ?? (organize ? { state: 'unknown' } : wanted ? { state: 'failed', notice: t('cloudConsent.needed') } : undefined))
         } catch (e) {
@@ -850,7 +854,7 @@ export async function reportAssistant(conversationId: string, description: strin
             reject(error)
             return
           }
-          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data))
+          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data, { session: account }))
         } catch (e) {
           reject(e)
         }

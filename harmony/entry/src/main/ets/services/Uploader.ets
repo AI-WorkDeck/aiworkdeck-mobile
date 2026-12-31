@@ -91,12 +91,12 @@ export class Uploader {
     const owner: string | null = await this.prefs.verifiedAccount(sessionFingerprint)
     if (!ownsCapture(item, { accountScope: owner, captureSession: sessionFingerprint })) throw new UploadAccountChanged()
     const epoch: string | null = await cloudEpoch(baseUrlOf(region), sid, currentAppLanguage(region), false, expectedGeneration)
-    if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
+    if (sid !== await this.session.current() || region !== this.region()) throw new UploadAccountChanged()
     const organizationScope: string = Prefs.organizationScope(baseUrlOf(region), sid)
     const organizeWanted: boolean = this.prefs.organizeCaptures(organizationScope)
     // Without the consent the capture is uploaded as usual, only not sorted.
     const organize: boolean = organizeWanted && await this.consentState(sid) === 'ok'
-    if (sid !== await this.session.current() || region !== this.region()) throw new Unauthorized()
+    if (sid !== await this.session.current() || region !== this.region()) throw new UploadAccountChanged()
 
     let copiedPath: string | null = null
     let task: request.agent.Task
@@ -147,7 +147,7 @@ export class Uploader {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      this.finish(tid, statusCode, p, clientMediaId, copiedPath).then(resolveFn, rejectFn)
+      this.finish(tid, statusCode, p, clientMediaId, copiedPath, sid).then(resolveFn, rejectFn)
     })
     task.on('failed', (): void => {
       if (settled) return
@@ -247,7 +247,7 @@ export class Uploader {
   }
 
   private async finish(tid: string, statusCode: number, p: request.agent.Progress,
-    clientMediaId: string, copiedPath: string | null): Promise<UploadResult> {
+    clientMediaId: string, copiedPath: string | null, sid: string): Promise<UploadResult> {
     await this.cleanup(tid, copiedPath)
     if (statusCode !== 0 && (statusCode < 200 || statusCode >= 300)) {
       throw new ApiError(statusCode, `HTTP ${statusCode}`)
@@ -262,7 +262,11 @@ export class Uploader {
     try {
       checkEnvelope(body)
     } catch (e) {
-      if (e instanceof Unauthorized) await this.session.clear()
+      if (e instanceof Unauthorized) {
+        // Somebody else signed in while this was on its way: it says nothing about them (dev-board#3091).
+        if (await this.session.current() !== sid) throw new UploadAccountChanged()
+        await this.session.clear()
+      }
       throw e as Error
     }
     return decodeUploadResult(body, clientMediaId)

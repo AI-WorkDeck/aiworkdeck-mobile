@@ -36,3 +36,10 @@ Android 国际版对应 Google Play，大陆版对应应用宝；鸿蒙原生端
 - 契约：`node contract/tools/check.mjs`
 
 统一项目目录与新旧身份兼容见 `docs/specs/2026-10-11-unified-project-catalog.md`（dev-board #1190）。项目名不作身份，已尝试传输的 deviceId/key 不随云目录更新改写。
+
+**影像只显示当前账号的（dev-board#3091）**：各页面一律从 `AppModel` 的 `items`（小程序是 `utils/queue.ts` 的 `listItems()`）取影像，
+归属只在 `CaptureVisibility`（小程序同在 `utils/queue.ts`）一处判断；别的账号的只给件数，不给图、不给项目名。
+`loadAllAccounts()` 读的是整台手机的影像，只给上传、整理等内部流程用，页面用了 `tests/account-scope-guard.test.ts` 会失败。
+看不到不等于删掉：换账号、退出、注销都不许删或移动手机里的原件；没记账号的旧照片要用户点「查看」并确认后才显示，也不因此归给当前账号。
+注销前先问要不要存一份到手机（照片视频进相册，录音进「文件」）：只存 `items` 里的，存的是副本，存成了才用 `markSavedToAlbum` 记下；
+没存全要写明还剩几件，存完也只再问一次，不能自动接着注销。

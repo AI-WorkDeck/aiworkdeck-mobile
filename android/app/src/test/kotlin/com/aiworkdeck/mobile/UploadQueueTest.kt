@@ -70,10 +70,10 @@ class UploadQueueTest {
         queue.kick()
         store.assignToProject(original.id, project())
         queue.kick()
-        val sent = store.loadAll().single { it.state == TransferState.uploaded }
+        val sent = store.loadAllAccounts().single { it.state == TransferState.uploaded }
         assertNotEquals(original.id, sent.id)
         assertEquals(original.manifest.sha256, sent.manifest.sha256)
-        val kept = store.loadAll().single { it.id == original.id }
+        val kept = store.loadAllAccounts().single { it.id == original.id }
         assertFalse(kept.isUnassignedWaiting)
         assertEquals(sent.id, kept.filedTo?.copyId)
         assertNull(sent.unassignedHint)
@@ -86,15 +86,15 @@ class UploadQueueTest {
         val uploader = FakeUploader().apply { cloudWritable = CloudWritable.no }
         val queue = UploadQueue(store, uploader)
         queue.kick()
-        val local = store.loadAll().single()
+        val local = store.loadAllAccounts().single()
         assertEquals(com.aiworkdeck.mobile.design.tr("queue.unassigned"), local.queueCaption)
         assertTrue(uploader.calls.isEmpty())
         assertEquals(com.aiworkdeck.mobile.design.tr("queue.scratchUnavailable"), local.unassignedHint)
         store.assignToProject(original.id, project())
         queue.kick()
         assertEquals(listOf(original.id), uploader.calls.map { it.itemId })
-        assertEquals(TransferState.uploaded, store.loadAll().single().state)
-        assertEquals(original.manifest.sha256, store.loadAll().single().manifest.sha256)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
+        assertEquals(original.manifest.sha256, store.loadAllAccounts().single().manifest.sha256)
     }
 
     // 临时项目 without persistent cloud storage: captures return to the phone, desktop uploads untouched.
@@ -107,7 +107,7 @@ class UploadQueueTest {
         UploadQueue(store, uploader).kick()
 
         assertEquals(listOf(desk.id), uploader.calls.map { it.itemId })
-        val kept = store.loadAll().first { it.id == local.id }
+        val kept = store.loadAllAccounts().first { it.id == local.id }
         assertNull(kept.project)
         assertEquals(TransferState.waiting, kept.state)
         assertNull(kept.lastError)
@@ -122,7 +122,7 @@ class UploadQueueTest {
 
         UploadQueue(store, uploader).retryFailed()
 
-        val kept = store.loadAll().single()
+        val kept = store.loadAllAccounts().single()
         assertNull(kept.project)
         assertEquals(TransferState.waiting, kept.state)
         assertNull(kept.lastError)
@@ -138,7 +138,7 @@ class UploadQueueTest {
 
         val item = store.save(MediaKind.photo, tempFile("q.jpg"), Instant.now(), null, scratch())
         UploadQueue(store, uploader).kick()
-        assertEquals(TransferState.uploaded, store.loadAll().first { it.id == item.id }.state)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().first { it.id == item.id }.state)
     }
 
     // R1 D1: a capture taken before its project was deleted on the desktop (and the selection cleared)
@@ -152,7 +152,7 @@ class UploadQueueTest {
         UploadQueue(store, uploader).kick()
 
         assertEquals(listOf(UploadCall(item.id, uploader.calls.single().fileName, "proj-1")), uploader.calls)
-        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
     }
 
     @Test fun persistentWritableNeedsKnownFreeQuota() {
@@ -179,7 +179,7 @@ class UploadQueueTest {
         val result = queue.kick()
 
         assertEquals(KickResult.done, result)
-        val all = store.loadAll().associateBy { it.id }
+        val all = store.loadAllAccounts().associateBy { it.id }
         assertEquals(TransferState.uploaded, all.getValue(older.id).state)
         assertEquals(TransferState.uploaded, all.getValue(newer.id).state)
         assertEquals(listOf(older.id, newer.id), uploader.calls.map { it.itemId })
@@ -198,7 +198,7 @@ class UploadQueueTest {
         val queue = UploadQueue(store, uploader, clock = { now })
 
         queue.kick()
-        var reloaded = store.loadAll().first()
+        var reloaded = store.loadAllAccounts().first()
         assertEquals(TransferState.failed, reloaded.state)
         assertEquals(com.aiworkdeck.mobile.design.tr("error.network"), reloaded.lastError)
         assertEquals(now + 60_000, queue.nextAutoKickAt)
@@ -208,14 +208,14 @@ class UploadQueueTest {
 
         uploader.shouldThrow = null
         queue.retryFailed()
-        reloaded = store.loadAll().first()
+        reloaded = store.loadAllAccounts().first()
         assertEquals(TransferState.uploaded, reloaded.state)
 
         // 复位校验用一件全新的 waiting 件（前一件已经 uploaded，retryFailed 对它无事可做）
         val second = store.save(MediaKind.photo, tempFile("f2.jpg"), Instant.parse("2026-01-01T00:00:00Z"), null, proj)
         uploader.shouldThrow = { IOException("down again") }
         queue.kick()
-        assertEquals(TransferState.failed, store.loadAll().first { it.id == second.id }.state)
+        assertEquals(TransferState.failed, store.loadAllAccounts().first { it.id == second.id }.state)
         assertEquals(now + 60_000, queue.nextAutoKickAt)
     }
 
@@ -231,7 +231,7 @@ class UploadQueueTest {
         val result = queue.kick()
 
         assertEquals(KickResult.done, result)
-        assertEquals(TransferState.uploaded, store.loadAll().first().state)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().first().state)
         assertEquals(listOf(item.id), uploader.calls.map { it.itemId })
     }
 
@@ -253,7 +253,7 @@ class UploadQueueTest {
 
         val expiry = queue.checkDelivered()
 
-        val all = store.loadAll().associateBy { it.id }
+        val all = store.loadAllAccounts().associateBy { it.id }
         assertEquals(TransferState.arrived, all.getValue(delivered.id).state)
         assertEquals(TransferState.uploaded, all.getValue(pending.id).state)
         assertEquals(mapOf(pending.manifest.clientMediaId.lowercase() to "2026-01-08T00:00:00"), expiry)
@@ -269,7 +269,7 @@ class UploadQueueTest {
         val result = queue.kick()
 
         assertEquals(KickResult.done, result)
-        assertEquals(TransferState.waiting, store.loadAll().first().state)
+        assertEquals(TransferState.waiting, store.loadAllAccounts().first().state)
         assertTrue(uploader.calls.isEmpty())
     }
 
@@ -289,7 +289,7 @@ class UploadQueueTest {
         assertEquals(KickResult.done, foregroundUpload.await())
         assertEquals(KickResult.done, worker.await())
         assertEquals(1, uploader.calls.size)
-        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
     }
 
     @Test fun cancellingWaitingWorkerDoesNotCancelTheOtherUploadOrKeepTheLock() = runTest {

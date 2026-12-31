@@ -56,7 +56,7 @@ final class WatchRecordingTests: XCTestCase {
         XCTAssertEqual(duplicate.project?.projectUid, "cloud-a")
         XCTAssertEqual(duplicate.watchAccountBinding, "account-a")
         XCTAssertEqual(duplicate.manifest.deviceModel, "Apple Watch")
-        let all = try await store.loadAll()
+        let all = try await store.loadAllAccounts()
         XCTAssertEqual(all.count, 1)
     }
 
@@ -94,7 +94,7 @@ final class WatchRecordingTests: XCTestCase {
             currentWatchBinding: "not-the-current-login")
         let afterMove = try await store.claimNextUpload(currentWatchBinding: "another-login")
         XCTAssertNil(afterMove, "Manual moves must not remove Watch account ownership")
-        let stored = try await store.loadAll()
+        let stored = try await store.loadAllAccounts()
         XCTAssertEqual(stored.first?.watchAccountBinding, "not-the-current-login")
         XCTAssertEqual(stored.first?.state, .failed)
     }

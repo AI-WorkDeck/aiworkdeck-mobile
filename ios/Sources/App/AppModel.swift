@@ -12,7 +12,64 @@ final class AppModel {
         name: captureProjectName(nil),
         archivePath: tr("archive.path", ["date": AppModel.today])
     )
+    /// What the signed-in account may see, across projects (dev-board#3091). Screens read captures only from here;
+    /// of the others they get only a number, see `hiddenCaptures`.
     var items: [CaptureItem] = []
+    private(set) var hiddenCaptures = HiddenCaptures()
+    /// Every capture on the phone; tests replace it.
+    @ObservationIgnored var evidence: EvidenceStore = .shared
+    /// The current session as captures record it; no network.
+    private var stamp: CaptureStamp { CaptureStamp.of(session: currentSession(), baseURL: Backend.baseURL) }
+    private var watchBinding: String? { WatchAccountScope.binding(session: currentSession(), baseURL: Backend.baseURL) }
+
+    /// Before another account's page is drawn: nothing of the previous one is left in memory.
+    private func clearCaptures() {
+        items = []
+        hiddenCaptures = HiddenCaptures()
+        cloudExpiry = [:]
+        albumWarning = nil
+    }
+
+    /// Shows the captures without a recorded account that the user was asked about, to the account that was asked.
+    func viewUnrecorded(_ asked: HiddenCaptures) async {
+        guard let scope = asked.accountScope, scope == stamp.accountScope else { return }
+        Prefs.addViewedOldCaptures(asked.unrecorded, accountScope: scope)
+        await refresh()
+    }
+
+    /// A copy of a capture this account asked to see has no recorded account either, and stays in sight.
+    private func keepViewed(_ copy: CaptureItem) {
+        guard let scope = stamp.accountScope, !CaptureVisibility.hasRecordedAccount(copy) else { return }
+        Prefs.addViewedOldCaptures([copy.id], accountScope: scope)
+    }
+
+    /// The queue page's retry while the account is not verified: some captures cannot be shown until it is.
+    func verifyAccount() async {
+        lastError = nil
+        let generation = accountGeneration
+        if stamp.accountScope == nil { await refreshAccount() }
+        guard generation == accountGeneration else { return }
+        guard stamp.accountScope != nil else { lastError = tr("queue.accountUnverified"); return }
+        await refresh()
+        kickUpload()
+    }
+
+    /// Signing out is refused while something is being recorded, so it is saved for the account that recorded it.
+    static var isRecording: Bool {
+        AudioRecorderService.shared.isRecording || AudioRecorderService.shared.isBusy
+            || CameraService.shared.isRecording || CameraService.shared.isStartingRecording
+    }
+
+    /// The project of a running recording, unless another account started it.
+    func shownProject(of draft: RecordingDraft) -> RelayProject? {
+#if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-AWDRecordingUITest") { return draft.project }
+#endif
+        let now = stamp, taken = draft.stamp
+        let own = taken.accountScope != nil ? taken.accountScope == now.accountScope
+            : taken.captureSession != nil && taken.captureSession == now.captureSession
+        return own ? draft.project : nil
+    }
     /// Capture is in audio mode: the screen follows the phone's light or dark setting instead of the viewfinder's dark (R2, dev-board#2342).
     var captureAudioMode = false
 
@@ -20,7 +77,7 @@ final class AppModel {
     var currentProjectID: String { selectedProject?.id ?? LibraryProject.unknownID }
     var currentItems: [CaptureItem] { LibraryGrouping.items(items, in: currentProjectID, project: selectedProject) }
     /// 三段计数，只数当前项目——进度跟着项目走。
-    var tally: TransferTally { TransferTally.of(currentItems) }
+    var tally: TransferTally { TransferTally.of(currentItems, hold: uploadHolds()) }
     /// 别的项目里还没落盘的件数。队列页末尾提一句，免得它们被完全藏起来。
     var otherPendingCount: Int {
         let currentIDs = Set(currentItems.map(\.id))
@@ -159,6 +216,7 @@ final class AppModel {
         assistantsModel?.signedOut = nil
         assistantsModel = nil
         accountGeneration = UUID()
+        dismissRetryPrompt()
         backupConsent = nil; postpaidEntry = .unknown; backupError = nil; showBackupPrompt = false
         let client = filesClient
         filesClient = nil
@@ -226,6 +284,7 @@ final class AppModel {
         selectedProject = nil
         removedProjectName = nil
         resetDesktopLink()
+        clearCaptures()
         account = result.user
         await refresh()
     }
@@ -257,21 +316,50 @@ final class AppModel {
         }
     }
 
-    /// A retry that needs the user to confirm the account first (dev-board#2949). Shown by the queue page.
+    /// What the user is asked before captures without a recorded account go out (dev-board#2949); `account` is the
+    /// name they confirm. Shown by the queue page.
     struct RetryPrompt: Identifiable {
         let id = UUID()
         let plan: RetryPlan
+        let account: String
+        let generation: UUID
         let title: String
         let text: String
     }
     var retryPrompt: RetryPrompt?
+    /// The queue page is open and shows `lastError` itself; an alert below it would not be seen.
+    var showsQueue = false
+    /// The retry being prepared; only the last one asked for may answer.
+    @ObservationIgnored private var retryRequest = 0
+
+    /// The question is closed or the page left: a retry still being prepared must not ask, send or report any more.
+    func dismissRetryPrompt() {
+        retryRequest += 1
+        retryPrompt = nil
+    }
+
+    func leaveQueue() {
+        dismissRetryPrompt()
+        lastError = nil
+        showsQueue = false
+    }
+    /// The upload queue; tests replace both.
+    @ObservationIgnored var planRetry: (Set<UUID>?) async throws -> RetryPlan = { try await UploadQueue.shared.retryPlan($0) }
+    @ObservationIgnored var sendRetry: (RetryPlan, Bool) async throws -> Void = { try await UploadQueue.shared.retry($0, confirmed: $1) }
 
     /// Why the queue page shows a capture as held (dev-board#2949); no network.
     func uploadHold(_ item: CaptureItem) -> UploadHold? { UploadHold.of(item, now: .current) }
+    /// The same for a whole list, reading the session once.
+    func uploadHolds() -> (CaptureItem) -> UploadHold? {
+        let now = CaptureStamp.current
+        return { UploadHold.of($0, now: now) }
+    }
 
-    private var accountName: String {
-        guard let account else { return "" }
-        return account.displayName.isEmpty ? account.username : account.displayName
+    /// The name a person recognises the account by, or nil when there is none to show.
+    private var accountName: String? {
+        guard let account else { return nil }
+        return [account.displayName, account.username]
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
     }
 
     private func skippedLines(_ plan: RetryPlan) -> [String] {
@@ -279,40 +367,64 @@ final class AppModel {
             + (plan.skippedOtherAccount > 0 ? [tr("queue.skippedOtherAccount", ["count": String(plan.skippedOtherAccount)])] : [])
     }
 
-    func makeRetryPrompt(for plan: RetryPlan, single: Bool) -> RetryPrompt {
+    private func makeRetryPrompt(for plan: RetryPlan, account: String, generation: UUID, single: Bool) -> RetryPrompt {
         if single {
-            return RetryPrompt(plan: plan, title: tr("queue.confirmOne.title"),
-                               text: tr("queue.confirmOne.text", ["account": accountName, "project": plan.projects.first?.name ?? ""]))
+            return RetryPrompt(plan: plan, account: account, generation: generation, title: tr("queue.confirmOne.title"),
+                               text: tr("queue.confirmOne.text", ["account": account, "project": plan.projects.first?.name ?? ""]))
         }
         let lines = plan.projects.map { tr("queue.confirmAll.project", ["project": $0.name, "count": String($0.count)]) }
             + [tr("queue.confirmAll.note")] + skippedLines(plan)
         let count = plan.ready.count + plan.needsConfirmation.count
-        return RetryPrompt(plan: plan, title: tr("queue.confirmAll.title", ["count": String(count), "account": accountName]),
+        return RetryPrompt(plan: plan, account: account, generation: generation,
+                           title: tr("queue.confirmAll.title", ["count": String(count), "account": account]),
                            text: lines.joined(separator: "\n"))
     }
 
-    /// Sends a retry; `confirmed` = the user confirmed the account in a RetryPrompt.
-    func confirmRetry(_ plan: RetryPlan, confirmed: Bool = true) {
-        Task {
-            do {
-                try await UploadQueue.shared.retry(plan, confirmed: confirmed)
+    /// Sends the captures of `prompt` to the account it names; refused without a name, and once somebody signed in or out.
+    func confirmRetry(_ prompt: RetryPrompt) async {
+        dismissRetryPrompt()
+        do {
+            guard !prompt.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw APIError(message: tr("queue.accountUnverified"))
+            }
+            guard prompt.generation == accountGeneration else { throw APIError(message: tr("queue.retryAccountChanged")) }
+            try await sendRetry(prompt.plan, true)
+            await refresh()
+        } catch { lastError = userFacingMessage(for: error) }
+    }
+
+    /// Retries `ids` (nil: every failed capture). One confirmation for every capture without a recorded account;
+    /// skipped captures are said, not hidden. Nothing happens once the account, the page or the request changed.
+    func retryUploads(_ ids: Set<UUID>?) async {
+        dismissRetryPrompt()
+        lastError = nil
+        let generation = accountGeneration, asked = retryRequest
+        do {
+            // "All" means all this account can see: the question names projects (dev-board#3091).
+            if ids == nil, currentSession() != nil, stamp.accountScope == nil { await refreshAccount() }
+            guard asked == retryRequest else { return }
+            let plan = try await planRetry(ids ?? Set(items.map(\.id)))
+            guard asked == retryRequest else { return }
+            if !plan.needsConfirmation.isEmpty {
+                if accountName == nil { await refreshAccount() }
+                guard asked == retryRequest else { return }
+                guard let name = accountName else { throw APIError(message: tr("queue.accountUnverified")) }
+                retryPrompt = makeRetryPrompt(for: plan, account: name, generation: generation, single: ids != nil)
+                return
+            }
+            let skipped = skippedLines(plan)
+            if !skipped.isEmpty { lastError = skipped.joined(separator: "\n") }
+            if !plan.isEmpty {
+                try await sendRetry(plan, false)
                 await refresh()
-            } catch { lastError = userFacingMessage(for: error) }
+            }
+        } catch {
+            guard asked == retryRequest else { return }
+            lastError = userFacingMessage(for: error)
         }
     }
 
-    /// One confirmation for every capture without a recorded account; skipped captures are said, not hidden.
-    func retryFailedUploads() {
-        Task {
-            do {
-                let plan = try await UploadQueue.shared.retryPlan(nil)
-                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: false); return }
-                let skipped = skippedLines(plan)
-                if !skipped.isEmpty { lastError = skipped.joined(separator: "\n") }
-                if !plan.isEmpty { confirmRetry(plan, confirmed: false) }
-            } catch { lastError = userFacingMessage(for: error) }
-        }
-    }
+    func retryFailedUploads() { Task { await retryUploads(nil) } }
 
     /// 单条重试。队列页每行都有，不用为了一条失败去点「全部重试」。
     func retry(_ item: CaptureItem) {
@@ -327,14 +439,7 @@ final class AppModel {
             return
         }
         // dev-board#2949: the retry also clears the cloud pause, and only sends the capture to the account it belongs to.
-        Task {
-            do {
-                let plan = try await UploadQueue.shared.retryPlan([item.id])
-                if !plan.needsConfirmation.isEmpty { retryPrompt = makeRetryPrompt(for: plan, single: true) }
-                else if plan.isEmpty { lastError = skippedLines(plan).first }
-                else { confirmRetry(plan, confirmed: false) }
-            } catch { lastError = userFacingMessage(for: error) }
-        }
+        Task { await retryUploads([item.id]) }
     }
 
     /// 临时项目. Returns false when captures stay on the phone instead: without persistent cloud
@@ -386,7 +491,7 @@ final class AppModel {
 
     func move(_ item: CaptureItem, to project: RelayProject) async throws {
         if item.canMoveToProject {
-            try await EvidenceStore.shared.moveToProject(item.id, project)
+            try await evidence.moveToProject(item.id, project)
         } else {
             try await verifyArchiveMoveAccount()
             try await ArchiveMoveQueue.shared.begin(item.id, target: project)
@@ -398,7 +503,8 @@ final class AppModel {
     /// Files an unassigned capture to a project; filing it again changes nothing.
     @discardableResult
     func assign(_ item: CaptureItem, to project: RelayProject) async throws -> CaptureItem {
-        let carrier = try await EvidenceStore.shared.assignToProject(item.id, project)
+        let carrier = try await evidence.assignToProject(item.id, project)
+        keepViewed(carrier)
         await refresh()
         kickUpload()
         return carrier
@@ -421,7 +527,8 @@ final class AppModel {
     }
 
     func copy(_ item: CaptureItem, to project: RelayProject) async throws -> CaptureItem {
-        let copy = try await EvidenceStore.shared.copyToProject(item.id, project)
+        let copy = try await evidence.copyToProject(item.id, project)
+        keepViewed(copy)
         await refresh()
         kickUpload()
         return copy
@@ -444,13 +551,14 @@ final class AppModel {
         resetDesktopLink()
         project = FieldProject(id: "local", name: captureProjectName(nil),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
-        cloudExpiry = [:]
+        clearCaptures()
     }
 
     /// 用户在图集里多选删除：原图与记录一起删。
     @discardableResult
     func delete(ids: [UUID]) async -> Bool {
-        let deleted = await EvidenceStore.shared.delete(ids: ids)
+        let shown = Set(items.map(\.id))
+        let deleted = await evidence.delete(ids: ids.filter(shown.contains))
         await refresh()
         return deleted
     }
@@ -464,13 +572,22 @@ final class AppModel {
         if Shot.isOn { return }
 #endif
         Task {
-            cloudExpiry = await UploadQueue.shared.checkDelivered()
+            await readDelivered()
             await ArchiveMoveQueue.shared.kick()
             await refresh()
         }
     }
 
+    /// The expiry dates are the asking account's: dropped when somebody signed in or out meanwhile.
+    private func readDelivered() async {
+        let generation = accountGeneration
+        let expiry = await UploadQueue.shared.checkDelivered()
+        if generation == accountGeneration { cloudExpiry = expiry }
+    }
+
     func signOut() {
+        // A session that ends by itself does not stop a recording; only its lock-screen card, which names the project, goes.
+        AudioRecorderService.shared.endActivity()
         let organizationScope = CaptureOrganizationStore.scope()
         API.shared.logout()
         CaptureOrganizationStore.clear(scope: organizationScope)
@@ -485,6 +602,7 @@ final class AppModel {
         project = FieldProject(id: "local", name: captureProjectName(nil),
                                archivePath: tr("archive.path", ["date": AppModel.today]))
         account = nil
+        clearCaptures()
         // **不清本地影像。** 退出登录不等于放弃已经拍到的东西——
         // 现场是不可复现的，登出就删是灾难性的默认。
     }
@@ -503,10 +621,43 @@ final class AppModel {
         FirmPortal.shared.disconnectAll()  // the deleted account's firm link and trial code leave the device too
         closeWorkspaceFiles()
         account = nil
+        clearCaptures()
         selectedProject = nil
         resetDesktopLink()
     }
 
+    // MARK: - A copy before the account is deleted (dev-board#3091)
+
+    /// What the library shows and the phone's album or Files does not have yet. Old captures the user asked to see
+    /// count too: this is saved by an explicit tap, unlike `saveToAlbumIfEnabled`.
+    var uncopied: [CaptureItem] {
+        items.filter { !$0.savedToAlbum && FileManager.default.fileExists(atPath: $0.localURL.path) }
+    }
+
+    /// Photos and videos go to the album; recordings need the user to pick a place (`RecordingExport`).
+    /// Returns what the user can do about it: allow access to the album. What failed stays in `uncopied`.
+    func copyPhotosToAlbum() async -> String? {
+        let generation = accountGeneration
+        var failure: String?
+        for item in uncopied where item.kind != .audio {
+            guard generation == accountGeneration else { return failure }
+            do {
+                try await albumSave(item.localURL, item.kind)
+                try await evidence.markSavedToAlbum(item.id)
+            } catch AlbumSaver.SaveError.denied { failure = tr("album.denied")
+            } catch {}  // counted as missing
+        }
+        await refresh()
+        return failure
+    }
+
+    /// The user stored these recordings in Files.
+    func markCopied(_ ids: [UUID]) async {
+        for id in ids { try? await evidence.markSavedToAlbum(id) }
+        await refresh()
+    }
+
+    /// The one place that turns the phone's captures into what the signed-in account sees (dev-board#3091).
     func refresh() async {
 #if DEBUG
         // 截图模式的画面全在内存里（Shot.items），本地仓库是空的——
@@ -515,7 +666,22 @@ final class AppModel {
 #endif
         if await UploadQueue.shared.consumeScratchRefused(), selectedProject?.isScratch == true { captureWithoutProject() }
         do {
-            items = try await EvidenceStore.shared.loadAll()
+            let all = try await evidence.loadAllAccounts()
+#if DEBUG
+            // These runs sign in a made-up account without a session.
+            if WorkspaceUITestSeed.isOn || ProcessInfo.processInfo.arguments.contains("-AWDRecordingUITest") { items = all; return }
+#endif
+            // Read after the disk, with no suspension before the split: it is always for the account signed in now.
+            let now = stamp
+            (items, hiddenCaptures) = CaptureVisibility.split(all, now: now, watchBinding: watchBinding,
+                                                              viewed: Prefs.viewedOldCaptures(now.accountScope))
+            // Taken in this session before its account was known: write the account down before the session ends.
+            guard let verified = now.accountScope, let session = now.captureSession else { return }
+            let unclaimed = items.filter { $0.watchAccountBinding == nil && $0.accountScope == nil && $0.captureSession == session }
+            if !unclaimed.isEmpty { try await evidence.claimAccount(Set(unclaimed.map(\.id)), accountScope: verified) }
+            if all.contains(where: { $0.watchAccountBinding == session }) {
+                try await evidence.claimWatchRecordings(session: session, binding: verified)
+            }
         } catch {
             // 读不出来不该清空界面——宁可显示上一次的状态，也不要让用户以为照片没了
         }
@@ -604,7 +770,7 @@ final class AppModel {
         // 上次没传完的，启动就接着传；停在中转区的顺手查一次回执
         if isSignedIn {
             await UploadQueue.shared.kick()
-            cloudExpiry = await UploadQueue.shared.checkDelivered()
+            await readDelivered()
             await ArchiveMoveQueue.shared.kick()
             await refresh()
             await refreshDesktopOnline()
@@ -617,6 +783,7 @@ final class AppModel {
                 await WatchPhoneBridge.shared.importPending()
                 WatchPhoneBridge.shared.publishContext()
                 if self.isSignedIn {
+                    await self.refreshMissingAccount()
                     await UploadQueue.shared.autoKick()
                     await ArchiveMoveQueue.shared.kick()
                     await self.refreshDesktopOnline()
@@ -643,6 +810,11 @@ final class AppModel {
         return Task { await refreshAccount() }
     }
 
+    /// On the heartbeat: a start without network leaves the session without its account until something asks again.
+    func refreshMissingAccount() async {
+        if accountName == nil || (currentSession() != nil && stamp.accountScope == nil) { await refreshAccount() }
+    }
+
     /// Fills in display name, user name and photo for the signed-in session. Never blocks the interface and never
     /// signs out: a failure keeps what is shown. A late answer for a session that has since changed is dropped.
     func refreshAccount() async {
@@ -656,6 +828,11 @@ final class AppModel {
         guard let user = try? await accountFetcher(session, base) else { return }
         guard account != nil, generation == accountGeneration, currentSession() == session, Backend.baseURL == base else { return }
         account = user
+        if WatchAccountScope.stableBinding(session: session, baseURL: base) == nil {
+            WatchAccountScope.rememberVerifiedUser(user.id, session: session, baseURL: base)
+            WatchPhoneBridge.shared.publishContext()
+            await refresh()  // whose captures these are is known from now on (dev-board#3091)
+        }
     }
 
     // MARK: - Language (spec 6)
@@ -672,7 +849,7 @@ final class AppModel {
 
     func store(data: Data, kind: MediaKind, at: Date, location: (lat: Double, lon: Double, accuracy: Double)?, project: RelayProject?) async {
         do {
-            _ = try await EvidenceStore.shared.save(
+            _ = try await evidence.save(
                 data: data, kind: kind, capturedAt: at,
                 location: location, device: Device.facts, project: project
             )
@@ -686,14 +863,18 @@ final class AppModel {
 
     /// 存进系统相册（开关打开时）。**与上传彼此独立**——
     /// 相册存不进去不该影响上传，反之亦然，两条链任何一条断了另一条都要继续走。
-    private func saveToAlbumIfEnabled() async {
+    @ObservationIgnored var albumSave: (URL, MediaKind) async throws -> Void = { try await AlbumSaver.save(url: $0, kind: $1) }
+    func saveToAlbumIfEnabled() async {
         guard Prefs.saveToAlbum else { return }
         // 录音不进相册：PhotoKit 没有音频资产，混进来只会在这个循环里反复空转。
-        let pending = items.filter { !$0.savedToAlbum && $0.kind != .audio }
+        // Only this account's own: an old capture without a recorded account may be somebody else's, even once viewed.
+        let now = stamp, binding = watchBinding, generation = accountGeneration
+        let pending = items.filter { !$0.savedToAlbum && $0.kind != .audio && CaptureVisibility.owns($0, now: now, watchBinding: binding) }
         for item in pending {
+            guard generation == accountGeneration else { return }
             do {
-                try await AlbumSaver.save(url: item.localURL, kind: item.kind)
-                try? await EvidenceStore.shared.markSavedToAlbum(item.id)
+                try await albumSave(item.localURL, item.kind)
+                try? await evidence.markSavedToAlbum(item.id)
             } catch {
                 // 不打断、不弹窗。相册失败最常见的原因是没给权限，
                 // 设置页里已经把这件事说清楚了，这里再弹一次是噪音。

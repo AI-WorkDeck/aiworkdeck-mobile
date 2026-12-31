@@ -57,6 +57,12 @@ export function postpaidShownIn(region: AccountRegion): boolean {
   return BRAND_RECHARGE && siteOf(region).topUp
 }
 
+/** The "no cloud access" notice links to the account settings only where the account site sells something that opens it. */
+export function noticeLinksAccount(region: AccountRegion): boolean {
+  const site: BrandSite = siteOf(region)
+  return site.plan || site.topUp
+}
+
 /** 账号站点收哪种钱：报价响应不带币种，由站点定（dev-board#2824）。 */
 export function currencyOf(region: AccountRegion): string {
   return region === AccountRegion.intl ? 'USD' : 'CNY'

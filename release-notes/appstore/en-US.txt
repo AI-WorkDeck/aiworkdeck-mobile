@@ -1,2 +1,2 @@
 Fixed photos remaining at “Uploading”: if cloud storage is unavailable and a photo has not been assigned to a project, the app now explains why and lets you choose a project before uploading.
-Account fees and weekly usage allowances are explained more clearly.
+If you sign in to a different account on the same phone, you can still see the photos and project names the previous account left on the phone. We will change this in the next version. If you share a phone with someone else, please do not switch accounts for now.

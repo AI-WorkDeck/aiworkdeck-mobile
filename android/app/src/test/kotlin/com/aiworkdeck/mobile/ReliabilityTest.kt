@@ -107,7 +107,7 @@ class ReliabilityTest {
         val result = drafts.recover(store)
         assertEquals(0, result.invalid)
         assertEquals(0, result.failed)
-        assertEquals(1, store.loadAll().size)
+        assertEquals(1, store.loadAllAccounts().size)
         // 再启动一次：什么都不剩，不再提醒
         assertNull(drafts.recover(store).message)
     }

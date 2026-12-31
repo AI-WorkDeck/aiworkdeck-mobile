@@ -66,8 +66,9 @@ struct HomeView: View {
     private var capturing: Bool { camera.isRecording || camera.isStartingRecording || recorder.isRecording || recorder.isBusy }
     private var destination: FieldProject {
         if let draft = recorder.activeDraft {
-            return FieldProject(id: draft.project?.id ?? LibraryProject.unknownID,
-                                name: captureProjectName(draft.project),
+            let project = model.shownProject(of: draft)
+            return FieldProject(id: project?.id ?? LibraryProject.unknownID,
+                                name: captureProjectName(project),
                                 archivePath: tr("archive.path", ["date": Self.archiveDate.string(from: draft.startedAt)]))
         }
         let current = FieldProject(id: model.project.id,
@@ -75,7 +76,7 @@ struct HomeView: View {
         return capturing ? (recordingDestination ?? current) : current
     }
     private var destinationProject: RelayProject? {
-        if let draft = recorder.activeDraft { return draft.project }
+        if let draft = recorder.activeDraft { return model.shownProject(of: draft) }
         return capturing && recordingDestination != nil ? recordingProject : model.selectedProject
     }
     private var destinationItems: [CaptureItem] {
@@ -147,6 +148,7 @@ struct HomeView: View {
         .fullScreenCover(item: $recentViewer) { target in
             ViewerView(items: target.items, index: target.index, onClose: { recentViewer = nil })
         }
+        .onChange(of: model.accountGeneration) { _, _ in recentViewer = nil }
         .task {
             // 采集失败与落库失败走同一个字段：失败必须有个落点，不能只留在日志里
             camera.onError = { msg in model.lastError = msg }
@@ -288,7 +290,7 @@ struct HomeView: View {
                 }
                 .overlay(alignment: .bottomLeading) { watermark }
             } else {
-                CameraPreview(session: camera.session, device: camera.device, revision: camera.configurationRevision,
+                CameraPreview(screen: camera.screen, device: camera.device, revision: camera.configurationRevision,
                               onVisibilityChanged: { id, visible in
                                   if visible { visiblePreviews.insert(id) }
                                   else { visiblePreviews.remove(id) }
@@ -549,7 +551,7 @@ struct HomeView: View {
                         EvidenceThumb(item: last, onDark: onDark)
                             .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                             .overlay(alignment: .topTrailing) {
-                                StatusDot(item: last, size: 5, onDark: true)
+                                StatusDot(item: last, hold: model.uploadHold(last), size: 5, onDark: true)
                                     .padding(1.5)
                                     .background(.black.opacity(0.55), in: Circle())
                                     .padding(3)
@@ -834,7 +836,7 @@ struct HomeView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(RelativeTime.clock(item.capturedAt)).font(T.F.lead()).monospacedDigit()
-                                    Text(item.queueCaption).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
+                                    Text(queueTitle(item, hold: model.uploadHold(item))).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                                 }
                                 Spacer()
                                 Chevron()
@@ -867,7 +869,7 @@ struct HomeView: View {
                                     .frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: T.R.sm, style: .continuous))
                                     .overlay(alignment: .topTrailing) {
-                                        StatusDot(item: item, size: 5, onDark: true)
+                                        StatusDot(item: item, hold: model.uploadHold(item), size: 5, onDark: true)
                                             .padding(1.5)
                                             .background(.black.opacity(0.55), in: Circle())
                                             .padding(4)

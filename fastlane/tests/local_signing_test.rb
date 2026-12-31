@@ -187,6 +187,18 @@ class LocalSigningTest < Minitest::Test
     end
   end
 
+  # fastlane reads the Appfile with a bare eval from inside fastlane/, so the file has no path of its own.
+  def test_appfile_loads_the_way_fastlane_reads_it
+    values = {}
+    appfile = Object.new
+    %i[app_identifier apple_id team_id].each { |key| appfile.define_singleton_method(key) { |value| values[key] = value } }
+    team = ENV.delete("APPLE_TEAM_ID")
+    Dir.chdir(File.expand_path("..", __dir__)) { appfile.instance_eval(File.read("Appfile", encoding: "utf-8")) }
+    assert_equal ["com.aiworkdeck.mobile.cn", "8WKHZVR2W8"], values.values_at(:app_identifier, :team_id)
+  ensure
+    ENV["APPLE_TEAM_ID"] = team if team
+  end
+
   def test_ordinary_push_cannot_upload_and_release_job_depends_on_native_matrix
     root = File.expand_path("../..", __dir__)
     workflow = YAML.load_file(File.join(root, ".github/workflows/appstore-build.yml"))

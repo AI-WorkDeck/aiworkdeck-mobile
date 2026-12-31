@@ -45,6 +45,12 @@ actor UploadQueue {
     private var accountProvider: @Sendable () async -> UploadAccount? = { await UploadAccounts.current() }
     func configure(account: @escaping @Sendable () async -> UploadAccount?) { accountProvider = account }
 
+    private var statusReader: @Sendable ([String]) async throws -> [API.MediaStatus] = { try await API.shared.mediaStatus(clientMediaIds: $0) }
+    func configure(mediaStatus: @escaping @Sendable ([String]) async throws -> [API.MediaStatus]) { statusReader = mediaStatus }
+
+    /// Captures without a recorded account that the server was already asked about for this account, once per run.
+    private var askedUnrecorded: [String: Set<UUID>] = [:]
+
     /// 失败后自动重试的退避：首败 60 秒，逐次翻倍，封顶 15 分钟；一旦传成即复位。
     private var autoRetryBackoff: TimeInterval = 60
     private var lastFailedRoundAt: Date?
@@ -58,7 +64,7 @@ actor UploadQueue {
         // 滞留的「传输中」= 上一次进程死在上传半路（catch 没机会跑）。队列是串行 actor，
         // 走到这里时没有任何在途上传，所以此刻所有 moving 都是尸体——复位回 waiting
         // 重传，幂等键（clientMediaId）保证服务端不产生重复件。dev-board#241。
-        let stale = (try? await store.loadAll())?
+        let stale = (try? await store.loadAllAccounts())?
             .filter { !$0.moveBlocksMutation && $0.state == .uploading } ?? []
         for s in stale {
             try? await store.updateState(s.id, to: s.state.recovered(), progress: 0)
@@ -70,7 +76,7 @@ actor UploadQueue {
         // the verified account's own captures: the answer is that account's (dev-board#2949).
         guard let roundAccount = await accountProvider() else { return }
         let watchBinding = WatchAccountScope.current
-        let pending = (try? await store.loadAll()) ?? []
+        let pending = (try? await store.loadAllAccounts()) ?? []
         let scratchWritable = pending.contains { $0.project?.isScratch == true && ($0.state == .waiting || $0.state == .failed)
             && Self.sendable($0, for: roundAccount, watchBinding: watchBinding) }
             ? await scratchWritableCheck() : .yes
@@ -114,7 +120,7 @@ actor UploadQueue {
     /// 失败按退避自动重排——现场没人会盯着队列页点重试。dev-board#241。
     func autoKick() async {
         guard !running, let account = await accountProvider() else { return }
-        let items = ((try? await store.loadAll()) ?? []).filter { !$0.restsOnPhone && Self.sendable($0, for: account) }
+        let items = ((try? await store.loadAllAccounts()) ?? []).filter { !$0.restsOnPhone && Self.sendable($0, for: account) }
         let hasFailed = items.contains { $0.state == .failed }
         let hasWork = items.contains { $0.state == .waiting || $0.state == .uploading }
         if hasFailed {
@@ -134,31 +140,50 @@ actor UploadQueue {
     /// 对停在中转区的影像查投递回执，桌面端确认落盘的改成 arrived。
     /// 查询失败静默返回——回执只是状态汇报，不该产生任何打扰。
     /// 返回未投递件的中转区到期时刻（键 clientMediaId 小写），队列页拿去做到期提醒。
+    ///
+    /// Only asks about the current account's own captures, plus those with no recorded account (dev-board#3091): the
+    /// server answers for the signed-in account's own receipts only, so a receipt proves the capture is this account's.
+    /// An answer that arrives after the account changed is dropped.
     @discardableResult
     func checkDelivered() async -> [String: Date] {
-        let uploaded = (try? await store.loadAll())?
-            .filter { !$0.moveBlocksMutation && $0.state == .uploaded } ?? []
-        guard !uploaded.isEmpty else { return [:] }
-        let ids = uploaded.map { $0.effectiveClientMediaId.uuidString.lowercased() }
-        guard let status = try? await API.shared.mediaStatus(clientMediaIds: ids) else { return [:] }
-        let byID = Dictionary(status.map { ($0.clientMediaId.lowercased(), $0) },
-                              uniquingKeysWith: { _, last in last })
+        guard let account = await accountProvider() else { return [:] }
+        let sent = ((try? await store.loadAllAccounts()) ?? [])
+            .filter { !$0.moveBlocksMutation && ($0.state == .uploaded || $0.state == .arrived) }
+        let watchBinding = WatchAccountScope.current
+        let mine = sent.filter { $0.state == .uploaded && Self.sendable($0, for: account, watchBinding: watchBinding) }
+        let asked = askedUnrecorded[account.binding] ?? []
+        let unrecorded = sent.filter {
+            $0.watchAccountBinding == nil && $0.accountScope == nil && $0.captureSession != account.session && !asked.contains($0.id)
+        }
+        let all = mine + unrecorded
         var changed = false
         var expiry: [String: Date] = [:]
-        for item in uploaded {
-            let key = item.effectiveClientMediaId.uuidString.lowercased()
-            guard let st = byID[key] else { continue }
-            // 合并规则走契约迁移表（status_delivered / status_pending），这里不再手写 .arrived。
-            let merged = item.state.applyingStatus(delivered: st.delivered,
-                                                   waitingSeconds: st.waitingSeconds,
-                                                   expiresAt: st.expiresAt)
-            if merged.state != item.state {
-                try? await store.updateState(item.id, to: merged.state, progress: 1)
-                changed = true
+        for start in stride(from: 0, to: all.count, by: 50) {
+            let batch = Array(all[start..<min(start + 50, all.count)])
+            let ids = batch.map { $0.effectiveClientMediaId.uuidString.lowercased() }
+            guard let status = try? await statusReader(ids) else { continue }
+            guard await accountProvider() == account else { return [:] }
+            let byID = Dictionary(status.map { ($0.clientMediaId.lowercased(), $0) },
+                                  uniquingKeysWith: { _, last in last })
+            let old = batch.filter { $0.watchAccountBinding == nil && $0.accountScope == nil }
+            let proven = Set(old.filter { byID[$0.effectiveClientMediaId.uuidString.lowercased()] != nil }.map(\.id))
+            if !proven.isEmpty, let owned = try? await store.claimAccount(proven, accountScope: account.binding), !owned.isEmpty { changed = true }
+            askedUnrecorded[account.binding, default: []].formUnion(old.map(\.id))
+            for item in batch {
+                let key = item.effectiveClientMediaId.uuidString.lowercased()
+                guard let st = byID[key] else { continue }
+                // 合并规则走契约迁移表（status_delivered / status_pending），这里不再手写 .arrived。
+                let merged = item.state.applyingStatus(delivered: st.delivered,
+                                                       waitingSeconds: st.waitingSeconds,
+                                                       expiresAt: st.expiresAt)
+                if merged.state != item.state {
+                    try? await store.updateState(item.id, to: merged.state, progress: 1)
+                    changed = true
+                }
+                // CaptureItem 与 EvidenceStore 都没有 waitingSeconds / expiresAt 字段，等待信息不落盘；
+                // 未投递件按 applyingStatus 回填的 expiresAt 解析成到期时刻，返给队列页做提醒。
+                if let s = merged.expiresAt, let d = Self.parseExpiry(s) { expiry[key] = d }
             }
-            // CaptureItem 与 EvidenceStore 都没有 waitingSeconds / expiresAt 字段，等待信息不落盘；
-            // 未投递件按 applyingStatus 回填的 expiresAt 解析成到期时刻，返给队列页做提醒。
-            if let s = merged.expiresAt, let d = Self.parseExpiry(s) { expiry[key] = d }
         }
         if changed { await onChange?() }
         return expiry
@@ -177,7 +202,7 @@ actor UploadQueue {
 
     /// 把失败的重新排回待传。用户手动点「重试」时调用。
     func pauseCloudUploads() async throws {
-        for item in try await store.loadAll() where item.filedTo == nil && [.waiting, .uploading, .failed].contains(item.state) {
+        for item in try await store.loadAllAccounts() where item.filedTo == nil && [.waiting, .uploading, .failed].contains(item.state) {
             try await store.updateState(item.id, to: .failed, cloudResumeRequired: true)
         }
         await onChange?()

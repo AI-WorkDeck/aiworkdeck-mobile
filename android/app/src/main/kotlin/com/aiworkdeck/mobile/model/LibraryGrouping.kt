@@ -36,6 +36,16 @@ object LibraryGrouping {
             if (reference != null && own != null) reference.matches(own) else (own?.id ?: UNKNOWN_PROJECT) == projectId }
     }
 
+    /**
+     * The project to look at so that at least one of these captures is on the page: the one on the page if it has one,
+     * else that of the newest. Null when none of them can be seen (dev-board#3091).
+     */
+    fun projectShowing(ids: Set<String>, all: List<CaptureItem>, viewing: String?, current: RelayProject?): String? {
+        val newest = all.filter { it.id in ids }.maxByOrNull { it.capturedAt } ?: return null
+        if (itemsIn(all, viewing, current).any { it.id in ids }) return viewing
+        return projectsIn(all, current).firstOrNull { p -> itemsIn(all, p.id, current).any { it.id == newest.id } }?.id
+    }
+
     const val UNKNOWN_PROJECT = "unknown"
 
     /** 按本地自然日分段，新的在前；段内按时间倒序。段头「M月d日 · N 件」。 */

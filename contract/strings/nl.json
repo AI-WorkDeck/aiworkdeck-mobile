@@ -844,5 +844,19 @@
   "queue.confirmUpload": "Uploaden",
   "queue.scratchUnavailable": "Dit account heeft momenteel geen beschikbare cloudopslag. Opnamen kunnen daarom niet in het tijdelijke project worden opgeslagen. Kies een desktopproject om te uploaden.",
   "queue.filedTo": "Toegewezen aan {project}",
-  "queue.openCloudStorage": "Cloudopslag inschakelen"
+  "queue.openCloudStorage": "Cloudopslag inschakelen",
+  "library.hiddenOther": "Op deze telefoon vastgelegd met een ander account: {n}. Schakel terug naar dat account om ze te zien. Kun je daar niet meer inloggen? Mail naar [[support.email]].",
+  "library.hiddenVerifying": "Je account wordt bevestigd. De overige items ({n}) verschijnen zodra je online bent.",
+  "library.hiddenSignedOut": "Meer items op deze telefoon: {n}. Log in met het account waarmee ze zijn vastgelegd om ze te zien.",
+  "library.hiddenUnrecorded": "Oudere foto's waarvan niet is vastgelegd met welk account ze zijn gemaakt: {n}. Ze staan allemaal nog op deze telefoon.",
+  "library.unrecordedView": "Bekijken",
+  "library.unrecordedConfirm.title": "Deze oudere foto's ({n}) bekijken?",
+  "library.unrecordedConfirm.text": "Deze foto's zijn mogelijk met een ander account gemaakt. Als je ze bekijkt, zie je de foto's en hun projectnamen.",
+  "settings.stopRecordingFirst": "Er loopt een opname. Stop en bewaar die eerst voordat je uitlogt of het account verwijdert.",
+  "settings.deleteAccount.saveHint": "Items op deze telefoon die nog niet in je fotoalbum of Bestanden staan: {n}. Na het verwijderen van je account zie je ze niet meer in de app. Bewaar eerst een kopie: foto’s en video’s in het album, opnamen in Bestanden.",
+  "settings.deleteAccount.save": "Eerst bewaren",
+  "settings.deleteAccount.saving": "Bewaren op telefoon",
+  "settings.deleteAccount.saved": "Bewaard: foto’s en video’s staan in het album, opnamen in Bestanden.",
+  "settings.deleteAccount.saveLeft": "Nog niet bewaard: {n}. Als je je account nu verwijdert, blijven ze op deze telefoon staan, maar zie je ze niet meer in de app.",
+  "settings.deleteAccount.saveAgain": "Opnieuw bewaren"
 }

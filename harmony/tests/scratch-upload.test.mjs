@@ -15,7 +15,7 @@ const mocks={
 }
 const scratch={deviceId:'cloud',key:'41',name:'临时项目',isDefault:true,projectType:'SCRATCH'}
 function fixture(items){
- const store={loadAll:async()=>items.map(i=>({...i,capturedAtMs:()=>0})),
+ const store={loadAllAccounts:async()=>items.map(i=>({...i,capturedAtMs:()=>0})),
   updateState:async(id,state,progress,error)=>{const i=items.find(x=>x.id===id);i.state=state;i.lastError=error??undefined},
   unassignScratch:async()=>{let n=0;for(const i of items)if(i.project&&(i.project.isDefault||i.project.projectType==='SCRATCH')&&(i.state==='waiting'||i.state==='failed')){i.project=null;i.state='waiting';i.lastError=undefined;n++}return n}}
  const uploads=[];const uploader={sweepStale:async()=>{},upload:async(item)=>{uploads.push(item.id)}}

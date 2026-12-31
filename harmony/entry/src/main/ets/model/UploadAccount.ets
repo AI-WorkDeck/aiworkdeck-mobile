@@ -46,6 +46,11 @@ export function uploadHoldOf(item: CaptureItem, now: CaptureStamp): UploadHold |
   return UploadHold.confirmAccount
 }
 
+/** Waiting for its account, not for its turn: it stays on the phone, and "uploading" would be untrue. */
+export function isHeldOnPhone(item: CaptureItem, now: CaptureStamp): boolean {
+  return item.state === TransferState.waiting && uploadHoldOf(item, now) !== null
+}
+
 /**
  * The upload checks the capture against the session it actually sends with (dev-board#2949): a sign-in between
  * the queue's pick and the upload must not send one account's capture with another's session.

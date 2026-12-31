@@ -78,7 +78,7 @@ final class CloudStorageAnswerTests: XCTestCase {
         await queue.kick()
         var sent = await cloud.sent
         XCTAssertEqual(sent, [desktop.id])
-        let all = try await store.loadAll()
+        let all = try await store.loadAllAccounts()
         let kept = try XCTUnwrap(all.first { $0.id == mine.id })
         XCTAssertEqual(kept.project?.id, scratch.id)
         XCTAssertFalse(kept.scratchReleased)

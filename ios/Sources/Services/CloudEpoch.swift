@@ -17,7 +17,7 @@ actor CloudEpoch {
     func accountChanged() async throws { invalidate() }
     func invalidate() { generation += 1; snapshots.removeAll() }
     private func pause() async throws {
-        for item in try await store.loadAll() where [.waiting,.uploading,.failed].contains(item.state) {
+        for item in try await store.loadAllAccounts() where [.waiting,.uploading,.failed].contains(item.state) {
             try await store.updateState(item.id, to: .failed, cloudResumeRequired: true)
         }
     }

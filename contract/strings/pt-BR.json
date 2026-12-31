@@ -844,5 +844,19 @@
   "queue.confirmUpload": "Enviar",
   "queue.scratchUnavailable": "Esta conta não tem armazenamento em nuvem disponível no momento, por isso as capturas não podem ser salvas no projeto temporário. Escolha um projeto no computador para enviá-las.",
   "queue.filedTo": "Atribuído a {project}",
-  "queue.openCloudStorage": "Ativar o armazenamento em nuvem"
+  "queue.openCloudStorage": "Ativar o armazenamento em nuvem",
+  "library.hiddenOther": "Capturados neste telefone com outra conta: {n}. Volte para essa conta para vê-los. Não consegue mais entrar nela? Escreva para [[support.email]].",
+  "library.hiddenVerifying": "Confirmando sua conta. Os demais itens ({n}) aparecem quando você estiver on-line.",
+  "library.hiddenSignedOut": "Outros itens neste telefone: {n}. Entre na conta usada para capturá-los para vê-los.",
+  "library.hiddenUnrecorded": "Fotos antigas sem registro da conta que as tirou: {n}. Todas continuam neste telefone.",
+  "library.unrecordedView": "Ver",
+  "library.unrecordedConfirm.title": "Ver estas fotos antigas ({n})?",
+  "library.unrecordedConfirm.text": "Estas fotos podem ter sido tiradas com outra conta. Ao vê-las, aparecem as fotos e os nomes dos projetos.",
+  "settings.stopRecordingFirst": "Há uma gravação em andamento. Pare e salve antes de sair ou excluir a conta.",
+  "settings.deleteAccount.saveHint": "Itens neste telefone ainda não salvos no álbum de fotos nem em Arquivos: {n}. Depois de excluir a conta, você não os verá mais no aplicativo. Salve uma cópia antes: fotos e vídeos vão para o álbum e gravações para Arquivos.",
+  "settings.deleteAccount.save": "Salvar antes",
+  "settings.deleteAccount.saving": "Salvando no telefone",
+  "settings.deleteAccount.saved": "Tudo salvo: fotos e vídeos estão no álbum e as gravações em Arquivos.",
+  "settings.deleteAccount.saveLeft": "Ainda não salvos: {n}. Se você excluir a conta agora, eles continuam neste telefone, mas você não os verá mais no aplicativo.",
+  "settings.deleteAccount.saveAgain": "Salvar de novo"
 }

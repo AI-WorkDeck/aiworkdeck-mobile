@@ -1,7 +1,7 @@
 import { Icon } from '../../utils/icons'
 import type { Metrics } from '../../utils/layout'
 import { getSelectedProject, captureOrganizationCaption, captureOrganizationNotice, personalAccountScope, getSession, getAccountUser } from '../../utils/api'
-import { listItems, otherPendingCount, subscribe, pollStatus, retryPlan, retryWith, holdOf, holdMessage, isAssigned, stopAccountRecheck, type QueueItem } from '../../utils/queue'
+import { listItems, hiddenCounts, otherPendingCount, subscribe, pollStatus, processQueue, retryPlan, retryWith, holdOf, holdMessage, isAssigned, stopAccountRecheck, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseOf, projectId, stateText } from '../../utils/phase'
 import { thumbFor, markThumbBroken } from '../../utils/thumbs'
 import { t } from '../../utils/i18n'
@@ -118,6 +118,8 @@ Page({
     titleText: t('queue.title'),
     retryText: t('project.retry'),
     emptyText: t('library.empty'),
+    /** 登录账号还没核出来：只写还有几件，不露照片和项目名 */
+    verifyingText: '',
   },
 
   unsubscribe: null as (() => void) | null,
@@ -178,6 +180,7 @@ Page({
       { title: t('queue.section.landed'), items: pick((it) => phaseOf(it.state) === 'landed') },
     ].filter((s) => s.items.length > 0)
     const otherPending = otherPendingCount(pid)
+    const verifying = hiddenCounts().verifying
     this.setData({
       sections,
       projectName: project?.name ?? t('library.unknownProject'),
@@ -186,6 +189,7 @@ Page({
       titleText: t('queue.title'),
       retryText: t('project.retry'),
       emptyText: t('library.empty'),
+      verifyingText: verifying ? t('library.hiddenVerifying', { n: verifying }) : '',
     })
   },
 
@@ -195,6 +199,13 @@ Page({
     if (crossed !== (this.data.scrollTop > 4)) {
       this.setData({ scrollTop: e.scrollTop })
     }
+  },
+
+  /** Asks right away who is signed in; the captures come back and go on once that is known (dev-board#3091). */
+  async onRetryAccount() {
+    if (!await retryPlan([])) { wx.showToast({ icon: 'none', title: t('queue.accountUnverified') }); return }
+    this.refresh()
+    processQueue()
   },
 
   /** A capture without a recorded account is sent only after the user confirms where it goes (dev-board#2949). */

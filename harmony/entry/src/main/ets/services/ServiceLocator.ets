@@ -186,11 +186,28 @@ export class ServiceLocator {
 
   /** What a new capture records: the verified account if known, else the session to claim it later. No network. */
   static async captureStamp(): Promise<CaptureStamp> {
+    const now: CaptureStamp = await ServiceLocator.sessionStamp()
+    return { accountScope: now.accountScope, captureSession: now.accountScope === null ? now.captureSession : null }
+  }
+
+  /**
+   * Who is signed in now, for deciding whose captures to show (dev-board#3091). Unlike captureStamp it always names
+   * the session, so captures taken before this session's account was known are recognised after it is. No network.
+   */
+  static async sessionStamp(): Promise<CaptureStamp> {
     const sid: string | null = await ServiceLocator.session.current()
     if (sid === null) return { accountScope: null, captureSession: null }
     const fingerprint: string = Prefs.organizationScope(ServiceLocator.baseUrl(), sid)
     const scope: string | null = await ServiceLocator.prefs.verifiedAccount(fingerprint)
-    return { accountScope: scope, captureSession: scope === null ? fingerprint : null }
+    return { accountScope: scope, captureSession: fingerprint }
+  }
+
+  /** The sign-in just named its user: no need to ask again before showing that user's captures. */
+  static async rememberSignedIn(userId: number): Promise<void> {
+    const sid: string | null = await ServiceLocator.session.current()
+    if (sid === null || userId <= 0) return
+    const origin: string = ServiceLocator.baseUrl()
+    await ServiceLocator.prefs.setVerifiedAccount(Prefs.organizationScope(origin, sid), origin + ':user:' + String(userId))
   }
 
   static isReady(): boolean {
