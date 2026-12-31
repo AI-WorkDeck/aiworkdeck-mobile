@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import com.aiworkdeck.mobile.services.Maintenance
 import com.aiworkdeck.mobile.services.MaintenanceException
+import com.aiworkdeck.mobile.services.MaybeProcessed
 import com.aiworkdeck.mobile.services.ServiceLocator
 import kotlinx.coroutines.launch
 
@@ -41,5 +42,5 @@ fun failureSentence(key: String?, down: String?): String? = when (key) {
     else -> tr(key)
 }
 
-/** A page's own sentence for a request that failed, unless maintenance was the reason. */
-fun maintenanceOr(e: Throwable, key: String): String = (e as? MaintenanceException)?.message ?: tr(key)
+/** A page's own sentence for a request that failed, unless maintenance or "may already be done" was the reason. */
+fun maintenanceOr(e: Throwable, key: String): String = if (e is MaintenanceException || e is MaybeProcessed) e.message!! else tr(key)

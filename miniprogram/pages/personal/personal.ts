@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
-import { ApiError, MaintenanceError, assistantReport, billingEntry, getSession, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
+import { ApiError, MaintenanceError, assistantReport, billingEntry, getSession, knownOr, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
@@ -396,7 +396,7 @@ Page({
       this.saveRecent(); this.renderCopy()
       await this.submitDesktopCopy(account)
       if (this.alive() && this.session === account) this.setData({ error: '' })
-    } catch { if (this.alive() && this.session === account) this.setData({ error: maintenanceText() || t('personal.copy.unknown') }) }
+    } catch (e) { if (this.alive() && this.session === account) this.setData({ error: knownOr(e, 'personal.copy.unknown') }) }
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
   },
   onRetry() { if (this.conversation.pending) this.onSend(); else this.load() },

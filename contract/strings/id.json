@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Saat ini hanya nomor ponsel Tiongkok Daratan yang didukung.",
   "error.rateLimited": "Terlalu banyak percobaan. Tunggu sebentar dan coba lagi.",
   "error.serviceUnavailable": "Layanan sementara tidak tersedia. Coba lagi nanti.",
+  "error.maybeProcessed": "Permintaan Anda mungkin sudah diproses. Segarkan untuk memeriksa hasilnya sebelum memutuskan apakah akan mencoba lagi.",
   "diag.cameraError": "Kesalahan kamera",
   "diag.noErrMsg": "(tanpa errMsg)",
   "diag.payFailed": "Kesalahan pembayaran",

@@ -285,6 +285,8 @@ enum AssistantsProblem: Equatable, Sendable {
     case gone
     /// The server is in maintenance (dev-board#3198).
     case maintenance
+    /// The request may have been carried out all the same.
+    case maybeProcessed
     /// `rejected`: the server answered and said no, as opposed to no usable answer at all.
     case failed(rejected: Bool)
 
@@ -308,6 +310,7 @@ enum AssistantsProblem: Equatable, Sendable {
         case .unauthorized: return "error.unauthorized"
         case .gone: return "assistants.gone"
         case .maintenance: return "maintenance.later"
+        case .maybeProcessed: return "error.maybeProcessed"
         case .disabled, .failed: return other
         }
     }
@@ -476,7 +479,7 @@ struct AssistantsService: Sendable {
         let result: (Data, URLResponse)
         do { result = try await session.answered(for: request) } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
-            return AssistantsReply(problem: error is MaintenanceError ? .maintenance : .failed(rejected: false))
+            return AssistantsReply(problem: error is MaintenanceError ? .maintenance : error is MaybeProcessedError ? .maybeProcessed : .failed(rejected: false))
         }
         try Task.checkCancellation()
         guard sessionID() == account, baseURL() == host else { throw CancellationError() }

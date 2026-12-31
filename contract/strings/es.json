@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Por ahora solo se admiten números de móvil de China continental.",
   "error.rateLimited": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
   "error.serviceUnavailable": "Servicio temporalmente no disponible. Inténtalo de nuevo en breve.",
+  "error.maybeProcessed": "Es posible que tu solicitud ya se haya procesado. Actualiza para comprobar el resultado antes de decidir si quieres reintentarlo.",
   "diag.cameraError": "Error de cámara",
   "diag.noErrMsg": "(sin errMsg)",
   "diag.payFailed": "Error de pago",

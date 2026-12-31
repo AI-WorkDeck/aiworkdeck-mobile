@@ -1,5 +1,5 @@
 import { COLOR, PLAN, RECHARGE } from '../../utils/contract/brand'
-import { MaintenanceError, cloudBillingState } from '../../utils/api'
+import { MaintenanceError, cloudBillingState, knownOr } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
 import { openCloudConsent } from '../../utils/cloud-consent'
@@ -307,8 +307,8 @@ Page({
         if (result.confirm && session === getSession()) await setBackupConsent(false)
       } else { await chooseBackupConsent(state) }
       if (session === getSession()) await this.loadBackup()
-    } catch {
-      if (session === getSession()) wx.showToast({ icon: 'none', title: maintenanceText() || t('backup.error') })
+    } catch (e) {
+      if (session === getSession()) wx.showToast({ icon: 'none', title: knownOr(e, 'backup.error') })
     } finally { this.setData({ backupBusy: false }) }
   },
 

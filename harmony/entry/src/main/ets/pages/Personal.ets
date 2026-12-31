@@ -6,7 +6,7 @@ import { pasteboard } from '@kit.BasicServicesKit'
 import { util } from '@kit.ArkTS'
 import { ContractCapabilities } from 'contract'
 import { ServiceLocator } from '../services/ServiceLocator'
-import { MaintenanceError, isMaintenanceLine, subscribeMaintenance, unsubscribeMaintenance } from '../services/Maintenance'
+import { MaintenanceError, isMaintenanceLine, knownOr, subscribeMaintenance, unsubscribeMaintenance } from '../services/Maintenance'
 import { PersonalConversationStore } from '../services/PersonalConversationStore'
 import { CalendarReminders } from '../services/CalendarReminders'
 import { stripEmoji } from '../model/ReplyText'
@@ -288,7 +288,7 @@ export struct Personal {
     try {
       await ServiceLocator.backend.reportAssistant(id, this.reportDescription, this.session)
       if (await this.current(version) && this.reportConversationId === id) this.reportSubmitted = true
-    } catch (e) { if (await this.current(version) && this.reportConversationId === id) this.reportError = e instanceof MaintenanceError ? (e as Error).message : this.t('error.network') }
+    } catch (e) { if (await this.current(version) && this.reportConversationId === id) this.reportError = knownOr(e as Object, this.t('error.network')) }
     finally { this.reporting = false }
   }
   private async prepareCopy(): Promise<void> {

@@ -5,10 +5,25 @@ import Foundation
 /// 「正在维护」（dev-board#3198）：状态码 503 且响应体带 `maintenance` 对象才算，不看 message。
 struct MaintenanceAnswer: Equatable, Sendable { let until: String? }
 
+/// What the server said about a request, read in one place (`URLSession.answered`): `message` is the sentence to show, in
+/// place of the general one for a request that failed.
+protocol AnswerError: UserFacingError { var message: String { get } }
+
 /// The request met maintenance: not a failure of what was asked, and `message` is the sentence to show.
-struct MaintenanceError: UserFacingError {
+struct MaintenanceError: AnswerError {
     let message: String
     var errorDescription: String? { message }
+}
+
+/// A 502 that says the request may have been carried out all the same: look at the result first, then decide whether to
+/// send it again; never sent again by itself. Not maintenance.
+struct MaybeProcessedError: AnswerError {
+    var message: String { tr("error.maybeProcessed") }
+    var errorDescription: String? { message }
+}
+
+func maybeProcessed(status: Int, body: Data) -> Bool {
+    status == 502 && (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["reason"] as? String == "maybe_processed"
 }
 
 /// The one reader of a maintenance answer; nil for every other answer, including an ordinary 503.
@@ -185,6 +200,9 @@ extension URLSession {
     func answered(for request: URLRequest, delegate: (any URLSessionTaskDelegate)? = nil, maintenance: Maintenance = .shared) async throws -> (Data, URLResponse) {
         let (data, response) = try await data(for: request, delegate: delegate)
         try maintenance.check(response, body: data, session: self)
+        if (request.httpMethod ?? "GET") != "GET", maybeProcessed(status: (response as? HTTPURLResponse)?.statusCode ?? 0, body: data) {
+            throw MaybeProcessedError()
+        }
         return (data, response)
     }
 
@@ -225,5 +243,5 @@ final class MaintenanceState {
     func words(_ key: String) -> String? { key == "maintenance.later" ? line : tr(key) }
 }
 
-/// A page's own sentence for a request that failed, unless maintenance was the reason.
-func maintenanceOr(_ error: Error, _ key: String) -> String { (error as? MaintenanceError)?.message ?? tr(key) }
+/// A page's own sentence for a request that failed, unless maintenance or "may already be done" was the reason.
+func maintenanceOr(_ error: Error, _ key: String) -> String { (error as? any AnswerError)?.message ?? tr(key) }

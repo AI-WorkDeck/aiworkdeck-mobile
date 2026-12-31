@@ -11,7 +11,7 @@ import { pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
 import { SITE } from './contract/brand'
-import { maintenanceLine, observeAnswer } from './maintenance'
+import { maintenanceLine, maintenanceText, maybeProcessed, observeAnswer } from './maintenance'
 import { postpaidEntry, type PostpaidEntry } from './cloud-access'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
@@ -59,6 +59,20 @@ export class MaintenanceError extends ApiError {
     this.httpStatus = 503
     this.name = 'MaintenanceError'
   }
+}
+
+/** 502 且服务器说「可能已经处理」：先看结果再决定要不要重试，不自动重发。 */
+export class MaybeProcessedError extends ApiError {
+  constructor() {
+    super(-1, t('error.maybeProcessed'))
+    this.httpStatus = 502
+    this.name = 'MaybeProcessedError'
+  }
+}
+
+/** A page's own sentence for something the user asked for, unless maintenance or "may already be done" was the reason. */
+export function knownOr(e: unknown, key: string): string {
+  return e instanceof MaybeProcessedError ? e.message : maintenanceText() || t(key)
 }
 
 // ---------- 会话 / 用户 / 选中项目：全部走 wx.*StorageSync ----------
@@ -255,7 +269,7 @@ function refuseMaintenance(base: string, statusCode: number, body: unknown, head
 
 /**
  * 信封与裸数组共用一套判读，五条规则（维护回答在这之前先认，见 refuseMaintenance）：
- * 1. HTTP 非 2xx → ApiError(-1, '服务器返回 N')。
+ * 1. HTTP 非 2xx → ApiError(-1, '服务器返回 N')；`writes`（不是只读的请求）遇到「可能已经处理」的 502 → MaybeProcessedError。
  * 2. 体是数组 → 直接成功（裸数组端点：/projects、/media/status）。
  * 3. 体是对象且有数字 code：0 成功取 data；4010 清会话并跳登录后抛错；
  *    其他 code 原样抛错。
@@ -271,8 +285,9 @@ function refuseMaintenance(base: string, statusCode: number, body: unknown, head
  * export 仅为了 tests/contract.test.ts 拿 contract/fixtures/billing.json 的
  * envelope 夹具直接跑判读逻辑，不是给业务代码外部调用的公开 API。
  */
-export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean; session?: string | null; header?: Record<string, unknown> } = {}): T {
+export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean; session?: string | null; header?: Record<string, unknown>; writes?: boolean } = {}): T {
   refuseMaintenance(BASE_URL, statusCode, body, opts.header)
+  if (opts.writes && maybeProcessed(statusCode, body)) throw new MaybeProcessedError()
   if (statusCode < 200 || statusCode >= 300) {
     const error = new ApiError(-1, t('error.httpStatus', { code: statusCode }))
     error.httpStatus = statusCode
@@ -386,7 +401,7 @@ async function request<T>(
       },
       success: (res) => {
         try {
-          const value = readEnvelope<T>(res.statusCode, res.data, { bare: opts.bare, session: headers['X-Session-Id'] ?? null, header: res.header })
+          const value = readEnvelope<T>(res.statusCode, res.data, { bare: opts.bare, session: headers['X-Session-Id'] ?? null, header: res.header, writes: method !== 'GET' })
           resolve(opts.rootEnvelope ? res.data as T : value)
         } catch (e) {
           reject(e)
@@ -638,6 +653,7 @@ export function wxPhoneStart(code: string, ref: string): Promise<WxStartResult> 
       header: { 'Content-Type': 'application/json' },
       success: (res) => {
         try { refuseMaintenance(WEB_BASE_URL, res.statusCode, res.data, res.header) } catch (e) { reject(e); return }
+        if (maybeProcessed(res.statusCode, res.data)) { reject(new MaybeProcessedError()); return }
         const body = (res.data ?? {}) as {
           user?: { username: string; displayName: string }
           isNewUser?: boolean
@@ -887,7 +903,7 @@ export async function reportAssistant(conversationId: string, description: strin
             reject(error)
             return
           }
-          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data, { session: account, header: res.header }))
+          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data, { session: account, header: res.header, writes: true }))
         } catch (e) {
           reject(e)
         }

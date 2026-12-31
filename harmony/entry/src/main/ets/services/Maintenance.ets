@@ -12,6 +12,18 @@ export class MaintenanceError extends ApiError {
   }
 }
 
+/** A 502 whose body says the request may have been carried out all the same: look first, then decide; never sent again by itself. */
+export class MaybeProcessedError extends ApiError {
+  constructor() {
+    super(502, tr('error.maybeProcessed'))
+  }
+}
+
+/** A page's own sentence for a request that failed, unless maintenance or "may already be done" was the reason. */
+export function knownOr(e: Object, other: string): string {
+  return e instanceof MaintenanceError || e instanceof MaybeProcessedError ? (e as Error).message : other
+}
+
 /** What a maintenance answer says; `until` is the server's text, null when it names no time. */
 export interface MaintenanceNotice { until: string | null }
 
@@ -19,13 +31,22 @@ function recordOf(value: Object | null | undefined): Record<string, Object> | nu
   return value === undefined || value === null || typeof value !== 'object' || Array.isArray(value) ? null : value as Record<string, Object>
 }
 
+/** The object a body holds; null when it is not JSON or not an object. */
+function rootOf(body: Object | null | undefined): Record<string, Object> | null {
+  if (typeof body !== 'string') return recordOf(body)
+  try { return recordOf(ArkJson.parse(body as string)) } catch (_) { return null }
+}
+
+/** A 502 that says the request may have been carried out all the same; not maintenance. */
+export function maybeProcessed(status: number, body: Object | null | undefined): boolean {
+  const root: Record<string, Object> | null = status === 502 ? rootOf(body) : null
+  return root !== null && root['reason'] === 'maybe_processed'
+}
+
 /** The one reader of a maintenance answer; null for every other answer, including an ordinary 503. */
 export function maintenanceOf(status: number, body: Object | null | undefined): MaintenanceNotice | null {
   if (status !== 503) return null
-  let root: Record<string, Object> | null = null
-  if (typeof body === 'string') {
-    try { root = recordOf(ArkJson.parse(body as string)) } catch (_) { return null }
-  } else root = recordOf(body)
+  const root: Record<string, Object> | null = rootOf(body)
   const found: Record<string, Object> | null = root === null ? null : recordOf(root['maintenance'])
   if (found === null) return null
   const until: Object | undefined = found['until']

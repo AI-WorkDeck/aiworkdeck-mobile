@@ -204,7 +204,7 @@ actor ProjectFilesService: ProjectFilesServing {
             do { return try await self.performDownload(pull) }
             catch is CancellationError { throw CancellationError() }
             catch let error as APIError { throw error }
-            catch let error as MaintenanceError { throw error }
+            catch let error as any AnswerError { throw error }
             catch let error as ProjectFileTerminalError { throw error }
             catch is URLError { throw self.failure("error.network") }
             catch { throw self.failure("files.error.response") }
@@ -456,7 +456,7 @@ actor ProjectFilesService: ProjectFilesServing {
             try ensureOpen()
             (data, response) = try await session.answered(for: authorized, delegate: noRedirect)
         }
-        catch let error as MaintenanceError { throw error }
+        catch let error as any AnswerError { throw error }
         catch {
             try ensureOpen()
             throw failure("error.network")

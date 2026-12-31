@@ -453,6 +453,7 @@
   "error.regionCnOnly": "目前僅支援中國大陸手機號碼",
   "error.rateLimited": "操作太頻繁，請稍等一分鐘再試",
   "error.serviceUnavailable": "服務暫時無法使用，請稍後再試",
+  "error.maybeProcessed": "請求可能已經處理，請先重新整理確認，再決定要不要重試。",
   "diag.cameraError": "相機錯誤",
   "diag.noErrMsg": "(無 errMsg)",
   "diag.payFailed": "付款失敗",

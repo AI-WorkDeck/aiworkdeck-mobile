@@ -453,6 +453,7 @@
   "error.regionCnOnly": "目前仅支持中国大陆手机号",
   "error.rateLimited": "操作太频繁，稍等一分钟再试",
   "error.serviceUnavailable": "服务暂时不可用，稍后再试",
+  "error.maybeProcessed": "请求可能已经处理，请先刷新确认，再决定要不要重试。",
   "diag.cameraError": "相机错误",
   "diag.noErrMsg": "(无 errMsg)",
   "diag.payFailed": "支付失败",

@@ -99,7 +99,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiError) {
-                hint = tr(playRechargeErrorKey(e.kind))
+                hint = maintenanceOr(e, playRechargeErrorKey(e.kind))
             } catch (e: Exception) {
                 hint = maintenanceOr(e, "recharge.failed")
             } finally {

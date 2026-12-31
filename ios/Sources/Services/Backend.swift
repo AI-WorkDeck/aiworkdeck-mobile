@@ -567,7 +567,9 @@ actor API: ArchiveMoveServing {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpMethod = method
         request.httpBody = body
-        let (data, response) = try await session.answered(for: try await authorize(request))
+        let (data, response): (Data, URLResponse)
+        do { (data, response) = try await session.answered(for: try await authorize(request)) }
+        catch is MaybeProcessedError { throw APIError(message: tr("queue.moveUnavailable"), status: 502) } // a move is counted like an upload
         guard let http = response as? HTTPURLResponse else { throw APIError(message: tr("error.badResponse")) }
         return try Self.decodeMoveResponse(data, statusCode: http.statusCode, registration: registration)
     }
@@ -1067,7 +1069,7 @@ actor API: ArchiveMoveServing {
 
     private func send(_ req: URLRequest) async throws -> (Data, URLResponse) {
         do { return try await session.answered(for: try await authorize(req)) }
-        catch let error as MaintenanceError { throw error }
+        catch let error as any AnswerError { throw error }
         catch { throw APIError(message: tr("error.network")) }
     }
 
@@ -1082,7 +1084,7 @@ actor API: ArchiveMoveServing {
         let (data, resp): (Data, URLResponse)
         do {
             (data, resp) = try await session.answered(for: try await authorize(req))
-        } catch let error as MaintenanceError {
+        } catch let error as any AnswerError {
             throw error
         } catch {
             // 网络层失败要与业务失败分开说。用户看到「验证码错误」和看到

@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Hanya nombor mudah alih Tanah Besar China disokong buat masa ini.",
   "error.rateLimited": "Terlalu banyak percubaan. Tunggu seminit dan cuba lagi.",
   "error.serviceUnavailable": "Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar nanti.",
+  "error.maybeProcessed": "Permintaan anda mungkin telah diproses. Sila muat semula untuk menyemak hasilnya sebelum memutuskan sama ada mahu mencuba lagi.",
   "diag.cameraError": "Ralat kamera",
   "diag.noErrMsg": "(tiada errMsg)",
   "diag.payFailed": "Ralat pembayaran",

@@ -18,7 +18,7 @@ import { HiddenCaptures } from '../model/CaptureVisibility'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
-import { MaintenanceError, isMaintenanceLine } from '../services/Maintenance'
+import { MaintenanceError, isMaintenanceLine, knownOr } from '../services/Maintenance'
 import { AccountRegion, billingAvailableIn, postpaidShownIn, regionLabelKey, siteOf } from '../model/AccountRegion'
 import { errorText, stopRecordingFirst, toast } from './Feedback'
 import { PrimaryButton } from '../design/Components'
@@ -358,7 +358,7 @@ export struct Settings {
       this.infoRow(this.t('settings.persistent'), this.persistentCaption())
     }
     this.navRow({ title: this.t('backup.title'), value: this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), action: (): void => {
-      this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
+      this.changeBackup().catch((e: Object): void => toast(this.getUIContext(), knownOr(e, this.t('backup.error'))))
     } })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
     if (postpaidShownIn(ServiceLocator.region) && !billingAvailableIn(ServiceLocator.region)) {
@@ -735,7 +735,7 @@ export struct Settings {
       }
       const value: Record<string, Object> = await ServiceLocator.backend.cloudBillingState(session, version, resume)
       if (this.alive && session === await ServiceLocator.session.current()) { this.postpaid = value; this.postpaidSession = session; if (accept || resume) { await ServiceLocator.backend.reconnectCloud(session) } }
-    } catch (e) { if (this.alive) this.postpaidError = e instanceof MaintenanceError ? (e as Error).message : this.t('balance.unavailable') }
+    } catch (e) { if (this.alive) this.postpaidError = knownOr(e as Object, this.t('balance.unavailable')) }
     finally { if (this.alive) this.postpaidBusy = false }
   }
   private postpaidBilling(): Record<string, Object> | null {

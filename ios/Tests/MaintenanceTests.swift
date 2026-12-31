@@ -357,6 +357,55 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(log.ids, [item.id, item.id])
     }
 
+    // Three bodies of a 502: only the one with the reason says "may already be done"; an upload treats them alike.
+
+    func test502WithTheReasonSaysItMayAlreadyBeDone() async throws {
+        try await check502(#"{"code":502,"message":"server text","reason":"maybe_processed"}"#, says: true)
+    }
+    func test502WithoutAReasonIsAnOrdinaryError() async throws { try await check502(#"{"code":502,"message":"server text"}"#, says: false) }
+    func test502ThatIsNotJSONIsAnOrdinaryError() async throws { try await check502("<html>maybe_processed</html>", says: false) }
+
+    private func check502(_ body: String, says: Bool) async throws {
+        MaintenanceStub.answer = { request in
+            switch request.url!.path {
+            case "/api/auth/me": (200, #"{"code":0,"data":{"id":993198}}"#)
+            case "/api/mobile/billing/cloud-state": (404, "{}")
+            default: (502, body)
+            }
+        }
+        let api = API(session: MaintenanceStub.session()), personal = personal(), account = account
+        let sentence = "请求可能已经处理，请先刷新确认，再决定要不要重试。"
+        let calls: [(String, () async throws -> Void)] = [
+            ("ask", { _ = try await personal.ask(PendingPersonalQuestion(conversationId: nil, message: "synthetic")) }),
+            ("pay", { _ = try await api.billingRecharge(channel: "appleiap", productId: "p", amountCents: 100, idempotencyKey: "k") }),
+            ("delete", { try await api.deleteAccount() }),
+        ]
+        func writes() -> Int { MaintenanceStub.requests.filter { $0.httpMethod != "GET" }.count }
+        for (name, call) in calls {
+            let before = writes(), failed = await error(call), error = try XCTUnwrap(failed, name)
+            XCTAssertFalse(error is MaintenanceError, name)
+            if says { XCTAssertEqual(userFacingMessage(for: error), sentence, name) } else { XCTAssertNotEqual(userFacingMessage(for: error), sentence, name) }
+            XCTAssertEqual(maintenanceOr(error, "backup.error"), says ? sentence : tr("backup.error"), name)
+            XCTAssertEqual(writes(), before + 1, name)
+        }
+        let reply = try await assistants().send(AssistantKey(id: 1, device: "d"), AssistantOutgoing(text: "synthetic"), conversation: nil)
+        XCTAssertEqual(reply.problem, says ? .maybeProcessed : .failed(rejected: false))
+        // Nothing was asked to be done by a request that only reads.
+        let read = await error { _ = try await personal.status() }
+        XCTAssertNotEqual(userFacingMessage(for: try XCTUnwrap(read)), sentence)
+
+        let store = store()
+        let queue = UploadQueue(store: store, send: { item, project, name, _ in
+            try await api.upload(item: item, project: project, fileName: name) { _ in }
+        })
+        await queue.configure(account: { account })
+        _ = try await photo(store)
+        await queue.kick()
+        let rows = try await store.loadAllAccounts(), row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(row.state, .failed); XCTAssertEqual(row.gatewayFailures, 1); XCTAssertNotEqual(row.lastError, sentence)
+        XCTAssertNil(Maintenance.shared.line(Backend.baseURL)); XCTAssertEqual(SessionStore.current, "synthetic-3198")
+    }
+
     /// Every round opens the app again, so nothing held in memory can be what stops it.
     func test502IsSentAgainThreeTimesThenStopsAndTheCountOutlivesTheApp() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

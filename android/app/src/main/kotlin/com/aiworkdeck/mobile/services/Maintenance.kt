@@ -42,6 +42,11 @@ fun maintenanceOf(status: Int, body: String): MaintenanceAnswer? {
     return MaintenanceAnswer((value["until"] as? JsonPrimitive)?.takeIf { it.isString }?.content)
 }
 
+/** A 502 that says the request may have been carried out all the same; not maintenance. */
+fun maybeProcessed(status: Int, body: String): Boolean = status == 502 &&
+    ((runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonObject)?.get("reason") as? JsonPrimitive)
+        ?.let { it.isString && it.content == "maybe_processed" } == true
+
 private val UNTIL = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})""")
 private fun untilMillis(until: String?): Long? = until?.takeIf { UNTIL.matches(it) }
     ?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }

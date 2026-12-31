@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Only Mainland China mobile numbers are supported right now.",
   "error.rateLimited": "Too many attempts. Wait a minute and try again.",
   "error.serviceUnavailable": "Service temporarily unavailable. Try again shortly.",
+  "error.maybeProcessed": "Your request may already have been processed. Please refresh to check the result before deciding whether to retry.",
   "diag.cameraError": "Camera error",
   "diag.noErrMsg": "(no errMsg)",
   "diag.payFailed": "Payment error",

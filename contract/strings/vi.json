@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Hiện chỉ hỗ trợ số điện thoại di động Trung Quốc đại lục.",
   "error.rateLimited": "Quá nhiều lần thử. Vui lòng đợi một phút rồi thử lại.",
   "error.serviceUnavailable": "Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.",
+  "error.maybeProcessed": "Yêu cầu của bạn có thể đã được xử lý. Vui lòng làm mới để kiểm tra kết quả trước khi quyết định có thử lại hay không.",
   "diag.cameraError": "Lỗi camera",
   "diag.noErrMsg": "(không có errMsg)",
   "diag.payFailed": "Lỗi thanh toán",

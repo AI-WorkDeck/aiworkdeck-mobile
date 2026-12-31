@@ -4,7 +4,7 @@ import { BackupConsent, PostpaidEntry, decodeBackupConsent, postpaidEntry } from
 import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
-import { MaintenanceError, checkMaintenance } from './Maintenance'
+import { MaintenanceError, MaybeProcessedError, checkMaintenance, maybeProcessed } from './Maintenance'
 import { RelayProject } from '../model/Capture'
 import { SessionStore } from './SessionStore'
 import { AccountRegion, baseUrlOf, billingAvailableIn, currencyOf, currentAppLanguage } from '../model/AccountRegion'
@@ -303,6 +303,7 @@ export class Backend {
       const resp: http.HttpResponse = await client.request(url, options)
       const status: number = resp.responseCode
       checkMaintenance(baseUrlOf(region), status, resp.result as Object, resp.header)
+      if (method !== http.RequestMethod.GET && maybeProcessed(status, resp.result as Object)) throw new MaybeProcessedError()
       if (status < 200 || status >= 300) throw new ApiError(status, `HTTP ${status}`)
       return typeof resp.result === 'string' ? resp.result as string : ''
     } finally {

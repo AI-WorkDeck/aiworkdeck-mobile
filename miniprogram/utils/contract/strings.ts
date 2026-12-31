@@ -9996,6 +9996,28 @@ export const STRINGS: Record<string, Record<string, string>> = {
     "hi": "सेवा अस्थायी रूप से अनुपलब्ध है। थोड़ी देर बाद पुनः प्रयास करें।",
     "ar": "الخدمة غير متاحة مؤقتًا. حاول مرة أخرى بعد قليل."
   },
+  "error.maybeProcessed": {
+    "zh-Hans": "请求可能已经处理，请先刷新确认，再决定要不要重试。",
+    "zh-Hant": "請求可能已經處理，請先重新整理確認，再決定要不要重試。",
+    "en": "Your request may already have been processed. Please refresh to check the result before deciding whether to retry.",
+    "ja": "リクエストはすでに処理されている可能性があります。更新して結果を確認してから、再試行するかどうかを決めてください。",
+    "ko": "요청이 이미 처리되었을 수 있습니다. 새로 고쳐 결과를 확인한 후 다시 시도할지 결정하세요.",
+    "th": "คำขอของคุณอาจได้รับการดำเนินการแล้ว โปรดรีเฟรชเพื่อตรวจสอบผลลัพธ์ก่อนตัดสินใจว่าจะลองอีกครั้งหรือไม่",
+    "ms": "Permintaan anda mungkin telah diproses. Sila muat semula untuk menyemak hasilnya sebelum memutuskan sama ada mahu mencuba lagi.",
+    "id": "Permintaan Anda mungkin sudah diproses. Segarkan untuk memeriksa hasilnya sebelum memutuskan apakah akan mencoba lagi.",
+    "vi": "Yêu cầu của bạn có thể đã được xử lý. Vui lòng làm mới để kiểm tra kết quả trước khi quyết định có thử lại hay không.",
+    "fr": "Votre demande a peut-être déjà été traitée. Actualisez pour vérifier le résultat avant de décider de réessayer.",
+    "de": "Ihre Anfrage wurde möglicherweise bereits verarbeitet. Bitte aktualisieren Sie und prüfen Sie das Ergebnis, bevor Sie es erneut versuchen.",
+    "es": "Es posible que tu solicitud ya se haya procesado. Actualiza para comprobar el resultado antes de decidir si quieres reintentarlo.",
+    "pt-BR": "Sua solicitação pode já ter sido processada. Atualize para verificar o resultado antes de decidir se quer tentar novamente.",
+    "it": "La richiesta potrebbe essere già stata elaborata. Aggiorna per verificare il risultato prima di decidere se riprovare.",
+    "ru": "Возможно, ваш запрос уже обработан. Обновите страницу и проверьте результат, прежде чем решать, повторять ли попытку.",
+    "el": "Το αίτημά σας ίσως έχει ήδη υποβληθεί σε επεξεργασία. Ανανεώστε για να δείτε το αποτέλεσμα πριν αποφασίσετε αν θα δοκιμάσετε ξανά.",
+    "tr": "İsteğiniz zaten işlenmiş olabilir. Yeniden denemeye karar vermeden önce lütfen yenileyip sonucu kontrol edin.",
+    "nl": "Je verzoek is mogelijk al verwerkt. Vernieuw om het resultaat te controleren voordat je besluit het opnieuw te proberen.",
+    "hi": "हो सकता है कि आपका अनुरोध पहले ही प्रोसेस हो चुका हो। दोबारा कोशिश करने का फ़ैसला लेने से पहले रीफ़्रेश करके नतीजा देख लें।",
+    "ar": "ربما تمت معالجة طلبك بالفعل. يُرجى التحديث للتحقق من النتيجة قبل أن تقرر إعادة المحاولة."
+  },
   "diag.cameraError": {
     "zh-Hans": "相机错误",
     "zh-Hant": "相機錯誤",

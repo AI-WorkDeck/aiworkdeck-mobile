@@ -7,7 +7,7 @@ import { ScreenshotMode } from '../ScreenshotMode'
 import { CloudConsent } from './ApiTypes'
 import { Prefs } from './Prefs'
 import { ServiceLocator } from './ServiceLocator'
-import { MaintenanceError } from './Maintenance'
+import { knownOr } from './Maintenance'
 
 export type CloudConsentQuestion = 'first' | 'afterNo' | 'agreed'
 
@@ -43,7 +43,7 @@ export class CloudConsentService {
     try {
       await ServiceLocator.backend.cloudConsent(session, agree)
     } catch (e) {
-      ui.getPromptAction().showToast({ message: e instanceof MaintenanceError ? (e as Error).message : tr('cloudConsent.failed') })
+      ui.getPromptAction().showToast({ message: knownOr(e as Object, tr('cloudConsent.failed')) })
       return false
     }
     // A no switches the sorting off: Settings shows it, and switching it on again offers the consent again.

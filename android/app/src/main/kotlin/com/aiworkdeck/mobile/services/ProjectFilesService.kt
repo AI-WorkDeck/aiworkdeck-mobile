@@ -206,8 +206,10 @@ class ProjectFilesService(private val baseURL: String, private val session: Stri
         ensureOpen()
         client.newCall(authorized).execute().use { response ->
             ensureOpen(); coroutineContext.ensureActive()
+            val text = response.body?.string() ?: ""
+            if (body != null && maybeProcessed(response.code, text)) throw MaybeProcessed()
             check(response.isSuccessful) { tr("files.error.response") }
-            val value = json.parseToJsonElement(response.body?.string() ?: "").jsonObject
+            val value = json.parseToJsonElement(text).jsonObject
             val code = value["code"]?.jsonPrimitive?.intOrNull
             check(code == null || code == 0) { value["message"]?.jsonPrimitive?.contentOrNull ?: tr("files.error.response") }
             value

@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Momenteel worden alleen mobiele nummers uit vasteland-China ondersteund.",
   "error.rateLimited": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
   "error.serviceUnavailable": "Service tijdelijk niet beschikbaar. Probeer het zo dadelijk opnieuw.",
+  "error.maybeProcessed": "Je verzoek is mogelijk al verwerkt. Vernieuw om het resultaat te controleren voordat je besluit het opnieuw te proberen.",
   "diag.cameraError": "Camerafout",
   "diag.noErrMsg": "(geen errMsg)",
   "diag.payFailed": "Betaalfout",

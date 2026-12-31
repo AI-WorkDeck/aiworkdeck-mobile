@@ -242,6 +242,37 @@ test('an upload answered 502 is sent again three times, then stops and says so; 
   assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['once']))
 })
 
+// Three bodies of a 502: only the one with the reason says "may already be done"; an upload treats them alike.
+for (const [name, body, says] of [
+  ['with reason maybe_processed', { code: 502, message: 'server text', reason: 'maybe_processed' }, true],
+  ['without a reason', { code: 502, message: 'server text' }, false],
+  ['that is not JSON', '<html>maybe_processed</html>', false],
+] as Array<[string, any, boolean]>) test('a 502 ' + name, async () => {
+  const app = openApp()
+  capture('r', app)
+  answer = url => url.endsWith('/auth/me') || url.endsWith('/billing/cloud-state') ? healthy(url) : { status: 502, body }
+  const sentence = says ? '请求可能已经处理，请先刷新确认，再决定要不要重试。' : 'HTTP 502'
+  const asks = () => calls.filter(c => c.url.endsWith('/assistant/chat'))
+  for (const call of [
+    () => app.backend.personalRequest('assistant/chat', 'POST', { requestId: 'r' }, 'fake'),
+    () => app.backend.cloudBillingState('fake', 'v1'),
+    () => app.backend.deleteAccount(),
+  ] as Array<() => Promise<unknown>>) {
+    const error: any = await call().then(() => null, (e: any) => e)
+    assert.ok(error !== null && !(error instanceof app.m.MaintenanceError))
+    assert.deepEqual([error.code, error.message], [502, sentence])
+    assert.equal(app.m.knownOr(error, 'own'), says ? sentence : 'own', 'a page with a sentence of its own')
+  }
+  // Nothing was asked to be done by a request that only reads.
+  await assert.rejects(app.backend.personalRequest('assistant/status', 'GET', null, 'fake'), (e: any) => e.message === 'HTTP 502')
+  app.queue.autoKick(); await flush()
+  assert.deepEqual([rowOf('r').state, rowOf('r').gatewayFailures, uploads().length, app.m.maintenanceText(app.base)], ['failed', 1, 1, ''])
+  assert.ok(rowOf('r').lastError !== app.tr('error.maybeProcessed') && rowOf('r').lastError !== 'server text')
+  assert.equal(asks().length, 1); assert.equal(session, 'fake')
+  answer = healthy; app.m.probeMaintenance(app.base); await flush()
+  assert.equal(asks().length, 1, 'never by itself')
+})
+
 test('no network, maintenance and a 502 before the upload itself take none of the three', async () => {
   const app = openApp(true)
   capture('c', app)

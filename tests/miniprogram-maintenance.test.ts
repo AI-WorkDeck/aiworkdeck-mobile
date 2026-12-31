@@ -34,10 +34,10 @@ const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }
     return { abort() { aborted = true }, onProgressUpdate() {}, onHeadersReceived(fn: any) { fn({ header: a.header ?? {} }) } }
   },
 }
-const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent } = await import('../miniprogram/utils/api.ts')
+const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent, knownOr } = await import('../miniprogram/utils/api.ts')
 const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
 const { listItems, processQueue, recoverOnLaunch, pollStatus, retryPlan, retryWith } = await import('../miniprogram/utils/queue.ts')
-const { setLocalePreference } = await import('../miniprogram/utils/i18n.ts')
+const { setLocalePreference, t } = await import('../miniprogram/utils/i18n.ts')
 
 const down = (until: any = null, retry = '60'): Answer => ({ statusCode: 503, header: { 'retry-after': retry }, data: { code: 503, maintenance: { until }, message: 'x' } })
 const probes = () => calls.filter(c => c.url.endsWith('/api/health/ready'))
@@ -241,6 +241,38 @@ test('502 on an upload is an ordinary failed upload, sent again under the same c
     assert.equal(listItems()[0].state, 'uploaded')
     assert.deepEqual(uploads().map((c: any) => c.formData.clientMediaId), ['once', 'once'])
   } finally { mock.timers.reset() }
+})
+
+// 502 的三种正文：只有带 reason 的那种说「可能已经处理」；影像上传三种一样。
+for (const [name, body, says] of [
+  ['with reason maybe_processed', { code: 502, message: 'server text', reason: 'maybe_processed' }, true],
+  ['without a reason', { code: 502, message: 'server text' }, false],
+  ['that is not JSON', '<html>maybe_processed</html>', false],
+] as Array<[string, unknown, boolean]>) test('a 502 ' + name, async () => {
+  storage['awd.queue'] = [row('r')]
+  answer = url => url.endsWith('/auth/me') || url.endsWith('/billing/cloud-state') ? healthy(url) : { statusCode: 502, data: body }
+  const sentence = t(says ? 'error.maybeProcessed' : 'error.httpStatus', { code: 502 })
+  if (says) assert.equal(sentence, '请求可能已经处理，请先刷新确认，再决定要不要重试。')
+  const asks = () => calls.filter(c => c.url.endsWith('/assistant/chat'))
+  for (const call of [
+    () => personalRequest('assistant/chat', 'POST', { requestId: 'r' }),
+    () => billingRecharge({ channel: 'wxvirtual' as any, productId: 'p', amountCents: 100, idempotencyKey: 'k', wxCode: 'c' }),
+    () => cloudConsent('DELETE'),
+  ] as Array<() => Promise<unknown>>) {
+    const error: any = await call().then(() => null, e => e)
+    assert.ok(error instanceof ApiError && !(error instanceof MaintenanceError))
+    assert.equal(error.message, sentence)
+    assert.equal(knownOr(error, 'backup.error'), says ? sentence : t('backup.error'), 'a page with a sentence of its own')
+  }
+  // 只读的请求没有「处理过」一说
+  await assert.rejects(personalRequest('assistant/status'), (e: any) => e.message === t('error.httpStatus', { code: 502 }))
+  processQueue(); await flush()
+  const { state, gatewayFailures, lastError } = listItems()[0]
+  assert.deepEqual([state, gatewayFailures, uploads().length], ['failed', 1, 1])
+  assert.ok(lastError !== t('error.maybeProcessed') && lastError !== 'server text')
+  assert.equal(maintenanceText(), ''); assert.equal(asks().length, 1); assert.equal(storage['awd.session'], 'fake')
+  answer = healthy; probeMaintenance(); await flush()
+  assert.equal(asks().length, 1, 'never by itself')
 })
 
 test('502 on an upload: sent again three times in all, also across a reopened app, then it stops and says so', async () => {

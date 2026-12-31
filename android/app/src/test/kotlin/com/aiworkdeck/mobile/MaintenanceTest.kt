@@ -310,6 +310,49 @@ class MaintenanceTest {
         repeat(2) { assertTrue(server.takeRequest().body.readUtf8().contains(id)) }
     }
 
+    // Three bodies of a 502: only the one with the reason says "may already be done"; an upload treats them alike.
+
+    @Test fun a502WithTheReasonSaysItMayAlreadyBeDone() = the502("""{"code":502,"message":"server text","reason":"maybe_processed"}""", says = true)
+    @Test fun a502WithoutAReasonIsAnOrdinaryError() = the502("""{"code":502,"message":"server text"}""", says = false)
+    @Test fun a502ThatIsNotJsonIsAnOrdinaryError() = the502("<html>maybe_processed</html>", says = false)
+
+    private fun the502(body: String, says: Boolean) = runTest {
+        val store = store(); val m = maintenance(); val b = backend(m)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                if (request.method != "GET") asked += request.path!!
+                return if (request.path!!.endsWith("/cloud-state")) MockResponse().setResponseCode(404) else MockResponse().setResponseCode(502).setBody(body)
+            }
+        }
+        val sentence = "请求可能已经处理，请先刷新确认，再决定要不要重试。"
+        for ((name, call) in listOf<Pair<String, suspend () -> Unit>>(
+            "ask" to { b.personalChat(PersonalQuestion(message = "synthetic")) },
+            "pay" to { b.billingRecharge(100, "k") },
+            "delete" to { b.deleteAccount() },
+        )) {
+            val e = runCatching { call() }.exceptionOrNull()
+            assertTrue("$name: $e", e is ApiError && e.code == 502)
+            if (says) assertEquals(name, sentence, userFacingMessage(e!!)) else assertNotEquals(name, sentence, userFacingMessage(e!!))
+            assertEquals(name, if (says) sentence else tr("backup.error"), com.aiworkdeck.mobile.design.maintenanceOr(e, "backup.error"))
+        }
+        val reply = AssistantsService(b::assistantsCall).send(null, 1, "r-1", null, "synthetic") as AssistantsReply.Failed
+        assertEquals(if (says) AssistantsFailure.maybeProcessed else AssistantsFailure.other, reply.reason)
+        // Nothing was asked to be done by a request that only reads.
+        assertNotEquals(sentence, userFacingMessage(runCatching { b.personalStatus() }.exceptionOrNull()!!))
+        // A move keeps its own sentence and its status, so it is counted like an upload.
+        val move = runCatching { Backend.decodeMoveResponse(body, 502, registration = true) }.exceptionOrNull() as ApiError
+        assertEquals(502, move.code); assertNotEquals(sentence, move.message)
+        if (says) assertEquals(tr("queue.moveUnavailable"), move.message)
+        assertEquals("$asked", 4, asked.size)   // each of them once
+
+        store.photo("p.jpg")
+        UploadQueue(store, Uploads(m, b), clock = { now }, maintenance = b::maintenanceLine).kick()
+        val row = store.loadAllAccounts().single()
+        assertEquals(TransferState.failed, row.state); assertEquals(1, row.gatewayFailures); assertNotEquals(sentence, row.lastError)
+        assertNull(b.maintenanceLine()); assertEquals("account-a", session.current())
+    }
+
     /** Asking for the cloud AI consent comes before the upload; a 502 there is not one of the upload's own. */
     @Test fun a502BeforeTheUploadIsNotCountedAsOneOfTheUpload() = runTest {
         val store = store(); val b = backend(maintenance()); val prefs = AccountLibraryTest.memoryPrefs()

@@ -124,6 +124,11 @@ export function maintenanceText(base: string = SITE.backend): string {
   return down ? maintenanceLine(down.until) : ''
 }
 
+/** A 502 that says the request may have been carried out all the same; not maintenance. */
+export function maybeProcessed(statusCode: number, body: unknown): boolean {
+  return statusCode === 502 && !!body && typeof body === 'object' && (body as { reason?: unknown }).reason === 'maybe_processed'
+}
+
 /** Called with the new sentence whenever it changes, and with '' once maintenance is over. */
 export function subscribeMaintenance(fn: (text: string) => void, base: string = SITE.backend): () => void {
   const listener = (changed: string, text: string) => { if (changed === base) fn(text) }

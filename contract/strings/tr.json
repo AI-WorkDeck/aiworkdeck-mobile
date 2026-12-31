@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Şu anda yalnızca Çin anakarası telefon numaraları desteklenmektedir.",
   "error.rateLimited": "Çok fazla deneme yapıldı. Bir dakika bekleyin ve tekrar deneyin.",
   "error.serviceUnavailable": "Hizmet geçici olarak kullanılamıyor. Kısa süre sonra tekrar deneyin.",
+  "error.maybeProcessed": "İsteğiniz zaten işlenmiş olabilir. Yeniden denemeye karar vermeden önce lütfen yenileyip sonucu kontrol edin.",
   "diag.cameraError": "Kamera hatası",
   "diag.noErrMsg": "(errMsg yok)",
   "diag.payFailed": "Ödeme hatası",

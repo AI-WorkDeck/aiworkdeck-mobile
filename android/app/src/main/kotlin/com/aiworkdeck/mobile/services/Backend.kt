@@ -24,7 +24,9 @@ import java.io.File
  * kind/outTradeNo 仅信封分支（[checkEnvelopeCode]）才会带上；网络层/HTTP 层失败
  * （[execute] 里的非 2xx）两者恒为 null——那两种失败压根没有信封可读。
  */
-class ApiError(val code: Int, message: String, val kind: EnvelopeKind? = null, val outTradeNo: String? = null) : Exception(message)
+open class ApiError(val code: Int, message: String, val kind: EnvelopeKind? = null, val outTradeNo: String? = null) : Exception(message)
+/** Look at the result first, then decide whether to send it again; never sent again by itself ([maybeProcessed]). */
+class MaybeProcessed : ApiError(502, tr("error.maybeProcessed"))
 class Unauthorized : Exception(tr("error.unauthorized"))
 
 /**
@@ -261,7 +263,7 @@ class Backend(
         fun decodeMoveResponse(text: String, statusCode: Int, registration: Boolean): ArchiveMoveReply {
             val envelope = runCatching { moveJson.parseToJsonElement(text).jsonObject }.getOrNull()
             val code = envelope?.get("code")?.jsonPrimitive?.intOrNull
-            val message = envelope?.get("message")?.jsonPrimitive?.contentOrNull
+            val message = if (maybeProcessed(statusCode, text)) null else envelope?.get("message")?.jsonPrimitive?.contentOrNull
             val kind = envelope?.get("kind")?.jsonPrimitive?.contentOrNull
             if (registration && statusCode in 200..499 && code != null && code != 0 && kind == "MOVE_NOT_REGISTERED") {
                 throw ArchiveMoveRegistrationRejected(message ?: tr("queue.moveUnavailable"))
@@ -385,6 +387,7 @@ class Backend(
             check(accountActive() && session.current() == account && baseUrl == host) { tr("files.error.closed") }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val text = response.body?.string() ?: ""
+            if (body != null && maybeProcessed(response.code, text)) throw MaybeProcessed()
             if (!response.isSuccessful) throw ApiError(response.code, tr("error.network"))
             val result = envelope(text)
             json.decodeFromJsonElement<T>(result["data"] ?: throw ApiError(1, tr("error.badResponse")))
@@ -456,6 +459,7 @@ class Backend(
             val text = resp.body?.string() ?: ""
             check(accountActive()) { tr("files.error.closed") }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (!upload && request.method != "GET" && maybeProcessed(resp.code, text)) throw MaybeProcessed()
             if (!resp.isSuccessful) throw ApiError(resp.code, tr("error.server", mapOf("code" to resp.code)))
             text
         }

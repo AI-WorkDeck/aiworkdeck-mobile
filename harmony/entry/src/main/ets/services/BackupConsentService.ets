@@ -1,5 +1,5 @@
 import { ServiceLocator } from './ServiceLocator'
-import { MaintenanceError } from './Maintenance'
+import { knownOr } from './Maintenance'
 import { BackupConsent, PostpaidEntry, cloudNoticeKey } from '../model/ProjectFiles'
 import { tr } from '../design/L10n'
 import { ScreenshotMode } from '../ScreenshotMode'
@@ -18,7 +18,7 @@ export class BackupConsentService {
       if (!alive() || session !== await ServiceLocator.session.current() || current.decided || !current.canWriteCloud) return
       await BackupConsentService.choose(ui, current, session, alive)
     } catch (e) {
-      if (alive()) ui.getPromptAction().showToast({ message: e instanceof MaintenanceError ? (e as Error).message : tr('backup.error') })
+      if (alive()) ui.getPromptAction().showToast({ message: knownOr(e as Object, tr('backup.error')) })
     } finally { BackupConsentService.prompting = false }
   }
 
