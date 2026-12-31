@@ -403,6 +403,17 @@ final class MaintenanceTests: XCTestCase {
         await queue.kick()
         let rows = try await store.loadAllAccounts(), row = try XCTUnwrap(rows.first)
         XCTAssertEqual(row.state, .failed); XCTAssertEqual(row.gatewayFailures, 1); XCTAssertNotEqual(row.lastError, sentence)
+        // A move keeps its own sentence and its status, so it is counted like an upload.
+        let moving = self.store(), item = try await photo(moving)
+        try await moving.updateState(item.id, to: .uploading); try await moving.updateState(item.id, to: .uploaded, progress: 1)
+        let move = try await moving.beginArchiveMove(item.id, target: RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案"), accountBinding: "acct-1")
+        let owner = ArchiveMoveAccount(binding: "acct-1", baseURL: Backend.baseURL, sessionID: "synthetic-3198")
+        for call in [{ _ = try await api.registerMove(move, account: owner) }, { _ = try await api.retryMove(move, account: owner) }] as [() async throws -> Void] {
+            let before = writes(), refused = await error(call) as? APIError
+            XCTAssertEqual(refused?.status, 502); XCTAssertNotEqual(refused?.message, sentence)
+            if says { XCTAssertEqual(refused?.message, tr("queue.moveUnavailable")) }
+            XCTAssertEqual(writes(), before + 1)
+        }
         XCTAssertNil(Maintenance.shared.line(Backend.baseURL)); XCTAssertEqual(SessionStore.current, "synthetic-3198")
     }
 
