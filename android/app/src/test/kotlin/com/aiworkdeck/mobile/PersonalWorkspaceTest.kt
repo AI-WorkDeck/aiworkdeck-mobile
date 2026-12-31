@@ -4,6 +4,7 @@ package com.aiworkdeck.mobile
 import com.aiworkdeck.mobile.services.*
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
+import com.aiworkdeck.mobile.features.personal.assistantConsentSections
 import com.aiworkdeck.mobile.features.personal.sendFailureReason
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -13,6 +14,34 @@ import org.junit.Test
 import java.time.Instant
 
 class PersonalWorkspaceTest {
+    /** dev-board#3076: four parts, and the processor of the account's own site. */
+    @Test fun consentNamesTheProcessorOfTheAccountSite() {
+        val key = "personal.assistantConsent"
+        val table = com.aiworkdeck.contract.ContractStrings.table
+        for (region in AccountRegion.entries) {
+            val sections = assistantConsentSections(region)
+            assertEquals(listOf("$key.content", "$key.processor.${region.raw}", "$key.billing", "$key.off"), sections.map { it.second })
+            for (name in sections.flatMap { listOf(it.first, it.second) }) assertEquals(name, 20, table.getValue(name).size)
+        }
+        assertTrue(table.getValue("$key.processor.intl").values.all { "OpenRouter" in it })
+        assertTrue(table.getValue("$key.processor.cn").values.none { "OpenRouter" in it })
+    }
+
+    @Test fun nothingIsSentBeforeTheUserAgrees() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"consentEnabled":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"""))
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"""))
+            val state = PersonalWorkspaceState(backend)
+            state.read({}, {})
+            assertEquals(false, state.status?.enabled)
+            state.send("Private question")
+            assertEquals(2, server.requestCount)
+            repeat(2) { assertEquals("GET", server.takeRequest().method) }
+        } finally { server.shutdown() }
+    }
+
     /** R1 D8: truncated:true shows the line; false, absent, null or a wrong type do not, and never fail the calendar. */
     @Test fun calendarTruncatedFlag() = runTest {
         val server = MockWebServer(); server.start()
