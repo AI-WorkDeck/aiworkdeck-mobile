@@ -34,7 +34,7 @@ const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }
     return { abort() { aborted = true }, onProgressUpdate() {}, onHeadersReceived(fn: any) { fn({ header: a.header ?? {} }) } }
   },
 }
-const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL } = await import('../miniprogram/utils/api.ts')
+const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent } = await import('../miniprogram/utils/api.ts')
 const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
 const { listItems, processQueue, recoverOnLaunch, pollStatus } = await import('../miniprogram/utils/queue.ts')
 const { setLocalePreference } = await import('../miniprogram/utils/i18n.ts')
@@ -206,4 +206,39 @@ test('a file download reads the maintenance answer', async () => {
   await assert.rejects(downloadProjectContent('/api/mobile/x', 3), MaintenanceError)
   answer = () => ({ statusCode: 503, data: { code: 503 }, header: { 'Content-Type': 'application/json' } })
   await assert.rejects(downloadProjectContent('/api/mobile/x', 3), (e: any) => e instanceof ApiError && !(e instanceof MaintenanceError))
+})
+
+test('502: the server may have taken the request — not maintenance, an ordinary error, asked, paid and deleted once', async () => {
+  const refused = '请求可能已经处理，请先刷新确认，再决定要不要重试'
+  answer = url => url.endsWith('/auth/me') || url.endsWith('/cloud-state') ? healthy(url) : { statusCode: 502, data: { code: 502, message: refused } }
+  const writes = () => calls.filter(c => c.method !== 'GET' && !c.url.endsWith('/api/health/ready'))
+  for (const [name, call] of [
+    ['ask', () => personalRequest('assistant/chat', 'POST', { requestId: 'r', message: 'x' })],
+    ['pay', () => billingRecharge({ channel: 'wxvirtual' as any, productId: 'p', amountCents: 100, idempotencyKey: 'k', wxCode: 'c' })],
+    ['delete', () => cloudConsent('DELETE')],
+  ] as Array<[string, () => Promise<unknown>]>) {
+    const before = writes().length
+    await assert.rejects(call(), (e: any) => e instanceof ApiError && !(e instanceof MaintenanceError), name)
+    assert.equal(writes().length, before + 1, name)
+  }
+  assert.equal(maintenanceText(), ''); assert.equal(storage['awd.session'], 'fake')
+  // 服务器好了：仍不自己再发
+  const sent = writes().length
+  answer = healthy; probeMaintenance(); await flush()
+  assert.equal(writes().length, sent)
+})
+
+test('502 on an upload is an ordinary failed upload, sent again under the same clientMediaId', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  try {
+    storage['awd.queue'] = [row('once')]
+    answer = url => url.endsWith('/api/mobile/media') ? { statusCode: 502, data: { code: 502 } } : healthy(url)
+    processQueue(); await flush()
+    assert.equal(listItems()[0].state, 'failed'); assert.equal(listItems()[0].attempts, 1); assert.equal(maintenanceText(), '')
+    assert.equal(uploads().length, 1)
+    answer = healthy
+    mock.timers.tick(60 * 60 * 1000); await flush()
+    assert.equal(listItems()[0].state, 'uploaded')
+    assert.deepEqual(uploads().map((c: any) => c.formData.clientMediaId), ['once', 'once'])
+  } finally { mock.timers.reset() }
 })

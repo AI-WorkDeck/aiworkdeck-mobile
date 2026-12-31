@@ -1,0 +1,455 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import XCTest
+@testable import Workdeck
+
+/// dev-board#3198: the maintenance answer, its sentence, the one probe and what keeps waiting meanwhile.
+final class MaintenanceTests: XCTestCase {
+    private let host = URL(string: "https://maintenance.invalid")!
+    private let china = TimeZone(identifier: "Asia/Shanghai")!
+    private let start = ISO8601DateFormatter().date(from: "2027-01-02T15:00:00Z")!   // 23:00 on 2 January in China
+    private var language = ""
+    private var session: String?
+
+    override func setUp() async throws {
+        language = L10n.locale; session = SessionStore.current
+        L10n.locale = "zh-Hans"
+        MaintenanceStub.reset()
+        endShared()
+        try SessionStore.save("synthetic-3198")
+    }
+
+    override func tearDown() async throws {
+        endShared()
+        L10n.locale = language
+        if let session { try SessionStore.save(session) } else { SessionStore.clear() }
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("cloudEpoch.v1.") && key.hasSuffix(":993198") {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        await CloudEpoch.shared.invalidate()
+    }
+
+    private func endShared() {
+        for url in [Backend.baseURL, URL(string: "https://assistants.invalid")!] { _ = hit(.shared, 200, "{}", url: url) }
+    }
+
+    private static func body(_ until: String?) -> String {
+        #"{"code":503,"maintenance":{"until":\#(until.map { "\"\($0)\"" } ?? "null")},"message":"synthetic"}"#
+    }
+    private func down(_ until: String? = nil) -> String { Self.body(until) }
+    private var later: String { tr("maintenance.later") }
+
+    /// One answer read as every request reads it; the error it ends in, or nil.
+    @discardableResult
+    private func hit(_ m: Maintenance, _ status: Int, _ body: String, retryAfter: String? = "60", url: URL? = nil) -> Error? {
+        let response = HTTPURLResponse(url: (url ?? host).appendingPathComponent("x"), statusCode: status, httpVersion: nil,
+                                       headerFields: retryAfter.map { ["Retry-After": $0] })!
+        do { try m.check(response, body: Data(body.utf8), session: .shared); return nil } catch { return error }
+    }
+
+    // MARK: the answer
+
+    func testOnlyA503WithAMaintenanceObjectCounts() {
+        func read(_ status: Int, _ body: String) -> MaintenanceAnswer? { maintenanceOf(status: status, body: Data(body.utf8)) }
+        XCTAssertEqual(read(503, down("2027-01-03T01:40:00+08:00")), MaintenanceAnswer(until: "2027-01-03T01:40:00+08:00"))
+        XCTAssertEqual(read(503, down()), MaintenanceAnswer(until: nil))
+        XCTAssertEqual(read(503, #"{"maintenance":{}}"#), MaintenanceAnswer(until: nil))
+        for other in ["", "<html>", "[]", #"{"code":503,"message":"正在维护"}"#, #"{"maintenance":true}"#, #"{"maintenance":null}"#, #"{"maintenance":[]}"#] {
+            XCTAssertNil(read(503, other), other)
+        }
+        XCTAssertNil(read(200, down()))
+        XCTAssertNil(read(502, down()))
+    }
+
+    // MARK: the sentence
+
+    func testSentenceNamesTheTimeOnlyWhenItIsAhead() {
+        func line(_ until: String?, _ language: String = "zh-Hans", _ zone: TimeZone? = nil) -> String {
+            L10n.locale = language
+            return maintenanceLine(until: until, now: start, zone: zone ?? china)
+        }
+        XCTAssertEqual(line("2027-01-02T23:40:00+08:00"), "正在维护，预计 23:40 恢复")
+        XCTAssertEqual(line("2027-01-02T23:40:00+08:00", "en"), "Under maintenance. Expected back at 23:40.")
+        XCTAssertEqual(line("2027-01-03T01:40:00+08:00"), "正在维护，预计 1月3日 01:40 恢复")
+        XCTAssertEqual(line("2027-01-03T01:40:00+08:00", "en"), "Under maintenance. Expected back Jan 3, 01:40.")
+        // The phone's own zone, not the server's
+        XCTAssertEqual(line("2027-01-03T01:40:00+08:00", "zh-Hans", TimeZone(identifier: "UTC")), "正在维护，预计 17:40 恢复")
+        for none in [nil, "", "soon", "2027-01-03T01:40:00", "2027-01-03", "2027-01-02T22:59:00+08:00", "2027-01-02T23:00:00+08:00"] {
+            XCTAssertEqual(line(none), "正在维护，稍后恢复", none ?? "nil")
+        }
+        XCTAssertEqual(line(nil, "en"), "Under maintenance. Please try again later.")
+    }
+
+    // MARK: the state and its one probe
+
+    /// A clock moved by hand: a pause ends when the clock has been moved past it.
+    private final class Clock: @unchecked Sendable {
+        private let lock = NSLock()
+        private var time: Date
+        private var waiting: [UUID: (Date, CheckedContinuation<Void, Error>)] = [:]
+        init(_ start: Date) { time = start }
+        var now: Date { lock.withLock { time } }
+        var pauses: Int { lock.withLock { waiting.count } }
+        func pause(_ seconds: TimeInterval) async throws {
+            let id = UUID()
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let cancelled = lock.withLock {
+                        if Task.isCancelled { return true }
+                        waiting[id] = (time.addingTimeInterval(seconds), continuation); return false
+                    }
+                    if cancelled { continuation.resume(throwing: CancellationError()) }
+                }
+            } onCancel: {
+                lock.withLock { waiting.removeValue(forKey: id) }?.1.resume(throwing: CancellationError())
+            }
+        }
+        func move(_ seconds: TimeInterval) {
+            let due = lock.withLock {
+                time = time.addingTimeInterval(seconds)
+                let due = waiting.filter { $0.value.0 <= time }
+                for id in due.keys { waiting[id] = nil }
+                return due
+            }
+            for (_, continuation) in due.values { continuation.resume() }
+        }
+    }
+
+    private final class Probe: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        private var reply: Maintenance.Answer?
+        init(_ answer: Maintenance.Answer? = nil) { reply = answer }
+        var asked: Int { lock.withLock { count } }
+        var answer: Maintenance.Answer? { get { lock.withLock { reply } } set { lock.withLock { reply = newValue } } }
+        func ask() -> Maintenance.Answer? { lock.withLock { count += 1; return reply } }
+    }
+
+    private func answer(_ status: Int, _ body: String, _ retryAfter: String? = nil) -> Maintenance.Answer {
+        Maintenance.Answer(status: status, body: Data(body.utf8), retryAfter: retryAfter)
+    }
+    private func maintenance(_ clock: Clock, _ probe: Probe = Probe()) -> Maintenance {
+        Maintenance(clock: { clock.now }, random: { 0.5 }, pause: { try await clock.pause($0) }, ask: { _, _ in probe.ask() })
+    }
+    private func eventually(_ message: String = "", file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) async throws {
+        for _ in 0..<1000 { if condition() { return }; try await Task.sleep(for: .milliseconds(5)) }
+        XCTFail("never: " + message, file: file, line: line)
+    }
+    /// Time for work that must not happen to happen.
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(60)) }
+
+    func testOneProbeHoweverManyRequestsAreRefused() async throws {
+        let clock = Clock(start), probe = Probe(answer(503, down(), "90")), m = maintenance(clock, probe)
+        for _ in 0..<3 { XCTAssertTrue(hit(m, 503, down()) is MaintenanceError) }
+        XCTAssertEqual(m.line(host), later)
+        try await eventually("timer") { clock.pauses == 1 }
+        clock.move(59); hit(m, 503, down())   // must not put the probe off
+        try await settle(); XCTAssertEqual(probe.asked, 0)
+        clock.move(1.001); try await eventually("first probe") { probe.asked == 1 && clock.pauses == 1 }
+        clock.move(89); try await settle(); XCTAssertEqual(probe.asked, 1)
+        clock.move(1.001); try await eventually("Retry-After of the probe's own answer") { probe.asked == 2 }
+    }
+
+    func testRetryAndForegroundAskAtOnceAndNeverTwice() async throws {
+        let clock = Clock(start), probe = Probe(answer(503, down(), "60")), m = maintenance(clock, probe)
+        XCTAssertNil(m.probeNow(host), "not in maintenance: nothing to ask")
+        hit(m, 503, down())
+        try await eventually("timer") { clock.pauses == 1 }
+        await m.probeNow(host)?.value
+        XCTAssertEqual(probe.asked, 1)
+        try await eventually("a new timer, the old one gone") { clock.pauses == 1 }
+        clock.move(59); try await settle(); XCTAssertEqual(probe.asked, 1)
+        clock.move(1.001); try await eventually("next probe") { probe.asked == 2 }
+    }
+
+    func testOneProbeAtATime() async throws {
+        let clock = Clock(start), gate = Clock(start), probe = Probe(answer(200, "{}"))
+        let m = Maintenance(clock: { clock.now }, random: { 0.5 }, pause: { try await clock.pause($0) },
+                            ask: { _, _ in try? await gate.pause(1); return probe.ask() })
+        hit(m, 503, down())
+        let first = m.probeNow(host), second = m.probeNow(host)
+        XCTAssertEqual(first, second)
+        try await eventually("asking") { gate.pauses == 1 }
+        gate.move(2); await first?.value; await second?.value
+        XCTAssertEqual(probe.asked, 1)
+        XCTAssertNil(m.line(host))
+    }
+
+    func testGatewayErrorsAndNoNetworkAreNotTheEnd() async throws {
+        let clock = Clock(start), probe = Probe(), m = maintenance(clock, probe)
+        hit(m, 503, down())
+        await m.probeNow(host)?.value; XCTAssertNotNil(m.line(host), "no answer")
+        for status in [502, 504] {
+            probe.answer = answer(status, "")
+            await m.probeNow(host)?.value; XCTAssertNotNil(m.line(host), "\(status)")
+            XCTAssertNil(hit(m, status, "")); XCTAssertNotNil(m.line(host), "\(status)")
+        }
+        probe.answer = answer(200, "{}")
+        await m.probeNow(host)?.value; XCTAssertNil(m.line(host))
+        let asked = probe.asked
+        try await eventually("no timer left") { clock.pauses == 0 }
+        clock.move(600); try await settle(); XCTAssertEqual(probe.asked, asked, "over: nobody keeps asking")
+    }
+
+    func testAnyOrdinaryAnswerEndsIt() {
+        for status in [200, 401, 404, 500, 503] {
+            let m = maintenance(Clock(start))
+            hit(m, 503, down()); XCTAssertNotNil(m.line(host))
+            XCTAssertNil(hit(m, status, "{}")); XCTAssertNil(m.line(host), "\(status)")
+        }
+    }
+
+    func testAddressesAreKeptApart() {
+        let m = maintenance(Clock(start))
+        hit(m, 503, down())
+        XCTAssertNil(m.line(URL(string: "https://other.invalid")))
+        XCTAssertNotNil(m.line(URL(string: "https://maintenance.invalid:443/api")), "the same address")
+    }
+
+    func testSentenceChangesByItselfOnceTheTimeHasPassed() async throws {
+        let clock = Clock(start), m = maintenance(clock)
+        let error = hit(m, 503, down("2027-01-02T15:00:20Z"))
+        XCTAssertNotEqual(m.line(host), later)
+        XCTAssertEqual(error.map { userFacingMessage(for: $0) }, m.line(host))
+        try await eventually("both timers") { clock.pauses == 2 }
+        clock.move(20.001)
+        try await eventually("later") { m.line(host) == later }
+        XCTAssertTrue(m.isLine((error as? MaintenanceError)?.message)); XCTAssertTrue(m.isLine(later))
+        XCTAssertFalse(m.isLine(tr("error.network"))); XCTAssertFalse(m.isLine(nil))
+    }
+
+    func testTheProbeCarriesNoSession() async throws {
+        MaintenanceStub.answer = { _ in (200, "{}") }
+        let answer = await Maintenance.askReady(MaintenanceStub.session(), Maintenance.origin(host))
+        XCTAssertEqual(answer?.status, 200)
+        let asked = try XCTUnwrap(MaintenanceStub.requests.first)
+        XCTAssertEqual(MaintenanceStub.requests.count, 1)
+        XCTAssertEqual(asked.httpMethod, "GET"); XCTAssertEqual(asked.url?.absoluteString, "https://maintenance.invalid:443/api/health/ready")
+        for header in ["X-Session-Id", "Authorization", "Cookie"] { XCTAssertNil(asked.value(forHTTPHeaderField: header), header) }
+    }
+
+    // MARK: every request of the account's server
+
+    private let project = RelayProject(deviceId: "dev-1", deviceName: nil, key: "proj-1", name: "现场勘验")
+    private func store() -> EvidenceStore {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return EvidenceStore(root: root)
+    }
+    private func photo(_ store: EvidenceStore, _ byte: UInt8 = 1) async throws -> CaptureItem {
+        try await store.save(data: Data([byte]), kind: .photo, capturedAt: Date(), location: nil,
+                             device: DeviceFacts(model: "test", osVersion: "test", appVersion: "test"), project: project,
+                             stamp: CaptureStamp(accountScope: nil, captureSession: account.session))
+    }
+    private let account = UploadAccount(binding: "account-a", session: "session-a")
+    private func error(_ call: () async throws -> Void) async -> Error? { do { try await call(); return nil } catch { return error } }
+    private func personal() -> PersonalWorkspaceService {
+        PersonalWorkspaceService(session: MaintenanceStub.session(), baseURL: { Backend.baseURL }, sessionID: { "synthetic-3198" })
+    }
+    private func assistants() -> AssistantsService {
+        AssistantsService(session: MaintenanceStub.session(), baseURL: { URL(string: "https://assistants.invalid")! }, sessionID: { "test" }, pause: .zero)
+    }
+
+    func testEveryRequestSaysMaintenanceAndKeepsTheSession() async throws {
+        MaintenanceStub.answer = { _ in (503, Self.body(nil)) }
+        let api = API(session: MaintenanceStub.session()), personal = personal(), item = try await photo(store())
+        let project = project
+        let calls: [(String, () async throws -> Void)] = [
+            ("list", { _ = try await api.myProjects() }), ("post", { try await api.deleteAccount() }),
+            ("me", { _ = try await api.verifiedAccount(sessionID: "synthetic-3198", baseURL: Backend.baseURL) }),
+            ("status", { _ = try await api.mediaStatus(clientMediaIds: ["a"]) }), ("usage", { _ = try await api.mediaUsage() }),
+            ("consent", { _ = try await api.cloudConsent() }), ("billing", { _ = try await api.cloudBillingState() }),
+            ("balance", { _ = try await api.billingBalance() }),
+            ("recharge", { _ = try await api.billingRecharge(channel: "appleiap", productId: "p", amountCents: 100, idempotencyKey: "k") }),
+            ("upload", { try await api.upload(item: item, project: project, fileName: "f") { _ in } }),
+            ("calendar", { _ = try await personal.calendar() }), ("personal status", { _ = try await personal.status() }),
+        ]
+        for (name, call) in calls {
+            let error = await error(call)
+            XCTAssertTrue(error is MaintenanceError, "\(name): \(String(describing: error))")
+            XCTAssertEqual(error.map { userFacingMessage(for: $0) }, later, name)
+        }
+        XCTAssertEqual(SessionStore.current, "synthetic-3198")
+        XCTAssertEqual(Maintenance.shared.line(Backend.baseURL), later)
+    }
+
+    func testOrdinary503And401StayAsTheyWere() async throws {
+        let api = API(session: MaintenanceStub.session())
+        MaintenanceStub.answer = { _ in (503, #"{"code":503,"message":"正在维护"}"#) }
+        let busy = await error { try await api.deleteAccount() }
+        XCTAssertFalse(busy is MaintenanceError)
+        XCTAssertEqual(busy.map { userFacingMessage(for: $0) }, tr("error.server", ["code": "503"]))
+        XCTAssertNil(Maintenance.shared.line(Backend.baseURL))
+        for (status, body) in [(401, "{}"), (200, #"{"code":4010,"message":"x"}"#)] {
+            MaintenanceStub.answer = { _ in (status, body) }
+            let out = await error { _ = try await api.verifiedAccount(sessionID: "synthetic-3198", baseURL: Backend.baseURL) }
+            XCTAssertEqual(out.map { userFacingMessage(for: $0) }, tr("error.unauthorized"), "\(status)")
+        }
+    }
+
+    func testAssistantsSayMaintenanceNotAFailure() async throws {
+        MaintenanceStub.answer = { _ in (503, Self.body(nil)) }
+        let reply = try await assistants().list(device: nil)
+        XCTAssertEqual(reply.problem, .maintenance)
+        XCTAssertEqual(reply.problem?.key("x"), "maintenance.later")
+    }
+
+    // MARK: 502 — the server may have taken the request
+
+    /// Not maintenance, an ordinary error, and what asks, pays or deletes goes out once.
+    func test502IsNotMaintenanceAndNothingIsSentTwice() async throws {
+        let refused = #"{"code":502,"message":"请求可能已经处理，请先刷新确认，再决定要不要重试"}"#
+        MaintenanceStub.answer = { request in
+            switch request.url!.path {
+            case "/api/auth/me": (200, #"{"code":0,"data":{"id":993198}}"#)
+            case "/api/mobile/billing/cloud-state": (404, "{}")
+            default: (502, refused)
+            }
+        }
+        let api = API(session: MaintenanceStub.session()), personal = personal(), assistants = assistants()
+        let calls: [(String, () async throws -> Void)] = [
+            ("ask", { _ = try await personal.ask(PendingPersonalQuestion(conversationId: nil, message: "synthetic")) }),
+            ("pay", { _ = try await api.billingRecharge(channel: "appleiap", productId: "p", amountCents: 100, idempotencyKey: "k") }),
+            ("delete", { try await api.deleteAccount() }),
+        ]
+        func writes() -> [String] { MaintenanceStub.requests.filter { $0.httpMethod != "GET" }.map { $0.url!.path } }
+        for (name, call) in calls {
+            let before = writes().count
+            let error = await error(call)
+            XCTAssertNotNil(error, name); XCTAssertFalse(error is MaintenanceError, name)
+            XCTAssertEqual(writes().count, before + 1, name)
+        }
+        let reply = try await assistants.send(AssistantKey(id: 1, device: "d"), AssistantOutgoing(text: "synthetic"), conversation: nil)
+        XCTAssertNotNil(reply.problem); XCTAssertNotEqual(reply.problem, .maintenance)
+        XCTAssertEqual(writes().filter { $0.hasSuffix("/chat") }.count, 1)
+        XCTAssertNil(Maintenance.shared.line(Backend.baseURL)); XCTAssertNil(Maintenance.shared.line(URL(string: "https://assistants.invalid")))
+        XCTAssertEqual(SessionStore.current, "synthetic-3198")
+        // The server is well again: still nothing goes out by itself.
+        let sent = writes().count
+        MaintenanceStub.answer = { _ in (200, #"{"code":0}"#) }
+        _ = Maintenance.shared.probeNow(Backend.baseURL)
+        try await settle(); XCTAssertEqual(writes().count, sent)
+    }
+
+    /// A capture carries clientMediaId, so sending it again cannot make a second one.
+    func test502UploadIsAFailedUploadSentAgainUnderTheSameID() async throws {
+        let store = store(), log = Sent(), account = account, api = API(session: MaintenanceStub.session())
+        MaintenanceStub.answer = { request in
+            switch request.url!.path {
+            case "/api/auth/me": (200, #"{"code":0,"data":{"id":993198}}"#)
+            case "/api/mobile/billing/cloud-state": (404, "{}")
+            default: log.ids.count == 1 ? (502, "{}") : (200, #"{"code":0}"#)
+            }
+        }
+        let queue = UploadQueue(store: store, send: { item, project, name, _ in
+            _ = log.add(item.effectiveClientMediaId)
+            try await api.upload(item: item, project: project, fileName: name) { _ in }
+        })
+        await queue.configure(account: { account })
+        let item = try await photo(store)
+        await queue.kick()
+        var row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .failed); XCTAssertEqual(row?.lastError, tr("error.uploadFailed", ["code": "502"]))
+        await queue.autoKick(); XCTAssertEqual(log.ids.count, 1, "not before the pause is over")
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .uploaded)
+        XCTAssertEqual(log.ids, [item.id, item.id])
+    }
+
+    // MARK: uploads
+
+    private final class Sent: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [UUID] = []
+        var ids: [UUID] { lock.withLock { all } }
+        func add(_ id: UUID) -> Int { lock.withLock { all.append(id); return all.count } }
+    }
+
+    func testUploadWaitsWithoutCountingAndGoesOutAfterwards() async throws {
+        let store = store(), m = maintenance(Clock(start)), log = Sent(), host = host, account = account
+        let queue = UploadQueue(store: store, send: { item, _, _, _ in
+            if log.add(item.id) == 1 {
+                try m.check(HTTPURLResponse(url: host, statusCode: 503, httpVersion: nil, headerFields: nil)!, body: Data(Self.body(nil).utf8), session: .shared)
+            }
+        }, maintenance: { m.line(host) })
+        await queue.configure(account: { account })
+        for byte in 1...2 { _ = try await photo(store, UInt8(byte)) }
+        await queue.kick()
+        let held = try await store.loadAllAccounts()
+        XCTAssertEqual(held.map(\.state), [.waiting, .waiting]); XCTAssertTrue(held.allSatisfy { $0.lastError == nil })
+        for _ in 0..<3 { await queue.autoKick(); await queue.kick() }
+        XCTAssertEqual(log.ids.count, 1, "nothing is sent meanwhile")
+        // Over: goes out at once, no pause was started.
+        hit(m, 200, "{}")
+        await queue.autoKick()
+        let sent = try await store.loadAllAccounts()
+        XCTAssertEqual(sent.map(\.state), [.uploaded, .uploaded])
+    }
+
+    func testOrdinary503StillCountsAsAFailedUpload() async throws {
+        let store = store(), account = account
+        let queue = UploadQueue(store: store, send: { _, _, _, _ in throw APIError(message: "503") }, maintenance: { nil })
+        await queue.configure(account: { account })
+        _ = try await photo(store)
+        await queue.kick()
+        let row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .failed); XCTAssertEqual(row?.lastError, "503")
+    }
+
+    func testRetryDuringMaintenanceNamesItInsteadOfTheAccount() async throws {
+        let queue = UploadQueue(store: store(), send: { _, _, _, _ in }, maintenance: { "synthetic" })
+        await queue.configure(account: { nil })
+        let error = await error { _ = try await queue.retryPlan(nil) }
+        XCTAssertEqual((error as? MaintenanceError)?.message, "synthetic")
+    }
+
+    func testMoveWaitsWithoutAnError() async throws {
+        let store = store(), log = Sent()
+        let account = ArchiveMoveAccount(binding: "acct-1", baseURL: host, sessionID: "s-1")
+        let queue = ArchiveMoveQueue(store: store, service: RefusingMoves(log: log), currentAccount: { account })
+        let target = RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案")
+        for byte in 1...2 {
+            let item = try await photo(store, UInt8(byte))
+            try await store.updateState(item.id, to: .uploading); try await store.updateState(item.id, to: .uploaded, progress: 1)
+            _ = try await store.beginArchiveMove(item.id, target: target, accountBinding: account.binding)
+        }
+        await queue.kick()
+        XCTAssertEqual(log.ids.count, 1, "the round stops at the first")
+        let rows = try await store.loadAllAccounts()
+        XCTAssertTrue(rows.allSatisfy { $0.archiveMove?.lastError == nil && $0.archiveMove?.registered == false })
+    }
+
+    private struct RefusingMoves: ArchiveMoveServing {
+        let log: Sent
+        func registerMove(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply {
+            _ = log.add(UUID()); throw MaintenanceError(message: "synthetic")
+        }
+        func moveStatus(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { throw URLError(.badURL) }
+        func retryMove(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { throw URLError(.badURL) }
+        func uploadMoveTarget(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async throws { throw URLError(.badURL) }
+    }
+}
+
+/// Answers every request from `answer`; nothing leaves the machine.
+private final class MaintenanceStub: URLProtocol {
+    nonisolated(unsafe) static var answer: (URLRequest) -> (Int, String) = { _ in (200, "{}") }
+    nonisolated(unsafe) private static var log: [URLRequest] = []
+    private static let lock = NSLock()
+    static var requests: [URLRequest] { lock.withLock { log } }
+    static func reset() { lock.withLock { log = [] }; answer = { _ in (200, "{}") } }
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MaintenanceStub.self]
+        return URLSession(configuration: config)
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.lock.withLock { Self.log.append(request) }
+        let (status, body) = Self.answer(request)
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: ["Retry-After": "60"])!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8)); client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
