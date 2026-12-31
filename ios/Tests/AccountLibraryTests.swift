@@ -56,6 +56,38 @@ import XCTest
     }
     private var shown: Set<UUID> { Set(model.items.map(\.id)) }
 
+    /// An empty library on a small phone: the line about the captures not shown is on the screen without scrolling.
+    func testTheHiddenLineIsOnTheFirstScreenOfASmallPhone() async throws {
+        await signIn(1)
+        try await save()
+        await signIn(2)
+        XCTAssertEqual(model.hiddenCaptures.otherAccount, 1)
+        let size = CGSize(width: 320, height: 568)
+        let host = UIHostingController(rootView: LibraryView(onClose: {}).environment(model).frame(width: size.width, height: size.height))
+        // Without a scene the window is never laid out while we wait, and a half-done first layout gets measured.
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        var height: CGFloat = 0, steady = 0
+        for _ in 0..<100 where steady < 5 {
+            try await Task.sleep(for: .milliseconds(50))
+            let now = verticalScroll(in: host.view)?.contentSize.height ?? 0
+            steady = now > 100 && now == height ? steady + 1 : 0
+            height = now
+        }
+        XCTAssertEqual(steady, 5, "The page never came to rest")
+        let list = try XCTUnwrap(verticalScroll(in: host.view))
+        let room = min(list.bounds.height, size.height) - list.adjustedContentInset.top - list.adjustedContentInset.bottom
+        XCTAssertGreaterThan(list.contentSize.height, 100, "The empty text and the line must be laid out")
+        XCTAssertLessThanOrEqual(list.contentSize.height, room, "The line is below the first screen")
+    }
+    private func verticalScroll(in view: UIView) -> UIScrollView? {
+        if let scroll = view as? UIScrollView, scroll.bounds.height > 200 { return scroll }
+        return view.subviews.lazy.compactMap { self.verticalScroll(in: $0) }.first
+    }
+
     func testAnotherAccountSeesOnlyANumberAndTheFirstGetsEverythingBack() async throws {
         await signIn(1)
         let photo = try await save(), audio = try await save(kind: .audio, byte: 9)

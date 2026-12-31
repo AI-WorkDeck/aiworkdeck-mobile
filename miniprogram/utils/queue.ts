@@ -484,8 +484,10 @@ export function processQueue(): void {
     .catch((e: unknown) => {
       uploading = false
       if (e instanceof ApiError && e.code === 4010) {
-        // api 层已经清会话并 reLaunch 到登录页了，这里停住即可，
-        // 不重复弹窗、不继续处理队列（登录后由页面重新触发）。
+        // The sign-in this one was sent with has ended; the capture waits for its owner. api.ts signed out if that
+        // was the current one (then nothing more is sent), otherwise the next account's queue goes on.
+        updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') it.state = 'waiting' })
+        processQueue()
         return
       }
       const attempts = (next.attempts ?? 0) + 1

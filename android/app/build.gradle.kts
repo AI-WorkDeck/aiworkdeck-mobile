@@ -142,6 +142,8 @@ dependencies {
     "cnImplementation"(libs.wechat.opensdk)
     "intlImplementation"(libs.play.billing)
     androidTestImplementation("androidx.test:runner:1.7.0")
+    // Compose brings 3.5.0, which fails on Android 17.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     androidTestImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

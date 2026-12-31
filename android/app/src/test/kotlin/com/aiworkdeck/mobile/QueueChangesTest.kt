@@ -71,7 +71,7 @@ class QueueChangesTest {
             val shown = withTimeoutOrNull(3_000) { model.items.first { it.singleOrNull()?.isUnassignedWaiting == true } }
             assertEquals("the photo is shown as unassigned", photo.id, shown?.single()?.id)
             assertNull("the camera page stops using it", model.selectedProject.value)
-        } finally { model.viewModelScope.cancel() }
+        } finally { model.viewModelScope.coroutineContext.job.cancelAndJoin() }
     }
 
     /** A cold start without network leaves the account empty; the heartbeat fetches it once the network is back. */
@@ -98,6 +98,6 @@ class QueueChangesTest {
             assertEquals("林嘉禾", withTimeoutOrNull(3_000) { model.account.first { it != null } }?.displayName)
             model.refreshMissingAccount()
             assertEquals("a known account is not asked for every minute", 2, server.requestCount)
-        } finally { model.viewModelScope.cancel(); server.shutdown() }
+        } finally { model.viewModelScope.coroutineContext.job.cancelAndJoin(); server.shutdown() }
     }
 }

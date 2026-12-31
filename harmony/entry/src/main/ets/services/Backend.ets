@@ -124,7 +124,7 @@ export class Backend {
       throw e as Error
     }
     const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
-    if (o !== null) await this.check(o)
+    if (o !== null) await this.check(o, expectedSession)
     const consent: CloudConsent | null = decodeCloudConsent(o)
     if (consent === null) throw new ApiError(1, 'Invalid consent response')
     if (await this.session.current() !== expectedSession) throw new Unauthorized()
@@ -141,7 +141,7 @@ export class Backend {
     const text: string = await this.execute('/api/mobile/backup-consent', http.RequestMethod.PUT, ArkJson.stringify(body), expectedSession)
     const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (o === null) throw new ApiError(1, 'Invalid backup response')
-    await this.check(o)
+    await this.check(o, expectedSession)
     if (await this.session.current() !== expectedSession) throw new Unauthorized()
     return decodeBackupConsent(o)
   }
@@ -151,7 +151,7 @@ export class Backend {
       body === null ? null : ArkJson.stringify(body), expectedSession)
     const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (o === null) throw new ApiError(1, 'Invalid file response')
-    await this.check(o)
+    await this.check(o, expectedSession)
     return o
   }
 
@@ -166,7 +166,7 @@ export class Backend {
     if (await this.session.current() !== expectedSession || baseUrlOf(this.region()) !== host) throw new Unauthorized()
     const raw: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (raw === null || typeof raw['code'] !== 'number') throw new ApiError(1, 'Invalid response')
-    await this.check(raw)
+    await this.check(raw, expectedSession)
     const data: Record<string, Object> | null = asRecord(raw['data'])
     const id: Object | undefined = data === null ? undefined : data['id']
     if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw new ApiError(1, 'Invalid response')
@@ -179,7 +179,7 @@ export class Backend {
     if (await this.session.current() !== expectedSession || baseUrlOf(this.region()) !== host) throw new Unauthorized()
     const raw: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (raw === null || typeof raw['code'] !== 'number') throw new ApiError(1, 'Invalid response')
-    await this.check(raw)
+    await this.check(raw, expectedSession)
     const data: Record<string, Object> | null = asRecord(raw['data'])
     if (data === null) throw new ApiError(1, 'Invalid response')
     return data
@@ -191,7 +191,7 @@ export class Backend {
     if (await this.session.current() !== expectedSession || baseUrlOf(this.region()) !== host) throw new Unauthorized()
     const raw: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (raw === null || typeof raw['code'] !== 'number') throw new ApiError(1, 'Invalid response')
-    await this.check(raw)
+    await this.check(raw, expectedSession)
     if (!Array.isArray(raw['data'])) throw new ApiError(1, 'Invalid response')
     const result: Record<string, Object>[] = []
     for (const item of raw['data'] as Object[]) {
@@ -206,10 +206,11 @@ export class Backend {
 
   /** 裸响应（数组 / 对象）。是对象才查信封——未登录时这些接口同样回 4010 信封。 */
   private async bare(path: string): Promise<Object | null> {
-    const text: string = await this.execute(path, http.RequestMethod.GET, null)
+    const sid: string | null = await this.session.current()
+    const text: string = await this.execute(path, http.RequestMethod.GET, null, sid)
     const parsed: Object | null = ArkJson.parse(text)
     const o: Record<string, Object> | null = asRecord(parsed)
-    if (o !== null) await this.check(o)
+    if (o !== null) await this.check(o, sid)
     return parsed
   }
 
@@ -229,15 +230,16 @@ export class Backend {
     if (await this.session.current() !== expectedSession || baseUrlOf(this.region()) !== host) throw new Unauthorized()
     const value: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (value === null || asRecord(value['billing']) === null || asRecord(value['cloudAccess']) === null) throw new ApiError(1, 'Invalid response')
-    await this.check(value)
+    await this.check(value, expectedSession)
     return value
   }
 
   private async envelope(path: string, body: Record<string, string>): Promise<Record<string, Object>> {
-    const text: string = await this.execute(path, http.RequestMethod.POST, ArkJson.stringify(body))
+    const sid: string | null = await this.session.current()
+    const text: string = await this.execute(path, http.RequestMethod.POST, ArkJson.stringify(body), sid)
     const o: Record<string, Object> | null = asRecord(ArkJson.parse(text))
     if (o === null) throw new ApiError(1, 'response is not an envelope')
-    await this.check(o)
+    await this.check(o, sid)
     return o
   }
 
@@ -252,12 +254,15 @@ export class Backend {
     return result
   }
 
-  /** 信封判定在领域层（checkEnvelope）；这里只多做一件端上的事：4010 顺手清掉死会话。 */
-  private async check(o: Record<string, Object>): Promise<void> {
+  /**
+   * 信封判定在领域层（checkEnvelope）；这里只多做一件端上的事：4010 顺手清掉死会话。
+   * Only the session `sent` this request went out with: somebody else may have signed in meanwhile (dev-board#3091).
+   */
+  private async check(o: Record<string, Object>, sent: string | null): Promise<void> {
     try {
       checkEnvelope(o)
     } catch (e) {
-      if (e instanceof Unauthorized) await this.session.clear()
+      if (e instanceof Unauthorized && await this.session.current() === sent) await this.session.clear()
       throw e as Error
     }
   }

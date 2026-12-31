@@ -166,7 +166,10 @@ struct LibraryView: View {
     private var browser: some View {
         GeometryReader { geometry in
             ScrollView {
-                if items.isEmpty { emptyState.frame(minHeight: geometry.size.height * 0.6) }
+                if items.isEmpty {
+                    // The line about the captures not shown has to be on the first screen, small phones included.
+                    emptyState.frame(minHeight: model.hiddenCaptures.isEmpty ? geometry.size.height * 0.6 : nil)
+                }
                 else if isGrid { grid(width: geometry.size.width) }
                 else { list }
                 if !model.hiddenCaptures.isEmpty {

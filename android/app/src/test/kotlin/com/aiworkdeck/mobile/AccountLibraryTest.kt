@@ -70,7 +70,7 @@ class AccountLibraryTest {
     }
 
     @After fun stop() {
-        model.viewModelScope.cancel()
+        runBlocking { model.viewModelScope.coroutineContext.job.cancelAndJoin() } // nothing may still run once Main is gone
         server.shutdown()
         Dispatchers.resetMain()
     }
@@ -157,6 +157,30 @@ class AccountLibraryTest {
         queue.kick()
         assertTrue("and it still uploads", "s-jia-2" to photo.id in sent)
         assertEquals("the originals are the same", before, originals().filterKeys { it in before })
+    }
+
+    /** The photo just taken stays in the list when an earlier read of the phone comes back after a later one. */
+    @Test fun aSlowerEarlierReadDoesNotHideTheNewPhoto() = runBlocking {
+        signIn("s-jia"); val first = shoot("甲的案件")
+        val held = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        val slow = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { held.put(block) }
+        }
+        var earlier: Job
+        do { // a read that is done before it is waited for never comes back through [held]
+            earlier = launch(slow) { model.refresh() }
+            held.take().run()
+        } while (earlier.isCompleted)
+        val late = held.take() // the phone has been read, the list is not shown yet
+        val stamp = UploadAccounts.stamp(backend, prefs)
+        val second = store.save(MediaKind.photo, tmp.newFile().apply { writeText("second") }, Instant.now(), null, project("甲的案件"),
+            accountScope = stamp.accountScope, captureSession = stamp.captureSession)
+        val later = launch(Dispatchers.IO) { model.refresh() }
+        withTimeoutOrNull(500) { later.join() }
+        late.run()
+        while (!earlier.isCompleted) held.poll(100, java.util.concurrent.TimeUnit.MILLISECONDS)?.run()
+        later.join()
+        assertEquals(setOf(first.id, second.id), shown())
     }
 
     /** Saving a copy before the account is deleted: what failed is counted and only that is tried again. */

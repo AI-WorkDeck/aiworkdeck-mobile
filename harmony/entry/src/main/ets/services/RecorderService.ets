@@ -51,6 +51,11 @@ export class RecorderService {
   private interruptedDuringStart: boolean = false
   private encodingInterrupted: boolean = false
 
+  /** Starting, recording, paused or being saved. */
+  get isActive(): boolean {
+    return this.busy || this.state.isRecording
+  }
+
   // MARK: - 开录
 
   /**
