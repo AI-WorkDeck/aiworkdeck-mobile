@@ -4,6 +4,7 @@ import { BackupConsent, PostpaidEntry, decodeBackupConsent, postpaidEntry } from
 import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson, util } from '@kit.ArkTS'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
+import { MaintenanceError, checkMaintenance } from './Maintenance'
 import { RelayProject } from '../model/Capture'
 import { SessionStore } from './SessionStore'
 import { AccountRegion, baseUrlOf, billingAvailableIn, currencyOf, currentAppLanguage } from '../model/AccountRegion'
@@ -102,9 +103,12 @@ export class Backend {
     return decodeMediaUsage(await this.bare('/api/mobile/media/usage'))
   }
 
-  /** 临时项目 has no desktop behind it: uploading there needs persistent cloud storage. Fails safe. */
+  /** 临时项目 has no desktop behind it: uploading there needs persistent cloud storage. Fails safe, but maintenance is no answer. */
   async persistentCloudWritable(): Promise<boolean> {
-    try { return persistentCloudWritable(await this.mediaUsage()) } catch (_) { return false }
+    try { return persistentCloudWritable(await this.mediaUsage()) } catch (e) {
+      if (e instanceof MaintenanceError) throw e as Error
+      return false
+    }
   }
 
   async mediaStatus(ids: string[]): Promise<MediaStatus[]> {
@@ -298,6 +302,7 @@ export class Backend {
       hilog.info(DOMAIN, TAG, '%{public}s %{public}s', method, url.split('?')[0])
       const resp: http.HttpResponse = await client.request(url, options)
       const status: number = resp.responseCode
+      checkMaintenance(baseUrlOf(region), status, resp.result as Object, resp.header)
       if (status < 200 || status >= 300) throw new ApiError(status, `HTTP ${status}`)
       return typeof resp.result === 'string' ? resp.result as string : ''
     } finally {

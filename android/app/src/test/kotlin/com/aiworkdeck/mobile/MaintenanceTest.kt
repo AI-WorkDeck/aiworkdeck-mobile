@@ -260,6 +260,56 @@ class MaintenanceTest {
         assertTrue(queue.nextAutoKickAt > 0)
     }
 
+    // 502: the server may have taken the request already.
+
+    @Test fun a502IsNotMaintenanceAndAskingPayingAndDeletingAreSentOnce() = runTest {
+        val b = backend(maintenance())
+        val calls = listOf<Triple<String, String, suspend () -> Unit>>(
+            Triple("delete", "/api/auth/account/delete") { b.deleteAccount() },
+            Triple("pay", "/api/mobile/billing/recharge") { b.billingRecharge(100, "k") },
+            Triple("ask", "/assistant/chat") { b.personalChat(PersonalQuestion(message = "synthetic")) },
+            Triple("ask an assistant", "/assistants/1/chat") {
+                val reply = AssistantsService(b::assistantsCall).send(null, 1, "r-1", null, "synthetic")
+                assertNotEquals(AssistantsFailure.maintenance, (reply as AssistantsReply.Failed).reason)
+                throw ApiError(502, tr("error.server", mapOf("code" to 502)))
+            },
+        )
+        // Every answer is a 502, so a second attempt would show up in the count.
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                asked += request.path!!
+                return if (request.path!!.contains("epoch")) MockResponse().setResponseCode(404) else MockResponse().setResponseCode(502).setBody("<html>")
+            }
+        }
+        for ((name, path, call) in calls) {
+            asked.clear()
+            val e = runCatching { call() }.exceptionOrNull()
+            assertTrue("$name: $e", e != null && e !is MaintenanceException)
+            assertNotEquals(name, later(), userFacingMessage(e!!))
+            advanceTimeBy(600_000); runCurrent()
+            assertEquals("$name: $asked", 1, asked.count { it.contains(path) })
+            assertNull(name, b.maintenanceLine())
+        }
+        assertEquals("account-a", session.current())
+    }
+
+    @Test fun a502OnAnUploadIsAnOrdinaryFailureSentAgainUnderTheSameId() = runTest {
+        val store = store(); val m = maintenance(); val b = backend(m); var clock = now
+        val queue = UploadQueue(store, Uploads(m, b), clock = { clock }, maintenance = b::maintenanceLine)
+        val id = store.photo("p.jpg").manifest.clientMediaId
+        server.enqueue(MockResponse().setResponseCode(502).setBody("<html>"))
+        queue.kick()
+        assertEquals(TransferState.failed, store.loadAllAccounts().single().state)
+        assertNull(b.maintenanceLine())
+        clock = queue.nextAutoKickAt + 1
+        server.enqueue(MockResponse().setBody("""{"code":0,"id":1,"clientMediaId":"c","delivered":false}"""))
+        queue.autoKick()
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
+        assertEquals(2, server.requestCount)
+        repeat(2) { assertTrue(server.takeRequest().body.readUtf8().contains(id)) }
+    }
+
     @Test fun retryDuringMaintenanceNamesItInsteadOfTheAccount() = runTest {
         val store = store()
         val queue = UploadQueue(store, Uploads(maintenance(), backend(maintenance())), account = { null }, maintenance = { "synthetic" })

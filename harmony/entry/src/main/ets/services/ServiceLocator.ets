@@ -9,6 +9,7 @@ import { SessionStore } from './SessionStore'
 import { UploadQueue } from './UploadQueue'
 import { Uploader } from './Uploader'
 import { DeviceFacts, deviceFacts } from './DeviceFacts'
+import { maintenanceText } from './Maintenance'
 import { ContractCapabilities } from 'contract'
 import {
   AccountRegion, DEFAULT_REGION, RegionSwitchSink, baseUrlOf, currentAppLanguage, localeOf, switchRegion,
@@ -100,6 +101,11 @@ export class ServiceLocator {
     return baseUrlOf(ServiceLocator.regionRef)
   }
 
+  /** 「正在维护」那一句；服务正常时是空串（dev-board#3198）。 */
+  static maintenanceLine(): string {
+    return maintenanceText(ServiceLocator.baseUrl())
+  }
+
   /**
    * 换区。只该在未登录的登录页调用——登录后区域固定，换区要先退出登录。
    * 先改内存再落盘：紧接着的发码请求必须已经打新主机，落盘失败也不该让这一次打错站。
@@ -158,7 +164,7 @@ export class ServiceLocator {
     ServiceLocator.uploaderRef = uploader
     store.stamp = (): Promise<CaptureStamp> => ServiceLocator.captureStamp()
     ServiceLocator.queueRef = new UploadQueue(store, uploader, backend,
-      (): Promise<UploadAccount | null> => ServiceLocator.uploadAccount())
+      (): Promise<UploadAccount | null> => ServiceLocator.uploadAccount(), (): string => ServiceLocator.maintenanceLine())
     configureCloudEpoch(prefs, store)
     ServiceLocator.ctxRef = ctx
   }

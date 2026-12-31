@@ -6,6 +6,7 @@ import { StatusMerge, TransferEvent, TransferState, TransferStateOps } from '../
 import { Backoff } from '../model/Backoff'
 import { uploadFileName } from '../model/UploadNaming'
 import { ApiError, Unauthorized } from '../model/Envelope'
+import { MaintenanceError } from './Maintenance'
 import { RetryPlan, UploadAccount, UploadAccountChanged, sameAccount, sendableFor } from '../model/UploadAccount'
 import { tr } from '../design/L10n'
 import { EvidenceStore } from './EvidenceStore'
@@ -66,12 +67,16 @@ export class UploadQueue {
    */
   private readonly account: (() => Promise<UploadAccount | null>) | null
 
+  /** The maintenance sentence of the account's address, '' when it is up (dev-board#3198). */
+  private readonly maintenance: () => string
+
   constructor(store: EvidenceStore, uploader: Uploader, backend: Backend,
-    account: (() => Promise<UploadAccount | null>) | null = null) {
+    account: (() => Promise<UploadAccount | null>) | null = null, maintenance: () => string = (): string => '') {
     this.store = store
     this.uploader = uploader
     this.backend = backend
     this.account = account
+    this.maintenance = maintenance
   }
 
   /**
@@ -90,7 +95,7 @@ export class UploadQueue {
     this.running = true
     try {
       await this.recoverStale()
-      await this.releaseScratchWithoutStorage()
+      if (this.maintenance().length === 0) await this.releaseScratchWithoutStorage()
       let account: UploadAccount | null = null
       while (true) {
         // Generation first, then the account: a sign-in in between fails the upload (generation) instead of
@@ -99,6 +104,8 @@ export class UploadQueue {
         const gate: Gate = await this.gate()
         if (!gate.open) break
         account = gate.account
+        // Nothing is sent during maintenance; the queue is started again when it is over.
+        if (this.maintenance().length > 0) break
         const item: CaptureItem | null = await this.nextPending(account)
         if (item === null) break
         const ok: boolean = await this.uploadOne(item, generation)
@@ -112,7 +119,7 @@ export class UploadQueue {
 
   /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
   async autoKick(): Promise<void> {
-    if (this.running) return
+    if (this.running || this.maintenance().length > 0) return
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed)
     const hasWork: boolean = items.some((i: CaptureItem): boolean =>
@@ -139,7 +146,7 @@ export class UploadQueue {
    */
   async retryPlan(ids: string[] | null): Promise<RetryPlan> {
     const gate: Gate = await this.gate()
-    if (!gate.open) throw new ApiError(1, tr('queue.accountUnverified'))
+    if (!gate.open) throw this.notNow('queue.accountUnverified')
     return await this.store.retryPlan(ids, gate.account)
   }
 
@@ -150,7 +157,8 @@ export class UploadQueue {
    */
   async retry(plan: RetryPlan, confirmed: boolean): Promise<void> {
     const gate: Gate = await this.gate()
-    if (!gate.open || !sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
+    if (!gate.open) throw this.notNow('queue.retryAccountChanged')
+    if (!sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
     const queued: string[] = await this.store.retry(plan, confirmed)
     for (const id of queued) this.attempts.delete(id)
     if (queued.length > 0) this.emit()
@@ -167,6 +175,7 @@ export class UploadQueue {
    */
   async checkDelivered(): Promise<Map<string, string>> {
     const expiry: Map<string, string> = new Map<string, string>()
+    if (this.maintenance().length > 0) return expiry
     const gate: Gate = await this.gate()
     if (!gate.open) return expiry
     const owner: UploadAccount | null = gate.account
@@ -222,6 +231,12 @@ export class UploadQueue {
 
   // ---- 内部 ----
 
+  /** Why the account cannot be known now: maintenance if that is it, else the given line. */
+  private notNow(key: string): Error {
+    const line: string = this.maintenance()
+    return line.length > 0 ? new MaintenanceError(line) : new ApiError(1, tr(key))
+  }
+
   /**
    * 滞留的「传输中」= 上一次进程死在上传半路。串行队列走到这里没有任何在途上传，
    * 所以此刻所有 uploading 都是尸体——按契约的 app_launch 回拨重传，
@@ -254,7 +269,13 @@ export class UploadQueue {
       i.project !== null && (i.project.isDefault === true || i.project.projectType === 'SCRATCH') &&
       (i.state === TransferState.waiting || i.state === TransferState.failed) &&
       (owner === null || sendableFor(i, owner))).map((i: CaptureItem): string => i.id)
-    if (ids.length === 0 || await this.backend.persistentCloudWritable()) return
+    if (ids.length === 0) return
+    try {
+      if (await this.backend.persistentCloudWritable()) return
+    } catch (e) {
+      if (e instanceof MaintenanceError) return   // not an answer: nothing is given back to the phone
+      throw e as Error
+    }
     if (owner !== null) {
       const after: Gate = await this.gate()
       if (!sameAccount(owner, after.account)) return
@@ -319,8 +340,9 @@ export class UploadQueue {
       this.emit()
       return true
     } catch (e) {
-      if (e instanceof UploadAccountChanged) {
-        // Not a failure: the account changed after the pick. The capture waits for its own account.
+      if (e instanceof UploadAccountChanged || e instanceof MaintenanceError) {
+        // Not a failure: the account changed after the pick and the capture waits for its own account, or the service
+        // is under maintenance and it waits for the end of that.
         await this.store.updateState(item.id, TransferState.waiting, 0, null)
         this.progress.delete(item.id)
         this.emit()
