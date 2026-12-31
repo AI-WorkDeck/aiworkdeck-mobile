@@ -103,6 +103,7 @@ jobs:
             -only-testing:WorkdeckUITests/DuoSecondaryScreensTests
             -only-testing:WorkdeckUITests/DuoWorkspaceContinuityTests
             -only-testing:WorkdeckUITests/PersonalWorkspaceFlowTests
+            -only-testing:WorkdeckUITests/AssistantConsentTests
             -only-testing:WorkdeckUITests/FirmFixtureShotsTests
             -only-testing:WorkdeckUITests/AssistantsAreaTests
           )
