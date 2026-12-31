@@ -132,7 +132,10 @@ final class PersonalWorkspaceModel {
             guard reply.requestId == question.requestId else { throw APIError(message: tr("error.badResponse")) }
             messages.append(PersonalMessage(role: "assistant", content: reply.answer, createdAt: reply.requestId))
             conversationID = reply.conversationId; sources = reply.sources; pending = nil; save()
-        } catch { failedRequestID = question.requestId; failedReason = Self.failureReason(error) }
+        } catch {
+            if error is MaybeProcessedError { restored = false } // the next refresh looks for this question
+            failedRequestID = question.requestId; failedReason = Self.failureReason(error)
+        }
     }
     /// A reason worth showing under "Not sent": a message the server or the access check gave for this account.
     /// Transport failures and generic texts give nil, since "Not sent" and Retry already say everything.

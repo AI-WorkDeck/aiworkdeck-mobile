@@ -611,6 +611,52 @@ final class MaintenanceTests: XCTestCase {
         func retryMove(_ move: ArchiveMove, account: ArchiveMoveAccount) async throws -> ArchiveMoveReply { throw URLError(.badURL) }
         func uploadMoveTarget(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async throws { throw URLError(.badURL) }
     }
+
+    /// The server finished the question and the connection broke before its answer: the model says so, sends nothing
+    /// again, and the next refresh finds the one that was done.
+    @MainActor func testAQuestionDoneBeforeTheConnectionBrokeIsFoundByARefresh() async throws {
+        let model = PersonalWorkspaceModel(service: PersonalWorkspaceService(session: MaintenanceStub.session(), baseURL: { URL(string: "https://synthetic.invalid")! }, sessionID: { "synthetic" }))
+        model.conversationID = nil; model.pending = nil; model.messages = []
+        func posted(_ request: URLRequest) -> [String: String] {
+            guard let stream = request.httpBodyStream else { return [:] }
+            stream.open(); defer { stream.close() }
+            return (try? JSONSerialization.jsonObject(with: stream) as? [String: String]) ?? [:]
+        }
+        let lock = NSLock()
+        nonisolated(unsafe) var done: [(id: String, text: String)] = []
+        MaintenanceStub.answer = { request in
+            let path = request.url!.path
+            lock.lock(); defer { lock.unlock() }
+            if path.hasSuffix("/assistant/chat") {
+                let body = posted(request); done.append((body["requestId"] ?? "", body["message"] ?? ""))
+                return (502, #"{"code":502,"reason":"maybe_processed","message":"server text"}"#)
+            }
+            if path.hasSuffix("/assistant/status") { return (200, #"{"code":0,"data":{"enabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#) }
+            if path.hasSuffix("/calendar/events") { return (200, #"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#) }
+            if path.contains("/requests/"), let one = done.first(where: { path.hasSuffix($0.id) }) {
+                return (200, #"{"code":0,"data":{"status":"completed","conversationId":"conversation","requestId":"\#(one.id)","answer":"Answer","sources":[]}}"#)
+            }
+            if path.hasSuffix("/conversations/conversation") {
+                let turns = done.map { #"{"role":"user","content":"\#($0.text)"},{"role":"assistant","content":"Answer"}"# }.joined(separator: ",")
+                return (200, #"{"code":0,"data":{"conversationId":"conversation","messages":[\#(turns)]}}"#)
+            }
+            return (404, "{}")
+        }
+        func posts() -> Int { MaintenanceStub.requests.filter { $0.httpMethod == "POST" }.count }
+        await model.load() // an ordinary visit: nothing is waiting, and the model counts as restored
+        model.draft = "Synthetic question"
+        await model.send()
+        XCTAssertEqual(model.failedReason, tr("error.maybeProcessed"))
+        XCTAssertEqual(model.messages.map(\.content), ["Synthetic question"])
+        XCTAssertEqual(model.pending?.requestId, done.first?.id)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(posts(), 1, "nothing is sent again by itself")
+        await model.load()
+        XCTAssertEqual(model.messages.map(\.content), ["Synthetic question", "Answer"])
+        XCTAssertNil(model.pending); XCTAssertNil(model.failedRequestID); XCTAssertNil(model.failedReason)
+        XCTAssertEqual(posts(), 1); XCTAssertEqual(done.count, 1)
+        PersonalConversationStore.clear()
+    }
 }
 
 /// Answers every request from `answer`; nothing leaves the machine.

@@ -82,11 +82,13 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
                         .semantics { onLongClick(label = tr("personal.copyMessage")) { context.copy(content, content); true } }
                         .padding(horizontal = 14.dp, vertical = 10.dp))
             }
+            // It may have been sent: the reason stands alone, in full.
+            val maybeProcessed = failedReason == tr("error.maybeProcessed")
             if (failed) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("personal.notSent"), style = Fonts.small(), color = Tk.L.danger)
+                if (!maybeProcessed) Text(tr("personal.notSent"), style = Fonts.small(), color = Tk.L.danger)
                 TextLinkButton(tr("project.retry"), onRetry, enabled = retryEnabled, small = true)
             }
-            if (failed && failedReason != null) Text(failedReason, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = 2,
+            if (failed && failedReason != null) Text(failedReason, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = if (maybeProcessed) Int.MAX_VALUE else 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 modifier = Modifier.fillMaxWidth(0.8f).padding(end = Tk.Sp.s2))
         }

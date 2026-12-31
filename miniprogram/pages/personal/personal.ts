@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
-import { ApiError, MaintenanceError, assistantReport, billingEntry, getSession, knownOr, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
+import { ApiError, MaintenanceError, MaybeProcessedError, assistantReport, billingEntry, getSession, knownOr, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
@@ -309,7 +309,10 @@ Page({
       const nextId = this.conversation.conversationId ?? ''
       const reportPatch = this.reportConversationScope && this.reportConversationScope !== nextId ? this.resetReport() : {}
       this.setData({ ...reportPatch, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: nextId, messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
-    } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
+    } catch (error) { if (this.alive() && this.session === account) {
+      if (error instanceof MaybeProcessedError) this.restored = false // the next refresh looks for this question
+      this.setData({ error: (error as Error).message })
+    } }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
   async onPrepareCopy() {

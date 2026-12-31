@@ -305,6 +305,52 @@ class PersonalWorkspaceTest {
         } finally { server.shutdown() }
     }
 
+    /** The server finished the question and the connection broke before its answer: the state says so, sends nothing
+     *  again, and the next refresh finds the one that was done. */
+    @Test fun aQuestionDoneBeforeTheConnectionBrokeIsFoundByARefresh() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val state = PersonalWorkspaceState(backend, store)
+            val done = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+            val posts = java.util.concurrent.atomic.AtomicInteger()
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path!!
+                    fun ok(data: String) = MockResponse().setBody("""{"code":0,"data":$data}""")
+                    if (request.method == "POST") {
+                        posts.incrementAndGet()
+                        val body = request.body.readUtf8()
+                        fun field(name: String) = Regex("\"$name\":\"([^\"]+)\"").find(body)!!.groupValues[1]
+                        done += field("requestId") to field("message")
+                        return MockResponse().setResponseCode(502).setBody("""{"code":502,"reason":"maybe_processed","message":"server text"}""")
+                    }
+                    if (path.endsWith("/assistant/status")) return ok("""{"enabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}""")
+                    if (path.endsWith("/calendar/events")) return ok("""{"enabled":false,"subscriptionActive":true,"events":[]}""")
+                    done.find { path.endsWith("/requests/" + it.first) }?.let { return chat(it.first) }
+                    if (path.endsWith("/conversations/conversation")) return ok("""{"conversationId":"conversation","messages":[${
+                        done.joinToString(",") { """{"role":"user","content":"${it.second}"},{"role":"assistant","content":"Answer"}""" }}]}""")
+                    return MockResponse().setResponseCode(404)
+                }
+            }
+            suspend fun refresh() { if (state.read({}, {})) state.restoreConversation(store) }
+            refresh()
+            state.draft = "Synthetic"
+            state.send()
+            assertTrue(state.sendFailed); assertEquals(tr("error.maybeProcessed"), state.sendFailedReason)
+            assertEquals(listOf("user" to "Synthetic"), state.messages.toList())
+            assertEquals(done.single().first, store.load().pending?.requestId)
+            Thread.sleep(100)
+            assertEquals("nothing is sent again by itself", 1, posts.get())
+            refresh()
+            assertEquals(listOf("user" to "Synthetic", "assistant" to "Answer"), state.messages.toList())
+            assertFalse(state.sendFailed); assertNull(state.sendFailedReason); assertNull(state.pending); assertNull(store.load().pending)
+            assertEquals(1, posts.get()); assertEquals(1, done.size)
+        } finally { server.shutdown() }
+    }
+
     /** A relaunch with a pending first question (no conversation yet) shows its bubble with Retry; Retry keeps its id. */
     @Test fun relaunchWithPendingQuestionShowsItsBubble() = runTest {
         val server = MockWebServer(); server.start()

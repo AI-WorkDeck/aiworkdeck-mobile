@@ -273,6 +273,27 @@ for (const [name, body, says] of [
   assert.equal(asks().length, 1, 'never by itself')
 })
 
+// The server finished the question and the connection broke before its answer. The page itself (Personal.ets) cannot run
+// here; these are the requests it makes: the question once, then what a refresh reads.
+test('a question done before the connection broke is found by reading, not asked again', async () => {
+  const app = openApp(), done: string[] = []
+  answer = url => {
+    if (url.endsWith('/assistant/chat')) {
+      done.push(JSON.parse(calls[calls.length - 1].body!).requestId)
+      return { status: 502, body: { code: 502, reason: 'maybe_processed', message: 'server text' } }
+    }
+    const id = url.split('/requests/')[1]
+    if (id !== undefined) return done.includes(id) ? { status: 200, body: { code: 0, data: { status: 'completed', requestId: id, conversationId: 'c', answer: 'Answer' } } } : { status: 404 }
+    return healthy(url)
+  }
+  const posts = () => calls.filter(c => c.method === 'POST')
+  await assert.rejects(app.backend.personalRequest('assistant/chat', 'POST', { message: 'q', requestId: 'once' }, 'fake'), (e: any) => e.message === '请求可能已经处理，请先刷新确认，再决定要不要重试。')
+  await flush(); assert.equal(posts().length, 1, 'nothing is sent again by itself')
+  const found = await app.backend.personalRequest('assistant/requests/once', 'GET', null, 'fake')
+  assert.deepEqual([found.status, found.answer], ['completed', 'Answer'])
+  assert.deepEqual([posts().length, done], [1, ['once']])
+})
+
 test('no network, maintenance and a 502 before the upload itself take none of the three', async () => {
   const app = openApp(true)
   capture('c', app)
