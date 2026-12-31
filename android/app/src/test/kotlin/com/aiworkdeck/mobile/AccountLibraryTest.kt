@@ -166,8 +166,11 @@ class AccountLibraryTest {
         val slow = object : CoroutineDispatcher() {
             override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) { held.put(block) }
         }
-        val earlier = launch(slow) { model.refresh() }
-        held.take().run()
+        var earlier: Job
+        do { // a read that is done before it is waited for never comes back through [held]
+            earlier = launch(slow) { model.refresh() }
+            held.take().run()
+        } while (earlier.isCompleted)
         val late = held.take() // the phone has been read, the list is not shown yet
         val stamp = UploadAccounts.stamp(backend, prefs)
         val second = store.save(MediaKind.photo, tmp.newFile().apply { writeText("second") }, Instant.now(), null, project("甲的案件"),
