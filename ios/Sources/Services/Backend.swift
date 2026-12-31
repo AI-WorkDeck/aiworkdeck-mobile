@@ -225,6 +225,8 @@ protocol UserFacingError: LocalizedError {}
 
 struct APIError: UserFacingError {
     let message: String
+    /// The HTTP status, where the caller acts on it.
+    var status: Int? = nil
     var errorDescription: String? { message }
 }
 
@@ -485,7 +487,7 @@ actor API: ArchiveMoveServing {
 
         guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let sc = (resp as? HTTPURLResponse)?.statusCode ?? -1
-            throw APIError(message: tr("error.uploadFailed", ["code": String(sc)]))
+            throw APIError(message: tr("error.uploadFailed", ["code": String(sc)]), status: sc)
         }
         // 后端这条返回 {code,...}；code 非 0 也算失败
         if account != nil, (try? JSONDecoder().decode(CodeOnly.self, from: data)) == nil {

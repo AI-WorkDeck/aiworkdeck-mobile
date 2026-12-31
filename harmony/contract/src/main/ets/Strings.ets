@@ -18554,6 +18554,28 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "hi": "अपलोड करें",
     "ar": "رفع"
   },
+  "queue.notUploaded": {
+    "zh-Hans": "没有传上，可以手动重试。",
+    "zh-Hant": "沒有傳上，可以手動重試。",
+    "en": "Not uploaded. You can retry it.",
+    "ja": "アップロードできませんでした。手動で再試行できます。",
+    "ko": "업로드되지 않았습니다. 직접 다시 시도할 수 있습니다.",
+    "th": "อัปโหลดไม่สำเร็จ คุณลองใหม่ได้ด้วยตนเอง",
+    "ms": "Tidak dimuat naik. Anda boleh mencuba semula.",
+    "id": "Tidak terunggah. Anda dapat mencobanya lagi.",
+    "vi": "Chưa tải lên được. Bạn có thể thử lại.",
+    "fr": "Non téléversé. Vous pouvez réessayer.",
+    "de": "Nicht hochgeladen. Sie können es erneut versuchen.",
+    "es": "No se subió. Puede reintentarlo.",
+    "pt-BR": "Não enviado. Você pode tentar novamente.",
+    "it": "Non caricato. Puoi riprovare.",
+    "ru": "Не загружено. Можно повторить вручную.",
+    "el": "Δεν μεταφορτώθηκε. Μπορείτε να δοκιμάσετε ξανά.",
+    "tr": "Yüklenmedi. Yeniden deneyebilirsiniz.",
+    "nl": "Niet geüpload. U kunt het opnieuw proberen.",
+    "hi": "अपलोड नहीं हुआ। आप फिर से प्रयास कर सकते हैं।",
+    "ar": "لم يتم الرفع. يمكنك إعادة المحاولة."
+  },
   "queue.scratchUnavailable": {
     "zh-Hans": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
     "zh-Hant": "此帳號目前沒有可用的雲端儲存空間，資料無法放入臨時專案。請選擇電腦端專案後上傳。",

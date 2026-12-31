@@ -842,6 +842,7 @@
   "queue.skippedUnassigned": "Saltati {count} file non assegnati: assegnali prima a un progetto.",
   "queue.skippedOtherAccount": "Saltati {count} file di un altro account: verranno caricati quando tornerai a quell’account.",
   "queue.confirmUpload": "Carica",
+  "queue.notUploaded": "Non caricato. Puoi riprovare.",
   "queue.scratchUnavailable": "Questo account non dispone al momento di spazio cloud disponibile, quindi le acquisizioni non possono essere salvate nel progetto temporaneo. Scegli un progetto sul computer per caricarle.",
   "queue.filedTo": "Assegnato a {project}",
   "queue.openCloudStorage": "Attiva lo spazio cloud",

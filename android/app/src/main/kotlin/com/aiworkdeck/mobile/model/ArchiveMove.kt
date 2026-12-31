@@ -42,6 +42,8 @@ data class ArchiveMove(
     val retryRequested: Boolean = false,
     /** 只有服务端明确的 MOVE_NOT_REGISTERED 拒绝才解锁一次失败的登记。 */
     val registrationRejected: Boolean = false,
+    /** Requests of this move answered 502 since the last manual retry, all kinds together (dev-board#3198). */
+    val gatewayFailures: Int = 0,
 ) {
     val blocksMutation: Boolean get() = status != ArchiveMoveStatus.done && !registrationRejected
 }

@@ -352,16 +352,21 @@ export class UploadQueue {
         this.unauthorized = true
         await this.recordFailure(item.id, messageOf(e), false)
       } else {
-        await this.recordFailure(item.id, messageOf(e), true)
+        await this.recordFailure(item.id, messageOf(e), true, e instanceof ApiError && (e as ApiError).code === 502)
       }
       return false
     }
   }
 
   /** 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。 */
-  private async recordFailure(id: string, message: string, backoff: boolean): Promise<void> {
-    this.attempts.set(id, this.attemptsOf(id) + 1)
-    await this.store.updateState(id, TransferState.failed, 0, message)
+  private async recordFailure(id: string, message: string, backoff: boolean, gateway: boolean = false): Promise<void> {
+    // A 502 has its own count, on disk (dev-board#3198); no network and the rest keep theirs in memory.
+    if (gateway) {
+      await this.store.recordGatewayFailure(id, message)
+    } else {
+      this.attempts.set(id, this.attemptsOf(id) + 1)
+      await this.store.updateState(id, TransferState.failed, 0, message)
+    }
     this.progress.delete(id)
     if (backoff) {
       this.backoff.onFailure(Date.now())
@@ -379,7 +384,7 @@ export class UploadQueue {
     if (!gate.open) return
     const account: UploadAccount | null = gate.account
     const items: CaptureItem[] = await this.store.loadAllAccounts()
-    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired &&
+    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired && !i.gatewayExhausted &&
       i.state === TransferState.failed && (account === null || sendableFor(i, account)))
     let any: boolean = false
     for (const f of failed) {

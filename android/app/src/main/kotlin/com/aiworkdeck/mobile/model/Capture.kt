@@ -1,5 +1,6 @@
 package com.aiworkdeck.mobile.model
 
+import com.aiworkdeck.contract.ContractStates
 import kotlinx.serialization.Serializable
 import com.aiworkdeck.mobile.design.tr
 import java.io.File
@@ -69,6 +70,8 @@ data class StoredRow(
     val captureSession: String? = null,
     val scratchReleased: Boolean = false,
     val filedTo: FiledCopy? = null,
+    /** Uploads of this capture answered 502 since the last manual retry (dev-board#3198). On disk: reopening the app does not start over. */
+    val gatewayFailures: Int = 0,
 )
 
 data class CaptureItem(
@@ -83,7 +86,10 @@ data class CaptureItem(
     val captureSession: String? = null,
     val scratchReleased: Boolean = false,
     val filedTo: FiledCopy? = null,
+    val gatewayFailures: Int = 0,
 ) {
+    /** Sent again by itself as often as allowed after a 502: only a manual retry sends it now. */
+    val gatewayExhausted: Boolean get() = gatewayFailures > ContractStates.maxAutoRetries
     val isUnassignedWaiting: Boolean get() = project == null && filedTo == null && state == TransferState.waiting
     /** Stays on the phone and is not on its way anywhere: not filed yet, or filed as a copy. The one test for "not uploading". */
     val restsOnPhone: Boolean get() = isUnassignedWaiting || filedTo != null

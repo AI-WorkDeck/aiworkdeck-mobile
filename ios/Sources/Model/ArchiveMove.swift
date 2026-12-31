@@ -31,6 +31,8 @@ struct ArchiveMove: Codable, Sendable {
     var retryRequested = false
     /// Only the server's explicit MOVE_NOT_REGISTERED rejection unlocks a failed registration.
     var registrationRejected = false
+    /// Requests of this move answered 502 since the last manual retry, all kinds together (dev-board#3198). Nil: none.
+    var gatewayFailures: Int? = nil
     var blocksMutation: Bool { status != .done && !registrationRejected }
 }
 

@@ -149,6 +149,7 @@ actor EvidenceStore {
                 item.progress = 0
                 item.lastError = nil
                 item.cloudResumeRequired = false
+                item.gatewayFailures = 0
                 item.scratchReleased = true
                 try writeManifest(item)
             }
@@ -244,7 +245,7 @@ actor EvidenceStore {
             guard var item = try loadOne(id), !item.moveBlocksMutation, item.project != nil,
                   item.state == .failed || item.state == .waiting,
                   plan.account == nil || item.belongs(to: plan.account!, watchBinding: currentWatchBinding) else { continue }
-            item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false
+            item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false; item.gatewayFailures = 0
             try writeManifest(item)
             count += 1
         }
@@ -348,6 +349,16 @@ actor EvidenceStore {
         item.progress = progress
         // 成功时清掉旧的失败原因，否则界面会一直挂着上次那条已经不成立的错
         item.lastError = state == .failed ? error : nil
+        try writeManifest(item)
+    }
+
+    /// The upload was answered 502: counted, and past the limit the reason says it was not uploaded.
+    func recordGatewayFailure(_ id: UUID, error: String) throws {
+        guard var item = try? loadOne(id), !item.moveBlocksMutation else { return }
+        item.gatewayFailures += 1
+        item.state = .failed
+        item.progress = 0
+        item.lastError = item.cloudResumeRequired ? item.lastError : item.gatewayExhausted ? tr("queue.notUploaded") : error
         try writeManifest(item)
     }
 
@@ -504,7 +515,7 @@ actor EvidenceStore {
             accountScope: row.accountScope, captureSession: row.captureSession,
             scratchReleased: row.scratchReleased ?? false,
             archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId,
-            filedTo: row.filedTo
+            filedTo: row.filedTo, gatewayFailures: row.gatewayFailures ?? 0
         )
     }
 
@@ -516,7 +527,7 @@ actor EvidenceStore {
                             accountScope: item.accountScope, captureSession: item.captureSession,
                             scratchReleased: item.scratchReleased,
                             archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId,
-                            filedTo: item.filedTo)
+                            filedTo: item.filedTo, gatewayFailures: item.gatewayFailures)
         let u = manifestDir.appendingPathComponent("\(item.id.uuidString).json")
         try JSONEncoder.iso.encode(row).write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -561,6 +572,7 @@ private struct StoredRow: Codable {
     var archiveMove: ArchiveMove?
     var remoteClientMediaId: UUID?
     var filedTo: FiledCopy?
+    var gatewayFailures: Int?
 }
 
 struct DeviceFacts: Sendable, Codable {

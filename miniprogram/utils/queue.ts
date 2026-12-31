@@ -58,6 +58,8 @@ export interface QueueItem {
   createdAt: number
   /** 已失败的次数，超过 MAX_AUTO_RETRIES 后不再自动重试，只留手动 retry() */
   attempts?: number
+  /** 上传收到 502 的次数，单独计（dev-board#3198）：超过 MAX_AUTO_RETRIES 就停下，手动 retry() 清零 */
+  gatewayFailures?: number
 }
 
 // ---------- 持久化 + 订阅通知 ----------
@@ -354,7 +356,8 @@ export function recoverOnLaunch(): void {
   const items = readItems()
   let changed = false
   for (const it of items) {
-    const to = it.cloudResumeRequired ? 'failed' : recover(it.state, it.attempts ?? 0)
+    const stopped = it.state === 'failed' && (it.gatewayFailures ?? 0) > MAX_AUTO_RETRIES
+    const to = it.cloudResumeRequired || stopped ? 'failed' : recover(it.state, it.attempts ?? 0)
     if (to !== it.state) { it.state = to; changed = true }
   }
   if (changed) writeItems(items)
@@ -411,7 +414,7 @@ function releaseScratch(account: string): void {
   let changed = false
   for (const it of items) if (pendingScratch(it, account)) {
     Object.assign(it, { deviceId: '', projectKey: '', projectUid: undefined, projectName: t('library.unknownProject'),
-      projectScratch: undefined, state: 'waiting', errorMessage: undefined, attempts: 0, cloudResumeRequired: undefined })
+      projectScratch: undefined, state: 'waiting', errorMessage: undefined, attempts: 0, gatewayFailures: undefined, cloudResumeRequired: undefined })
     changed = true
   }
   if (changed) writeItems(items)
@@ -498,11 +501,13 @@ export function processQueue(): void {
         updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') it.state = 'waiting' })
         return
       }
-      const attempts = (next.attempts ?? 0) + 1
+      const gateway = e instanceof ApiError && e.uploadGateway
+      const attempts = ((gateway ? next.gatewayFailures : next.attempts) ?? 0) + 1
       updateItem(next.clientMediaId, (it) => {
         it.state = 'failed'
-        it.errorMessage = e instanceof Error ? e.message : t('state.failed')
-        it.attempts = attempts
+        it.errorMessage = gateway && attempts > MAX_AUTO_RETRIES ? t('queue.notUploaded') : e instanceof Error ? e.message : t('state.failed')
+        if (gateway) it.gatewayFailures = attempts
+        else it.attempts = attempts
       })
       if (attempts <= MAX_AUTO_RETRIES) {
         scheduleRetry(next.clientMediaId, attempts)
@@ -598,6 +603,7 @@ export function retryWith(plan: RetryPlan, confirmed: boolean): void {
     it.state = 'waiting'
     it.errorMessage = undefined
     it.attempts = 0
+    it.gatewayFailures = undefined
   }
   writeItems(items)
   processQueue()

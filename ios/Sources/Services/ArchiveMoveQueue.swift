@@ -39,6 +39,7 @@ actor ArchiveMoveQueue {
             $0.retryRequested = true
             $0.registrationRejected = false
             $0.lastError = nil
+            $0.gatewayFailures = nil
         }
         await onChange?()
     }
@@ -65,6 +66,8 @@ actor ArchiveMoveQueue {
     private func advance(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async -> Bool {
         let provider = currentAccount
         let isCurrent: @Sendable () -> Bool = { provider() == account }
+        // True while the request on its way sends something again, not while it only asks.
+        var sending = false
         do {
             guard isCurrent() else { return true }
             let reply: ArchiveMoveReply
@@ -90,7 +93,9 @@ actor ArchiveMoveQueue {
                 throw APIError(message: tr("queue.copyCorrupt"))
             }
             guard isCurrent() else { return true }
+            sending = true
             try await service.uploadMoveTarget(latest, move: pending, account: account)
+            sending = false
             guard isCurrent() else { return true }
             try await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.targetUploaded = true; $0.lastError = nil
@@ -108,9 +113,16 @@ actor ArchiveMoveQueue {
             guard isCurrent() else { return true }
             let message = userFacingMessage(for: error)
             let rejected = !move.registered && error is ArchiveMoveRegistrationRejected
+            let gateway = sending && (error as? APIError)?.status == 502
             try? await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.lastError = message
                 if rejected { $0.registrationRejected = true; $0.status = .failed; $0.retryRequested = false }
+                if gateway {
+                    let failures = ($0.gatewayFailures ?? 0) + 1
+                    $0.gatewayFailures = failures
+                    // Sent again by itself as often as allowed: it stays unfinished until the user retries the move.
+                    if failures > ContractStates.maxAutoRetries { $0.status = .failed; $0.retryRequested = false }
+                }
             }
             await onChange?()
         }

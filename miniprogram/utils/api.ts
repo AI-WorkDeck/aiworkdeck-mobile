@@ -41,6 +41,8 @@ export class ApiError extends Error {
   outTradeNo: string | null
   /** HTTP 层失败时的状态码；信封失败为 0。 */
   httpStatus = 0
+  /** The upload request itself was answered 502 (not one of the checks before it). */
+  uploadGateway = false
   constructor(code: number, message: string, kind: ApiErrorKind | null = null, outTradeNo: string | null = null) {
     super(message)
     this.code = code
@@ -751,6 +753,7 @@ export async function uploadMedia(opts: {
           const value = (body as { organization?: CaptureOrganization }).organization
           resolve(value ?? (organize ? { state: 'unknown' } : wanted ? { state: 'failed', notice: t('cloudConsent.needed') } : undefined))
         } catch (e) {
+          if (res.statusCode === 502 && e instanceof ApiError) e.uploadGateway = true
           reject(e)
         }
       },

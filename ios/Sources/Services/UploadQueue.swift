@@ -111,9 +111,12 @@ actor UploadQueue {
                 // 失败退回 failed 而不是 waiting：否则会立刻被下一轮捞起来无限重试，
                 // 把弱网下本来能成的那几条也挤掉。重试由用户或下次启动触发。
                 // 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。
-                try? await store.updateState(
-                    item.id, to: .failed, progress: 0,
-                    error: userFacingMessage(for: error))
+                let reason = userFacingMessage(for: error)
+                if (error as? APIError)?.status == 502 { // counted on disk, up to a limit (dev-board#3198)
+                    try? await store.recordGatewayFailure(item.id, error: reason)
+                } else {
+                    try? await store.updateState(item.id, to: .failed, progress: 0, error: reason)
+                }
                 lastFailedRoundAt = Date()
                 autoRetryBackoff = min(autoRetryBackoff * 2, 15 * 60)
                 await onChange?()
@@ -134,7 +137,7 @@ actor UploadQueue {
         if hasFailed {
             let waited = lastFailedRoundAt.map { Date().timeIntervalSince($0) } ?? .infinity
             if waited >= autoRetryBackoff {
-                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired {
+                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired && !f.gatewayExhausted {
                     try? await store.updateState(f.id, to: .waiting, progress: 0)
                 }
                 await onChange?()

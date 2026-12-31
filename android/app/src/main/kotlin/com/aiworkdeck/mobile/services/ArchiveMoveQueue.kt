@@ -1,5 +1,6 @@
 package com.aiworkdeck.mobile.services
 
+import com.aiworkdeck.contract.ContractStates
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.model.ArchiveMove
 import com.aiworkdeck.mobile.model.ArchiveMoveAccount
@@ -43,7 +44,7 @@ class ArchiveMoveQueue(
         val move = store.archiveMoveItem(id)?.archiveMove
         if (account == null || move == null || move.accountBinding != account.binding) throw ApiError(1, tr("queue.moveAccountChanged"))
         store.updateArchiveMove(id, move.requestId, { currentAccount() == account }) {
-            it.copy(retryRequested = true, registrationRejected = false, lastError = null)
+            it.copy(retryRequested = true, registrationRejected = false, lastError = null, gatewayFailures = 0)
         }
         onChange?.invoke()
     }
@@ -81,6 +82,8 @@ class ArchiveMoveQueue(
     /** False when the server is in maintenance: the round ends and every move waits as it is. */
     private suspend fun advance(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount): Boolean {
         val isCurrent = { currentAccount() == account }
+        // True while the request on its way sends something again, not while it only asks.
+        var sending = false
         try {
             if (!isCurrent()) return true
             val reply: ArchiveMoveReply = when {
@@ -99,7 +102,9 @@ class ArchiveMoveQueue(
             if (!latest.localFile.exists()) throw ApiError(1, tr("queue.copyMissing"))
             if (store.sha256(latest.localFile) != pending.sha256) throw ApiError(1, tr("queue.copyCorrupt"))
             if (!isCurrent()) return true
+            sending = true
             service.uploadMoveTarget(latest, pending, account)
+            sending = false
             if (!isCurrent()) return true
             store.updateArchiveMove(item.id, move.requestId, isCurrent) { it.copy(targetUploaded = true, lastError = null) }
             onChange?.invoke()
@@ -117,10 +122,15 @@ class ArchiveMoveQueue(
             val message = if (e is ArchiveMoveRegistrationRejected) e.message ?: tr("queue.moveUnavailable")
                 else userFacingMessage(e, tr("queue.moveUnavailable"))
             val rejected = !move.registered && e is ArchiveMoveRegistrationRejected
+            val gateway = if (sending && e is ApiError && e.code == 502) 1 else 0
             runCatching {
                 store.updateArchiveMove(item.id, move.requestId, isCurrent) {
+                    val failures = it.gatewayFailures + gateway
                     if (rejected) it.copy(lastError = message, registrationRejected = true, status = ArchiveMoveStatus.failed, retryRequested = false)
-                    else it.copy(lastError = message)
+                    // Sent again by itself as often as allowed: it stays unfinished until the user retries the move.
+                    else if (gateway > 0 && failures > ContractStates.maxAutoRetries) it.copy(lastError = message, gatewayFailures = failures,
+                        status = ArchiveMoveStatus.failed, retryRequested = false)
+                    else it.copy(lastError = message, gatewayFailures = failures)
                 }
             }
             onChange?.invoke()

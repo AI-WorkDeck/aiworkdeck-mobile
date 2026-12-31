@@ -842,6 +842,7 @@
   "queue.skippedUnassigned": "Skipped {count} unfiled file(s): file them to a project first.",
   "queue.skippedOtherAccount": "Skipped {count} file(s) captured under another account: they upload when you switch back to that account.",
   "queue.confirmUpload": "Upload",
+  "queue.notUploaded": "Not uploaded. You can retry it.",
   "queue.scratchUnavailable": "This account currently has no available cloud storage, so captures cannot be stored in the temporary project. Choose a desktop project to upload.",
   "queue.filedTo": "Assigned to {project}",
   "queue.openCloudStorage": "Turn on cloud storage",

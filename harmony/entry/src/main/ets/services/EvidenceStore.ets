@@ -72,6 +72,7 @@ function decodeRow(o: Record<string, Object>): StoredRow | null {
     project: project === null ? undefined : project,
     accountScope: getString(o, 'accountScope'),
     captureSession: getString(o, 'captureSession'),
+    gatewayFailures: getNumber(o, 'gatewayFailures'),
   }
   return row
 }
@@ -174,9 +175,22 @@ export class EvidenceStore {
         kind: row.kind, state: paused ? TransferState.failed : to, progress: paused ? 0 : progress, manifest: row.manifest,
         lastError: paused ? tr('postpaid.uploadPaused') : to === TransferState.failed && error !== null ? error : undefined,
         savedToAlbum: row.savedToAlbum, project: row.project,
-        accountScope: row.accountScope, captureSession: row.captureSession,
+        accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
       }
       this.writeRow(id, updated)
+    })
+  }
+
+  /** The upload was answered 502: counted, and past the limit the reason says it was not uploaded. */
+  async recordGatewayFailure(id: string, error: string): Promise<void> {
+    await this.run<void>(async (): Promise<void> => {
+      const row: StoredRow | null = this.readRow(id)
+      if (row === null) return
+      row.gatewayFailures = (row.gatewayFailures ?? 0) + 1
+      row.state = TransferState.failed
+      row.progress = 0
+      if (row.cloudResumeRequired !== true) row.lastError = this.toItem(id, row).gatewayExhausted ? tr('queue.notUploaded') : error
+      this.writeRow(id, row)
     })
   }
 
@@ -216,7 +230,7 @@ export class EvidenceStore {
         scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: p,
-        accountScope: row.accountScope, captureSession: row.captureSession,
+        accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
       }
       this.writeRow(id, updated)
     })
@@ -230,7 +244,7 @@ export class EvidenceStore {
         scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: true, project: row.project,
-        accountScope: row.accountScope, captureSession: row.captureSession,
+        accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
       }
       this.writeRow(id, updated)
     })
@@ -387,7 +401,7 @@ export class EvidenceStore {
         scratchReleased: row.scratchReleased,
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress,
         manifest: row.manifest, lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: row.project,
-        accountScope: scope, captureSession: undefined,
+        accountScope: scope, captureSession: undefined, gatewayFailures: row.gatewayFailures,
       }
       this.writeRow(id, updated)
       changed++
@@ -468,6 +482,7 @@ export class EvidenceStore {
     item.accountScope = row.accountScope ?? null
     item.captureSession = row.captureSession ?? null
     item.scratchReleased = row.scratchReleased === true
+    item.gatewayFailures = row.gatewayFailures ?? 0
     return item
   }
 }
