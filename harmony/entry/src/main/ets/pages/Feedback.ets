@@ -1,4 +1,5 @@
 import { promptAction, UIContext } from '@kit.ArkUI'
+import { AppModel } from '../AppModel'
 import { tr } from '../design/L10n'
 import { ApiError, Unauthorized } from '../model/Envelope'
 
@@ -22,4 +23,18 @@ export function errorText(e: Object): string {
 export function toast(ui: UIContext, message: string): void {
   const options: promptAction.ShowToastOptions = { message: message, duration: 2000 }
   ui.getPromptAction().showToast(options)
+}
+
+/** Signing out or deleting the account waits for a recording. True when there is one: the user is told to stop it first. */
+export function stopRecordingFirst(ui: UIContext): boolean {
+  if (!AppModel.shared.isCapturing()) return false
+  ui.showAlertDialog({
+    message: tr('settings.stopRecordingFirst'),
+    autoCancel: true,
+    confirm: {
+      value: tr('common.ok'),
+      action: (): void => {},
+    },
+  })
+  return true
 }

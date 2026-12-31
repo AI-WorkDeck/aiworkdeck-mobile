@@ -133,6 +133,14 @@ class Prefs(context: Context, private val defaultRegion: AccountRegion) : Region
         write = { v -> prefs.edit().apply { if (v == null) remove(KEY_PENDING_PRO) else putString(KEY_PENDING_PRO, v) }.commit() },
     )
 
+    /** Captures without a recorded account that [accountScope] asked to see (dev-board#3091). Ids only. */
+    fun viewedOldCaptures(accountScope: String?): Set<String> =
+        accountScope?.let { prefs.getString(KEY_VIEWED_OLD_CAPTURES + it, null) }?.split('\n')?.filterTo(mutableSetOf()) { it.isNotEmpty() } ?: emptySet()
+
+    fun addViewedOldCaptures(accountScope: String, ids: Set<String>) {
+        prefs.edit().putString(KEY_VIEWED_OLD_CAPTURES + accountScope, (viewedOldCaptures(accountScope) + ids).joinToString("\n")).apply()
+    }
+
     var appLocale: String
         get() = prefs.getString(KEY_APP_LOCALE, null) ?: "system"
         set(value) {
@@ -162,6 +170,7 @@ class Prefs(context: Context, private val defaultRegion: AccountRegion) : Region
         const val KEY_LIBRARY_COLUMNS = "libraryColumns"
         const val KEY_LIBRARY_VIEW_MODE = "libraryViewMode"
         const val KEY_LIBRARY_VIEWING_PROJECT = "libraryViewingProject"
+        const val KEY_VIEWED_OLD_CAPTURES = "viewedOldCaptures."
         const val KEY_APP_LOCALE = "appLocale"
         const val KEY_RECENT_PROJECTS = "recentProjectIds"
         const val KEY_PENDING_RECHARGE = "wxpayPendingRecharge"

@@ -90,7 +90,7 @@ final class RecordingFlowTests: AWDUITestCase {
         app.buttons["Select"].tap()
         item.tap()
         item.press(forDuration: 1.2)
-        app.buttons["Move to project"].tap()
+        app.buttons["Assign to project"].tap()
         let alpha = app.buttons["projectPicker.project.alpha"]
         XCTAssertTrue(alpha.waitForExistence(timeout: 5)); alpha.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Alpha project")).firstMatch.waitForExistence(timeout: 5))

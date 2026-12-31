@@ -465,6 +465,7 @@
   "personal.assistant": "Pembantu peribadi",
   "personal.calendar": "Kalendar",
   "personal.ask": "Apa yang anda perlukan hari ini?",
+  "personal.messageTooLong": "Mesej tidak boleh melebihi {max} aksara (kini {count}). Sila pendekkan sebelum menghantar.",
   "personal.askShort": "Tanya tentang projek anda",
   "personal.send": "Hantar",
   "personal.processing": "Mencari maklumat projek…",
@@ -833,5 +834,19 @@
   "queue.confirmUpload": "Muat naik",
   "queue.scratchUnavailable": "Akaun ini tiada storan awan yang tersedia buat masa ini, jadi rakaman tidak dapat disimpan dalam projek sementara. Pilih projek komputer untuk memuat naik.",
   "queue.filedTo": "Telah ditugaskan ke {project}",
-  "queue.openCloudStorage": "Aktifkan storan awan"
+  "queue.openCloudStorage": "Aktifkan storan awan",
+  "library.hiddenOther": "Dirakam di telefon ini dengan akaun lain: {n}. Kembali ke akaun itu untuk melihatnya. Tidak dapat log masuk lagi? E-mel [[support.email]].",
+  "library.hiddenVerifying": "Akaun anda sedang disahkan. Item selebihnya ({n}) muncul apabila anda dalam talian.",
+  "library.hiddenSignedOut": "Item lain di telefon ini: {n}. Log masuk ke akaun yang digunakan semasa merakamnya untuk melihatnya.",
+  "library.hiddenUnrecorded": "Foto lama tanpa rekod akaun yang mengambilnya: {n}. Semuanya masih ada di telefon ini.",
+  "library.unrecordedView": "Lihat",
+  "library.unrecordedConfirm.title": "Lihat foto lama ini ({n})?",
+  "library.unrecordedConfirm.text": "Foto ini mungkin diambil dengan akaun lain. Apabila dilihat, foto dan nama projeknya akan dipaparkan.",
+  "settings.stopRecordingFirst": "Rakaman sedang berjalan. Hentikan dan simpan dahulu, kemudian log keluar atau padam akaun.",
+  "settings.deleteAccount.saveHint": "Item di telefon ini yang belum disimpan ke album foto atau Fail: {n}. Selepas akaun dipadam, anda tidak dapat melihatnya dalam aplikasi. Simpan salinan dahulu: foto dan video ke album, rakaman ke Fail.",
+  "settings.deleteAccount.save": "Simpan ke telefon dahulu",
+  "settings.deleteAccount.saving": "Menyimpan ke telefon",
+  "settings.deleteAccount.saved": "Telah disimpan: foto dan video ada dalam album, rakaman ada dalam Fail.",
+  "settings.deleteAccount.saveLeft": "Belum disimpan: {n}. Jika akaun dipadam sekarang, item kekal di telefon ini tetapi tidak kelihatan dalam aplikasi.",
+  "settings.deleteAccount.saveAgain": "Simpan semula"
 }

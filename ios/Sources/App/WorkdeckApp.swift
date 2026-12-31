@@ -249,7 +249,7 @@ struct CaptureFlowView: View {
 #if DEBUG
         .onAppear { PersonalUITestSeed.startCaptureFixture() }
 #endif
-        .alert(tr("error.generic"), isPresented: Binding(get: { model.lastError != nil }, set: { if !$0 { model.lastError = nil } })) {
+        .alert(tr("error.generic"), isPresented: Binding(get: { model.lastError != nil && !model.showsQueue }, set: { if !$0 { model.lastError = nil } })) {
             Button(tr("common.close")) { model.lastError = nil }
         } message: { Text(model.lastError ?? "") }
         // The viewfinder is dark by function, not by theme. Scope it to this subtree: preferredColorScheme is

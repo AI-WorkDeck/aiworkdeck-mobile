@@ -25,7 +25,7 @@
     "ajv": "^8.20.0",
     "miniprogram-api-typings": "^4.0.4",
     "miniprogram-automator": "0.13.0",
-    "miniprogram-ci": "2.1.48",
+    "miniprogram-ci": "2.1.49",
     "playwright-core": "1.62.0",
     "typescript": "^5.6.3"
   },

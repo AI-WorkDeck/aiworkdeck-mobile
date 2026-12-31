@@ -113,13 +113,17 @@ test('itemsIn 按项目标识过滤，未知项目取没记项目的件', () => 
 test('未归类等待的展示、原因和计数与上传分开', () => {
   const capture = item(Date.now(), TransferState.waiting)
   capture.scratchReleased = true
+  capture.captureSession = 'session'
+  const now = { accountScope: 'me', captureSession: 'session' }
   assert.equal(capture.isUnassignedWaiting, true)
   assert.equal(capture.queueCaption, tr('queue.unassigned'))
   assert.equal(capture.unassignedHint, tr('queue.scratchUnavailable'))
-  assert.equal(tallyForItems([capture]).uploading, 0)
-  assert.equal(tallyForItems([capture]).total, 1)
+  assert.equal(tallyForItems([capture], now).uploading, 0)
+  assert.equal(tallyForItems([capture], now).total, 1)
   capture.project = proj('desktop', 'project', 'synthetic')
   assert.equal(capture.isUnassignedWaiting, false)
   assert.equal(capture.unassignedHint, '')
-  assert.equal(tallyForItems([capture]).uploading, 1)
+  assert.equal(tallyForItems([capture], now).uploading, 1)
+  const elsewhere = tallyForItems([capture], { accountScope: 'other', captureSession: 'next' })
+  assert.deepEqual([elsewhere.held, elsewhere.uploading, elsewhere.total], [1, 0, 1])
 })

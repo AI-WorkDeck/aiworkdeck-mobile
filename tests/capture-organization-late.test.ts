@@ -4,7 +4,7 @@ import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import ts from 'typescript'
-import { processQueue, listItems } from '../miniprogram/utils/queue.ts'
+import { processQueue } from '../miniprogram/utils/queue.ts'
 import { setSession } from '../miniprogram/utils/api.ts'
 
 const previous = (globalThis as any).wx
@@ -36,7 +36,7 @@ test('delayed mini-program upload cannot recreate results after logout or same-u
     if (change === 'relogin') setSession('session-b')
     pending.success({ statusCode: 200, data: JSON.stringify({ code: 0, organization: result }) })
     await new Promise(resolve => setImmediate(resolve))
-    const item = listItems()[0]
+    const item = storage.get('awd.queue')[0]
     assert.equal(item.filePath, '/synthetic/original.jpg')
     // The server took it under the account it was captured with; signing in again no longer pauses it (dev-board#2949).
     assert.equal(item.state, 'uploaded')

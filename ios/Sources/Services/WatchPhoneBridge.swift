@@ -73,7 +73,7 @@ final class WatchPhoneBridge: NSObject, WCSessionDelegate {
                 projectUid: project.projectUid)
         } else { destination = nil }
         do {
-            let context = WatchContext(destination: destination, locale: L10n.locale)
+            let context = WatchContext(destination: destination, locale: L10n.locale, binding: WatchAccountScope.current)
             try WCSession.default.updateApplicationContext(["watchContext": try JSONEncoder().encode(context)])
         } catch { lastError = tr("watch.phoneError") }
     }

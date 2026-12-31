@@ -30,8 +30,8 @@ class CloudEpochTest {
   CloudEpoch.configure(disk,restarted)
   val rotated=request.newBuilder().header("X-Session-Id","new-session").build()
   assertThrows(ApiError::class.java) { CloudEpoch.authorize(rotated,client) }
-  assertTrue(restarted.loadAll().single().cloudResumeRequired)
-  assertEquals(item.id,restarted.loadAll().single().id)
+  assertTrue(restarted.loadAllAccounts().single().cloudResumeRequired)
+  assertEquals(item.id,restarted.loadAllAccounts().single().id)
   assertTrue(disk.listFiles()!!.single().readText()=="3")
   CloudEpoch.configure(disk,restarted)
   assertThrows(ApiError::class.java) { CloudEpoch.authorize(rotated,client) }
@@ -39,14 +39,14 @@ class CloudEpochTest {
   CloudEpoch.reconnect(rotated,client)
   assertThrows(ApiError::class.java) { CloudEpoch.authorize(rotated,client,expectedGeneration=oldPreparation) }
   assertEquals("7",CloudEpoch.authorize(rotated,client).header("X-Cloud-Epoch"))
-  assertTrue(restarted.loadAll().single().cloudResumeRequired)
+  assertTrue(restarted.loadAllAccounts().single().cloudResumeRequired)
   CloudEpoch.reconnect(rotated,client)
-  assertTrue(restarted.loadAll().single().cloudResumeRequired)
+  assertTrue(restarted.loadAllAccounts().single().cloudResumeRequired)
   // dev-board#2949: an account with no recorded epoch records the server's and goes on; captures of other
   // accounts are kept out by UploadQueue's account gate, and what is paused stays paused until a retry.
   CloudEpoch.configure(File(root,"unbound-account"),restarted)
   assertEquals("7",CloudEpoch.authorize(rotated,client).header("X-Cloud-Epoch"))
-  assertTrue(restarted.loadAll().single().cloudResumeRequired)
+  assertTrue(restarted.loadAllAccounts().single().cloudResumeRequired)
   Unit
  }
  @Test fun selectedQueueItemWaitingBeforeAuthorizationCannotUseReconnectedGeneration() = runBlocking {
@@ -72,7 +72,7 @@ class CloudEpochTest {
   val queue=UploadQueue(store,uploader)
   val running=async { queue.kick() };selected.await()
   queue.pauseCloudUploads();CloudEpoch.reconnect(request,client);release.complete(Unit);running.await()
-  assertFalse(sent);assertTrue(store.loadAll().single().cloudResumeRequired)
+  assertFalse(sent);assertTrue(store.loadAllAccounts().single().cloudResumeRequired)
  }
 
 }

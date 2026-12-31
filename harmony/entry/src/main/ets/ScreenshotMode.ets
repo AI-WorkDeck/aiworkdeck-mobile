@@ -127,7 +127,7 @@ export class ScreenshotMode {
     await ServiceLocator.prefs.setSelectedProject(wantsPicker ? null : MAIN)
     await ServiceLocator.prefs.setLibraryView(LIBRARY_VIEW_GRID)
     ScreenshotMode.stagePath = await ScreenshotMode.writeStage(ctx)
-    const existing: CaptureItem[] = await ServiceLocator.store.loadAll()
+    const existing: CaptureItem[] = await ServiceLocator.store.loadAllAccounts()
     // 件数正好就是这一批，说明上一次已经摊好了：直接用，别重摊——重摊会换一批新 id，
     // 队列与图集在两张截图之间的顺序就对不上了。
     if (existing.length === SEEDS.length) return

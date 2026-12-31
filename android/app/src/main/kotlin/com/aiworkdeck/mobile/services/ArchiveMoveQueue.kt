@@ -69,7 +69,7 @@ class ArchiveMoveQueue(
 
     private suspend fun round() {
         val account = currentAccount() ?: return
-        for (item in store.loadAll()) {
+        for (item in store.loadAllAccounts()) {
             if (currentAccount() != account) return
             val move = item.archiveMove ?: continue
             if (move.accountBinding != account.binding || move.status == ArchiveMoveStatus.done || move.registrationRejected ||

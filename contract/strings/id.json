@@ -465,6 +465,7 @@
   "personal.assistant": "Asisten pribadi",
   "personal.calendar": "Kalender",
   "personal.ask": "Apa yang Anda perlukan hari ini?",
+  "personal.messageTooLong": "Pesan tidak boleh melebihi {max} karakter (saat ini {count}). Harap persingkat sebelum mengirim.",
   "personal.askShort": "Tanya tentang proyek Anda",
   "personal.send": "Kirim",
   "personal.processing": "Mencari informasi proyek…",
@@ -833,5 +834,19 @@
   "queue.confirmUpload": "Unggah",
   "queue.scratchUnavailable": "Akun ini saat ini tidak memiliki penyimpanan cloud yang tersedia, sehingga hasil pengambilan tidak dapat disimpan dalam proyek sementara. Pilih proyek desktop untuk mengunggah.",
   "queue.filedTo": "Sudah ditetapkan ke {project}",
-  "queue.openCloudStorage": "Aktifkan penyimpanan cloud"
+  "queue.openCloudStorage": "Aktifkan penyimpanan cloud",
+  "library.hiddenOther": "Diambil di ponsel ini dengan akun lain: {n}. Kembali ke akun itu untuk melihatnya. Tidak bisa masuk ke akun itu lagi? Email [[support.email]].",
+  "library.hiddenVerifying": "Akun Anda sedang dikonfirmasi. Item lainnya ({n}) muncul setelah Anda online.",
+  "library.hiddenSignedOut": "Item lain di ponsel ini: {n}. Masuk dengan akun yang dipakai saat mengambilnya untuk melihatnya.",
+  "library.hiddenUnrecorded": "Foto lama yang akunnya tidak tercatat: {n}. Semuanya masih ada di ponsel ini.",
+  "library.unrecordedView": "Lihat",
+  "library.unrecordedConfirm.title": "Lihat foto lama ini ({n})?",
+  "library.unrecordedConfirm.text": "Foto-foto ini mungkin diambil dengan akun lain. Jika dilihat, foto dan nama proyeknya akan ditampilkan.",
+  "settings.stopRecordingFirst": "Perekaman sedang berlangsung. Hentikan dan simpan dulu, lalu keluar atau hapus akun.",
+  "settings.deleteAccount.saveHint": "Item di ponsel ini yang belum disimpan ke album foto atau File: {n}. Setelah akun dihapus, Anda tidak bisa melihatnya di aplikasi. Simpan salinannya dulu: foto dan video ke album, rekaman ke File.",
+  "settings.deleteAccount.save": "Simpan dulu ke ponsel",
+  "settings.deleteAccount.saving": "Menyimpan ke ponsel",
+  "settings.deleteAccount.saved": "Tersimpan: foto dan video ada di album, rekaman ada di File.",
+  "settings.deleteAccount.saveLeft": "Belum tersimpan: {n}. Jika akun dihapus sekarang, item tetap ada di ponsel ini, tetapi tidak terlihat di aplikasi.",
+  "settings.deleteAccount.saveAgain": "Simpan lagi"
 }

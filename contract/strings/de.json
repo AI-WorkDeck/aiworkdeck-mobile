@@ -465,6 +465,7 @@
   "personal.assistant": "Persönlicher Assistent",
   "personal.calendar": "Kalender",
   "personal.ask": "Was brauchen Sie heute?",
+  "personal.messageTooLong": "Die Nachricht darf höchstens {max} Zeichen lang sein (aktuell {count}). Bitte kürzen Sie sie vor dem Senden.",
   "personal.askShort": "Fragen zu Ihren Projekten",
   "personal.send": "Senden",
   "personal.processing": "Projektinformationen werden gesucht…",
@@ -833,5 +834,19 @@
   "queue.confirmUpload": "Hochladen",
   "queue.scratchUnavailable": "Für dieses Konto ist derzeit kein Cloud-Speicher verfügbar. Aufnahmen können daher nicht im temporären Projekt gespeichert werden. Wählen Sie zum Hochladen ein Desktop-Projekt.",
   "queue.filedTo": "Zugewiesen an {project}",
-  "queue.openCloudStorage": "Cloud-Speicher aktivieren"
+  "queue.openCloudStorage": "Cloud-Speicher aktivieren",
+  "library.hiddenOther": "Auf diesem Telefon mit einem anderen Konto aufgenommen: {n}. Wechseln Sie zu diesem Konto zurück, um sie zu sehen. Kein Zugang mehr zu diesem Konto? Schreiben Sie an [[support.email]].",
+  "library.hiddenVerifying": "Ihr Konto wird bestätigt. Die übrigen Aufnahmen ({n}) erscheinen, sobald Sie online sind.",
+  "library.hiddenSignedOut": "Weitere Aufnahmen auf diesem Telefon: {n}. Melden Sie sich mit dem Konto an, mit dem sie aufgenommen wurden, um sie zu sehen.",
+  "library.hiddenUnrecorded": "Ältere Fotos ohne Angabe, mit welchem Konto sie aufgenommen wurden: {n}. Sie sind alle noch auf diesem Telefon.",
+  "library.unrecordedView": "Ansehen",
+  "library.unrecordedConfirm.title": "Diese älteren Fotos ({n}) ansehen?",
+  "library.unrecordedConfirm.text": "Diese Fotos wurden möglicherweise mit einem anderen Konto aufgenommen. Beim Ansehen werden die Fotos und ihre Projektnamen angezeigt.",
+  "settings.stopRecordingFirst": "Eine Aufnahme läuft. Stoppen und speichern Sie sie zuerst, bevor Sie sich abmelden oder das Konto löschen.",
+  "settings.deleteAccount.saveHint": "Aufnahmen auf diesem Telefon, die noch nicht im Fotoalbum oder in „Dateien“ gesichert sind: {n}. Nach dem Löschen des Kontos sehen Sie sie in der App nicht mehr. Sichern Sie am besten zuerst eine Kopie: Fotos und Videos im Album, Tonaufnahmen in „Dateien“.",
+  "settings.deleteAccount.save": "Zuerst sichern",
+  "settings.deleteAccount.saving": "Wird auf dem Telefon gesichert",
+  "settings.deleteAccount.saved": "Gesichert: Fotos und Videos sind im Album, Tonaufnahmen in „Dateien“.",
+  "settings.deleteAccount.saveLeft": "Noch nicht gesichert: {n}. Wenn Sie das Konto jetzt löschen, bleiben sie auf diesem Telefon, sind in der App aber nicht mehr zu sehen.",
+  "settings.deleteAccount.saveAgain": "Erneut sichern"
 }

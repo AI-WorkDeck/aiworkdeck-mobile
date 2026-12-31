@@ -1,8 +1,10 @@
 import { Prefs } from './services/Prefs'
 import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, RelayProject, ProjectLocation, sameProject } from './model/Capture'
-import { TransferState } from './model/TransferState'
+import { TransferState, TransferStateOps } from './model/TransferState'
 import { Tally, tallyForItems } from './model/TransferTally'
+import { CaptureStamp, RetryPlan, isHeldOnPhone, ownsCapture } from './model/UploadAccount'
+import { CaptureSplit, HiddenCaptures, nothingHidden, splitCaptures } from './model/CaptureVisibility'
 import { isDesktopOnline, otherPendingCount } from './model/AppModelLogic'
 import { Unauthorized } from './model/Envelope'
 import { AlbumSaver } from './services/AlbumSaver'
@@ -42,14 +44,19 @@ export class AppModel {
   static readonly shared: AppModel = new AppModel()
 
   route: Route = Route.boot
-  /** 全部影像，跨项目。图集切项目、队列页数「别处还有多少」都要看全量。 */
+  /** 当前账号能看的影像，跨项目（dev-board#3091）。页面只从这里取；其余的只有件数，见 hiddenCaptures。 */
   items: CaptureItem[] = []
+  hiddenCaptures: HiddenCaptures = nothingHidden()
   selectedProject: RelayProject | null = null
   /** 最近一次 myProjects() 成功、且返回里含当前项目那台设备的时刻。 */
   desktopLastSeenMs: number | null = null
   usage: MediaUsage | null = null
   /** 本次登录拿到的账号。冷启动只恢复会话不恢复账号（那要多打一次网络），所以可能为 null。 */
   account: AccountUser | null = null
+  /** Goes up with every sign-in and sign-out: a question asked before that is void (dev-board#2949). */
+  accountGeneration: number = 0
+  /** The session's account as of the last refresh; tells which captures wait for theirs. */
+  private stamp: CaptureStamp = { accountScope: null, captureSession: null }
 
   private signedIn: boolean = false
   private booted: boolean = false
@@ -134,6 +141,7 @@ export class AppModel {
       this.scheduleRefresh()
     }
     this.startHeartbeat()
+    if (this.signedIn && this.stamp.accountScope === null) await this.verifyAccount()
   }
 
   /**
@@ -159,8 +167,9 @@ export class AppModel {
     if (!this.signedIn) return
     await ServiceLocator.queue.autoKick()
     await this.refreshDesktopOnline()
-    await this.refresh()
-    if (ServiceLocator.queue.consumeUnauthorized()) await this.signOut()
+    if (this.stamp.accountScope === null) await this.verifyAccount()
+    else await this.refresh()
+    if (ServiceLocator.queue.consumeUnauthorized()) await this.sessionExpired()
   }
 
   /** 统一目录长期保留项目；在线状态只认来源位置的真实心跳。 */
@@ -175,7 +184,7 @@ export class AppModel {
       this.emit()
     } catch (e) {
       if (e instanceof Unauthorized) {
-        await this.signOut()
+        await this.sessionExpired()
         return
       }
       // 读不到不等于对面不在——网络抖一下就宣布离线是噪音，交给三分钟窗口自己过期
@@ -188,7 +197,14 @@ export class AppModel {
   /** 登录成功。已经选过项目的（换手机重装之外的情形）直接回取景器，不再问一遍。 */
   async didLogin(user: AccountUser): Promise<void> {
     this.signedIn = true
+    this.accountGeneration++
+    this.clearCaptures()
     this.account = user
+    try {
+      await ServiceLocator.rememberSignedIn(user.id)
+    } catch (e) {
+      hilog.warn(DOMAIN, TAG, 'rememberSignedIn failed: %{public}s', messageOf(e))
+    }
     this.selectedProject = await this.readSelectedProject()
     this.route = this.routeForState()
     this.emit()
@@ -209,10 +225,30 @@ export class AppModel {
   }
 
   /**
+   * A request was refused with "sign in again". The session it was sent with is gone by then; if there is one, somebody
+   * signed in meanwhile and stays signed in (dev-board#3091). True when this phone was signed out.
+   */
+  async sessionExpired(): Promise<boolean> {
+    if (await ServiceLocator.backend.hasSession()) return false
+    await this.signOut()
+    return true
+  }
+
+  /** Videos that were stopped and are being written to the library. */
+  savingVideos: number = 0
+
+  /** A recording belongs to the account that made it: no signing out until it is stopped and saved (dev-board#3091). */
+  isCapturing(): boolean {
+    return RecorderService.shared.isActive || this.savingVideos > 0
+  }
+
+  /**
    * 退出登录。**不清本地影像**——退出不等于放弃已经拍到的东西，现场是不可复现的，
    * 登出就删是灾难性的默认。
    */
   async signOut(): Promise<void> {
+    // At once, not after the requests below: a question asked while signing out is void too.
+    this.accountGeneration++
     const organizationScope: string = Prefs.organizationScope(ServiceLocator.baseUrl(), await ServiceLocator.session.current())
     await ServiceLocator.backend.logout()
     await ServiceLocator.prefs.clearOrganization(organizationScope)
@@ -221,6 +257,8 @@ export class AppModel {
     await ServiceLocator.prefs.setSelectedProject(null)
     this.stopHeartbeat()
     this.signedIn = false
+    this.accountGeneration++
+    this.clearCaptures()
     this.account = null
     this.selectedProject = null
     this.desktopLastSeenMs = null
@@ -239,6 +277,13 @@ export class AppModel {
     await ServiceLocator.backend.deleteAccount()
     await this.signOut()
     await ServiceLocator.prefs.clearOrganization(organizationScope)
+  }
+
+  /** Saves a copy of what the library shows before the account is deleted (dev-board#3091). See AlbumSaver.saveCopies. */
+  async saveCopies(): Promise<void> {
+    const generation: number = this.accountGeneration
+    await ALBUM.saveCopies(this.items, (): boolean => generation === this.accountGeneration)
+    await this.refresh()
   }
 
   /** 云端中转区用量。设置页进页面拉一次；失败让调用方自己决定怎么显示（那里用「—」占位）。 */
@@ -279,20 +324,93 @@ export class AppModel {
     return item
   }
 
-  /** 从磁盘重读一遍。读不出来不清空界面——宁可显示上一次的状态。 */
+  /**
+   * The one place that turns the phone's captures into what the signed-in account sees (dev-board#3091).
+   * 从磁盘重读一遍。读不出来不清空界面——宁可显示上一次的状态。
+   */
   async refresh(): Promise<void> {
+    const generation: number = this.accountGeneration
+    let now: CaptureStamp
+    let split: CaptureSplit
     try {
-      this.items = await ServiceLocator.store.loadAll()
+      const all: CaptureItem[] = await ServiceLocator.store.loadAllAccounts()
+      now = await ServiceLocator.sessionStamp()
+      const viewed: string[] = await ServiceLocator.prefs.viewedOldCaptures(now.accountScope)
+      split = ScreenshotMode.enabled ? { visible: all, hidden: nothingHidden() } : splitCaptures(all, now, viewed)
     } catch (e) {
-      hilog.warn(DOMAIN, TAG, 'loadAll failed: %{public}s', messageOf(e))
+      hilog.warn(DOMAIN, TAG, 'refresh failed: %{public}s', messageOf(e))
       return
     }
+    // Somebody signed in or out meanwhile: that answer is about the previous account.
+    if (generation !== this.accountGeneration) return
+    this.stamp = now
+    this.items = split.visible
+    this.hiddenCaptures = split.hidden
     this.emit()
+    // Taken in this session before its account was known: write the account down before the session ends.
+    const scope: string | null = now.accountScope
+    if (scope === null) return
+    const unclaimed: string[] = split.visible.filter((i: CaptureItem): boolean =>
+      i.accountScope === null && ownsCapture(i, now)).map((i: CaptureItem): string => i.id)
+    if (unclaimed.length > 0) await ServiceLocator.store.claimAccount(unclaimed, scope)
+  }
+
+  /** Deletes only what this account can see: a selection can be older than the last sign-in (dev-board#3091). */
+  async remove(ids: string[]): Promise<void> {
+    const seen: string[] = this.items.map((i: CaptureItem): string => i.id).filter((id: string): boolean => ids.includes(id))
+    if (seen.length > 0) {
+      await ServiceLocator.store.remove(seen)
+      await ServiceLocator.prefs.removeOrganizationResults(seen)
+    }
+    await this.refresh()
+  }
+
+  /** Before another account's page is drawn: nothing of the previous one is left in memory (dev-board#3091). */
+  private clearCaptures(): void {
+    this.items = []
+    this.hiddenCaptures = nothingHidden()
+    this.stamp = { accountScope: null, captureSession: null }
+  }
+
+  /** Finds out whose session this is; until then some captures cannot be shown. False when it cannot be known now. */
+  async verifyAccount(): Promise<boolean> {
+    let known: boolean = false
+    try {
+      known = await ServiceLocator.uploadAccount() !== null
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, 'account not verified: %{public}s', messageOf(e))
+    }
+    await this.refresh()
+    return known
+  }
+
+  /** Shows the captures without a recorded account that the user was asked about, to the account that was asked. */
+  async viewUnrecorded(asked: HiddenCaptures): Promise<void> {
+    const scope: string | null = asked.accountScope
+    if (scope === null || scope !== this.stamp.accountScope) return
+    await ServiceLocator.prefs.addViewedOldCaptures(scope, asked.unrecorded)
+    await this.refresh()
+  }
+
+  /** "Retry all" means all this account can see: the question names projects (dev-board#3091). */
+  async retryPlan(): Promise<RetryPlan> {
+    if (this.stamp.accountScope === null) await this.verifyAccount()
+    return await ServiceLocator.queue.retryPlan(this.items.map((i: CaptureItem): string => i.id))
   }
 
   /** 三段计数只数当前项目——进度跟着项目走。 */
   tally(): Tally {
-    return tallyForItems(this.currentItems())
+    return tallyForItems(this.currentItems(), this.stamp)
+  }
+
+  /** Waiting for its account, so not on its way (dev-board#2949). */
+  isHeld(item: CaptureItem): boolean {
+    return isHeldOnPhone(item, this.stamp)
+  }
+
+  /** The status word of a capture in the library and the viewer. */
+  statusOf(item: CaptureItem): string {
+    return this.isHeld(item) ? TransferStateOps.whereItIs(item.state) : item.queueCaption
   }
 
   currentItems(): CaptureItem[] {

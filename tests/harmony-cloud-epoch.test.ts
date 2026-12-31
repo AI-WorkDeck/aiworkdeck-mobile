@@ -8,7 +8,7 @@ function loadGate(epoch:()=>number, files:string) {
  const read=()=>JSON.parse(readFileSync(files,'utf8'))
  const write=(v:any)=>writeFileSync(files,JSON.stringify(v))
  const preferences={async cloudEpochBinding(key:string){return read().bindings[key]??''},async setCloudEpochBinding(key:string,value:string){const data=read();data.bindings[key]=value;write(data)}}
- const store={async loadAll(){return read().rows.map((row:any)=>({...row,capturedAtMs:()=>row.at}))},async updateState(id:string,state:string,_p:number,_error:any,paused:boolean){const data=read();const row=data.rows.find((r:any)=>r.id===id);row.state=state;row.cloudResumeRequired=paused;write(data)}}
+ const store={async loadAllAccounts(){return read().rows.map((row:any)=>({...row,capturedAtMs:()=>row.at}))},async updateState(id:string,state:string,_p:number,_error:any,paused:boolean){const data=read();const row=data.rows.find((r:any)=>r.id===id);row.state=state;row.cloudResumeRequired=paused;write(data)}}
  const source=readFileSync(new URL('../harmony/entry/src/main/ets/services/CloudEpoch.ets',import.meta.url),'utf8')
  const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  const exports:any={}

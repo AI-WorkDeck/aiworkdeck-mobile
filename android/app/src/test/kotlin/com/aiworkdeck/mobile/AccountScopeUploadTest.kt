@@ -93,7 +93,7 @@ class AccountScopeUploadTest {
 
         assertEquals(listOf(item.id), uploader.sent)
         assertEquals(listOf<String?>("3"), uploader.epochHeaders)
-        assertEquals(TransferState.uploaded, restarted.loadAll().single().state)
+        assertEquals(TransferState.uploaded, restarted.loadAllAccounts().single().state)
     }
 
     // b. A takes a photo, B signs in: B's account receives nothing; back on A it goes out.
@@ -109,7 +109,7 @@ class AccountScopeUploadTest {
         CloudEpoch.accountChanged()   // what signing in as B does
         queue.kick()
         assertTrue(uploader.sent.isEmpty())
-        val held = store.loadAll().single()
+        val held = store.loadAllAccounts().single()
         assertEquals(TransferState.waiting, held.state)
         assertFalse(held.cloudResumeRequired)
         assertFalse(queue.hasWaiting())
@@ -122,7 +122,7 @@ class AccountScopeUploadTest {
         CloudEpoch.accountChanged()   // back to A
         queue.kick()
         assertEquals(listOf(item.id), uploader.sent)
-        assertEquals(TransferState.uploaded, store.loadAll().single().state)
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
     }
 
     // c. The server's epoch really changed: the upload is still paused and nothing is sent.
@@ -144,7 +144,7 @@ class AccountScopeUploadTest {
         UploadQueue(restarted, uploader, account = { accountA }).kick()
 
         assertEquals(listOf(first.id), uploader.sent)
-        val paused = restarted.loadAll().single { it.id == second.id }
+        val paused = restarted.loadAllAccounts().single { it.id == second.id }
         assertEquals(TransferState.failed, paused.state)
         assertTrue(paused.cloudResumeRequired)
         assertEquals("3", bindings.listFiles()!!.single { !it.name.endsWith(".tmp") }.readText())
@@ -171,7 +171,7 @@ class AccountScopeUploadTest {
     private suspend fun stuckLegacyCapture(store: EvidenceStore, name: String = "old.jpg", target: RelayProject? = project()): CaptureItem {
         val item = store.save(MediaKind.photo, photo(name), beforeLaunch, null, target)
         store.updateState(item.id, TransferState.failed, cloudResumeRequired = true)
-        return store.loadAll().single { it.id == item.id }
+        return store.loadAllAccounts().single { it.id == item.id }
     }
 
     // e. A capture stuck before the update is sent only after the user confirms the account and project.
@@ -194,11 +194,11 @@ class AccountScopeUploadTest {
         assertEquals(listOf("现场勘验" to 1), single.projects)
         queue.retry(single, confirmed = false)
         assertTrue(uploader.sent.isEmpty())
-        assertTrue(store.loadAll().single().cloudResumeRequired)
+        assertTrue(store.loadAllAccounts().single().cloudResumeRequired)
 
         queue.retry(single, confirmed = true)
         assertEquals(listOf(stuck.id), uploader.sent)
-        val sent = store.loadAll().single()
+        val sent = store.loadAllAccounts().single()
         assertEquals(TransferState.uploaded, sent.state)
         assertEquals(accountA.binding, sent.accountScope)
     }
@@ -227,7 +227,7 @@ class AccountScopeUploadTest {
 
         queue.retry(plan, confirmed = true)
         assertEquals(setOf(a.id, b.id, c.id, mine.id), uploader.sent.toSet())
-        assertEquals(TransferState.failed, store.loadAll().single { it.id == theirs.id }.state)
+        assertEquals(TransferState.failed, store.loadAllAccounts().single { it.id == theirs.id }.state)
     }
 
     // A retry confirmed under A is refused once B has signed in meanwhile.
@@ -242,7 +242,7 @@ class AccountScopeUploadTest {
         current = accountB
         assertThrows(ApiError::class.java) { runBlocking { queue.retry(plan, confirmed = true) } }
         assertTrue(uploader.sent.isEmpty())
-        assertNull(store.loadAll().single().accountScope)
+        assertNull(store.loadAllAccounts().single().accountScope)
     }
 
     // Rule 3: an old unconfirmed capture does not hold back a new one.
@@ -257,7 +257,7 @@ class AccountScopeUploadTest {
         UploadQueue(store, uploader, account = { accountA }).kick()
 
         assertEquals(listOf(fresh.id), uploader.sent)
-        val rows = store.loadAll().associateBy { it.id }
+        val rows = store.loadAllAccounts().associateBy { it.id }
         assertTrue(rows.getValue(old.id).cloudResumeRequired)
         assertEquals(TransferState.waiting, rows.getValue(oldWaiting.id).state)
         assertFalse(rows.getValue(oldWaiting.id).cloudResumeRequired)
@@ -274,7 +274,7 @@ class AccountScopeUploadTest {
         UploadQueue(store, uploader, account = { accountA }).kick()
 
         assertEquals(listOf(same.id), uploader.sent)
-        val rows = store.loadAll().associateBy { it.id }
+        val rows = store.loadAllAccounts().associateBy { it.id }
         assertEquals(accountA.binding, rows.getValue(same.id).accountScope)
         assertNull(rows.getValue(other.id).accountScope)
         assertEquals(TransferState.waiting, rows.getValue(other.id).state)
@@ -290,7 +290,7 @@ class AccountScopeUploadTest {
 
         CloudEpoch.accountChanged()
 
-        val rows = store.loadAll().associateBy { it.id }
+        val rows = store.loadAllAccounts().associateBy { it.id }
         assertEquals(TransferState.waiting, rows.getValue(waiting.id).state)
         assertFalse(rows.getValue(waiting.id).cloudResumeRequired)
         assertFalse(rows.getValue(failed.id).cloudResumeRequired)
@@ -312,7 +312,7 @@ class AccountScopeUploadTest {
         queue.retry(plan, confirmed = false)
 
         assertEquals(listOf(item.id), uploader.sent)
-        val sent = store.loadAll().single()
+        val sent = store.loadAllAccounts().single()
         assertEquals(TransferState.uploaded, sent.state)
         assertFalse(sent.cloudResumeRequired)
     }
@@ -343,7 +343,7 @@ class AccountScopeUploadTest {
 
         UploadQueue(store, ScratchUploader(writable = false), account = { accountA }).kick()
 
-        val rows = store.loadAll().associateBy { it.id }
+        val rows = store.loadAllAccounts().associateBy { it.id }
         assertNull(rows.getValue(mine.id).project)
         assertEquals("scratch", rows.getValue(theirs.id).project?.key)
         assertEquals("scratch", rows.getValue(unknown.id).project?.key)
@@ -359,7 +359,7 @@ class AccountScopeUploadTest {
         UploadQueue(store, uploader, account = { accountA }).kick()
 
         assertEquals(0, uploader.probes)
-        assertEquals("scratch", store.loadAll().single().project?.key)
+        assertEquals("scratch", store.loadAllAccounts().single().project?.key)
     }
 
     // F3: the answer is about the account that was asked; a switch while asking drops it.
@@ -373,7 +373,7 @@ class AccountScopeUploadTest {
         UploadQueue(store, uploader, account = { current }).kick()
 
         assertEquals(1, uploader.probes)
-        assertEquals("scratch", store.loadAll().single().project?.key)
+        assertEquals("scratch", store.loadAllAccounts().single().project?.key)
     }
 
     // F4: while the signed-in account is not verified yet, the capture says so instead of looking like it uploads.
@@ -421,7 +421,7 @@ class AccountScopeUploadTest {
 
         UploadQueue(store, uploader, account = { accountA }).kick()
 
-        val row = store.loadAll().single { it.id == item.id }
+        val row = store.loadAllAccounts().single { it.id == item.id }
         assertEquals(TransferState.waiting, row.state)
         assertNull(row.lastError)
     }

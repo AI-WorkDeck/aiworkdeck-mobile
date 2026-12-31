@@ -30,7 +30,7 @@ class FiledCaptureTest {
     private val scratch = RelayProject("cloud", key = "41", name = "scratch", projectUid = "scratch", isDefault = true, projectType = "SCRATCH")
     private lateinit var root: File
     private fun open() = EvidenceStore(root, DeviceFacts(model = "x", osVersion = "14", appVersion = "1.0.0"))
-    private suspend fun EvidenceStore.item(id: String) = loadAll().single { it.id == id }
+    private suspend fun EvidenceStore.item(id: String) = loadAllAccounts().single { it.id == id }
 
     /** A scratch photo that was attempted, refused and handed back to the phone. */
     private suspend fun attempted(store: EvidenceStore): CaptureItem {
@@ -46,7 +46,7 @@ class FiledCaptureTest {
         val store = newStore(); val original = attempted(store)
         store.assignToProject(original.id, matter)
         store.assignToProject(original.id, matter)
-        val copy = store.loadAll().single { it.id != original.id }
+        val copy = store.loadAllAccounts().single { it.id != original.id }
         val kept = open().item(original.id)
         assertEquals(FiledCopy(matter, copy.id), kept.filedTo)
         assertTrue(kept.localFile.exists())
@@ -89,14 +89,14 @@ class FiledCaptureTest {
     @Test fun concurrentFilingMakesOneCopy() = runTest {
         val store = newStore(); val original = attempted(store)
         coroutineScope { repeat(4) { async(Dispatchers.IO) { store.assignToProject(original.id, matter) } } }
-        assertEquals(2, store.loadAll().size)
+        assertEquals(2, store.loadAllAccounts().size)
     }
 
     @Test fun copyMadeByAnOlderVersionIsRecognised() = runTest {
         val store = newStore(); val original = attempted(store)
         val old = store.copyToProject(original.id, matter)
         store.assignToProject(original.id, matter)
-        assertEquals(2, store.loadAll().size)
+        assertEquals(2, store.loadAllAccounts().size)
         assertEquals(old.id, store.item(original.id).filedTo?.copyId)
     }
 
@@ -109,17 +109,17 @@ class FiledCaptureTest {
         store.unassignScratch(setOf(item.id))
         assertTrue(store.item(item.id).uploadAttempted)
         store.assignToProject(item.id, matter)
-        assertEquals(2, store.loadAll().size)
+        assertEquals(2, store.loadAllAccounts().size)
     }
 
     @Test fun deletingAnUnsentCopyMakesTheOriginalUnassignedAgain() = runTest {
         val store = newStore(); val original = attempted(store)
         store.assignToProject(original.id, matter)
-        val copy = store.loadAll().single { it.id != original.id }
+        val copy = store.loadAllAccounts().single { it.id != original.id }
         store.delete(setOf(copy.id))
         assertTrue(store.item(original.id).isUnassignedWaiting)
         store.assignToProject(original.id, matter)
-        val second = store.loadAll().single { it.id != original.id }
+        val second = store.loadAllAccounts().single { it.id != original.id }
         store.updateState(second.id, TransferState.uploading); store.updateState(second.id, TransferState.uploaded, 1.0)
         store.delete(setOf(second.id))
         assertNotNull("the cloud already has it", store.item(original.id).filedTo)
@@ -128,7 +128,7 @@ class FiledCaptureTest {
     @Test fun movingTheCopyRenamesWhereTheOriginalWasFiled() = runTest {
         val store = newStore(); val original = attempted(store)
         store.assignToProject(original.id, matter)
-        val copy = store.loadAll().single { it.id != original.id }
+        val copy = store.loadAllAccounts().single { it.id != original.id }
         store.moveToProject(copy.id, other)
         assertEquals(other, store.item(original.id).filedTo?.project)
     }

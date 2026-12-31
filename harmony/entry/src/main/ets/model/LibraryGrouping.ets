@@ -101,6 +101,20 @@ export function projectsIn(items: CaptureItem[], current: RelayProject | null): 
   return [head].concat(rest)
 }
 
+/**
+ * The project to look at so that at least one of these captures is on the page: the one on the page if it has one,
+ * else that of the newest. Null when none of them can be seen (dev-board#3091).
+ */
+export function projectShowing(ids: string[], all: CaptureItem[], viewing: string, current: RelayProject | null): string | null {
+  const asked: CaptureItem[] = all.filter((it: CaptureItem): boolean => ids.includes(it.id))
+  if (asked.length === 0) return null
+  if (itemsIn(all, viewing, current).some((it: CaptureItem): boolean => ids.includes(it.id))) return viewing
+  const newest: CaptureItem = asked.reduce((a: CaptureItem, b: CaptureItem): CaptureItem => b.capturedAtMs() > a.capturedAtMs() ? b : a)
+  const choice: ProjectChoice | undefined = projectsIn(all, current).find((c: ProjectChoice): boolean =>
+    itemsIn(all, c.id, current).some((it: CaptureItem): boolean => it.id === newest.id))
+  return choice === undefined ? null : choice.id
+}
+
 /** 删除确认等级：按所选里最坏的桶说话。n = 该桶件数；landed 时 n = 总数。 */
 export function deleteWarningLevel(states: TransferState[]): DeleteWarn {
   for (const phase of ContractStates.deleteWarnOrder) {

@@ -179,16 +179,31 @@ class UploadQueue(
     /**
      * 对停在中转区的影像查投递回执。查询失败静默返回——回执只是状态汇报，不该产生任何打扰。
      * 返回未投递件的中转区到期时刻（键 clientMediaId 小写），队列页拿去做到期提醒。
+     *
+     * Only asks about the current account's own captures, plus those with no recorded account (dev-board#3091): the server
+     * answers for the signed-in account's own receipts only, so a receipt proves the capture is this account's. An answer
+     * that arrives after the account changed is dropped.
      */
     suspend fun checkDelivered(): Map<String, String> = withContext(Dispatchers.IO) {
-        val uploaded = owned().filter { it.state == TransferState.uploaded }
-        if (uploaded.isEmpty()) return@withContext emptyMap()
+        val current = account?.invoke()
+        if (account != null && current == null) return@withContext emptyMap()
+        val sent = owned().filter { it.state == TransferState.uploaded || it.state == TransferState.arrived }
+        val mine = sent.filter { it.state == TransferState.uploaded && (current == null || it.accountScope == current.binding) }
+        val unrecorded = if (current == null) emptyList() else sent.filter { it.accountScope == null && (current.binding to it.id) !in askedUnrecorded }
+        if (mine.isEmpty() && unrecorded.isEmpty()) return@withContext emptyMap()
         val expiry = mutableMapOf<String, String>()
         var changed = false
-        for (batch in uploaded.chunked(50)) {
+        for (batch in (mine + unrecorded).chunked(50)) {
             val ids = batch.map { it.effectiveClientMediaId }
-            val statuses = try { uploader.mediaStatus(ids) } catch (_: Exception) { continue }
+            val statuses = try { uploader.mediaStatus(ids) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { continue }
+            if (current != null && account?.invoke() != current) return@withContext emptyMap()
             val byId = statuses.associateBy { it.clientMediaId.lowercase() }
+            if (current != null) {
+                val old = batch.filter { it.accountScope == null }
+                val proven = old.filter { it.effectiveClientMediaId.lowercase() in byId }.map { it.id }.toSet()
+                if (proven.isNotEmpty() && store.claimAccount(proven, current.binding).isNotEmpty()) changed = true
+                askedUnrecorded += old.map { current.binding to it.id }
+            }
             for (item in batch) {
                 val key = item.effectiveClientMediaId.lowercase()
                 val st = byId[key] ?: continue
@@ -203,6 +218,9 @@ class UploadQueue(
         if (changed) _changes.tryEmit(Unit)
         expiry
     }
+
+    /** Captures without a recorded account that the server was already asked about for this account, once per run. */
+    private val askedUnrecorded: MutableSet<Pair<String, String>> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** 滞留的「传输中」= 上一次进程死在上传半路。串行队列走到这里没有任何在途上传，
      * 所以此刻所有 uploading 都是尸体——复位回 waiting 重传，幂等键（clientMediaId）
@@ -308,7 +326,7 @@ class UploadQueue(
     }
 
     /** 远端移动进行中的件归 [ArchiveMoveQueue] 管，上传链一概不碰（镜像 iOS 的 moveBlocksMutation 过滤）。 */
-    private suspend fun owned(): List<CaptureItem> = store.loadAll().filter { !it.moveBlocksMutation && it.filedTo == null }
+    private suspend fun owned(): List<CaptureItem> = store.loadAllAccounts().filter { !it.moveBlocksMutation && it.filedTo == null }
 
     /**
      * The captures the queue may send now: those of the current account (dev-board#2949). A capture taken in this

@@ -113,7 +113,7 @@ export class UploadQueue {
   /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
   async autoKick(): Promise<void> {
     if (this.running) return
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed)
     const hasWork: boolean = items.some((i: CaptureItem): boolean =>
       i.state === TransferState.waiting || i.state === TransferState.uploading)
@@ -126,7 +126,7 @@ export class UploadQueue {
 
   /** Pause every pending capture until the user retries (cloud access resumed in Settings). */
   async pauseCloudUploads(): Promise<void> {
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     for (const item of items) if (item.state === TransferState.waiting || item.state === TransferState.uploading || item.state === TransferState.failed) {
       await this.store.updateState(item.id, TransferState.failed, 0, null, true)
     }
@@ -160,15 +160,27 @@ export class UploadQueue {
   /**
    * 对停在中转区的影像查投递回执。查询失败静默返回——回执只是状态汇报，不该产生任何打扰。
    * 返回未投递件的中转区到期时刻（键 clientMediaId 小写），队列页拿去做到期提醒。
+   *
+   * Only asks about the current account's own captures, plus those with no recorded account (dev-board#3091): the
+   * server answers for the signed-in account's own receipts only, so a receipt proves the capture is this account's.
+   * An answer that arrives after the account changed is dropped.
    */
   async checkDelivered(): Promise<Map<string, string>> {
     const expiry: Map<string, string> = new Map<string, string>()
-    const items: CaptureItem[] = await this.store.loadAll()
-    const uploaded: CaptureItem[] = items.filter((i: CaptureItem): boolean => i.state === TransferState.uploaded)
-    if (uploaded.length === 0) return expiry
+    const gate: Gate = await this.gate()
+    if (!gate.open) return expiry
+    const owner: UploadAccount | null = gate.account
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
+    const mine: CaptureItem[] = items.filter((i: CaptureItem): boolean =>
+      i.state === TransferState.uploaded && (owner === null || i.accountScope === owner.scope))
+    const unrecorded: CaptureItem[] = owner === null ? [] : items.filter((i: CaptureItem): boolean =>
+      i.accountScope === null && (i.state === TransferState.uploaded || i.state === TransferState.arrived) &&
+      !this.askedUnrecorded.has(owner.scope + '|' + i.id))
+    const asked: CaptureItem[] = mine.concat(unrecorded)
+    if (asked.length === 0) return expiry
     let changed: boolean = false
-    for (let start: number = 0; start < uploaded.length; start += STATUS_BATCH) {
-      const batch: CaptureItem[] = uploaded.slice(start, start + STATUS_BATCH)
+    for (let start: number = 0; start < asked.length; start += STATUS_BATCH) {
+      const batch: CaptureItem[] = asked.slice(start, start + STATUS_BATCH)
       const ids: string[] = batch.map((i: CaptureItem): string => i.manifest.clientMediaId)
       let statuses: MediaStatus[]
       try {
@@ -179,6 +191,15 @@ export class UploadQueue {
       }
       const byId: Map<string, MediaStatus> = new Map<string, MediaStatus>()
       for (const s of statuses) byId.set(s.clientMediaId.toLowerCase(), s)
+      if (owner !== null) {
+        const after: Gate = await this.gate()
+        if (!sameAccount(owner, after.account)) return new Map<string, string>()
+        const old: CaptureItem[] = batch.filter((i: CaptureItem): boolean => i.accountScope === null)
+        const proven: string[] = old.filter((i: CaptureItem): boolean =>
+          byId.has(i.manifest.clientMediaId.toLowerCase())).map((i: CaptureItem): string => i.id)
+        if (proven.length > 0 && await this.store.claimAccount(proven, owner.scope) > 0) changed = true
+        for (const i of old) this.askedUnrecorded.add(owner.scope + '|' + i.id)
+      }
       for (const item of batch) {
         const key: string = item.manifest.clientMediaId.toLowerCase()
         const st: MediaStatus | undefined = byId.get(key)
@@ -196,6 +217,9 @@ export class UploadQueue {
     return expiry
   }
 
+  /** Captures without a recorded account the server was already asked about for an account, once per run. */
+  private readonly askedUnrecorded: Set<string> = new Set<string>()
+
   // ---- 内部 ----
 
   /**
@@ -206,7 +230,7 @@ export class UploadQueue {
   private async recoverStale(): Promise<void> {
     // 系统任务表里的残留同理：单飞走到这里没有在途上传，留着的都是上次进程的尸体
     await this.uploader.sweepStale()
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     const stale: CaptureItem[] = items.filter((i: CaptureItem): boolean => i.state === TransferState.uploading)
     for (const s of stale) {
       const attempts: number = this.attemptsOf(s.id)
@@ -225,7 +249,7 @@ export class UploadQueue {
     const before: Gate = await this.gate()
     if (!before.open) return
     const owner: UploadAccount | null = before.account
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     const ids: string[] = items.filter((i: CaptureItem): boolean =>
       i.project !== null && (i.project.isDefault === true || i.project.projectType === 'SCRATCH') &&
       (i.state === TransferState.waiting || i.state === TransferState.failed) &&
@@ -240,10 +264,10 @@ export class UploadQueue {
 
   /**
    * 目标项目按件走；没记项目的件跳过（等旧记录被用户手动归类）。
-   * 先传最早拍的：loadAll 按拍摄时间降序，取最后一个即最早。
+   * 先传最早拍的：loadAllAccounts 按拍摄时间降序，取最后一个即最早。
    */
   private async nextPending(account: UploadAccount | null): Promise<CaptureItem | null> {
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     const pending: CaptureItem[] = items.filter((i: CaptureItem): boolean =>
       !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
     return pending.length === 0 ? null : pending[pending.length - 1]
@@ -251,7 +275,7 @@ export class UploadQueue {
 
   private async hasActionableWaiting(account: UploadAccount | null): Promise<boolean> {
     if (this.account !== null && account === null) return false
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     return items.some((i: CaptureItem): boolean =>
       !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
   }
@@ -332,7 +356,7 @@ export class UploadQueue {
     const gate: Gate = await this.gate()
     if (!gate.open) return
     const account: UploadAccount | null = gate.account
-    const items: CaptureItem[] = await this.store.loadAll()
+    const items: CaptureItem[] = await this.store.loadAllAccounts()
     const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired &&
       i.state === TransferState.failed && (account === null || sendableFor(i, account)))
     let any: boolean = false

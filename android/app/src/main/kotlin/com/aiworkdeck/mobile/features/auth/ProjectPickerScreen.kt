@@ -10,7 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import com.aiworkdeck.mobile.design.ConfirmDialog
 import com.aiworkdeck.mobile.design.FormField
+import com.aiworkdeck.mobile.services.RecordingState
 import com.aiworkdeck.mobile.design.GateState
 import com.aiworkdeck.mobile.design.LoadingLine
 import com.aiworkdeck.mobile.design.RowMin
@@ -92,6 +94,7 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
     val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf<List<RelayProject>>(emptyList()) }
     var cloud by remember { mutableStateOf(CloudWritable.unknown) }
+    var recordingFirst by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -203,8 +206,10 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
                 }
             }
         }
+        if (recordingFirst) ConfirmDialog(tr("settings.stopRecordingFirst"), null, confirm = tr("common.ok"),
+            onConfirm = { recordingFirst = false }, onDismiss = { recordingFirst = false }, dismiss = null)
         if (titleKey == null) {
-            TextLinkButton(tr("common.signOut"), { model.signOut() }, color = Tk.L.fgMuted, small = true,
+            TextLinkButton(tr("common.signOut"), { RecordingState.leaveAccount({ recordingFirst = true }) { model.signOut() } }, color = Tk.L.fgMuted, small = true,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = Tk.Sp.s2))
         }
     }

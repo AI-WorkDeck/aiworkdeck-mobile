@@ -465,6 +465,7 @@
   "personal.assistant": "パーソナルアシスタント",
   "personal.calendar": "予定",
   "personal.ask": "今日は何を調べますか?",
+  "personal.messageTooLong": "メッセージは{max}文字以内で入力してください（現在{count}文字）。短くしてから送信してください。",
   "personal.askShort": "案件について質問",
   "personal.send": "送信",
   "personal.processing": "案件情報を検索しています…",
@@ -833,5 +834,19 @@
   "queue.confirmUpload": "アップロード",
   "queue.scratchUnavailable": "このアカウントでは現在クラウドストレージを利用できないため、撮影した資料を一時プロジェクトに保存できません。パソコン側のプロジェクトを選択してアップロードしてください。",
   "queue.filedTo": "{project} に割り当て済み",
-  "queue.openCloudStorage": "クラウドストレージを有効にする"
+  "queue.openCloudStorage": "クラウドストレージを有効にする",
+  "library.hiddenOther": "この端末には別のアカウントで撮影したものが {n} 件あります。そのアカウントに戻すと表示されます。そのアカウントに入れなくなった場合は [[support.email]] までご連絡ください。",
+  "library.hiddenVerifying": "アカウントを確認しています。インターネットに接続すると残りの {n} 件が表示されます。",
+  "library.hiddenSignedOut": "この端末にはほかに {n} 件あります。撮影時のアカウントでサインインすると表示されます。",
+  "library.hiddenUnrecorded": "どのアカウントで撮影したか記録のない古い写真が {n} 件あります。写真はすべてこの端末に残っています。",
+  "library.unrecordedView": "表示",
+  "library.unrecordedConfirm.title": "この古い写真 {n} 件を表示しますか？",
+  "library.unrecordedConfirm.text": "別のアカウントで撮影された写真の可能性があります。表示すると、写真とプロジェクト名が見えるようになります。",
+  "settings.stopRecordingFirst": "録音または録画中です。先に停止して保存してから、サインアウトまたはアカウントの削除を行ってください。",
+  "settings.deleteAccount.saveHint": "この端末には、写真アルバムにも「ファイル」にも保存していないものが {n} 件あります。アカウントを削除すると、アプリでは見られなくなります。先にコピーを保存してください。写真と動画はアルバムに、録音は「ファイル」に保存します。",
+  "settings.deleteAccount.save": "先に端末に保存",
+  "settings.deleteAccount.saving": "端末に保存しています",
+  "settings.deleteAccount.saved": "保存しました。写真と動画はアルバムに、録音は「ファイル」にあります。",
+  "settings.deleteAccount.saveLeft": "まだ {n} 件保存できていません。今アカウントを削除すると、この端末には残りますが、アプリでは見られなくなります。",
+  "settings.deleteAccount.saveAgain": "もう一度保存"
 }

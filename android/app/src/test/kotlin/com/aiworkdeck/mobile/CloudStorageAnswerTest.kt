@@ -47,7 +47,7 @@ class CloudStorageAnswerTest {
         val cloud = Cloud(CloudWritable.unknown); val queue = UploadQueue(store, cloud)
         queue.kick()
         assertEquals(listOf(desktop.id), cloud.sent)
-        val kept = store.loadAll().single { it.id == mine.id }
+        val kept = store.loadAllAccounts().single { it.id == mine.id }
         assertEquals(scratch, kept.project)
         assertFalse(kept.scratchReleased)
         assertNull(kept.unassignedHint)
