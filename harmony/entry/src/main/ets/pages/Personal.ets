@@ -91,7 +91,11 @@ export struct Personal {
     return result
   }
   private async restoreConversation(version: number): Promise<void> {
-    if (this.conversationStore === null) this.conversationStore = await PersonalConversationStore.open()
+    if (this.conversationStore === null) {
+      const opened: PersonalConversationStore = await PersonalConversationStore.open()
+      if (!this.alive || version !== this.version) return
+      this.conversationStore = opened
+    }
     const value: PersonalConversation = await this.conversationStore.load()
     if (!await this.current(version)) return
     this.desktopCopy = value.desktopCopy
@@ -173,6 +177,8 @@ export struct Personal {
         if (!this.alive || version !== this.version) return
         if (this.notificationId.length > 0) { this.tab = 'calendar'; const event: PersonalEvent | undefined = this.events.find((e: PersonalEvent): boolean => e.id === this.notificationId); if (event !== undefined) this.detail(event); this.notificationId = '' }
       } catch (e) { if (this.alive && version === this.version) this.calendarError = errorText(e as Object) }
+      // The assistant can be on without a conversation: it was just turned on and the status refresh failed.
+      if (this.conversationStore === null && this.assistantEnabled && this.assistantSubscribed) restore = true
       if (restore && this.alive && version === this.version) await this.restoreConversation(version)
     } finally { if (version === this.version) this.loading = false }
   }

@@ -315,7 +315,8 @@ class PersonalWorkspaceState(
             calendar = next; calendarError = null
             replaceReminders(calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList())
         } catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
-        return restore
+        // The assistant can be on without a conversation: it was just turned on and the status request failed.
+        return restore || (conversationStore == null && status?.enabled == true && status?.canUseCloud == true)
     }
     /** The part of [configure] before the reload, without what needs Android. */
     internal suspend fun save(feature: String, enabled: Boolean, clearStore: suspend () -> Unit) {

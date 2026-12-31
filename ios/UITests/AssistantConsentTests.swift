@@ -3,6 +3,7 @@
 import XCTest
 
 /// The page the user reads before the Assistant is turned on (dev-board#3076). Made-up data from the UI-test seeds only.
+/// No explicit terminate between launches (dev-board#2343, see PersonalWorkspaceFlowTests): the next launch replaces the running app.
 /// With TEST_RUNNER_AWD_SHOT_DIR set, `testShots` also writes its pictures there; TEST_RUNNER_AWD_SHOT_LANGS picks the languages.
 final class AssistantConsentTests: AWDUITestCase {
     private var env: [String: String] { ProcessInfo.processInfo.environment }
@@ -53,7 +54,6 @@ final class AssistantConsentTests: AWDUITestCase {
             turnOn(app)
             app.buttons["assistantConsent.agree"].tap()
             XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForNonExistence(timeout: 8))
-            app.terminate()
         }
     }
 
@@ -95,7 +95,6 @@ final class AssistantConsentTests: AWDUITestCase {
                 shot("\(language)-\(size)-1", folder)
                 scrollToPolicy(app)
                 shot("\(language)-\(size)-2", folder)
-                app.terminate()
             }
         }
     }

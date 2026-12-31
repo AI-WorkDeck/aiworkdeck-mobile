@@ -78,6 +78,39 @@ class PersonalWorkspaceTest {
         }
     }
 
+    /** Turned on while the refresh fails: the page shows the field, so a question typed there has to be sent. */
+    @Test fun aQuestionIsSentAfterTurningOnWhenTheRefreshFails() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val state = PersonalWorkspaceState(backend)
+            // What load() does around its two requests, with a store that needs no Android.
+            suspend fun refresh() { if (state.read({}, {})) state.restoreConversation(PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })) }
+            val posts = mutableListOf<String>()
+            var written = false
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = when {
+                    request.method == "PUT" -> { written = true; assistant(true) }
+                    request.method == "POST" -> {
+                        posts += request.path.orEmpty()
+                        chat(Regex("\"requestId\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1])
+                    }
+                    !written && request.path.orEmpty().endsWith("/assistant/status") -> assistant(false)
+                    else -> MockResponse().setResponseCode(500)
+                }
+            }
+            refresh()
+            state.save("assistant", true) {}
+            refresh()
+            assertEquals(true, state.status?.enabled)
+            assertEquals(tr("error.network"), state.error)
+            state.send("What is due?")
+            assertEquals(listOf("/api/mobile/assistant/chat"), posts)
+            assertEquals(listOf("user" to "What is due?", "assistant" to "Answer"), state.messages.toList())
+        } finally { server.shutdown() }
+    }
+
     /** R1 D8: truncated:true shows the line; false, absent, null or a wrong type do not, and never fail the calendar. */
     @Test fun calendarTruncatedFlag() = runTest {
         val server = MockWebServer(); server.start()
