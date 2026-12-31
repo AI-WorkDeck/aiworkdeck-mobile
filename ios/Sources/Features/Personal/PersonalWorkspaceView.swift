@@ -107,6 +107,9 @@ final class PersonalWorkspaceModel {
         entry = await readPostpaidEntry()
         if entry != .unknown { postpaidEntry = entry }
     }
+    /// What maintenance had refused here (dev-board#3198), once nothing is loading.
+    var refused: String? { loading || busy ? nil : [error, calendarError, failedReason].first { Maintenance.shared.isLine($0) } ?? nil }
+
     /// Waiting for the answer to the question at the end of the list (drawn as the thinking line).
     var thinking: Bool { busy && pending != nil && failedRequestID == nil }
 
@@ -189,7 +192,7 @@ final class PersonalWorkspaceModel {
             let receipt = try await service.desktopCopyStatus(value.request)
             guard desktopCopy?.request == value.request else { return }
             desktopCopy?.receipt = receipt; error = nil; save()
-        } catch is CancellationError {} catch { self.error = tr("personal.copy.unknown") }
+        } catch is CancellationError {} catch { self.error = maintenanceOr(error, "personal.copy.unknown") }
     }
     func retryDesktopCopy() async {
         guard desktopCopy?.canRetry == true, !copyBusy, !busy else { return }
@@ -197,7 +200,7 @@ final class PersonalWorkspaceModel {
         defer { copyBusy = false }
         if desktopCopy?.receipt?.terminal == true { desktopCopy?.request.requestId = UUID().uuidString.lowercased(); desktopCopy?.receipt = nil; save() }
         do { try await submitDesktopCopy(); error = nil }
-        catch is CancellationError {} catch { self.error = tr("personal.copy.unknown") }
+        catch is CancellationError {} catch { self.error = maintenanceOr(error, "personal.copy.unknown") }
     }
     private func restore() async {
         guard !busy else { return }; busy = true
@@ -267,6 +270,8 @@ struct PersonalWorkspaceView: View {
         // Capture workbench (photo, video, and audio) stays uniformly dark so mode switches never flash white.
         .preferredColorScheme(model.selectedTab == "capture" ? .dark : nil)
         .task { await model.load() }
+        // Reading only: a question that was not sent waits for its Retry.
+        .afterMaintenance(model.refused) { await model.load() }
         .task { await assistants.refresh() }
         .onChange(of: model.selectedTab == "assistant" && scenePhase == .active, initial: true) { _, visible in assistants.setVisible(visible) }
         // Keyed on the account generation, not the id: the id of a restored session changes from 0 to the real one when
@@ -330,7 +335,7 @@ struct AssistantView: View {
             VStack(spacing: 0) {
                 if let status = model.status, gated {
                     gate(status)
-                    if let error = model.error {
+                    if let error = MaintenanceState.shared.text(model.error) {
                         StatusLine(text: error, isError: true, retry: { Task { await model.load() } }, retryID: "personal.gateRetry")
                             .padding(.horizontal, T.Sp.s5)
                             .padding(.bottom, T.Sp.s3)
@@ -414,7 +419,7 @@ struct AssistantView: View {
                         PersonalMessageView(
                             message: message,
                             failed: message.role == "user" && message.createdAt != nil && message.createdAt == model.failedRequestID,
-                            failureReason: model.failedReason,
+                            failureReason: MaintenanceState.shared.text(model.failedReason),
                             retry: { sendTick += 1; Task { await model.retry() } }
                         )
                         .arrivalTransition(reduceMotion: reduceMotion)
@@ -531,7 +536,7 @@ struct AssistantView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: T.Sp.s2) {
-            if let error = model.error {
+            if let error = MaintenanceState.shared.text(model.error) {
                 StatusLine(text: error, isError: true, retry: { Task { await model.load() } }).disabled(model.busy)
             }
             if let copy = model.desktopCopy {
@@ -614,7 +619,7 @@ private struct PersonalCalendarView: View {
                     gate(calendar)
                 } else if model.calendar == nil {
                     VStack(alignment: .leading) {
-                        if let error = model.calendarError {
+                        if let error = MaintenanceState.shared.text(model.calendarError) {
                             StatusLine(text: error, isError: true, retry: { Task { await model.load() } })
                         } else {
                             LoadingSlot()
@@ -684,7 +689,7 @@ private struct PersonalCalendarView: View {
                 }
                 if notificationError { StatusLine(text: tr("personal.remindersUnavailable"), isError: true) }
                 if model.calendar?.isTruncated == true { StatusLine(text: tr("personal.calendarTruncated")) }
-                if let error = model.calendarError { StatusLine(text: error, isError: true, retry: { Task { await model.load() } }) }
+                if let error = MaintenanceState.shared.text(model.calendarError) { StatusLine(text: error, isError: true, retry: { Task { await model.load() } }) }
             }
             .padding(.bottom, T.Sp.s2)
             .listRowInsets(EdgeInsets(top: T.Sp.s2, leading: T.Sp.s5, bottom: T.Sp.s2, trailing: T.Sp.s5))

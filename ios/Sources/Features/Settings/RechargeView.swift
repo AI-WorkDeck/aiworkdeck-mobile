@@ -71,8 +71,8 @@ struct RechargeView: View {
             }
             .background(T.LD.groupedPage.ignoresSafeArea())
             .pinnedActions(on: T.LD.groupedPage) {
-                if !hint.isEmpty {
-                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError ? T.LD.danger : T.LD.fgMuted)
+                if let hint = MaintenanceState.shared.text(hint), !hint.isEmpty {
+                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError && !Maintenance.shared.isLine(hint) ? T.LD.danger : T.LD.fgMuted)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, T.Sp.s2)
@@ -125,7 +125,7 @@ struct RechargeView: View {
             // 服务端 message 经 LangText 已是可读话术，原样展示；不按措辞分支
             fail(e.message)
         } catch {
-            fail(tr("recharge.failed"))
+            fail(maintenanceOr(error, "recharge.failed"))
         }
     }
 

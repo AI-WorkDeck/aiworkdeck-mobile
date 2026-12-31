@@ -213,10 +213,16 @@ final class MaintenanceState {
     func sync() { let now = Maintenance.shared.current; if now != lines { lines = now } }
 
     /// The sentence of the signed-in server while it lasts.
-    var line: String? { lines[Maintenance.origin(Backend.baseURL)] }
+    var line: String? {
+        _ = lines   // observed here, read at the source: `lines` follows a moment later
+        return Maintenance.shared.line(Backend.baseURL)
+    }
 
     /// `error` as it reads now: a maintenance sentence follows the current one and goes away with it; everything else stays.
     func text(_ error: String?) -> String? { Maintenance.shared.isLine(error) ? line : error }
+
+    /// The words for a dictionary key; the one for maintenance is the current sentence, and nothing once it is over.
+    func words(_ key: String) -> String? { key == "maintenance.later" ? line : tr(key) }
 }
 
 /// A page's own sentence for a request that failed, unless maintenance was the reason.

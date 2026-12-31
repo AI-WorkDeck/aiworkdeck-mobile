@@ -116,7 +116,7 @@ final class AssistantsModel {
         if reply.problem == nil { known = reply.data?.located }
         var next = AssistantsListState(reply, known: known)
         // One failed refresh does not make the counts on screen unknown.
-        let failed = if case .failed = reply.problem { true } else { reply.problem == .relayBusy }
+        let failed = if case .failed = reply.problem { true } else { reply.problem == .relayBusy || reply.problem == .maintenance }
         if failed, let list, !list.dimmed, !list.rows.isEmpty { next.rows = list.rows; next.total = list.total }
         if next != list { list = next }
     }

@@ -510,6 +510,16 @@ struct GateState<Actions: View>: View {
     }
 }
 
+extension View {
+    /// Once maintenance is over (dev-board#3198), fetches again what it had refused: `error` is what the page keeps.
+    /// Not for anything the user has to decide on again: a question, a payment, a deletion.
+    func afterMaintenance(_ error: String?, reload: @escaping @MainActor () async -> Void) -> some View {
+        onChange(of: Maintenance.shared.isLine(error) && MaintenanceState.shared.line == nil, initial: true) { _, over in
+            if over { Task { await reload() } }
+        }
+    }
+}
+
 /// One small line for errors and notices; errors in the danger colour with a Retry text button beside them.
 /// Never an alert for an error the user can recover from.
 struct StatusLine: View {
@@ -522,7 +532,7 @@ struct StatusLine: View {
         HStack(alignment: .firstTextBaseline, spacing: T.Sp.s2) {
             Text(text)
                 .font(T.F.small())
-                .foregroundStyle(isError ? T.LD.danger : T.LD.fgMuted)
+                .foregroundStyle(isError && !Maintenance.shared.isLine(text) ? T.LD.danger : T.LD.fgMuted)
                 .fixedSize(horizontal: false, vertical: true)
             if let retry {
                 Button(tr("project.retry"), action: retry)

@@ -34,16 +34,16 @@ struct ProjectPickerView: View {
                     if !loading, query.isEmpty { firstRow }
                     if loading {
                         LoadingLine(text: tr("project.loading"))
-                    } else if let error {
-                        StatusLine(text: error, isError: true, retry: { Task { await load() } })
-                            .padding(.horizontal, T.Sp.s5)
-                            .frame(minHeight: 52)
+                    } else if let error, projects.isEmpty || !Maintenance.shared.isLine(error) {
+                        errorLine(error)
                     } else if pickerContent(projects, matches: matches) == .empty {
                         EmptyBlock(title: tr("project.emptyTitle"), message: tr("project.emptyHint")) {
                             Button(tr("project.reload")) { Task { await load() } }
                                 .buttonStyle(PrimaryButtonStyle(compact: true))
                         }
                     } else {
+                        // Under maintenance the projects already read stay, with the reason above them.
+                        if let error { errorLine(error) }
                         list
                     }
                 }
@@ -53,11 +53,20 @@ struct ProjectPickerView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(T.LD.page)
             .task { await load() }
+            .afterMaintenance(loading ? nil : error) { await load() }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("workspace.searchProjects"))
             .sheetTopBar(tr(titleKey ?? (onSelect == nil ? "project.title" : "library.move")), closeID: "projectPicker.back", onClose: onClose)
             .disabled(choosing)
         }
         .tint(T.LD.accentText)
+    }
+
+    @ViewBuilder private func errorLine(_ error: String) -> some View {
+        if let text = MaintenanceState.shared.text(error) {
+            StatusLine(text: text, isError: true, retry: { Task { await load() } })
+                .padding(.horizontal, T.Sp.s5)
+                .frame(minHeight: 52)
+        }
     }
 
     private var hintText: String? {

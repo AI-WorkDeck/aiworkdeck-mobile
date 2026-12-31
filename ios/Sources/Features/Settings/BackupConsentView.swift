@@ -26,10 +26,12 @@ struct BackupConsentView: View {
                         let notice = cloudNoticeKey("backup.subscriptionRequired", access: consent.cloudAccess, billing: consent.billing, entry: model.postpaidEntry)
                         StatusLine(text: tr(notice), isError: notice == "postpaid.restricted")
                     }
-                    if let error = model.backupError {
-                        StatusLine(text: error, isError: true, retry: { Task { await model.refreshBackupConsent(promptIfNeeded: false) } })
-                            .disabled(busy)
-                            .transition(.opacity)
+                    if model.backupError != nil {
+                        if let error = MaintenanceState.shared.text(model.backupError) {
+                            StatusLine(text: error, isError: true, retry: { Task { await model.refreshBackupConsent(promptIfNeeded: false) } })
+                                .disabled(busy)
+                                .transition(.opacity)
+                        }
                     } else if model.backupConsent == nil {
                         LoadingSlot()
                     }

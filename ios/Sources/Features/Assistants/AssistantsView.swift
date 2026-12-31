@@ -22,9 +22,11 @@ struct AssistantsTab: View {
                         }
                     }
             }
-            .task(id: area.visible) {
+            .task(id: [area.visible, MaintenanceState.shared.line == nil]) {
                 while area.visible, !Task.isCancelled {
                     await area.refresh()
+                    // Asked again when maintenance is over; until then only the one probe goes out.
+                    if MaintenanceState.shared.line != nil { return }
                     try? await Task.sleep(for: .seconds(30))
                 }
             }
@@ -138,7 +140,9 @@ struct AssistantsNotice: View {
 
     var body: some View {
         Group {
-            if problem.desktopAway {
+            if problem == .maintenance {
+                if let line = MaintenanceState.shared.line { StatusLine(text: line, retry: retry, retryID: "assistants.retry") }
+            } else if problem.desktopAway {
                 Text(tr(problem.key(""))).font(T.F.body()).foregroundStyle(T.LD.fgMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)

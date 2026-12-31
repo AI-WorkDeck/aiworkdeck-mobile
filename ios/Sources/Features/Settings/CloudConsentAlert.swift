@@ -26,7 +26,7 @@ private struct CloudConsentAlert: ViewModifier {
             } message: { asked in
                 Text((asked == .afterNo ? tr("cloudConsent.needed") + "\n\n" : "") + tr("cloudConsent.message") + (asked == .first ? "\n\n" + tr("cloudConsent.once") : ""))
             }
-            .alert(tr("cloudConsent.failed"), isPresented: $failed) { Button(tr("common.ok"), role: .cancel) {} }
+            .alert(MaintenanceState.shared.line ?? tr("cloudConsent.failed"), isPresented: $failed) { Button(tr("common.ok"), role: .cancel) {} }
     }
 
     private var title: String {

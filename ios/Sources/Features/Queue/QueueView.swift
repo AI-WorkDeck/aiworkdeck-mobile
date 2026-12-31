@@ -163,16 +163,25 @@ struct QueueView: View {
     /// What went wrong with a retry, on the page itself: nothing else is visible while the queue is open.
     @ViewBuilder
     private var errorLine: some View {
-        if let error = model.lastError {
-            HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-                StatusLine(text: error, isError: true).accessibilityIdentifier("queue.error")
-                Button(tr("common.close")) { model.lastError = nil }
-                    .buttonStyle(TextButtonStyle(font: T.F.body()))
-                    .accessibilityIdentifier("queue.error.close")
+        VStack(spacing: 0) {
+            if let down = MaintenanceState.shared.line {
+                StatusLine(text: down, retry: { model.probeMaintenance() }, retryID: "queue.maintenance.retry")
+                    .accessibilityIdentifier("queue.maintenance")
+                    .padding(.horizontal, T.Sp.s5)
+                    .padding(.vertical, T.Sp.s2)
+                    .background(T.LD.raised)
             }
-            .padding(.horizontal, T.Sp.s5)
-            .padding(.vertical, T.Sp.s2)
-            .background(T.LD.raised)
+            if let error = model.lastError, !Maintenance.shared.isLine(error) {
+                HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                    StatusLine(text: error, isError: true).accessibilityIdentifier("queue.error")
+                    Button(tr("common.close")) { model.lastError = nil }
+                        .buttonStyle(TextButtonStyle(font: T.F.body()))
+                        .accessibilityIdentifier("queue.error.close")
+                }
+                .padding(.horizontal, T.Sp.s5)
+                .padding(.vertical, T.Sp.s2)
+                .background(T.LD.raised)
+            }
         }
     }
 

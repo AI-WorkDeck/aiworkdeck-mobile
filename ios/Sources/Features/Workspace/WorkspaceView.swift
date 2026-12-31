@@ -40,7 +40,7 @@ struct WorkspaceView: View {
                         }
                         .accessibilityIdentifier("workspace.loading")
                     }
-                    if let error {
+                    if let error = MaintenanceState.shared.text(error) {
                         StatusLine(text: error, isError: true, retry: { Task { await load() } })
                     }
                     if AccountRegion.current == .cn, !ContractBrand.ddClientPortalURL.isEmpty {
@@ -165,6 +165,7 @@ struct WorkspaceView: View {
             columnVisibility = .all
         }
         .tint(T.LD.accentText)
+        .afterMaintenance(loading ? nil : error) { await load() }
         .task {
             client = model.workspaceFiles()
             if selected == nil, let initialProject { selected = initialProject; compactColumn = .detail }
@@ -467,7 +468,7 @@ struct ProjectContentsView: View {
                 StatusLine(text: tr("workspace.limit")).padding(.horizontal, T.Sp.s5).padding(.vertical, T.Sp.s2)
             }
             if loading { LoadingLine(text: tr("workspace.loading")) }
-            if let error {
+            if let error = MaintenanceState.shared.text(error) {
                 StatusLine(text: error, isError: true, retry: { Task { await load() } })
                     .padding(.horizontal, T.Sp.s5)
                     .frame(minHeight: 52)
@@ -511,6 +512,7 @@ struct ProjectContentsView: View {
             }
             .scrollPosition(id: $scrollID)
             .refreshable { await load() }
+            .afterMaintenance(loading ? nil : error) { await load() }
         }
     }
 
@@ -573,7 +575,7 @@ private struct FileDownloadView: View {
                             }
                             .frame(minHeight: T.touchMin)
                         }
-                        if let error { StatusLine(text: error, isError: true) }
+                        if let error = MaintenanceState.shared.text(error) { StatusLine(text: error, isError: true) }
                         if let quote, !approved {
                             VStack(alignment: .leading, spacing: T.Sp.s2) {
                                 if let amount = quote.monetaryEstimate {
@@ -613,6 +615,7 @@ private struct FileDownloadView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .animation(T.A.arrive, value: url != nil)
         .task { await loadQuote() }
+        .afterMaintenance(busy || approved ? nil : error) { await loadQuote() }
         .onChange(of: busy) { _, value in onBusyChanged(value) }
     }
 

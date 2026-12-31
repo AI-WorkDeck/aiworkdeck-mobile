@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The conversation with one assistant on the computer. Looks like the cloud assistant's; the answer comes in parts.
 struct AssistantChatView: View {
-    private struct Poll: Equatable { let visible: Bool; let wake: Int }
+    private struct Poll: Equatable { let visible: Bool; let wake: Int; let up: Bool }
     private static let bottom = "assistants.bottom"
 
     @Bindable var chat: AssistantChatModel
@@ -22,9 +22,10 @@ struct AssistantChatView: View {
             footer
         }
         .sensoryFeedback(.impact(weight: .light), trigger: sendTick)
-        .task(id: Poll(visible: visible, wake: chat.wake)) {
+        .task(id: Poll(visible: visible, wake: chat.wake, up: MaintenanceState.shared.line == nil)) {
             while visible, !Task.isCancelled {
                 await chat.refresh()
+                if MaintenanceState.shared.line != nil { return }
                 try? await Task.sleep(for: chat.pollDelay)
             }
         }
@@ -71,7 +72,7 @@ struct AssistantChatView: View {
                         PersonalMessageView(
                             message: PersonalMessage(role: "user", content: outgoing.text, createdAt: outgoing.requestId),
                             failed: outgoing.failure != nil,
-                            failureReason: outgoing.failure.flatMap { $0 == "personal.notSent" ? nil : tr($0) },
+                            failureReason: outgoing.failure.flatMap { $0 == "personal.notSent" ? nil : MaintenanceState.shared.words($0) },
                             retry: { sendTick += 1; Task { await chat.resend() } }
                         )
                         .disabled(chat.composer != .enabled)
@@ -86,8 +87,8 @@ struct AssistantChatView: View {
                             .accessibilityIdentifier("assistants.chat.failure")
                             .transition(.opacity)
                     }
-                    if let reason = chat.actionFailed {
-                        StatusLine(text: tr(reason), isError: true).transition(.opacity)
+                    if let reason = chat.actionFailed.flatMap({ MaintenanceState.shared.words($0) }) {
+                        StatusLine(text: reason, isError: true).transition(.opacity)
                     }
                     Color.clear.frame(height: 1).id(Self.bottom)
                 }
