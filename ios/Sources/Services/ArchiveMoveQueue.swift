@@ -5,6 +5,9 @@ import Foundation
 /// Resumes the same persisted transaction after an unknown network outcome.
 /// A target delivery receipt alone never authorizes a local project change.
 actor ArchiveMoveQueue {
+    /// Registering or retrying a move again by itself after a 502 (dev-board#3198). Off: it stops at once and waits for the user.
+    nonisolated(unsafe) static var autoResend = false
+
     static let shared = ArchiveMoveQueue(store: .shared, service: API.shared)
     private let store: EvidenceStore
     private let service: any ArchiveMoveServing
@@ -68,6 +71,7 @@ actor ArchiveMoveQueue {
         let isCurrent: @Sendable () -> Bool = { provider() == account }
         // True while the request on its way sends something again, not while it only asks.
         var sending = !move.registered || move.retryRequested
+        var uploading = false // the capture itself is sent again like any upload
         do {
             guard isCurrent() else { return true }
             let reply: ArchiveMoveReply
@@ -94,7 +98,7 @@ actor ArchiveMoveQueue {
                 throw APIError(message: tr("queue.copyCorrupt"))
             }
             guard isCurrent() else { return true }
-            sending = true
+            sending = true; uploading = true
             try await service.uploadMoveTarget(latest, move: pending, account: account)
             sending = false
             guard isCurrent() else { return true }
@@ -114,7 +118,7 @@ actor ArchiveMoveQueue {
             guard isCurrent() else { return true }
             let message = userFacingMessage(for: error)
             let rejected = !move.registered && error is ArchiveMoveRegistrationRejected
-            let gateway = sending && (error as? APIError)?.status == 502
+            let gateway = sending && (error as? APIError)?.status == 502, stop = !uploading && !Self.autoResend
             try? await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.lastError = message
                 if rejected { $0.registrationRejected = true; $0.status = .failed; $0.retryRequested = false }
@@ -122,7 +126,7 @@ actor ArchiveMoveQueue {
                     let failures = ($0.gatewayFailures ?? 0) + 1
                     $0.gatewayFailures = failures
                     // Sent again by itself as often as allowed: it stays unfinished until the user retries the move.
-                    if failures > ContractStates.maxAutoRetries { $0.status = .failed; $0.retryRequested = false }
+                    if stop || failures > ContractStates.maxAutoRetries { $0.status = .failed; $0.retryRequested = false }
                 }
             }
             await onChange?()

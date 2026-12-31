@@ -471,7 +471,48 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(Set(log.ids), [item.id])
     }
 
-    func test502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() async throws {
+    /// The switch is off: a registration or a retry answered 502 is never sent again by itself.
+    func test502OnAMoveRequestStopsAtOnceAndGoesAgainOnlyByHand() async throws {
+        XCTAssertFalse(ArchiveMoveQueue.autoResend, "off by default")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let account = ArchiveMoveAccount(binding: "acct-1", baseURL: host, sessionID: "s-1"), moves = Moves()
+        func queue() -> ArchiveMoveQueue { ArchiveMoveQueue(store: EvidenceStore(root: root), service: moves, currentAccount: { account }) }
+        let store = EvidenceStore(root: root), item = try await photo(store)
+        _ = try await store.claimNextUpload(); try await store.updateState(item.id, to: .uploaded, progress: 1)
+        func round() async throws -> ArchiveMove {
+            await queue().kick()
+            let row = try await EvidenceStore(root: root).archiveMoveItem(item.id)
+            return try XCTUnwrap(row?.archiveMove)
+        }
+        func stops(at asked: Int, line: UInt = #line) async throws {
+            for _ in 0..<3 {
+                let move = try await round()
+                XCTAssertEqual(move.status, .failed, line: line); XCTAssertFalse(move.retryRequested, line: line)
+                XCTAssertEqual(move.lastError, "synthetic 502", line: line); XCTAssertEqual(moves.asked.count, asked, line: line)
+            }
+        }
+        let gateway = APIError(message: "synthetic 502", status: 502)
+        moves.set("register", gateway); moves.set("retry", gateway)
+        try await queue().begin(item.id, target: RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案"))
+        try await stops(at: 1)
+        try await queue().retry(item.id); try await stops(at: 2)
+        // Registered now, and the capture itself is sent again as often as any upload.
+        moves.set("register", nil); moves.set("upload", gateway)
+        try await queue().retry(item.id)
+        for _ in 0..<3 { let move = try await round(); XCTAssertEqual(move.status, .waitingTarget) }
+        let last = try await round(); XCTAssertEqual(last.status, .failed)
+        let sent = moves.asked.count
+        try await queue().retry(item.id); try await stops(at: sent + 1)
+        moves.set("retry", nil); moves.set("upload", nil)
+        try await queue().retry(item.id)
+        let done = try await round(); XCTAssertTrue(done.targetUploaded)
+        XCTAssertEqual(Set(moves.asked.map { $0.split(separator: " ").dropFirst().joined(separator: " ") }).count, 1, "one request number and one capture number throughout")
+    }
+
+    func testWithTheSwitchOnA502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() async throws {
+        ArchiveMoveQueue.autoResend = true
+        defer { ArchiveMoveQueue.autoResend = false }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let account = ArchiveMoveAccount(binding: "acct-1", baseURL: host, sessionID: "s-1"), moves = Moves()

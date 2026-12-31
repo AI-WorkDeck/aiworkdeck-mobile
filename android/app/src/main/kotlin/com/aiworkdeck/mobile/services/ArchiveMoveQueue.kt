@@ -25,6 +25,11 @@ class ArchiveMoveQueue(
     private val service: ArchiveMoveService,
     private val currentAccount: () -> ArchiveMoveAccount?,
 ) {
+    companion object {
+        /** Registering or retrying a move again by itself after a 502 (dev-board#3198). Off: it stops at once and waits for the user. */
+        @Volatile var autoResend = false
+    }
+
     /** 落盘状态变了就通知一声，界面据此重读。 */
     var onChange: (suspend () -> Unit)? = null
 
@@ -84,6 +89,7 @@ class ArchiveMoveQueue(
         val isCurrent = { currentAccount() == account }
         // True while the request on its way sends something again, not while it only asks.
         var sending = !move.registered || move.retryRequested
+        var uploading = false // the capture itself is sent again like any upload
         try {
             if (!isCurrent()) return true
             val reply: ArchiveMoveReply = when {
@@ -103,7 +109,7 @@ class ArchiveMoveQueue(
             if (!latest.localFile.exists()) throw ApiError(1, tr("queue.copyMissing"))
             if (store.sha256(latest.localFile) != pending.sha256) throw ApiError(1, tr("queue.copyCorrupt"))
             if (!isCurrent()) return true
-            sending = true
+            sending = true; uploading = true
             service.uploadMoveTarget(latest, pending, account)
             sending = false
             if (!isCurrent()) return true
@@ -129,7 +135,7 @@ class ArchiveMoveQueue(
                     val failures = it.gatewayFailures + gateway
                     if (rejected) it.copy(lastError = message, registrationRejected = true, status = ArchiveMoveStatus.failed, retryRequested = false)
                     // Sent again by itself as often as allowed: it stays unfinished until the user retries the move.
-                    else if (gateway > 0 && failures > ContractStates.maxAutoRetries) it.copy(lastError = message, gatewayFailures = failures,
+                    else if (gateway > 0 && (failures > ContractStates.maxAutoRetries || !uploading && !autoResend)) it.copy(lastError = message, gatewayFailures = failures,
                         status = ArchiveMoveStatus.failed, retryRequested = false)
                     else it.copy(lastError = message, gatewayFailures = failures)
                 }

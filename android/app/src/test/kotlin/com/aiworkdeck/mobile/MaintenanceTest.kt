@@ -517,7 +517,45 @@ class MaintenanceTest {
         override suspend fun uploadMoveTarget(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) { answer("upload", move, upload) }
     }
 
-    @Test fun a502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() = runTest {
+    /** The switch is off: a registration or a retry answered 502 is never sent again by itself. */
+    @Test fun a502OnAMoveRequestStopsAtOnceAndGoesAgainOnlyByHand() = runTest {
+        assertFalse("off by default", ArchiveMoveQueue.autoResend)
+        val root = tmp.newFolder()
+        fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
+        val item = reopened().let { store ->
+            store.save(MediaKind.photo, tmp.newFile("m.jpg").apply { writeText("m") }, Instant.parse("2026-01-01T00:00:00Z"), null, project.copy(projectUid = "uid-a"))
+                .also { store.updateState(it.id, TransferState.uploading); store.updateState(it.id, TransferState.uploaded, progress = 1.0) }
+        }
+        val moves = Moves(); val gateway = ApiError(502, "synthetic 502")
+        fun queue() = ArchiveMoveQueue(reopened(), moves) { ArchiveMoveAccount("acct-1", "https://example.test", "s-1") }
+        suspend fun round(): ArchiveMove { queue().kick(); return reopened().archiveMoveItem(item.id)!!.archiveMove!! }
+        suspend fun stopsAt(asked: Int) = repeat(3) {
+            val move = round()
+            assertEquals(ArchiveMoveStatus.failed, move.status); assertFalse(move.retryRequested); assertEquals("synthetic 502", move.lastError)
+            assertEquals(asked, moves.asked.size)
+        }
+        moves.register = gateway; moves.retry = gateway
+        queue().begin(item.id, RelayProject(deviceId = "dev-2", key = "p-2", name = "乙案", projectUid = "uid-b"))
+        stopsAt(1)
+        queue().retry(item.id); stopsAt(2)
+        // Registered now, and the capture itself is sent again as often as any upload.
+        moves.register = null; moves.upload = gateway
+        queue().retry(item.id)
+        repeat(3) { assertEquals(ArchiveMoveStatus.waitingTarget, round().status) }
+        assertEquals(ArchiveMoveStatus.failed, round().status)
+        val sent = moves.asked.size
+        queue().retry(item.id); stopsAt(sent + 1)
+        moves.retry = null; moves.upload = null
+        queue().retry(item.id); assertTrue(round().targetUploaded)
+        assertEquals("one request number and one capture number throughout", 1, moves.asked.map { it.substringAfter(' ') }.toSet().size)
+    }
+
+    @Test fun withTheSwitchOnA502OnAMoveIsSentAgainThreeTimesInAllThenWaitsForTheUser() = runTest {
+        ArchiveMoveQueue.autoResend = true
+        try { threeTimesInAll() } finally { ArchiveMoveQueue.autoResend = false }
+    }
+
+    private suspend fun threeTimesInAll() {
         val root = tmp.newFolder()
         fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
         val item = reopened().let { store ->
