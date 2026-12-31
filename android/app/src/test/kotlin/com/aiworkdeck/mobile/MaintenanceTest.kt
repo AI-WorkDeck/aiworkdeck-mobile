@@ -279,7 +279,7 @@ class MaintenanceTest {
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
             override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
                 asked += request.path!!
-                return if (request.path!!.contains("epoch")) MockResponse().setResponseCode(404) else MockResponse().setResponseCode(502).setBody("<html>")
+                return if (request.path!!.endsWith("/cloud-state")) MockResponse().setResponseCode(404) else MockResponse().setResponseCode(502).setBody("<html>")
             }
         }
         for ((name, path, call) in calls) {
@@ -308,6 +308,73 @@ class MaintenanceTest {
         assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
         assertEquals(2, server.requestCount)
         repeat(2) { assertTrue(server.takeRequest().body.readUtf8().contains(id)) }
+    }
+
+    /** Asking for the cloud AI consent comes before the upload; a 502 there is not one of the upload's own. */
+    @Test fun a502BeforeTheUploadIsNotCountedAsOneOfTheUpload() = runTest {
+        val store = store(); val b = backend(maintenance()); val prefs = AccountLibraryTest.memoryPrefs()
+        prefs.setOrganizeCaptures(b.personalAccountScope(), true)
+        val item = store.save(MediaKind.photo, tmp.newFile("p.jpg").apply { writeText("p") }, Instant.parse("2026-01-01T00:00:00Z"), null, project,
+            captureSession = UploadAccounts.stamp(b, prefs).captureSession)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                asked += request.path!!
+                return MockResponse().setResponseCode(if (request.path!!.endsWith("/cloud-state")) 404 else 502).setBody("<html>")
+            }
+        }
+        val e = runCatching { BackendUploader(b, prefs).upload(item, project, "p.jpg") {} }.exceptionOrNull()
+        assertTrue("$asked", asked.any { it.endsWith("/ai-consent") })
+        assertTrue("$asked", asked.none { it.endsWith("/api/mobile/media") })
+        assertTrue("$e", e is ApiError && e.code != 502)
+    }
+
+    private class Failing(var error: Exception?) : Uploader {
+        val sent = mutableListOf<String>()
+        override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
+            sent += item.effectiveClientMediaId
+            throw error ?: return UploadResult(0, 1, item.effectiveClientMediaId, false)
+        }
+        override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = emptyList()
+        override suspend fun persistentCloudWritable() = CloudWritable.yes
+    }
+
+    @Test fun a502IsSentAgainThreeTimesThenStopsAndTheCountOutlivesTheApp() = runTest {
+        val root = tmp.newFolder()
+        fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
+        val gateway = ApiError(502, "synthetic 502")
+        val uploads = Failing(gateway)
+        val id = reopened().photo("p.jpg").manifest.clientMediaId
+        // The app is opened again before every round, so nothing held in memory can be what stops it.
+        suspend fun round(error: Exception): CaptureItem {
+            uploads.error = error
+            val store = reopened()
+            UploadQueue(store, uploads).autoKick()
+            return store.loadAllAccounts().single()
+        }
+        repeat(3) { n ->
+            val row = round(gateway)
+            assertEquals(n + 1, row.gatewayFailures); assertEquals("synthetic 502", row.lastError)
+            // No network and maintenance take none of the three.
+            assertEquals(n + 1, round(IOException("offline")).gatewayFailures)
+            assertEquals(n + 1, round(MaintenanceException("synthetic")).gatewayFailures)
+        }
+        val stopped = round(gateway)
+        assertEquals(TransferState.failed, stopped.state)
+        assertEquals("没有传上，可以手动重试。", stopped.lastError)
+        val sent = uploads.sent.size
+        repeat(3) { round(gateway) }
+        assertEquals("nothing goes out by itself any more", sent, uploads.sent.size)
+        val store = reopened(); val queue = UploadQueue(store, uploads)
+        assertFalse(queue.hasRetryableFailed())
+        // By hand: the same capture, and three more of its own.
+        queue.retryFailed()
+        assertEquals(sent + 1, uploads.sent.size)
+        assertEquals(1, store.loadAllAccounts().single().gatewayFailures)
+        uploads.error = null
+        queue.retryFailed()
+        assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
+        assertEquals(setOf(id), uploads.sent.toSet())
     }
 
     @Test fun retryDuringMaintenanceNamesItInsteadOfTheAccount() = runTest {

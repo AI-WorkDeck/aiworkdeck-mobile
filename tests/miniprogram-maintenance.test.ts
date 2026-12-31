@@ -36,7 +36,7 @@ const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }
 }
 const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent } = await import('../miniprogram/utils/api.ts')
 const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
-const { listItems, processQueue, recoverOnLaunch, pollStatus } = await import('../miniprogram/utils/queue.ts')
+const { listItems, processQueue, recoverOnLaunch, pollStatus, retryPlan, retryWith } = await import('../miniprogram/utils/queue.ts')
 const { setLocalePreference } = await import('../miniprogram/utils/i18n.ts')
 
 const down = (until: any = null, retry = '60'): Answer => ({ statusCode: 503, header: { 'retry-after': retry }, data: { code: 503, maintenance: { until }, message: 'x' } })
@@ -234,11 +234,43 @@ test('502 on an upload is an ordinary failed upload, sent again under the same c
     storage['awd.queue'] = [row('once')]
     answer = url => url.endsWith('/api/mobile/media') ? { statusCode: 502, data: { code: 502 } } : healthy(url)
     processQueue(); await flush()
-    assert.equal(listItems()[0].state, 'failed'); assert.equal(listItems()[0].attempts, 1); assert.equal(maintenanceText(), '')
+    assert.equal(listItems()[0].state, 'failed'); assert.equal(listItems()[0].gatewayFailures, 1); assert.equal(maintenanceText(), '')
     assert.equal(uploads().length, 1)
     answer = healthy
     mock.timers.tick(60 * 60 * 1000); await flush()
     assert.equal(listItems()[0].state, 'uploaded')
     assert.deepEqual(uploads().map((c: any) => c.formData.clientMediaId), ['once', 'once'])
+  } finally { mock.timers.reset() }
+})
+
+test('502 on an upload: sent again three times in all, also across a reopened app, then it stops and says so', async () => {
+  const start = () => mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  start()
+  try {
+    // A closed app loses its timers and keeps what is stored.
+    const reopen = async () => { mock.timers.reset(); start(); recoverOnLaunch(); await flush() }
+    const media = (a: Answer) => { answer = url => url.endsWith('/api/mobile/media') ? a : healthy(url) }
+    const gateway: Answer = { statusCode: 502, data: { code: 502 } }
+    storage['awd.queue'] = [row('g')]
+    for (let n = 1; n <= 3; n++) {
+      // Maintenance and no network take none of the three.
+      media(down()); await reopen()
+      assert.equal(listItems()[0].state, 'waiting'); assert.equal(listItems()[0].gatewayFailures ?? 0, n - 1)
+      media(gateway); observeAnswer(BASE_URL, 200, {}); await flush()
+      assert.equal(listItems()[0].gatewayFailures, n)
+      media('offline'); await reopen()
+      assert.equal(listItems()[0].gatewayFailures, n)
+    }
+    media(gateway); await reopen()
+    assert.equal(listItems()[0].state, 'failed'); assert.equal(listItems()[0].errorMessage, '没有传上，可以手动重试。')
+    const sent = uploads().length
+    mock.timers.tick(60 * 60 * 1000); await flush(); await reopen(); mock.timers.tick(60 * 60 * 1000); await flush()
+    assert.equal(uploads().length, sent, 'nothing goes out by itself any more')
+    // By hand: the same capture, with three more of its own.
+    retryWith((await retryPlan(['g']))!, false); await flush()
+    assert.equal(uploads().length, sent + 1); assert.equal(listItems()[0].gatewayFailures, 1)
+    media({ statusCode: 200, data: { code: 0 } }); mock.timers.tick(60 * 60 * 1000); await flush()
+    assert.equal(listItems()[0].state, 'uploaded')
+    assert.deepEqual([...new Set(uploads().map((c: any) => c.formData.clientMediaId))], ['g'])
   } finally { mock.timers.reset() }
 })

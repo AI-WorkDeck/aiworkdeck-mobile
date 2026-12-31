@@ -96,7 +96,16 @@ export class Uploader {
     const organizationScope: string = Prefs.organizationScope(baseUrlOf(region), sid)
     const organizeWanted: boolean = this.prefs.organizeCaptures(organizationScope)
     // Without the consent the capture is uploaded as usual, only not sorted.
-    const organize: boolean = organizeWanted && await this.consentState(sid) === 'ok'
+    let organize: boolean = false
+    if (organizeWanted) {
+      try {
+        organize = await this.consentState(sid) === 'ok'
+      } catch (e) {
+        // The queue counts a 502 on the upload itself (dev-board#3198); this one came before it.
+        if (e instanceof ApiError && (e as ApiError).code === 502) throw new ApiError(1, (e as Error).message)
+        throw e as Error
+      }
+    }
     if (sid !== await this.session.current() || region !== this.region()) throw new UploadAccountChanged()
 
     let copiedPath: string | null = null

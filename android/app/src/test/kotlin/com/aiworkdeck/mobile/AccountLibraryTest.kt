@@ -382,7 +382,7 @@ class AccountLibraryTest {
             } as SharedPreferences
         }
 
-        private fun memoryPrefs(): Prefs = bare(Prefs::class.java).also { p ->
+        internal fun memoryPrefs(): Prefs = bare(Prefs::class.java).also { p ->
             Prefs::class.java.getDeclaredField("prefs").apply { isAccessible = true }.set(p, memoryShared())
             Prefs::class.java.getDeclaredField("defaultRegion").apply { isAccessible = true }.set(p, AccountRegion.cn)
         }

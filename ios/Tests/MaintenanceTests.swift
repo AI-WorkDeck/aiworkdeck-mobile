@@ -357,6 +357,58 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(log.ids, [item.id, item.id])
     }
 
+    /// Every round opens the app again, so nothing held in memory can be what stops it.
+    func test502IsSentAgainThreeTimesThenStopsAndTheCountOutlivesTheApp() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let account = account, log = Sent(), failure = Failure()
+        func opened() async -> (EvidenceStore, UploadQueue) {
+            let store = EvidenceStore(root: root)
+            let queue = UploadQueue(store: store, send: { item, _, _, _ in _ = log.add(item.effectiveClientMediaId); try failure.check() }, maintenance: { nil })
+            await queue.configure(account: { account })
+            return (store, queue)
+        }
+        func round(_ error: Error) async throws -> CaptureItem {
+            failure.error = error
+            let (store, queue) = await opened()
+            await queue.autoKick()
+            let rows = try await store.loadAllAccounts()
+            return try XCTUnwrap(rows.first)
+        }
+        let gateway = APIError(message: "synthetic 502", status: 502)
+        let item = try await photo(EvidenceStore(root: root))
+        for n in 1...3 {
+            let row = try await round(gateway)
+            XCTAssertEqual(row.gatewayFailures, n); XCTAssertEqual(row.lastError, "synthetic 502")
+            // No network and maintenance take none of the three.
+            let offline = try await round(URLError(.notConnectedToInternet)); XCTAssertEqual(offline.gatewayFailures, n)
+            let down = try await round(MaintenanceError(message: "synthetic")); XCTAssertEqual(down.gatewayFailures, n)
+        }
+        let stopped = try await round(gateway)
+        XCTAssertEqual(stopped.state, .failed); XCTAssertEqual(stopped.lastError, "没有传上，可以手动重试。")
+        let sent = log.ids.count
+        for _ in 0..<3 { _ = try await round(gateway) }
+        XCTAssertEqual(log.ids.count, sent, "nothing goes out by itself any more")
+        // By hand: the same capture, and three more of its own.
+        let (store, queue) = await opened()
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        XCTAssertEqual(log.ids.count, sent + 1)
+        var row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.gatewayFailures, 1)
+        failure.error = nil
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .uploaded)
+        XCTAssertEqual(Set(log.ids), [item.id])
+    }
+
+    private final class Failure: @unchecked Sendable {
+        private let lock = NSLock()
+        private var next: Error?
+        var error: Error? { get { lock.withLock { next } } set { lock.withLock { next = newValue } } }
+        func check() throws { if let error { throw error } }
+    }
+
     // MARK: uploads
 
     private final class Sent: @unchecked Sendable {
