@@ -6,6 +6,7 @@ import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget,
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
+import { openLegal } from '../../utils/legal'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
 
@@ -34,7 +35,7 @@ const draftLimitState = (draft: string) => {
   }
 }
 /** Everything one account's session shows; cleared on account change and when signed out. */
-const SIGNED_OUT_VIEW = { draft: '', draftOverLimit: false, draftLimitError: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
+const SIGNED_OUT_VIEW = { consentOpen: false, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => {
   let turnRequestId = ''
   return messages.map(m => {
@@ -62,11 +63,23 @@ const formatDateTime = (iso?: string | null): string => {
   const date = new Date(iso ?? '')
   return Number.isFinite(date.getTime()) ? date.toLocaleString(getLocale(), { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''
 }
+/** What turning the Assistant on means (dev-board#3076). Only mainland accounts can sign in to the mini program, so the
+ *  processor and the privacy policy are those of the mainland site in every language. */
+const consentSections = () => {
+  const key = 'personal.assistantConsent'
+  return [
+    { title: t(key + '.content.title'), text: t(key + '.content') },
+    { title: t(key + '.processor.title'), text: t(key + '.processor.cn') },
+    { title: t(key + '.billing.title'), text: t(key + '.billing') },
+    { title: t(key + '.off.title'), text: t(key + '.off') },
+  ]
+}
 Page({
   data: {
     accountLink: NOTICE_LINKS_ACCOUNT,
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
     assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
+    consentOpen: false, consentSections: [] as { title: string; text: string }[],
     status: null as AssistantStatus | null, calendar: null as CalendarSnapshot | null,
     conversationId: '', messages: [] as PersonalMessage[], sources: [] as PersonalSource[], events: [] as CalendarEvent[],
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
@@ -120,6 +133,7 @@ Page({
       cancel: t('common.cancel'), close: t('common.close'), login: t('login.title'),
       emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'),
       projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'),
+      consentTitle: t('personal.assistantConsent.title'), consentAgree: t('backup.enable'), consentDecline: t('backup.decline'), privacyPolicy: t('privacy.policy'),
       retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'),
       next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files'),
     })
@@ -495,15 +509,27 @@ Page({
     const account = this.session
     const feature = e.currentTarget.dataset.feature
     const enabled = e.currentTarget.dataset.enabled !== false
+    if (enabled && feature === 'assistant') { this.setData({ consentOpen: true, consentSections: consentSections() }); return }
     if (enabled) {
       const confirm = await wx.showModal({ title: t('personal.' + feature), content: t('personal.' + feature + 'Consent'), confirmText: t('common.ok'), cancelText: t('common.cancel') })
       if (!confirm.confirm || !this.alive() || this.session !== account) return
     }
+    await this.saveConsent(feature, enabled)
+  },
+  onConsentDecline() { this.setData({ consentOpen: false }) },
+  onConsentPrivacy() { openLegal({ kind: 'privacy', region: 'cn' }) },
+  async onConsentAgree() {
+    if (!this.data.consentOpen || this.data.loading || this.data.busy) return
+    this.setData({ consentOpen: false })
+    if (this.alive()) await this.saveConsent('assistant', true)
+  },
+  async saveConsent(feature: string, enabled: boolean) {
+    const account = this.session
     this.setData({ loading: true })
     try {
       await personalRequest(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
       if (this.alive() && this.session === account) {
-        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', draft: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+        if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', draft: '', draftOverLimit: false, draftLimitError: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
         this.setData({ loading: false }); await this.load()
       }
     }

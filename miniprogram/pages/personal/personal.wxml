@@ -37,6 +37,22 @@
     <view class="composer"><textarea value="{{draft}}" bindinput="onInput" disabled="{{busy}}" placeholder="{{labels.ask}}" maxlength="-1" auto-height/><button disabled="{{busy || !draft || draftOverLimit || !status.enabled || !assistantAllowed}}" bindtap="onSend">{{labels.send}}</button></view>
     <text wx:if="{{draftLimitError}}" class="error composer-limit">{{draftLimitError}}</text>
     <view class="actions"><button size="mini" disabled="{{busy}}" bindtap="onNewChat">{{labels.newChat}}</button><button wx:if="{{status.enabled}}" size="mini" disabled="{{loading || busy}}" data-feature="assistant" data-enabled="{{false}}" bindtap="onConsent">{{labels.off}}</button></view>
+    <view wx:if="{{consentOpen}}" class="report-mask" catchtap="onConsentDecline">
+      <view class="report-sheet consent-sheet" catchtap="onNoop">
+        <view class="consent-body">
+          <text class="report-sheet__title" aria-role="heading">{{labels.consentTitle}}</text>
+          <view wx:for="{{consentSections}}" wx:key="title" class="consent-section">
+            <text class="consent-section__title" aria-role="heading">{{item.title}}</text>
+            <text class="consent-section__text">{{item.text}}</text>
+          </view>
+          <view class="consent-link tappable" aria-role="link" bindtap="onConsentPrivacy"><text>{{labels.privacyPolicy}}</text></view>
+        </view>
+        <view class="consent-actions">
+          <button class="report-submit consent-action tappable" disabled="{{loading || busy}}" bindtap="onConsentAgree"><text class="report-submit__text">{{labels.consentAgree}}</text></button>
+          <button class="report-secondary consent-action tappable" bindtap="onConsentDecline"><text class="report-secondary__text">{{labels.consentDecline}}</text></button>
+        </view>
+      </view>
+    </view>
     <view wx:if="{{reportOpen}}" class="report-mask" catchtap="onCloseReport">
       <view class="report-sheet" catchtap="onNoop">
         <view class="report-sheet__head">
