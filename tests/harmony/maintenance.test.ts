@@ -89,7 +89,7 @@ function openApp(organize = false): any {
   // The same reads as ServiceLocator.uploadAccount and maintenanceLine.
   const account = async () => session === null ? null : { scope: base + ':user:71', session: 'print:' + session }
   const queue = new (at('services/UploadQueue').UploadQueue)(store, uploader, backend, account, () => m.maintenanceText(base))
-  return { m, base, backend, store, queue, ...at('model/Envelope'), L10n: at('design/L10n').L10n, tr: at('design/L10n').tr }
+  return { m, base, backend, store, queue, ...at('model/Envelope'), hold: at('model/UploadAccount'), organizing: at('model/Organizing'), L10n: at('design/L10n').L10n, tr: at('design/L10n').tr }
 }
 
 const down = (until: unknown = null, retry = '60'): Answer => ({ status: 503, header: { 'Retry-After': retry }, body: { code: 503, maintenance: { until }, message: 'x' } })
@@ -305,4 +305,57 @@ test('no network, maintenance and a 502 before the upload itself take none of th
   answer = url => url.endsWith('/ai-consent') ? { status: 502 } : healthy(url)
   app.m.probeMaintenance(app.base); await flush(); await beatLater(app)
   assert.deepEqual([uploads().length, rowOf('c').state, rowOf('c').gatewayFailures], [3, 'failed', undefined], 'the consent is read first; nothing was uploaded')
+})
+
+const ORGANIZING: Answer = { status: 200, body: { code: 1, reason: 'CAPTURE_ORGANIZING', message: 'server text' } }
+/** The line the queue page shows under a capture kept on the phone; '' when it is not. */
+async function heldLine(app: any, id: string): Promise<string> {
+  const item = (await app.store.loadAllAccounts()).find((i: any) => i.id === id)
+  const hold = app.hold.uploadHoldOf(item, { accountScope: app.base + ':user:71', captureSession: 'print:fake' })
+  return hold === null ? '' : app.tr(app.hold.holdMessageKey(hold))
+}
+
+test('an upload still being organized: not failed, not counted, says so, and goes again only by hand with the same id', async () => {
+  let app = openApp()
+  assert.equal(app.organizing.OrganizingResend.on, false, 'off by default')
+  capture('a', app); capture('b', app)
+  answer = onUpload(ORGANIZING); app.queue.autoKick(); await flush(); await flush()
+  assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['a', 'b']), 'one does not hold up the other')
+  assert.equal(uploads().length, 2)
+  assert.deepEqual([rowOf('a').state, rowOf('a').gatewayFailures, rowOf('a').lastError], ['waiting', undefined, undefined])
+  assert.equal(await heldLine(app, 'a'), '还在整理，稍后再看。')
+  await beatLater(app); app = openApp(); await beatLater(app); await beatLater(app)
+  assert.equal(uploads().length, 2, 'nothing goes out by itself, not even after reopening')
+  // By hand, and again while it is still being organized: the same id every time.
+  app.queue.retry(await app.queue.retryPlan(['a']), false); await flush()
+  assert.equal(uploads().length, 3); assert.equal(await heldLine(app, 'a'), '还在整理，稍后再看。')
+  answer = healthy; app.queue.retry(await app.queue.retryPlan(null), false); await flush(); await flush()
+  assert.deepEqual([rowOf('a').state, rowOf('b').state, uploads().length], ['uploaded', 'uploaded', 5])
+  assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['a', 'b']))
+})
+
+test('with the switch on it goes again by itself, further and further apart, and stops after 10 minutes', async () => {
+  const app = openApp()
+  app.organizing.OrganizingResend.on = true
+  capture('a', app)
+  answer = onUpload(ORGANIZING); app.queue.autoKick(); await flush()
+  const sentAt: number[] = [0]
+  for (let s = 5; s <= 1800; s += 5) {
+    const before = uploads().length
+    mock.timers.tick(5000); app.queue.autoKick(); await flush()
+    if (uploads().length > before) sentAt.push(s)
+  }
+  assert.deepEqual(sentAt, [0, 30, 60, 120, 240, 360, 480])
+  assert.deepEqual([rowOf('a').state, rowOf('a').gatewayFailures, await heldLine(app, 'a')], ['waiting', undefined, '还在整理，稍后再看。'])
+  // By hand it starts over; then it is found finished.
+  app.queue.retry(await app.queue.retryPlan(null), false); await flush()
+  answer = healthy; mock.timers.tick(30000); app.queue.autoKick(); await flush()
+  assert.equal(rowOf('a').state, 'uploaded'); assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['a']))
+})
+
+test('only the field counts: the same words without it stay an ordinary failure', async () => {
+  const app = openApp()
+  capture('a', app)
+  answer = onUpload({ status: 200, body: { code: 1, message: '这份采集正在整理，请稍后使用同一采集重试' } }); app.queue.autoKick(); await flush()
+  assert.deepEqual([rowOf('a').state, rowOf('a').organizingSince], ['failed', undefined])
 })

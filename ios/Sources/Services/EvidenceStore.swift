@@ -137,7 +137,8 @@ actor EvidenceStore {
     /// before its account was verified is first claimed for it. Nil = no account gate (tests; watch recordings and
     /// remote moves keep their own `watchAccountBinding` check either way).
     func claimNextUpload(currentWatchBinding: String? = WatchAccountScope.current,
-                         scratchWritable: CloudWritable = .yes, account: UploadAccount? = nil) throws -> CaptureItem? {
+                         scratchWritable: CloudWritable = .yes, account: UploadAccount? = nil,
+                         skipping: Set<UUID> = [], now: Date = Date()) throws -> CaptureItem? {
         if let account { try claimSameSession(account) }
         if scratchWritable == .no {
             // `scratchWritable` answers for `account` only: another account's scratch capture keeps its destination.
@@ -149,7 +150,7 @@ actor EvidenceStore {
                 item.progress = 0
                 item.lastError = nil
                 item.cloudResumeRequired = false
-                item.gatewayFailures = 0
+                item.gatewayFailures = 0; item.organizingSince = nil
                 item.scratchReleased = true
                 try writeManifest(item)
             }
@@ -161,6 +162,7 @@ actor EvidenceStore {
             try writeManifest(item)
         }
         guard var item = try loadAllAccounts().last(where: { !$0.moveBlocksMutation && !$0.cloudResumeRequired && $0.state == .waiting && $0.project != nil &&
+            !skipping.contains($0.id) && !Organizing.isHeld($0.organizingSince, at: now) &&
             (scratchWritable != .unknown || $0.project?.isScratch != true) &&
             ($0.watchAccountBinding == nil || $0.watchAccountBinding == currentWatchBinding) &&
             (account == nil || $0.belongs(to: account!, watchBinding: currentWatchBinding)) }) else { return nil }
@@ -213,11 +215,12 @@ actor EvidenceStore {
     /// account, taken outside this session, need the user's confirmation.
     /// A watch-bound capture is ready only for the account of its watch binding (`currentWatchBinding`).
     func retryPlan(_ ids: Set<UUID>?, account: UploadAccount?,
-                   currentWatchBinding: String? = WatchAccountScope.current) throws -> RetryPlan {
+                   currentWatchBinding: String? = WatchAccountScope.current, now: Date = Date()) throws -> RetryPlan {
         var ready: [UUID] = [], unconfirmed: [UUID] = [], names: [String] = [], counts: [String: Int] = [:]
         var unassigned = 0, otherAccount = 0
         for item in try loadAllAccounts().reversed() where !item.moveBlocksMutation && (ids == nil || ids!.contains(item.id)) &&
-            (item.state == .failed || (item.state == .waiting && account != nil && item.watchAccountBinding == nil && item.accountScope != account?.binding)) {
+            (item.state == .failed || (item.state == .waiting && account != nil && item.watchAccountBinding == nil && item.accountScope != account?.binding)
+             || (item.state == .waiting && Organizing.isHeld(item.organizingSince, at: now))) {
             if item.project == nil { if item.filedTo == nil { unassigned += 1 }; continue }
             if let bound = item.watchAccountBinding, account != nil {
                 if bound == currentWatchBinding { ready.append(item.id) } else { otherAccount += 1; continue }
@@ -245,7 +248,7 @@ actor EvidenceStore {
             guard var item = try loadOne(id), !item.moveBlocksMutation, item.project != nil,
                   item.state == .failed || item.state == .waiting,
                   plan.account == nil || item.belongs(to: plan.account!, watchBinding: currentWatchBinding) else { continue }
-            item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false; item.gatewayFailures = 0
+            item.state = .waiting; item.progress = 0; item.lastError = nil; item.cloudResumeRequired = false; item.gatewayFailures = 0; item.organizingSince = nil
             try writeManifest(item)
             count += 1
         }
@@ -360,6 +363,17 @@ actor EvidenceStore {
         item.progress = 0
         item.lastError = item.cloudResumeRequired ? item.lastError : item.gatewayExhausted ? tr("queue.notUploaded") : error
         try writeManifest(item)
+    }
+
+    /// The server is still organizing this capture: it waits, uncounted. Returns when it first said so.
+    func recordOrganizing(_ id: UUID, at now: Date) throws -> Date {
+        guard var item = try? loadOne(id), !item.moveBlocksMutation else { return now }
+        let since = item.organizingSince ?? now
+        item.organizingSince = since
+        item.progress = 0
+        if !item.cloudResumeRequired { item.state = .waiting }
+        try writeManifest(item)
+        return since
     }
 
     /// A copy is outside the app: in the album, or for a recording in Files.
@@ -515,7 +529,7 @@ actor EvidenceStore {
             accountScope: row.accountScope, captureSession: row.captureSession,
             scratchReleased: row.scratchReleased ?? false,
             archiveMove: row.archiveMove, remoteClientMediaId: row.remoteClientMediaId,
-            filedTo: row.filedTo, gatewayFailures: row.gatewayFailures ?? 0
+            filedTo: row.filedTo, gatewayFailures: row.gatewayFailures ?? 0, organizingSince: row.organizingSince
         )
     }
 
@@ -527,7 +541,7 @@ actor EvidenceStore {
                             accountScope: item.accountScope, captureSession: item.captureSession,
                             scratchReleased: item.scratchReleased,
                             archiveMove: item.archiveMove, remoteClientMediaId: item.remoteClientMediaId,
-                            filedTo: item.filedTo, gatewayFailures: item.gatewayFailures)
+                            filedTo: item.filedTo, gatewayFailures: item.gatewayFailures, organizingSince: item.organizingSince)
         let u = manifestDir.appendingPathComponent("\(item.id.uuidString).json")
         try JSONEncoder.iso.encode(row).write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -573,6 +587,7 @@ private struct StoredRow: Codable {
     var remoteClientMediaId: UUID?
     var filedTo: FiledCopy?
     var gatewayFailures: Int?
+    var organizingSince: Date?
 }
 
 struct DeviceFacts: Sendable, Codable {

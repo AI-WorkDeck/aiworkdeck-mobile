@@ -18598,6 +18598,28 @@ export const ContractStrings: Record<string, Record<string, string>> = {
     "hi": "अपलोड नहीं हुआ। आप फिर से प्रयास कर सकते हैं।",
     "ar": "لم يتم الرفع. يمكنك إعادة المحاولة."
   },
+  "queue.stillOrganizing": {
+    "zh-Hans": "还在整理，稍后再看。",
+    "zh-Hant": "還在整理，稍後再看。",
+    "en": "Still being organized. Check again later.",
+    "ja": "まだ整理中です。後でもう一度ご確認ください。",
+    "ko": "아직 정리 중입니다. 나중에 다시 확인해 주세요.",
+    "th": "ยังจัดระเบียบอยู่ โปรดกลับมาดูภายหลัง",
+    "ms": "Masih disusun. Semak semula nanti.",
+    "id": "Masih dirapikan. Periksa lagi nanti.",
+    "vi": "Vẫn đang sắp xếp. Vui lòng xem lại sau.",
+    "fr": "Classement encore en cours. Revenez voir plus tard.",
+    "de": "Wird noch sortiert. Bitte später erneut nachsehen.",
+    "es": "Todavía se está organizando. Vuelva a mirar más tarde.",
+    "pt-BR": "Ainda está sendo organizado. Verifique novamente mais tarde.",
+    "it": "Organizzazione ancora in corso. Ricontrolla più tardi.",
+    "ru": "Ещё упорядочивается. Проверьте позже.",
+    "el": "Γίνεται ακόμη ταξινόμηση. Ελέγξτε ξανά αργότερα.",
+    "tr": "Hâlâ düzenleniyor. Daha sonra yeniden bakın.",
+    "nl": "Wordt nog geordend. Kijk later nog eens.",
+    "hi": "अभी व्यवस्थित किया जा रहा है। बाद में फिर देखें।",
+    "ar": "لا يزال قيد التنظيم. تحقق مرة أخرى لاحقًا."
+  },
   "queue.scratchUnavailable": {
     "zh-Hans": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
     "zh-Hant": "此帳號目前沒有可用的雲端儲存空間，資料無法放入臨時專案。請選擇電腦端專案後上傳。",

@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "Đã bỏ qua {count} tệp của tài khoản khác: sẽ tải lên khi bạn chuyển lại tài khoản đó.",
   "queue.confirmUpload": "Tải lên",
   "queue.notUploaded": "Chưa tải lên được. Bạn có thể thử lại.",
+  "queue.stillOrganizing": "Vẫn đang sắp xếp. Vui lòng xem lại sau.",
   "queue.scratchUnavailable": "Tài khoản này hiện không có dung lượng lưu trữ đám mây khả dụng nên không thể lưu nội dung đã ghi vào dự án tạm thời. Hãy chọn một dự án trên máy tính để tải lên.",
   "queue.filedTo": "Đã gán vào {project}",
   "queue.openCloudStorage": "Bật lưu trữ đám mây",

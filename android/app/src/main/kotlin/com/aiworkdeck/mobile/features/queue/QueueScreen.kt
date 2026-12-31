@@ -160,7 +160,7 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             val list: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     TopBar(
-                        canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount } },
+                        canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount || h == UploadHold.organizing } },
                         onRetryAll = { model.retryFailedUploads(onError = { error = it }) },
                         onClose = onClose,
                     )
@@ -404,12 +404,13 @@ private fun QueueRow(
 
 /** Retry: failed captures of this account, and captures waiting for the user to confirm their account (dev-board#2949). */
 private fun canRetry(item: CaptureItem, hold: UploadHold?): Boolean =
-    hold == UploadHold.confirmAccount || hold == UploadHold.verifyingAccount || (item.state == TransferState.failed && item.archiveMove == null && hold != UploadHold.otherAccount)
+    hold == UploadHold.confirmAccount || hold == UploadHold.verifyingAccount || hold == UploadHold.organizing || (item.state == TransferState.failed && item.archiveMove == null && hold != UploadHold.otherAccount)
 
 private val UploadHold.messageKey: String get() = when (this) {
     UploadHold.otherAccount -> "queue.otherAccount"
     UploadHold.confirmAccount -> "queue.confirmAccount"
     UploadHold.verifyingAccount -> "queue.accountVerifying"
+    UploadHold.organizing -> "queue.stillOrganizing"
 }
 
 /** 长按菜单：只在真能移动时给「移动」（规则同 iOS projectActions）；移动进行中不能复制。 */

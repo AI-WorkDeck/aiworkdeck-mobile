@@ -322,7 +322,7 @@ struct QueueView: View {
             if let error = item.lastError, item.state == .failed, item.archiveMove == nil {
                 StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4)
             }
-            if canRetry(item, hold) && (item.lastError != nil || hold == .confirmAccount || hold == .verifyingAccount) {
+            if canRetry(item, hold) && (item.lastError != nil || hold == .confirmAccount || hold == .verifyingAccount || hold == .organizing) {
                 Button(tr("project.retry")) { model.retry(item) }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("queue.retrySelected")
@@ -472,7 +472,7 @@ struct QueueView: View {
     /// verified to verify it again; a failed one unless it is another account's.
     private func canRetry(_ item: CaptureItem, _ hold: UploadHold?) -> Bool {
         guard item.archiveMove == nil else { return false }
-        return hold == .confirmAccount || hold == .verifyingAccount || (item.state == .failed && hold != .otherAccount)
+        return hold == .confirmAccount || hold == .verifyingAccount || hold == .organizing || (item.state == .failed && hold != .otherAccount)
     }
 
     private static func monthDay(_ d: Date) -> String {

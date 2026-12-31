@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "已略過 {count} 個其他帳號拍攝的檔案：切換回拍攝時的帳號後會繼續上傳。",
   "queue.confirmUpload": "上傳",
   "queue.notUploaded": "沒有傳上，可以手動重試。",
+  "queue.stillOrganizing": "還在整理，稍後再看。",
   "queue.scratchUnavailable": "此帳號目前沒有可用的雲端儲存空間，資料無法放入臨時專案。請選擇電腦端專案後上傳。",
   "queue.filedTo": "已歸類到 {project}",
   "queue.openCloudStorage": "開通雲端儲存空間",

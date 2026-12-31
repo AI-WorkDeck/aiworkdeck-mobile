@@ -8,6 +8,7 @@ import { uploadFileName } from '../model/UploadNaming'
 import { ApiError, Unauthorized } from '../model/Envelope'
 import { MaintenanceError } from './Maintenance'
 import { RetryPlan, UploadAccount, UploadAccountChanged, sameAccount, sendableFor } from '../model/UploadAccount'
+import { CaptureOrganizingError, organizingDelay, organizingHeld } from '../model/Organizing'
 import { tr } from '../design/L10n'
 import { EvidenceStore } from './EvidenceStore'
 import { Uploader } from './Uploader'
@@ -53,6 +54,8 @@ export class UploadQueue {
   private running: boolean = false
   /** 失败次数计数，纯内存、不落盘（lastError 只留最近一条原因，推不出次数）。 */
   private readonly attempts: Map<string, number> = new Map<string, number>()
+  /** When a capture still being organized may be sent again; in memory, so a reopened app asks at once. */
+  private readonly organizingNextAt: Map<string, number> = new Map<string, number>()
   private readonly backoff: Backoff = new Backoff()
   /** 队列里最近一次遇到 4010：AppModel 据此触发登出，本类不碰界面、不弹提示。 */
   private unauthorized: boolean = false
@@ -120,6 +123,11 @@ export class UploadQueue {
   /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
   async autoKick(): Promise<void> {
     if (this.running || this.maintenance().length > 0) return
+    let due: boolean = false
+    for (const id of Array.from(this.organizingNextAt.keys())) {
+      if (!this.organizingLater(id)) { this.organizingNextAt.delete(id); due = true }
+    }
+    if (due) this.emit()   // sent again now, or past its time and shown as such
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed)
     const hasWork: boolean = items.some((i: CaptureItem): boolean =>
@@ -160,7 +168,10 @@ export class UploadQueue {
     if (!gate.open) throw this.notNow('queue.retryAccountChanged')
     if (!sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
     const queued: string[] = await this.store.retry(plan, confirmed)
-    for (const id of queued) this.attempts.delete(id)
+    for (const id of queued) {
+      this.attempts.delete(id)
+      this.organizingNextAt.delete(id)
+    }
     if (queued.length > 0) this.emit()
     await this.kick()
   }
@@ -290,15 +301,25 @@ export class UploadQueue {
   private async nextPending(account: UploadAccount | null): Promise<CaptureItem | null> {
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     const pending: CaptureItem[] = items.filter((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
+      this.maySend(i, account))
     return pending.length === 0 ? null : pending[pending.length - 1]
+  }
+
+  private maySend(i: CaptureItem, account: UploadAccount | null): boolean {
+    return !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null &&
+      (account === null || sendableFor(i, account)) && !organizingHeld(i.organizingSince, Date.now()) && !this.organizingLater(i.id)
+  }
+
+  private organizingLater(id: string): boolean {
+    const at: number | undefined = this.organizingNextAt.get(id)
+    return at !== undefined && Date.now() < at
   }
 
   private async hasActionableWaiting(account: UploadAccount | null): Promise<boolean> {
     if (this.account !== null && account === null) return false
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     return items.some((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
+      this.maySend(i, account))
   }
 
   /**
@@ -319,7 +340,7 @@ export class UploadQueue {
     return { open: true, account: account }
   }
 
-  /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
+  /** 一件的上传。成功或还在整理 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
   private async uploadOne(item: CaptureItem, generation: number): Promise<boolean> {
     const project: RelayProject | null = item.project
     if (project === null) return false
@@ -347,6 +368,14 @@ export class UploadQueue {
         this.progress.delete(item.id)
         this.emit()
         return false
+      }
+      if (e instanceof CaptureOrganizingError) {
+        // Not a failure and not counted; it says nothing about the others, so they go on.
+        const since: number = await this.store.recordOrganizing(item.id)
+        this.organizingNextAt.set(item.id, Date.now() + organizingDelay(since, Date.now()))
+        this.progress.delete(item.id)
+        this.emit()
+        return true
       }
       if (e instanceof Unauthorized) {
         this.unauthorized = true

@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "已跳过 {count} 个其他账号拍摄的文件：换回拍摄时的账号后会继续上传。",
   "queue.confirmUpload": "上传",
   "queue.notUploaded": "没有传上，可以手动重试。",
+  "queue.stillOrganizing": "还在整理，稍后再看。",
   "queue.scratchUnavailable": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
   "queue.filedTo": "已归类到 {project}",
   "queue.openCloudStorage": "开通云存储",

@@ -58,7 +58,7 @@ func queueTitle(_ item: CaptureItem, hold: UploadHold?) -> String {
     return !moving && isHeld(item, hold) ? item.state.whereItIs : item.queueCaption
 }
 
-/// Waiting for the account, not for its turn: "uploading" would be untrue. The reason is shown next to it.
+/// Held, not waiting for its turn: "uploading" would be untrue. The reason is shown next to it.
 func isHeld(_ item: CaptureItem, _ hold: UploadHold?) -> Bool { hold != nil && item.state == .waiting }
 
 /// The status line in the viewer's details.

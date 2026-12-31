@@ -152,7 +152,7 @@ class Backend(
             .addFormDataPart("file", fileName, ProgressBody(file, onProgress)).build()
         val text = execute(Request.Builder().url(baseUrl + "/api/mobile/media").post(body), upload = true)
         val el = json.parseToJsonElement(text).jsonObject
-        checkEnvelopeCode(el)
+        try { checkEnvelopeCode(el) } catch (e: ApiError) { throw if (Organizing.isAnswer(el)) CaptureOrganizing(e.code) else e }
         json.decodeFromJsonElement<UploadResult>(el)
     }
 

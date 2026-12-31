@@ -85,7 +85,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             val attempted = row.uploadAttempted ?: (row.project != null)
             val updated = row.copy(cloudResumeRequired = paused, state = if (paused) TransferState.failed.raw else to.raw, progress = if (paused) 0.0 else progress, lastError = if (paused) tr("postpaid.uploadPaused") else if (to == TransferState.failed) error else null,
                 uploadAttempted = attempted || (!paused && to == TransferState.uploading),
-                gatewayFailures = gatewayFailures ?: row.gatewayFailures)
+                gatewayFailures = gatewayFailures ?: row.gatewayFailures,
+                organizingSince = row.organizingSince.takeIf { gatewayFailures == null }) // given only by a manual retry: both start over
             writeRowLocked(id, updated)
         }
     }
@@ -101,6 +102,17 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
         }
     }
 
+    /** The server is still organizing this capture: it waits, uncounted. Returns when it first said so. */
+    suspend fun recordOrganizing(id: String, now: Long): Long = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row = readRowLocked(id) ?: return@withLock now
+            val since = row.organizingSince ?: now
+            if (row.archiveMove?.blocksMutation != true) writeRowLocked(id, row.copy(organizingSince = since, progress = 0.0,
+                state = if (row.cloudResumeRequired) row.state else TransferState.waiting.raw))
+            since
+        }
+    }
+
     /**
      * 临时项目 without persistent cloud storage: hand its captures back to the phone as unassigned
      * (no error, no failure badge) so the user can file them later. Returns how many changed.
@@ -112,7 +124,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
                 if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
                 writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true,
-                    uploadAttempted = item.uploadAttempted, gatewayFailures = 0))
+                    uploadAttempted = item.uploadAttempted, gatewayFailures = 0, organizingSince = null))
                 n++
             }
             n
@@ -371,6 +383,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
             accountScope = row.accountScope, captureSession = row.captureSession,
             scratchReleased = row.scratchReleased, filedTo = row.filedTo, gatewayFailures = row.gatewayFailures,
+            organizingSince = row.organizingSince,
         )
     }
 

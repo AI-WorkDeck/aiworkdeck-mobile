@@ -9,11 +9,12 @@
  * pollStatus() 单次查询。
  */
 
-import { ApiError, MaintenanceError, getSession, mediaStatus, uploadMedia, uuid, type MediaStatus, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject, captureSessionTag, ensureAccountScope } from './api'
+import { ApiError, MaintenanceError, CaptureOrganizingError, getSession, mediaStatus, uploadMedia, uuid, type MediaStatus, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject, captureSessionTag, ensureAccountScope } from './api'
 import { projectId, tallyOf, type Tally } from './phase'
 import { recover, applyStatus } from './transition'
 import { t } from './i18n'
 import { maintenanceText, subscribeMaintenance } from './maintenance'
+import { organizingDelay, organizingHeld } from './organizing'
 import { RETRY_DELAYS_MS, MAX_AUTO_RETRIES, type QueueState } from './contract/states'
 
 export type { QueueState } from './contract/states'
@@ -60,6 +61,8 @@ export interface QueueItem {
   attempts?: number
   /** 上传收到 502 的次数，单独计（dev-board#3198）：超过 MAX_AUTO_RETRIES 就停下，手动 retry() 清零 */
   gatewayFailures?: number
+  /** 第一次被告知「还在整理」的时刻（dev-board#3198）；手动 retry() 清掉 */
+  organizingSince?: number
 }
 
 // ---------- 持久化 + 订阅通知 ----------
@@ -335,6 +338,8 @@ export function enqueueCapture(
 // ---------- 上传（单飞） ----------
 
 let uploading = false
+/** 还在整理的件，下一次最早什么时候再发。只在内存里：重新打开就马上再问一次。 */
+const organizingNextAt = new Map<string, number>()
 
 /** 失败后延迟回拨成 waiting 再续队列；不是忙循环。 */
 function scheduleRetry(clientMediaId: string, attempts: number): void {
@@ -414,7 +419,7 @@ function releaseScratch(account: string): void {
   let changed = false
   for (const it of items) if (pendingScratch(it, account)) {
     Object.assign(it, { deviceId: '', projectKey: '', projectUid: undefined, projectName: t('library.unknownProject'),
-      projectScratch: undefined, state: 'waiting', errorMessage: undefined, attempts: 0, gatewayFailures: undefined, cloudResumeRequired: undefined })
+      projectScratch: undefined, state: 'waiting', errorMessage: undefined, attempts: 0, gatewayFailures: undefined, organizingSince: undefined, cloudResumeRequired: undefined })
     changed = true
   }
   if (changed) writeItems(items)
@@ -458,7 +463,7 @@ export function processQueue(): void {
     }, () => { scratchChecking = false }) // Under maintenance: unknown, the capture keeps its project.
     return
   }
-  const next = all.find((it) => !it.cloudResumeRequired && it.state === 'waiting' && isAssigned(it) && !savingIds.has(it.clientMediaId) && holdOf(it, account) === null)
+  const next = all.find((it) => !it.cloudResumeRequired && it.state === 'waiting' && isAssigned(it) && !savingIds.has(it.clientMediaId) && holdOf(it, account) === null && (organizingNextAt.get(it.clientMediaId) ?? 0) <= Date.now())
   if (!next) return
 
   uploading = true
@@ -482,6 +487,7 @@ export function processQueue(): void {
     .then((organization) => {
       updateItem(next.clientMediaId, (it) => {
         it.state = 'uploaded'
+        it.organizingSince = undefined
         if (organization && organizationSession === getSession() && organizationScope === personalAccountScope()) { it.organization = organization; it.organizationScope = organizationScope }
       })
       uploading = false
@@ -499,6 +505,22 @@ export function processQueue(): void {
       if (e instanceof MaintenanceError) {
         // Not a failure of this capture: no attempt is counted, it goes again once maintenance is over.
         updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') it.state = 'waiting' })
+        return
+      }
+      if (e instanceof CaptureOrganizingError) {
+        // Its first upload is still being organized: not a failure and not counted, the same capture goes again later.
+        const since = next.organizingSince ?? Date.now()
+        updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') { it.state = 'waiting'; it.organizingSince = since } })
+        if (!organizingHeld(since)) {
+          const delay = organizingDelay(since)
+          const at = Date.now() + delay
+          organizingNextAt.set(next.clientMediaId, at)
+          setTimeout(() => {
+            if (organizingNextAt.get(next.clientMediaId) === at) organizingNextAt.delete(next.clientMediaId)
+            notify(); processQueue()
+          }, delay)
+        }
+        processQueue()
         return
       }
       const gateway = e instanceof ApiError && e.uploadGateway
@@ -541,16 +563,17 @@ function claimCaptures(account: string): void {
 }
 
 /** Why one capture is not sent now (dev-board#2949). Only that capture waits; others go ahead. */
-export type UploadHold = 'unassigned' | 'otherAccount' | 'confirmAccount' | 'verifyingAccount'
+export type UploadHold = 'unassigned' | 'otherAccount' | 'confirmAccount' | 'verifyingAccount' | 'organizing'
 export function holdOf(item: QueueItem, account: string | null): UploadHold | null {
   if (!isAssigned(item)) return 'unassigned'
   if (!item.accountScope) return 'confirmAccount'
   if (!account) return 'verifyingAccount'
-  return account && item.accountScope !== account ? 'otherAccount' : null
+  if (item.accountScope !== account) return 'otherAccount'
+  return item.state === 'waiting' && organizingHeld(item.organizingSince) ? 'organizing' : null
 }
 export function holdMessage(hold: UploadHold | null): string {
   return hold === 'otherAccount' ? t('queue.otherAccount') : hold === 'confirmAccount' ? t('queue.confirmAccount')
-    : hold === 'verifyingAccount' ? t('queue.accountVerifying') : ''
+    : hold === 'verifyingAccount' ? t('queue.accountVerifying') : hold === 'organizing' ? t('queue.stillOrganizing') : ''
 }
 
 export interface RetryPlan {
@@ -564,7 +587,7 @@ export interface RetryPlan {
 }
 
 function retryable(it: QueueItem): boolean {
-  return it.state === 'failed' || (it.state === 'waiting' && !it.accountScope)
+  return it.state === 'failed' || (it.state === 'waiting' && (!it.accountScope || organizingHeld(it.organizingSince)))
 }
 
 /** What a retry of these captures would do under the account signed in now; null when it cannot be confirmed. */
@@ -604,6 +627,8 @@ export function retryWith(plan: RetryPlan, confirmed: boolean): void {
     it.errorMessage = undefined
     it.attempts = 0
     it.gatewayFailures = undefined
+    it.organizingSince = undefined
+    organizingNextAt.delete(it.clientMediaId)
   }
   writeItems(items)
   processQueue()

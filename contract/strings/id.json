@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "{count} file dari akun lain dilewati: akan diunggah saat Anda kembali ke akun itu.",
   "queue.confirmUpload": "Unggah",
   "queue.notUploaded": "Tidak terunggah. Anda dapat mencobanya lagi.",
+  "queue.stillOrganizing": "Masih dirapikan. Periksa lagi nanti.",
   "queue.scratchUnavailable": "Akun ini saat ini tidak memiliki penyimpanan cloud yang tersedia, sehingga hasil pengambilan tidak dapat disimpan dalam proyek sementara. Pilih proyek desktop untuk mengunggah.",
   "queue.filedTo": "Sudah ditetapkan ke {project}",
   "queue.openCloudStorage": "Aktifkan penyimpanan cloud",

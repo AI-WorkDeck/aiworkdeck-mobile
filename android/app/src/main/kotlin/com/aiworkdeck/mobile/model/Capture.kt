@@ -72,6 +72,8 @@ data class StoredRow(
     val filedTo: FiledCopy? = null,
     /** Uploads of this capture answered 502 since the last manual retry (dev-board#3198). On disk: reopening the app does not start over. */
     val gatewayFailures: Int = 0,
+    /** When the server first said it is still organizing this capture; a manual retry clears it. */
+    val organizingSince: Long? = null,
 )
 
 data class CaptureItem(
@@ -87,6 +89,7 @@ data class CaptureItem(
     val scratchReleased: Boolean = false,
     val filedTo: FiledCopy? = null,
     val gatewayFailures: Int = 0,
+    val organizingSince: Long? = null,
 ) {
     /** Sent again by itself as often as allowed after a 502: only a manual retry sends it now. */
     val gatewayExhausted: Boolean get() = gatewayFailures > ContractStates.maxAutoRetries

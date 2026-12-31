@@ -420,6 +420,88 @@ class MaintenanceTest {
         assertEquals(setOf(id), uploads.sent.toSet())
     }
 
+    // MARK: still being organized
+
+    private val organizing = """{"code":1,"reason":"CAPTURE_ORGANIZING","message":"server text"}"""
+    private fun answer(body: String) { server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+        override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) =
+            if (request.path!!.endsWith("/cloud-state")) MockResponse().setResponseCode(404) else MockResponse().setBody(body)
+    } }
+    private val done = """{"code":0,"id":1,"clientMediaId":"c","delivered":false}"""
+    /** Uploads through the real [Backend], noting which capture went out. */
+    private class Sent(val b: Backend) : Uploader {
+        val ids = mutableListOf<String>()
+        override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
+            ids += item.effectiveClientMediaId
+            return b.upload(item.localFile, project.deviceId, project.key, item.effectiveClientMediaId, fileName, "photo", item.manifest.capturedAt, onProgress = onProgress)
+        }
+        override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = emptyList()
+        override suspend fun persistentCloudWritable() = CloudWritable.yes
+    }
+    private val mine = UploadAccount("acct-1", "s-1")
+    private fun hold(item: CaptureItem, at: Long) = UploadAccounts.hold(item, CaptureStamp(mine.binding, mine.session), at)
+    private suspend fun EvidenceStore.mine(name: String) =
+        save(MediaKind.photo, tmp.newFile(name).apply { writeText(name) }, Instant.parse("2026-01-01T00:00:00Z"), null, project, accountScope = mine.binding)
+
+    @Test fun anUploadStillBeingOrganizedIsNotAFailureAndGoesAgainOnlyByHand() = runTest {
+        assertFalse("off by default", Organizing.autoResend)
+        val root = tmp.newFolder(); var clock = now
+        fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
+        val sent = Sent(backend(maintenance()))
+        fun queue() = UploadQueue(reopened(), sent, clock = { clock }, account = { mine })
+        val ids = listOf(reopened().mine("a.jpg"), reopened().mine("b.jpg")).map { it.manifest.clientMediaId }.toSet()
+        answer(organizing)
+        assertEquals(KickResult.done, queue().kick())
+        assertEquals("one does not hold up the other", ids, sent.ids.toSet()); assertEquals(2, sent.ids.size)
+        for (item in reopened().loadAllAccounts()) {
+            assertEquals(TransferState.waiting, item.state); assertEquals(0, item.gatewayFailures); assertNull(item.lastError)
+            assertEquals(UploadHold.organizing, hold(item, clock)); assertTrue(item.localFile.exists())
+        }
+        assertEquals("还在整理，稍后再看。", tr("queue.stillOrganizing"))
+        repeat(4) { clock += 3_600_000; queue().autoKick(); queue().kick(); assertFalse(queue().hasWaiting()) }
+        assertEquals("nothing goes out by itself, not even after reopening", 2, sent.ids.size)
+        // By hand, and again while it is still being organized: the same id every time.
+        queue().retryFailed()
+        assertEquals(4, sent.ids.size)
+        assertTrue(reopened().loadAllAccounts().all { hold(it, clock) == UploadHold.organizing })
+        answer(done); queue().retryFailed()
+        assertTrue(reopened().loadAllAccounts().all { it.state == TransferState.uploaded && it.organizingSince == null })
+        assertEquals(6, sent.ids.size); assertEquals(ids, sent.ids.toSet())
+    }
+
+    @Test fun withTheSwitchOnItGoesAgainFurtherAndFurtherApartAndStopsAfterTenMinutes() = runTest {
+        Organizing.autoResend = true
+        try {
+            val store = store(); var clock = now
+            val sent = Sent(backend(maintenance()))
+            val queue = UploadQueue(store, sent, clock = { clock }, account = { mine })
+            store.mine("a.jpg"); answer(organizing); queue.autoKick()
+            val sentAt = mutableListOf(0)
+            for (s in 5..1800 step 5) {
+                clock = now + s * 1000L
+                val before = sent.ids.size
+                queue.autoKick()
+                if (sent.ids.size > before) sentAt += s
+                assertEquals("$s", if (s >= 600) UploadHold.organizing else null, hold(store.loadAllAccounts().single(), clock))
+            }
+            assertEquals(listOf(0, 30, 60, 120, 240, 360, 480), sentAt)
+            assertEquals(0, store.loadAllAccounts().single().gatewayFailures)
+            // By hand it starts over; then it is found finished.
+            queue.retryFailed()
+            answer(done); clock += 30_000; queue.autoKick()
+            assertEquals(TransferState.uploaded, store.loadAllAccounts().single().state)
+            assertEquals(1, sent.ids.toSet().size)
+        } finally { Organizing.autoResend = false }
+    }
+
+    @Test fun theSameWordsWithoutTheReasonStayAnOrdinaryFailure() = runTest {
+        val store = store(); store.mine("a.jpg")
+        answer("""{"code":1,"message":"这份采集正在整理，请稍后使用同一采集重试"}""")
+        UploadQueue(store, Sent(backend(maintenance())), clock = { now }, account = { mine }).kick()
+        val item = store.loadAllAccounts().single()
+        assertEquals(TransferState.failed, item.state); assertNull(item.organizingSince)
+    }
+
     /** Answers a move as the server would, one step 502 at a time. */
     private class Moves : ArchiveMoveService {
         var register: Exception? = null; var retry: Exception? = null; var upload: Exception? = null; var status: Exception? = null

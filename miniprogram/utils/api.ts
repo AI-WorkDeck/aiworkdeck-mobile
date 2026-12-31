@@ -12,6 +12,7 @@ import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
 import { SITE } from './contract/brand'
 import { maintenanceLine, maintenanceText, maybeProcessed, observeAnswer } from './maintenance'
+import { isOrganizing } from './organizing'
 import { postpaidEntry, type PostpaidEntry } from './cloud-access'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
@@ -67,6 +68,14 @@ export class MaybeProcessedError extends ApiError {
     super(-1, t('error.maybeProcessed'))
     this.httpStatus = 502
     this.name = 'MaybeProcessedError'
+  }
+}
+
+/** 这份采集的上一次上传还在整理：不是失败，稍后用同一编号再传。 */
+export class CaptureOrganizingError extends ApiError {
+  constructor(code: number) {
+    super(code, t('queue.stillOrganizing'))
+    this.name = 'CaptureOrganizingError'
   }
 }
 
@@ -758,8 +767,8 @@ export async function uploadMedia(opts: {
       },
       success: (res) => {
         // uploadFile 的 res.data 是字符串，先解出来再走同一套信封判读。
+        let body: unknown
         try {
-          let body: unknown
           try {
             body = JSON.parse(res.data)
           } catch {
@@ -770,7 +779,7 @@ export async function uploadMedia(opts: {
           resolve(value ?? (organize ? { state: 'unknown' } : wanted ? { state: 'failed', notice: t('cloudConsent.needed') } : undefined))
         } catch (e) {
           if (res.statusCode === 502 && e instanceof ApiError) e.uploadGateway = true
-          reject(e)
+          reject(res.statusCode === 200 && e instanceof ApiError && e.code !== 4010 && isOrganizing(body) ? new CaptureOrganizingError(e.code) : e)
         }
       },
       fail: () => {

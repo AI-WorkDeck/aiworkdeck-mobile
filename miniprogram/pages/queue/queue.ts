@@ -104,7 +104,7 @@ function toDisplayItem(item: QueueItem): DisplayItem {
     errorText: holdMessage(hold) || (item.state === 'failed' ? item.errorMessage || '' : ''),
     expiresText: expiresText(item),
     dotClass: dotClass(item.state),
-    canRetry: (item.state === 'failed' && hold !== 'otherAccount') || hold === 'confirmAccount' || hold === 'verifyingAccount',
+    canRetry: (item.state === 'failed' && hold !== 'otherAccount') || hold === 'confirmAccount' || hold === 'verifyingAccount' || hold === 'organizing',
   }
 }
 

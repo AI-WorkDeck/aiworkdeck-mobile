@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "Se omitieron {count} archivo(s) de otra cuenta: se subirán cuando vuelvas a esa cuenta.",
   "queue.confirmUpload": "Subir",
   "queue.notUploaded": "No se subió. Puede reintentarlo.",
+  "queue.stillOrganizing": "Todavía se está organizando. Vuelva a mirar más tarde.",
   "queue.scratchUnavailable": "Esta cuenta no tiene almacenamiento en la nube disponible actualmente, por lo que las capturas no se pueden guardar en el proyecto temporal. Elige un proyecto de escritorio para subirlas.",
   "queue.filedTo": "Asignado a {project}",
   "queue.openCloudStorage": "Activar el almacenamiento en la nube",

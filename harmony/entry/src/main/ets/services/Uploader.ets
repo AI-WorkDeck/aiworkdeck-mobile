@@ -7,6 +7,7 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, MediaKindOps, RelayProject } from '../model/Capture'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { SessionStore } from './SessionStore'
+import { CaptureOrganizingError, isOrganizing } from '../model/Organizing'
 import { MaintenanceError, checkMaintenance, checkUnreadable, maintenanceOf } from './Maintenance'
 import { tr } from '../design/L10n'
 import { Prefs } from './Prefs'
@@ -279,7 +280,7 @@ export class Uploader {
         // Somebody else signed in while this was on its way: it says nothing about them (dev-board#3091).
         if (await this.session.current() !== sid) throw new UploadAccountChanged()
         await this.session.clear()
-      }
+      } else if (isOrganizing(body)) throw new CaptureOrganizingError()
       throw e as Error
     }
     return decodeUploadResult(body, clientMediaId)

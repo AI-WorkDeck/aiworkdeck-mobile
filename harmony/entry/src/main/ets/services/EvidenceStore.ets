@@ -73,6 +73,7 @@ function decodeRow(o: Record<string, Object>): StoredRow | null {
     accountScope: getString(o, 'accountScope'),
     captureSession: getString(o, 'captureSession'),
     gatewayFailures: getNumber(o, 'gatewayFailures'),
+    organizingSince: getNumber(o, 'organizingSince'),
   }
   return row
 }
@@ -176,6 +177,7 @@ export class EvidenceStore {
         lastError: paused ? tr('postpaid.uploadPaused') : to === TransferState.failed && error !== null ? error : undefined,
         savedToAlbum: row.savedToAlbum, project: row.project,
         accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
+        organizingSince: row.organizingSince,
       }
       this.writeRow(id, updated)
     })
@@ -191,6 +193,20 @@ export class EvidenceStore {
       row.progress = 0
       if (row.cloudResumeRequired !== true) row.lastError = this.toItem(id, row).gatewayExhausted ? tr('queue.notUploaded') : error
       this.writeRow(id, row)
+    })
+  }
+
+  /** The server is still organizing this capture: it waits, uncounted. Returns when it first said so. */
+  async recordOrganizing(id: string): Promise<number> {
+    return await this.run<number>(async (): Promise<number> => {
+      const row: StoredRow | null = this.readRow(id)
+      if (row === null) return 0
+      const since: number = row.organizingSince ?? Date.now()
+      row.organizingSince = since
+      if (row.cloudResumeRequired !== true) row.state = TransferState.waiting
+      row.progress = 0
+      this.writeRow(id, row)
+      return since
     })
   }
 
@@ -231,6 +247,7 @@ export class EvidenceStore {
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: p,
         accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
+        organizingSince: row.organizingSince,
       }
       this.writeRow(id, updated)
     })
@@ -245,6 +262,7 @@ export class EvidenceStore {
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress, manifest: row.manifest,
         lastError: row.lastError, savedToAlbum: true, project: row.project,
         accountScope: row.accountScope, captureSession: row.captureSession, gatewayFailures: row.gatewayFailures,
+        organizingSince: row.organizingSince,
       }
       this.writeRow(id, updated)
     })
@@ -402,6 +420,7 @@ export class EvidenceStore {
         cloudResumeRequired: row.cloudResumeRequired, kind: row.kind, state: row.state, progress: row.progress,
         manifest: row.manifest, lastError: row.lastError, savedToAlbum: row.savedToAlbum, project: row.project,
         accountScope: scope, captureSession: undefined, gatewayFailures: row.gatewayFailures,
+        organizingSince: row.organizingSince,
       }
       this.writeRow(id, updated)
       changed++
@@ -483,6 +502,7 @@ export class EvidenceStore {
     item.captureSession = row.captureSession ?? null
     item.scratchReleased = row.scratchReleased === true
     item.gatewayFailures = row.gatewayFailures ?? 0
+    item.organizingSince = row.organizingSince ?? 0
     return item
   }
 }

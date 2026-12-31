@@ -494,6 +494,7 @@ actor API: ArchiveMoveServing {
             throw APIError(message: tr("error.badResponse"))
         }
         if let env = try? JSONDecoder().decode(CodeOnly.self, from: data), env.code != 0 {
+            if Organizing.isAnswer(data) { throw CaptureOrganizingError() }
             throw APIError(message: env.message ?? tr("error.uploadRejected"))
         }
         struct OrganizationEnvelope: Decodable { let organization: CaptureOrganization? }

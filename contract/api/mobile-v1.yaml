@@ -128,7 +128,12 @@ components:
         usage: { type: object, additionalProperties: true, description: "code=4003（额度已满）附带的用量明细" }
         gatewayKind: { type: string, description: "code=1（平台网关失败）附带" }
         canUseOwnKey: { type: boolean, description: "code=1（平台网关失败）附带，是否可用自备 Key 绕过" }
-        reason: { type: string, description: 账户密码操作的机器错误码 }
+        reason:
+          type: string
+          description: |
+            账户密码操作的机器错误码。
+            CAPTURE_ORGANIZING：只由 POST /api/mobile/media 给出（状态码 200、code=1）。同一 clientMediaId 的上一次上传还在整理，
+            客户端留住原件，稍后用同一 clientMediaId 再传。这个值要等主仓上线才有；上线前同样的情况只有 code=1 和 message。
         kind:
           type: string
           enum: [DISABLED, UNAVAILABLE, NOT_CONNECTED, NOT_FOUND, REJECTED, REVIEW_ACCOUNT, ALREADY_PAID, IDEMPOTENCY_CONFLICT, password_login_required, MOVE_NOT_REGISTERED]
@@ -2777,7 +2782,7 @@ paths:
   /api/mobile/media:
     post:
       summary: 手机采集归档（幂等键 clientMediaId）
-      description: deviceId=cloud 时 projectKey 为目录返回的云项目编号，保存至订阅持久云空间并立即 delivered；其他设备走 ACK 即删的临时中转。organize=true 明确同意按账户现有额度调用低成本辅助模型预读（照片/视频30秒、录音60秒有界；录音仅前30秒抽样），按固定规则命名并打标签；不改变原字节。结果按账户和采集UUID持久化，重试不再次调用模型；失败/跳过保留原名上传，未知结果先重试同UUID，不承诺失败无费用。处理中并发重试返回业务错误，需稍后使用同UUID重试。
+      description: deviceId=cloud 时 projectKey 为目录返回的云项目编号，保存至订阅持久云空间并立即 delivered；其他设备走 ACK 即删的临时中转。organize=true 明确同意按账户现有额度调用低成本辅助模型预读（照片/视频30秒、录音60秒有界；录音仅前30秒抽样），按固定规则命名并打标签；不改变原字节。结果按账户和采集UUID持久化，重试不再次调用模型；失败/跳过保留原名上传，未知结果先重试同UUID，不承诺失败无费用。处理中并发重试返回业务错误（code=1，reason=CAPTURE_ORGANIZING；reason 要等主仓上线才有），需稍后使用同UUID重试。
       parameters: [{ $ref: '#/components/parameters/SessionId' }]
       requestBody:
         required: true

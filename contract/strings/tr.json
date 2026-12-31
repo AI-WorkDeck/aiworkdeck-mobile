@@ -844,6 +844,7 @@
   "queue.skippedOtherAccount": "Başka bir hesaba ait {count} dosya atlandı: o hesaba geri döndüğünüzde yüklenir.",
   "queue.confirmUpload": "Yükle",
   "queue.notUploaded": "Yüklenmedi. Yeniden deneyebilirsiniz.",
+  "queue.stillOrganizing": "Hâlâ düzenleniyor. Daha sonra yeniden bakın.",
   "queue.scratchUnavailable": "Bu hesapta şu anda kullanılabilir bulut depolama alanı bulunmadığından kayıtlar geçici projede saklanamaz. Yüklemek için bilgisayardaki bir projeyi seçin.",
   "queue.filedTo": "{project} projesine atandı",
   "queue.openCloudStorage": "Bulut depolamayı etkinleştir",

@@ -533,7 +533,7 @@ export struct Queue {
     this.canRetryAll = failed.length > 0 ||
       held.some((i: CaptureItem): boolean => {
         const hold: UploadHold | null = uploadHoldOf(i, this.stamp)
-        return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount
+        return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount || hold === UploadHold.organizing
       })
     this.otherPending = model.otherPending()
     this.hidden = model.hiddenCaptures

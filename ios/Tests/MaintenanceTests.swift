@@ -530,6 +530,99 @@ final class MaintenanceTests: XCTestCase {
         func check() throws { if let error { throw error } }
     }
 
+    // MARK: still being organized
+
+    private static let organizing = #"{"code":1,"reason":"CAPTURE_ORGANIZING","message":"server text"}"#
+    private func upload(_ body: String) {
+        MaintenanceStub.answer = { request in
+            switch request.url!.path {
+            case "/api/auth/me": (200, #"{"code":0,"data":{"id":993198}}"#)
+            case "/api/mobile/billing/cloud-state": (404, "{}")
+            default: (200, body)
+            }
+        }
+    }
+    /// Uploads through the real `API`, noting which capture went out.
+    private func queue(_ store: EvidenceStore, _ log: Sent, _ clock: Clock, _ account: UploadAccount) async -> UploadQueue {
+        let api = API(session: MaintenanceStub.session())
+        let queue = UploadQueue(store: store, send: { item, project, name, _ in
+            _ = log.add(item.effectiveClientMediaId)
+            try await api.upload(item: item, project: project, fileName: name) { _ in }
+        }, maintenance: { nil }, now: { clock.now })
+        await queue.configure(account: { account })
+        return queue
+    }
+    private func hold(_ item: CaptureItem, _ account: UploadAccount, _ clock: Clock) -> UploadHold? {
+        UploadHold.of(item, now: CaptureStamp(accountScope: account.binding, captureSession: account.session), at: clock.now)
+    }
+
+    func testAnUploadStillBeingOrganizedIsNotAFailureAndGoesAgainOnlyByHand() async throws {
+        XCTAssertFalse(Organizing.autoResend, "off by default")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let account = try signedInAccount(), log = Sent(), clock = Clock(start)
+        func opened() async -> UploadQueue { await queue(EvidenceStore(root: root), log, clock, account) }
+        func rows() async throws -> [CaptureItem] { try await EvidenceStore(root: root).loadAllAccounts() }
+        let store = EvidenceStore(root: root)
+        let ids = Set([try await photo(store, 1).id, try await photo(store, 2).id])
+        upload(Self.organizing)
+        await opened().kick()
+        XCTAssertEqual(Set(log.ids), ids, "one does not hold up the other"); XCTAssertEqual(log.ids.count, 2)
+        for item in try await rows() {
+            XCTAssertEqual(item.state, .waiting); XCTAssertEqual(item.gatewayFailures, 0); XCTAssertNil(item.lastError)
+            XCTAssertEqual(hold(item, account, clock), .organizing)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: item.localURL.path))
+        }
+        XCTAssertEqual(tr(UploadHold.organizing.messageKey), "还在整理，稍后再看。")
+        for _ in 0..<4 { clock.move(3600); let queue = await opened(); await queue.autoKick(); await queue.kick() }
+        XCTAssertEqual(log.ids.count, 2, "nothing goes out by itself, not even after reopening")
+        // By hand, and again while it is still being organized: the same id every time.
+        var queue = await opened()
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        XCTAssertEqual(log.ids.count, 4)
+        for item in try await rows() { XCTAssertEqual(hold(item, account, clock), .organizing) }
+        upload(#"{"code":0}"#)
+        queue = await opened()
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        for item in try await rows() { XCTAssertEqual(item.state, .uploaded); XCTAssertNil(item.organizingSince) }
+        XCTAssertEqual(log.ids.count, 6); XCTAssertEqual(Set(log.ids), ids)
+    }
+
+    func testWithTheSwitchOnItGoesAgainFurtherAndFurtherApartAndStopsAfterTenMinutes() async throws {
+        Organizing.autoResend = true
+        defer { Organizing.autoResend = false }
+        let store = store(), account = try signedInAccount(), log = Sent(), clock = Clock(start)
+        let queue = await queue(store, log, clock, account)
+        let item = try await photo(store)
+        upload(Self.organizing); await queue.autoKick()
+        var sentAt = [0]
+        for s in stride(from: 5, through: 1800, by: 5) {
+            clock.move(5)
+            let before = log.ids.count
+            await queue.autoKick()
+            if log.ids.count > before { sentAt.append(s) }
+            let loaded = try await store.loadAllAccounts().first, row = try XCTUnwrap(loaded)
+            XCTAssertEqual(hold(row, account, clock), s >= 600 ? .organizing : nil, "\(s)")
+        }
+        XCTAssertEqual(sentAt, [0, 30, 60, 120, 240, 360, 480])
+        // By hand it starts over; then it is found finished.
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        upload(#"{"code":0}"#); clock.move(30); await queue.autoKick()
+        let row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .uploaded); XCTAssertEqual(row?.gatewayFailures, 0)
+        XCTAssertEqual(Set(log.ids), [item.id])
+    }
+
+    func testTheSameWordsWithoutTheReasonStayAnOrdinaryFailure() async throws {
+        let store = store(), log = Sent()
+        let queue = await queue(store, log, Clock(start), try signedInAccount())
+        _ = try await photo(store)
+        upload(#"{"code":1,"message":"这份采集正在整理，请稍后使用同一采集重试"}"#)
+        await queue.kick()
+        let row = try await store.loadAllAccounts().first
+        XCTAssertEqual(row?.state, .failed); XCTAssertNil(row?.organizingSince)
+    }
+
     /// Answers a move as the server would, one step 502 at a time.
     private final class Moves: ArchiveMoveServing, @unchecked Sendable {
         private let lock = NSLock()

@@ -36,7 +36,8 @@ const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }
 }
 const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent, knownOr } = await import('../miniprogram/utils/api.ts')
 const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
-const { listItems, processQueue, recoverOnLaunch, pollStatus, retryPlan, retryWith } = await import('../miniprogram/utils/queue.ts')
+const { listItems, processQueue, recoverOnLaunch, pollStatus, retryPlan, retryWith, holdOf, holdMessage } = await import('../miniprogram/utils/queue.ts')
+const { autoResend } = await import('../miniprogram/utils/organizing.ts')
 const { setLocalePreference, t } = await import('../miniprogram/utils/i18n.ts')
 
 const down = (until: any = null, retry = '60'): Answer => ({ statusCode: 503, header: { 'retry-after': retry }, data: { code: 503, maintenance: { until }, message: 'x' } })
@@ -305,4 +306,66 @@ test('502 on an upload: sent again three times in all, also across a reopened ap
     assert.equal(listItems()[0].state, 'uploaded')
     assert.deepEqual([...new Set(uploads().map((c: any) => c.formData.clientMediaId))], ['g'])
   } finally { mock.timers.reset() }
+})
+
+const organizing: Answer = { statusCode: 200, data: { code: 1, reason: 'CAPTURE_ORGANIZING', message: 'server text' } }
+const mediaAnswers = (a: Answer) => { answer = url => url.endsWith('/api/mobile/media') ? a : healthy(url) }
+const ids = () => [...new Set(uploads().map((c: any) => c.formData.clientMediaId))]
+
+test('an upload still being organized: not failed, not counted, says so, and goes again only by hand with the same id', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  try {
+    assert.equal(autoResend.organizing, false, 'off by default')
+    storage['awd.queue'] = [row('o', { gatewayFailures: 2, attempts: 1 }), row('next', { createdAt: 2 })]
+    mediaAnswers(organizing); processQueue(); await flush()
+    // The other capture is not held up by the first.
+    assert.deepEqual(ids(), ['o', 'next'])
+    const it = listItems().find(i => i.clientMediaId === 'o')!
+    assert.deepEqual([it.state, it.gatewayFailures, it.attempts, it.errorMessage], ['waiting', 2, 1, undefined])
+    assert.equal(holdMessage(holdOf(it, BASE_URL + ':71')), '还在整理，稍后再看。')
+    const sent = uploads().length
+    mock.timers.tick(60 * 60 * 1000); await flush(); recoverOnLaunch(); await flush()
+    assert.equal(uploads().length, sent, 'nothing goes out by itself')
+    // By hand, and again while it is still being organized: the same id every time.
+    retryWith((await retryPlan(['o']))!, false); await flush()
+    assert.equal(uploads().length, sent + 1); assert.equal(listItems().find(i => i.clientMediaId === 'o')!.state, 'waiting')
+    mediaAnswers({ statusCode: 200, data: { code: 0 } }); retryWith((await retryPlan(['o']))!, false); await flush()
+    const done = listItems().find(i => i.clientMediaId === 'o')!
+    assert.equal(done.state, 'uploaded'); assert.equal(done.organizingSince, undefined); assert.deepEqual(ids(), ['o', 'next'])
+  } finally { mock.timers.reset() }
+})
+
+test('with the switch on it goes again by itself, further and further apart, and stops after 10 minutes', async () => {
+  const start = Date.now()
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: start })
+  autoResend.organizing = true
+  try {
+    storage['awd.queue'] = [row('o')]
+    mediaAnswers(organizing); processQueue(); await flush()
+    const at: number[] = [0]
+    for (let s = 1; s <= 3600; s++) {
+      const before = uploads().length
+      mock.timers.tick(1000); if (s % 7 === 0) processQueue(); await flush()
+      if (uploads().length > before) at.push(s)
+    }
+    assert.deepEqual(at, [0, 30, 60, 120, 240, 360, 480])
+    const it = listItems()[0]
+    assert.deepEqual([it.state, it.gatewayFailures, holdMessage(holdOf(it, BASE_URL + ':71'))], ['waiting', undefined, '还在整理，稍后再看。'])
+    assert.deepEqual(ids(), ['o'])
+    // By hand it starts over; then it is found finished.
+    retryWith((await retryPlan(['o']))!, false); await flush()
+    mediaAnswers({ statusCode: 200, data: { code: 0 } }); mock.timers.tick(30_000); await flush()
+    assert.equal(listItems()[0].state, 'uploaded'); assert.deepEqual(ids(), ['o'])
+  } finally { autoResend.organizing = false; mock.timers.reset() }
+})
+
+test('only the field counts: the same words without it, or the field on another status, stay an ordinary failure', async () => {
+  for (const a of [{ statusCode: 200, data: { code: 1, message: '这份采集正在整理，请稍后使用同一采集重试' } }, { ...(organizing as any), statusCode: 500 }] as Answer[]) {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+    try {
+      storage['awd.queue'] = [row('w')]; mediaAnswers(a); processQueue(); await flush()
+      assert.equal(listItems()[0].organizingSince, undefined)
+      assert.ok(listItems()[0].state === 'failed' || listItems()[0].attempts > 0)
+    } finally { mock.timers.reset() }
+  }
 })
