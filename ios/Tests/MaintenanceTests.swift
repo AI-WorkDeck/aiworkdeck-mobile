@@ -242,6 +242,15 @@ final class MaintenanceTests: XCTestCase {
                              stamp: CaptureStamp(accountScope: nil, captureSession: account.session))
     }
     private let account = UploadAccount(binding: "account-a", session: "session-a")
+    /// The account the synthetic session belongs to: the real upload refuses a capture of any other.
+    private func signedInAccount() throws -> UploadAccount {
+        let old = UserDefaults.standard.dictionary(forKey: "watchAccountScope")
+        addTeardownBlock {
+            if let old { UserDefaults.standard.set(old, forKey: "watchAccountScope") } else { UserDefaults.standard.removeObject(forKey: "watchAccountScope") }
+        }
+        WatchAccountScope.rememberVerifiedUser(993198, session: "synthetic-3198", baseURL: Backend.baseURL)
+        return UploadAccount(binding: try XCTUnwrap(WatchAccountScope.stableBinding(session: "synthetic-3198", baseURL: Backend.baseURL)), session: account.session)
+    }
     private func error(_ call: () async throws -> Void) async -> Error? { do { try await call(); return nil } catch { return error } }
     private func personal() -> PersonalWorkspaceService {
         PersonalWorkspaceService(session: MaintenanceStub.session(), baseURL: { Backend.baseURL }, sessionID: { "synthetic-3198" })
@@ -321,7 +330,7 @@ final class MaintenanceTests: XCTestCase {
         }
         let reply = try await assistants.send(AssistantKey(id: 1, device: "d"), AssistantOutgoing(text: "synthetic"), conversation: nil)
         XCTAssertNotNil(reply.problem); XCTAssertNotEqual(reply.problem, .maintenance)
-        XCTAssertEqual(writes().filter { $0.hasSuffix("/chat") }.count, 1)
+        XCTAssertEqual(writes().filter { $0.contains("/assistants/") }.count, 1)
         XCTAssertNil(Maintenance.shared.line(Backend.baseURL)); XCTAssertNil(Maintenance.shared.line(URL(string: "https://assistants.invalid")))
         XCTAssertEqual(SessionStore.current, "synthetic-3198")
         // The server is well again: still nothing goes out by itself.
@@ -333,7 +342,7 @@ final class MaintenanceTests: XCTestCase {
 
     /// A capture carries clientMediaId, so sending it again cannot make a second one.
     func test502UploadIsAFailedUploadSentAgainUnderTheSameID() async throws {
-        let store = store(), log = Sent(), account = account, api = API(session: MaintenanceStub.session())
+        let store = store(), log = Sent(), account = try signedInAccount(), api = API(session: MaintenanceStub.session())
         MaintenanceStub.answer = { request in
             switch request.url!.path {
             case "/api/auth/me": (200, #"{"code":0,"data":{"id":993198}}"#)
@@ -373,7 +382,7 @@ final class MaintenanceTests: XCTestCase {
             default: (502, body)
             }
         }
-        let api = API(session: MaintenanceStub.session()), personal = personal(), account = account
+        let api = API(session: MaintenanceStub.session()), personal = personal(), account = try signedInAccount()
         let sentence = "请求可能已经处理，请先刷新确认，再决定要不要重试。"
         let calls: [(String, () async throws -> Void)] = [
             ("ask", { _ = try await personal.ask(PendingPersonalQuestion(conversationId: nil, message: "synthetic")) }),
@@ -405,7 +414,7 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(row.state, .failed); XCTAssertEqual(row.gatewayFailures, 1); XCTAssertNotEqual(row.lastError, sentence)
         // A move keeps its own sentence and its status, so it is counted like an upload.
         let moving = self.store(), item = try await photo(moving)
-        try await moving.updateState(item.id, to: .uploading); try await moving.updateState(item.id, to: .uploaded, progress: 1)
+        _ = try await moving.claimNextUpload(); try await moving.updateState(item.id, to: .uploaded, progress: 1)
         let move = try await moving.beginArchiveMove(item.id, target: RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案"), accountBinding: "acct-1")
         let owner = ArchiveMoveAccount(binding: "acct-1", baseURL: Backend.baseURL, sessionID: "synthetic-3198")
         for call in [{ _ = try await api.registerMove(move, account: owner) }, { _ = try await api.retryMove(move, account: owner) }] as [() async throws -> Void] {
@@ -468,7 +477,7 @@ final class MaintenanceTests: XCTestCase {
         let account = ArchiveMoveAccount(binding: "acct-1", baseURL: host, sessionID: "s-1"), moves = Moves()
         func queue() -> ArchiveMoveQueue { ArchiveMoveQueue(store: EvidenceStore(root: root), service: moves, currentAccount: { account }) }
         let store = EvidenceStore(root: root), item = try await photo(store)
-        try await store.updateState(item.id, to: .uploading); try await store.updateState(item.id, to: .uploaded, progress: 1)
+        _ = try await store.claimNextUpload(); try await store.updateState(item.id, to: .uploaded, progress: 1)
         func round() async throws -> ArchiveMove {
             await queue().kick()
             let row = try await EvidenceStore(root: root).archiveMoveItem(item.id)
@@ -593,7 +602,7 @@ final class MaintenanceTests: XCTestCase {
         let target = RelayProject(deviceId: "dev-2", deviceName: nil, key: "p-2", name: "乙案")
         for byte in 1...2 {
             let item = try await photo(store, UInt8(byte))
-            try await store.updateState(item.id, to: .uploading); try await store.updateState(item.id, to: .uploaded, progress: 1)
+            _ = try await store.claimNextUpload(); try await store.updateState(item.id, to: .uploaded, progress: 1)
             _ = try await store.beginArchiveMove(item.id, target: target, accountBinding: account.binding)
         }
         await queue.kick()
