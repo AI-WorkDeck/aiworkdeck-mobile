@@ -844,5 +844,19 @@
   "queue.confirmUpload": "अपलोड करें",
   "queue.scratchUnavailable": "इस खाते में अभी क्लाउड स्टोरेज उपलब्ध नहीं है, इसलिए कैप्चर अस्थायी प्रोजेक्ट में नहीं रखे जा सकते। अपलोड करने के लिए कंप्यूटर का कोई प्रोजेक्ट चुनें।",
   "queue.filedTo": "{project} को सौंपा गया",
-  "queue.openCloudStorage": "क्लाउड स्टोरेज चालू करें"
+  "queue.openCloudStorage": "क्लाउड स्टोरेज चालू करें",
+  "library.hiddenOther": "इस फ़ोन पर दूसरे खाते से ली गई फ़ाइलें: {n}। इन्हें देखने के लिए उस खाते पर लौटें। अब उस खाते में साइन-इन नहीं कर पा रहे? [[support.email]] पर ईमेल करें।",
+  "library.hiddenVerifying": "आपके खाते की पुष्टि हो रही है। इंटरनेट से जुड़ने पर बाकी फ़ाइलें ({n}) दिखेंगी।",
+  "library.hiddenSignedOut": "इस फ़ोन पर और फ़ाइलें: {n}। इन्हें देखने के लिए उस खाते से साइन-इन करें जिससे ये ली गई थीं।",
+  "library.hiddenUnrecorded": "पुरानी फ़ोटो जिनका खाता दर्ज नहीं है: {n}। ये सभी अब भी इसी फ़ोन पर हैं।",
+  "library.unrecordedView": "देखें",
+  "library.unrecordedConfirm.title": "ये पुरानी फ़ोटो ({n}) देखें?",
+  "library.unrecordedConfirm.text": "हो सकता है ये फ़ोटो किसी दूसरे खाते से ली गई हों। देखने पर फ़ोटो और उनके प्रोजेक्ट के नाम दिखेंगे।",
+  "settings.stopRecordingFirst": "रिकॉर्डिंग चल रही है। पहले उसे रोकें और सहेजें, फिर साइन आउट करें या खाता हटाएँ।",
+  "settings.deleteAccount.saveHint": "इस फ़ोन की जो फ़ाइलें अभी फ़ोटो एल्बम या Files में सेव नहीं हैं: {n}। खाता हटाने के बाद वे ऐप में नहीं दिखेंगी। पहले एक कॉपी सेव कर लें: फ़ोटो और वीडियो एल्बम में, रिकॉर्डिंग Files में।",
+  "settings.deleteAccount.save": "पहले फ़ोन में सेव करें",
+  "settings.deleteAccount.saving": "फ़ोन में सेव हो रहा है",
+  "settings.deleteAccount.saved": "सेव हो गया: फ़ोटो और वीडियो एल्बम में हैं, रिकॉर्डिंग Files में।",
+  "settings.deleteAccount.saveLeft": "अभी सेव नहीं हुईं: {n}। अभी खाता हटाने पर वे इस फ़ोन में रहेंगी, लेकिन ऐप में नहीं दिखेंगी।",
+  "settings.deleteAccount.saveAgain": "फिर से सेव करें"
 }

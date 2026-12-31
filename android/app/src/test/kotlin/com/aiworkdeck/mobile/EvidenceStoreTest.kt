@@ -27,13 +27,13 @@ class EvidenceStoreTest {
         store.updateState(item.id, TransferState.failed, cloudResumeRequired = true)
         val reloaded = EvidenceStore(root, facts())
         reloaded.updateState(item.id, TransferState.uploaded)
-        val paused = reloaded.loadAll().single()
+        val paused = reloaded.loadAllAccounts().single()
         assertTrue(paused.cloudResumeRequired)
         assertEquals(TransferState.failed, paused.state)
         assertTrue(paused.localFile.exists())
         reloaded.updateState(item.id, TransferState.waiting, cloudResumeRequired = false)
-        assertFalse(reloaded.loadAll().single().cloudResumeRequired)
-        assertEquals(TransferState.waiting, reloaded.loadAll().single().state)
+        assertFalse(reloaded.loadAllAccounts().single().cloudResumeRequired)
+        assertEquals(TransferState.waiting, reloaded.loadAllAccounts().single().state)
     }
 
     // ① save 后 media/ 有文件、manifest/ 有 JSON，且 sha256 与 MessageDigest 直接算的一致
@@ -65,7 +65,7 @@ class EvidenceStoreTest {
         val saved = store.save(MediaKind.photo, temp, Instant.parse("2026-01-02T00:00:00Z"), null, project)
         store.updateState(saved.id, TransferState.uploaded)
 
-        val all = store.loadAll()
+        val all = store.loadAllAccounts()
         assertEquals(1, all.size)
         assertEquals(TransferState.uploaded, all.first().state)
         assertEquals(project, all.first().project)
@@ -96,7 +96,7 @@ class EvidenceStoreTest {
         File(manifestDir, "$id.json").writeText(legacy)
 
         val store = EvidenceStore(root, facts())
-        val items = store.loadAll()
+        val items = store.loadAllAccounts()
 
         assertEquals(1, items.size)
         assertEquals(TransferState.uploading, items.first().state)
@@ -113,7 +113,7 @@ class EvidenceStoreTest {
 
         store.updateState(saved.id, TransferState.failed, progress = 0.5, error = "网络超时")
 
-        val reloaded = store.loadAll().first()
+        val reloaded = store.loadAllAccounts().first()
         assertEquals(TransferState.failed, reloaded.state)
         assertEquals(0.5, reloaded.progress, 0.0001)
         assertEquals("网络超时", reloaded.lastError)
@@ -145,7 +145,7 @@ class EvidenceStoreTest {
         val saved = store.save(MediaKind.photo, temp, Instant.now(), null, null)
         File(root, "manifest/${saved.id}.json").writeText("{ 这不是合法 JSON")
 
-        assertTrue(store.loadAll().isEmpty())
+        assertTrue(store.loadAllAccounts().isEmpty())
         val removed = store.sweepOrphans()
 
         assertEquals(0, removed)
@@ -163,7 +163,7 @@ class EvidenceStoreTest {
 
         assertFalse(File(root, "media/${saved.id}.jpg").exists())
         assertFalse(File(root, "manifest/${saved.id}.json").exists())
-        assertTrue(store.loadAll().isEmpty())
+        assertTrue(store.loadAllAccounts().isEmpty())
     }
     @Test fun failedAudioManifestKeepsOriginalForRecovery() = runTest {
         val root = tmp.newFolder()
@@ -188,11 +188,11 @@ class EvidenceStoreTest {
         val waiting = store.save(MediaKind.photo, newTemp("waiting.jpg", "bytes"), Instant.now(), null, null)
         store.setProject(waiting.id, first)
         store.setProject(waiting.id, second)
-        assertEquals(first, store.loadAll().single().project)
+        assertEquals(first, store.loadAllAccounts().single().project)
         val transferred = store.save(MediaKind.photo, newTemp("transferred.jpg", "bytes"), Instant.now(), null, null)
         store.updateState(transferred.id, TransferState.uploaded)
         store.setProject(transferred.id, second)
-        assertNull(store.loadAll().first { it.id == transferred.id }.project)
+        assertNull(store.loadAllAccounts().first { it.id == transferred.id }.project)
     }
 
 }

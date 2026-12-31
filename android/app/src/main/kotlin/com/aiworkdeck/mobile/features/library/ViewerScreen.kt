@@ -64,10 +64,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.aiworkdeck.mobile.design.Fonts
+import com.aiworkdeck.mobile.design.LocalUploadHolds
 import com.aiworkdeck.mobile.design.StatusDot
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.features.queue.queueTitle
+import com.aiworkdeck.mobile.features.queue.viewerStatus
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.MediaKind
 import java.io.File
@@ -130,7 +133,7 @@ private fun TopBar(item: CaptureItem, index: Int, total: Int, onDetails: () -> U
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
                 StatusDot(item, onDark = true)
-                Text(item.queueCaption, style = Fonts.small(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(queueTitle(item, LocalUploadHolds.current(item)), style = Fonts.small(), color = Tk.D.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Text(LibraryTime.precise(item.capturedAt), style = Fonts.tabular(Fonts.small()), color = Tk.D.fgMuted, maxLines = 1, softWrap = false)
             }
             // 第二行写明类型（照片 / 录像 / 录音）：录音没有画面，播放器是一整片黑，靠这里说清它是声音
@@ -151,7 +154,7 @@ private fun Details(item: CaptureItem) {
             verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2),
         ) {
             Text(item.shownProject?.name ?: tr("library.unknownProject"), style = Fonts.heading(), color = Tk.D.fg)
-            Text(if (item.restsOnPhone) item.queueCaption else item.state.detail + " · " + item.state.whereItIs, style = Fonts.small(), color = Tk.D.fgMuted)
+            Text(viewerStatus(item, LocalUploadHolds.current(item)), style = Fonts.small(), color = Tk.D.fgMuted)
             item.unassignedHint?.let { Text(it, style = Fonts.small(), color = Tk.D.fgMuted) }
             DetailRow(tr(if (item.kind == MediaKind.audio) "details.recordedAt" else "details.capturedAt"), LibraryTime.full(item.capturedAt))
             val m = item.manifest

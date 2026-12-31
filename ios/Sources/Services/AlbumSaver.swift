@@ -73,4 +73,15 @@ enum Prefs {
         }
         set { UserDefaults.standard.set(newValue, forKey: albumKey) }
     }
+
+    /// The captures without a recorded account that this account asked to see (dev-board#3091), by capture and not
+    /// as a switch: one found later stays hidden until asked for.
+    static func viewedOldCaptures(_ accountScope: String?) -> Set<UUID> {
+        guard let accountScope else { return [] }
+        return Set((UserDefaults.standard.stringArray(forKey: "viewedOldCaptures.\(accountScope)") ?? []).compactMap(UUID.init))
+    }
+    static func addViewedOldCaptures(_ ids: Set<UUID>, accountScope: String) {
+        let all = viewedOldCaptures(accountScope).union(ids)
+        UserDefaults.standard.set(all.map(\.uuidString).sorted(), forKey: "viewedOldCaptures.\(accountScope)")
+    }
 }

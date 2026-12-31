@@ -17,7 +17,7 @@ final class LibraryMoveTests: XCTestCase {
             XCTAssertNil(unassigned)
             try await store.moveToProject(item.id, a)
             try await store.moveToProject(item.id, b)
-            let restored = try await EvidenceStore(root: root).loadAll()
+            let restored = try await EvidenceStore(root: root).loadAllAccounts()
             let moved = try XCTUnwrap(restored.first { $0.id == item.id })
             XCTAssertEqual(moved.projectID, b.id)
             XCTAssertNotEqual(moved.projectID, a.id)
@@ -43,7 +43,7 @@ final class LibraryMoveTests: XCTestCase {
             var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any])
             legacy.removeValue(forKey: "uploadAttempted")
             try JSONSerialization.data(withJSONObject: legacy).write(to: manifest)
-            let loaded = try await store.loadAll()
+            let loaded = try await store.loadAllAccounts()
             let restored = try XCTUnwrap(loaded.first { $0.id == item.id })
             XCTAssertEqual(restored.canMoveToProject, project == nil)
             if project == nil { try await store.moveToProject(item.id, b) }
@@ -63,7 +63,7 @@ final class LibraryMoveTests: XCTestCase {
                 try await EvidenceStore(root: root).moveToProject(item.id, b)
                 XCTFail("An attempted upload must retain its destination: \(state)")
             } catch {}
-            let restored = try await store.loadAll()
+            let restored = try await store.loadAllAccounts()
             XCTAssertEqual(restored.first?.projectID, a.id)
             XCTAssertEqual(restored.first?.state, state)
         }
@@ -95,7 +95,7 @@ final class LibraryMoveTests: XCTestCase {
             XCTAssertEqual(copy.manifest.appVersion, item.manifest.appVersion)
             XCTAssertNil(copy.manifest.serverReceivedAt)
             XCTAssertEqual(try Data(contentsOf: copy.localURL), bytes)
-            let items = try await EvidenceStore(root: root).loadAll()
+            let items = try await EvidenceStore(root: root).loadAllAccounts()
             let original = try XCTUnwrap(items.first { $0.id == item.id })
             XCTAssertEqual(original.projectID, a.id)
             XCTAssertEqual(original.state, .uploaded)
@@ -117,12 +117,12 @@ final class LibraryMoveTests: XCTestCase {
             device: DeviceFacts(model: "test", osVersion: "test", appVersion: "test"), project: a)
         try Data([2]).write(to: item.localURL)
         do { _ = try await store.copyToProject(item.id, b); XCTFail("Do not copy altered evidence") } catch {}
-        var items = try await store.loadAll()
+        var items = try await store.loadAllAccounts()
         XCTAssertEqual(items.map(\.id), [item.id])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("media"), includingPropertiesForKeys: nil).count, 1)
         try FileManager.default.removeItem(at: item.localURL)
         do { _ = try await store.copyToProject(item.id, b); XCTFail("Do not copy a missing original") } catch {}
-        items = try await store.loadAll()
+        items = try await store.loadAllAccounts()
         XCTAssertEqual(items.map(\.id), [item.id])
     }
 
@@ -137,7 +137,7 @@ final class LibraryMoveTests: XCTestCase {
         try await store.updateState(item.id, to: .arrived, progress: 1)
         let copy = try await store.copyToProject(item.id, b, currentWatchBinding: "account-b")
         XCTAssertEqual(copy.watchAccountBinding, "account-b")
-        let items = try await store.loadAll()
+        let items = try await store.loadAllAccounts()
         let original = try XCTUnwrap(items.first { $0.id == item.id })
         XCTAssertEqual(original.state, .arrived)
         XCTAssertEqual(original.watchAccountBinding, "account-a")

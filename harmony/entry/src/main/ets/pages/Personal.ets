@@ -13,7 +13,7 @@ import { PersonalCopyTarget, PersonalDesktopCopy, DesktopCopyRequest, DesktopCop
 import { ProjectFilesRequest } from './ProjectFilesRequest'
 import { RelayProject } from '../model/Capture'
 import { PostpaidEntry, cloudNoticeKey, personalGateKey } from '../model/ProjectFiles'
-import { AccountRegion, privacyUrlOf } from '../model/AccountRegion'
+import { AccountRegion, noticeLinksAccount, privacyUrlOf } from '../model/AccountRegion'
 import { PrimaryButton } from '../design/Components'
 import { Tk } from '../design/Tokens'
 import { trIn, LOCALE_ZH, L10n } from '../design/L10n'
@@ -390,7 +390,7 @@ export struct Personal {
         }
         if (this.tab === 'assistant') {
           if (this.assistantGate() !== '') { Text(this.t(this.assistantGate())).fontColor(Tk.L.fgMuted); if (this.assistantSubscribed && this.backupEnabled) Button(this.t('personal.turnOn')).onClick((): void => { this.consent('assistant') }) }
-          if (this.assistantNotice !== '' && (!this.assistantSubscribed || !this.backupEnabled)) Button(this.t(this.assistantSubscribed ? 'backup.title' : 'settings.account')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) })
+          if (this.assistantNotice !== '' && (this.assistantSubscribed ? !this.backupEnabled : noticeLinksAccount(ServiceLocator.region))) Button(this.t(this.assistantSubscribed ? 'backup.title' : 'settings.account')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) })
           Scroll() {
             Column({ space: Tk.Sp.s4 }) {
               if (this.messages.length === 0) { Text(this.t('personal.ask')).fontSize(20); Text(this.t('personal.summaries', { 'count': this.summaryCount })).fontColor(Tk.L.fgMuted) }
@@ -439,7 +439,7 @@ export struct Personal {
         } else {
           if (this.calendarGate() !== '') {
             Text(this.t(this.calendarGate())).fontColor(Tk.L.fgMuted)
-            if (!this.calendarSubscribed) Button(this.t('settings.account')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) })
+            if (!this.calendarSubscribed && noticeLinksAccount(ServiceLocator.region)) Button(this.t('settings.account')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) })
             if (this.calendarWritable) Button(this.t('personal.turnOn')).onClick((): void => { this.consent('calendar') })
           }
           Row() { ForEach([1, 3, 5], (days: number): void => { Button(days === 1 ? this.t('personal.today') : this.t('personal.nextDays', { 'days': days })).onClick((): void => { this.days = days }) }); Button(this.t('common.refresh')).enabled(!this.loading).onClick((): void => { this.load() }) }

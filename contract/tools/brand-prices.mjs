@@ -60,8 +60,8 @@ export function mobilePrices({ isDefault, pricing, brand }) {
       miniprogram,
       harmony: miniprogram,
     },
-    /** What an account site sells anywhere, also on its website. */
-    site: (id) => ({ plan: Boolean(get(`${id}.pro`)), topUp: Boolean(get(`${id}.topUp`)) }),
+    /** What an account site sells anywhere, also on its website. With the switch off the apps say nothing about it. */
+    site: (id) => ({ plan: on && Boolean(get(`${id}.pro`)), topUp: on && Boolean(get(`${id}.topUp`)) }),
     planName: get('cn.pro.name') ?? get('intl.pro.name'),
   }
 }

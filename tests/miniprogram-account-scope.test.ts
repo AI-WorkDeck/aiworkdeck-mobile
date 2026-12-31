@@ -39,7 +39,7 @@ const networkListeners: Array<(res: { isConnected: boolean; networkType: string 
 let definition: any
 ;(globalThis as any).Page = (page: any) => { definition = page }
 ;(globalThis as any).getApp = () => ({ globalData: { metrics: {} } })
-const { enqueueCapture, listItems, processQueue, retryPlan, retryWith, holdOf } = await import('../miniprogram/utils/queue.ts')
+const { enqueueCapture, unrecordedCaptures, viewUnrecorded, processQueue, retryPlan, retryWith, holdOf } = await import('../miniprogram/utils/queue.ts')
 const { setSession, invalidateCloudEpoch } = await import('../miniprogram/utils/api.ts')
 const { t } = await import('../miniprogram/utils/i18n.ts')
 await import('../miniprogram/pages/queue/queue.ts')
@@ -59,7 +59,8 @@ function page() {
   storage['awd.project'] = project
   const p = Object.create(queuePage); p.data = structuredClone(queuePage.data); p.setData = (d: any) => Object.assign(p.data, d); return p
 }
-const item = (id: string) => listItems().find(it => it.clientMediaId === id)!
+/** What is kept on the phone, whoever is signed in; pages only get listItems (dev-board#3091). */
+const item = (id: string) => (storage['awd.queue'] as any[]).find(it => it.clientMediaId === id)!
 
 test('a capture kept from before the first epoch record is not paused, and a new capture is sent past it', async () => {
   // The reported case: no epoch recorded yet, an older capture still queued. It used to pause everything.
@@ -77,6 +78,9 @@ test('a capture kept from before the first epoch record is not paused, and a new
 test('a capture without a recorded account goes only after the user confirms account and project', async () => {
   await reset(71, { 'awd.queue': [kept('old', { state: 'failed', cloudResumeRequired: true, errorMessage: t('postpaid.uploadPaused') })] })
   const p = page()
+  p.refresh()
+  assert.deepEqual(p.data.sections, [], 'not shown until the user chose to view it (dev-board#3091)')
+  viewUnrecorded(unrecordedCaptures())
   p.refresh()
   const row = p.data.sections[0].items[0]
   assert.equal(row.errorText, t('queue.confirmAccount'))
@@ -104,10 +108,8 @@ test('a capture of another account stays on the phone with the reason, and goes 
   processQueue(); await settle()
   assert.deepEqual(uploads, [])
   const p = page(); p.refresh()
-  for (const section of p.data.sections) for (const row of section.items) {
-    assert.equal(row.errorText, t('queue.otherAccount'))
-    assert.equal(row.canRetry, false)
-  }
+  assert.deepEqual(p.data.sections, [], 'nothing of the other account is on the page (dev-board#3091)')
+  assert.equal(p.data.verifyingText, '')
   const plan = (await retryPlan(['mine', 'mineFailed']))!
   assert.equal(plan.skippedOtherAccount, 1)
   assert.deepEqual(plan.ready, [])
@@ -225,15 +227,16 @@ test('account check fails: the capture says why and offers Retry; it goes when t
   try {
   processQueue(); await settle()
   assert.deepEqual(uploads, [])
-  assert.equal(rowOf(p, 'scoped').errorText, t('queue.accountVerifying'))
-  assert.equal(rowOf(p, 'scoped').canRetry, true)
-  await p.onRetry({ currentTarget: { dataset: { id: 'scoped' } } }); await settle()
+  assert.equal(p.data.verifyingText, t('library.hiddenVerifying', { n: 1 }))
+  assert.equal(rowOf(p, 'scoped'), undefined, 'whose it is is not known yet, so it is only counted (dev-board#3091)')
+  await p.onRetryAccount(); await settle()
   assert.deepEqual(toasts, [t('queue.accountUnverified')])
   assert.deepEqual(uploads, [], 'still unreachable: nothing sent')
   meReachable = true
   networkBack(); await settle()
   assert.deepEqual(uploads, [{ id: 'scoped', epoch: '3' }])
   assert.equal(item('scoped').state, 'uploaded')
+  assert.equal(p.data.verifyingText, '')
   assert.equal(rowOf(p, 'scoped').errorText, '', 'the page dropped the note without being reopened')
   } finally { p.onUnload() }
 })
@@ -245,9 +248,9 @@ test('account check fails: Retry rechecks the account and starts the queue', asy
   try {
   processQueue(); await settle()
   assert.deepEqual(uploads, [])
-  assert.equal(rowOf(p, 'scoped').canRetry, true, 'the row offers Retry')
+  assert.equal(p.data.verifyingText, t('library.hiddenVerifying', { n: 1 }), 'the page says why and offers Retry')
   meReachable = true
-  await p.onRetry({ currentTarget: { dataset: { id: 'scoped' } } }); await settle()
+  await p.onRetryAccount(); await settle()
   assert.deepEqual(uploads, [{ id: 'scoped', epoch: '3' }])
   assert.equal(rowOf(p, 'scoped').errorText, '')
   } finally { p.onUnload() }

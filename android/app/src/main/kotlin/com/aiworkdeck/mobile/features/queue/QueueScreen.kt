@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -117,6 +118,7 @@ import java.util.Locale
 @Composable
 fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     val all by model.items.collectAsStateWithLifecycle()
+    val hidden by model.hiddenCaptures.collectAsStateWithLifecycle()
     val expiry by model.cloudExpiry.collectAsStateWithLifecycle()
     val progress by model.uploadProgress.collectAsStateWithLifecycle()
     val organizations by model.organizations.collectAsStateWithLifecycle()
@@ -126,7 +128,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     var actionId by rememberSaveable { mutableStateOf<String?>(null) }
     var action by rememberSaveable { mutableStateOf(ProjectAction.move) }
     var error by remember { mutableStateOf<String?>(null) }
-    var prompt by remember { mutableStateOf<AppModel.RetryPrompt?>(null) }
+    val prompt by model.retryPrompt.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) { onDispose { model.dismissRetryPrompt() } }
     val scope = rememberCoroutineScope()
 
     // 开着队列页时每 20 秒问一次投递回执——「已暂存」翻成「已落盘」的那一下应该发生在
@@ -138,12 +141,12 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
         }
     }
 
-    val sections = QueueSections.of(all)
+    val hold by model.uploadHolds.collectAsStateWithLifecycle()
+    val sections = QueueSections.of(all, hold)
     val selected = all.firstOrNull { it.id == selectedId }
     val actionItem = all.firstOrNull { it.id == actionId }
     fun startAction(item: CaptureItem, what: ProjectAction) { actionId = item.id; action = what }
-    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }, onConfirm = { prompt = it }) }
-    val hold: (CaptureItem) -> UploadHold? = { model.uploadHold(it) }
+    val retry: (CaptureItem) -> Unit = { item -> model.retry(item.id, onError = { error = it }) }
 
     LightStatusBar()
     WorkdeckTheme(dark = false) {
@@ -154,30 +157,32 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                 Column(modifier) {
                     TopBar(
                         canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount } },
-                        onRetryAll = { model.retryFailedUploads(onError = { error = it }, onConfirm = { prompt = it }) },
+                        onRetryAll = { model.retryFailedUploads(onError = { error = it }) },
                         onClose = onClose,
                     )
                     // LazyColumn's content isn't composable: read the theme-aware colours here
                     val onDark = LocalOnDark.current
                     val unassignedTint = Tk.L.fgMuted
-                    error?.let { message ->
-                        StatusLine(message, error = true, actions = listOf(tr("common.ok") to { error = null }),
-                            modifier = Modifier.padding(horizontal = Tk.Sp.s5))
-                    }
+                    if (wide || selected == null) error?.let { ErrorLine(it) { error = null } }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4),
                     ) {
                         val rows = RowCallbacks(
                             selectedId = selectedId, expiry = expiry, progress = progress,
-                            onSelect = { selectedId = it.id }, onRetry = retry, onAction = ::startAction, hold = hold,
+                            onSelect = { selectedId = it.id; error = null }, onRetry = retry, onAction = ::startAction, hold = hold,
                         )
+                        if (hidden.verifying > 0) item(key = "verifying") {
+                            StatusLine(tr("library.hiddenVerifying", mapOf("n" to hidden.verifying)),
+                                actions = listOf(tr("project.retry") to { model.verifyAccount(onError = { error = it }) }), actionTags = listOf("verify-account"))
+                        }
                         section(tr("queue.section.failed"), sections.failed, if (onDark) Tk.S.failedOnDark else Tk.S.failed, rows)
                         section(tr("library.unknownProject"), sections.unassigned, unassignedTint, rows)
+                        section(tr("where.waiting"), sections.held, unassignedTint, rows)
                         section(tr("queue.section.uploading"), sections.active, if (onDark) Tk.S.waitingOnDark else Tk.S.waiting, rows)
                         section(tr("queue.section.staged"), sections.staged, if (onDark) Tk.S.movingOnDark else Tk.S.moving, rows)
                         section(tr("queue.section.landed"), sections.landed, if (onDark) Tk.S.arrivedOnDark else Tk.S.arrived, rows)
-                        if (all.isEmpty()) item(key = "empty") { Empty() }
+                        if (all.isEmpty() && hidden.verifying == 0) item(key = "empty") { Empty() }
                     }
                 }
             }
@@ -222,6 +227,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                         val detailScroll = rememberScrollState()
                         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
                             DetailBar(showBack = true, onBack = { selectedId = null })
+                            // On a phone this page covers the list, so it has to say it itself (dev-board#2949).
+                            error?.let { ErrorLine(it) { error = null } }
                             if (detailScroll.value > 0) Hairline(color = Tk.L.rule)
                             Details(
                                 item = item,
@@ -245,8 +252,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
 
         prompt?.let { p ->
             ConfirmDialog(p.title, p.text, confirm = tr("queue.confirmUpload"),
-                onConfirm = { prompt = null; model.confirmRetry(p.plan, onError = { error = it }) },
-                onDismiss = { prompt = null })
+                onConfirm = { model.confirmRetry(p, onError = { error = it }) },
+                onDismiss = { model.dismissRetryPrompt() })
         }
 
         var shownAction by remember { mutableStateOf(actionItem) }
@@ -280,6 +287,12 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             )
         } }
     }
+}
+
+/** What went wrong with the last action on this page, until the user closes it. */
+@Composable
+private fun ErrorLine(message: String, onDismiss: () -> Unit) {
+    StatusLine(message, error = true, actions = listOf(tr("common.ok") to onDismiss), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
 }
 
 /** What choosing a project does with the item. */
@@ -347,7 +360,7 @@ private fun QueueRow(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                         StatusDot(item, item.queueState, size = 6.dp)
-                        Text(item.queueCaption, style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Text(queueTitle(item, hold), style = Fonts.lead(), color = Tk.L.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         Text(LibraryTime.clock(item.capturedAt), style = Fonts.tabular(Fonts.body()), color = Tk.L.fgMuted, maxLines = 1)
                     }
                     Text(item.shownProject?.name ?: tr("library.unknownProject"), style = Fonts.body(), color = Tk.L.fgMuted,
@@ -465,7 +478,7 @@ private fun Details(
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8)) {
         Column(Modifier.widthIn(max = 640.dp)) {
             EvidenceThumb(item, onDark = false, modifier = Modifier.padding(top = Tk.Sp.s2).fillMaxWidth().height(200.dp).clip(RoundedCornerShape(Tk.R.lg)), iconSize = 40.dp)
-            queueDetailLines(item).forEachIndexed { i, line ->
+            queueDetailLines(item, hold).forEachIndexed { i, line ->
                 Text(line, style = if (i == 0) Fonts.title() else Fonts.body(), color = if (i == 0) Tk.L.fg else Tk.L.fgMuted,
                     modifier = Modifier.padding(start = Tk.Sp.s4, end = Tk.Sp.s4, top = if (i == 0) Tk.Sp.s4 else Tk.Sp.s1))
             }

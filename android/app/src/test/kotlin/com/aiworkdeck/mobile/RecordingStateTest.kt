@@ -17,6 +17,33 @@ class RecordingStateTest {
     @After fun reset() {
         RecordingState.finish()
         RecordingState.takeRequest()
+        RecordingState.isSaving = false
+        RecordingState.videosInProgress = 0
+    }
+
+    private fun leaves(): Boolean {
+        var left = false
+        var told = false
+        RecordingState.leaveAccount({ told = true }) { left = true }
+        assertTrue("Either it goes on or it says why", left != told)
+        return left
+    }
+
+    @Test fun theAccountCannotBeLeftWhileSomethingIsRecordedOrStored() {
+        assertTrue(leaves())
+        RecordingState.begin(1L)
+        assertFalse("audio is running", leaves())
+        RecordingState.applyPaused(true)
+        assertFalse("a paused recording is still a recording", leaves())
+        RecordingState.isSaving = true
+        RecordingState.finish()
+        assertFalse("the recording is being stored", leaves())
+        RecordingState.isSaving = false
+        assertTrue(leaves())
+        RecordingState.videosInProgress++
+        assertFalse("a video is being filmed or stored", leaves())
+        RecordingState.videosInProgress--
+        assertTrue(leaves())
     }
 
     @Test fun idleByDefault() {

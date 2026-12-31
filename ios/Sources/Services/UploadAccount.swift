@@ -15,9 +15,10 @@ struct CaptureStamp: Equatable, Sendable {
     let captureSession: String?
 
     /// At capture time: no network, just what this session is already known to be.
-    static var current: CaptureStamp {
-        let baseURL = Backend.baseURL
-        guard let session = SessionStore.current, !session.isEmpty else { return CaptureStamp(accountScope: nil, captureSession: nil) }
+    static var current: CaptureStamp { of(session: SessionStore.current, baseURL: Backend.baseURL) }
+
+    static func of(session: String?, baseURL: URL) -> CaptureStamp {
+        guard let session, !session.isEmpty else { return CaptureStamp(accountScope: nil, captureSession: nil) }
         return CaptureStamp(accountScope: WatchAccountScope.stableBinding(session: session, baseURL: baseURL),
                             captureSession: WatchAccountScope.sessionFingerprint(session: session, baseURL: baseURL))
     }

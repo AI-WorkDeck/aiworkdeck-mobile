@@ -44,6 +44,9 @@ func offersPro(access: CloudAccess?, entry: PostpaidEntry, region: AccountRegion
     region.sellsPlan && access?.frozen != true && entry != .bqt
 }
 
+/// The notice links to the account settings only where the account site sells something that opens cloud access.
+func subscriptionNoticeLinksAccount(_ site: ContractBrand.Site = AccountRegion.current.site) -> Bool { site.plan || site.topUp }
+
 /// How this account can turn cloud storage on right now, or nil when it cannot (or already has it, or nothing is known yet).
 enum CloudOpening: String, Identifiable, Sendable { case postpaid, pro; var id: String { rawValue } }
 

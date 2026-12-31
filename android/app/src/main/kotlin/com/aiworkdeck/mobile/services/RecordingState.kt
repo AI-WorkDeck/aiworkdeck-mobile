@@ -47,6 +47,15 @@ object RecordingState {
     var isRecording by mutableStateOf(false)
         private set
 
+    /** Videos being filmed or still being stored. */
+    var videosInProgress by mutableStateOf(0)
+
+    /** Something is being recorded or stored right now. */
+    val isCapturing: Boolean get() = isRecording || isSaving || videosInProgress > 0
+
+    /** Signing out or closing the account waits until the recording is stopped and stored (iOS does the same). */
+    fun leaveAccount(onBlocked: () -> Unit, leave: () -> Unit) { if (isCapturing) onBlocked() else leave() }
+
     /** 录制开始的墙钟时刻（毫秒）。落库用的采集时刻也取它——「什么时候开始录」比「什么时候按停」重要。 */
     var startedAt by mutableStateOf<Long?>(null)
         private set

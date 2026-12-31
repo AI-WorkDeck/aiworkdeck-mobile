@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, type PostpaidEntry } from '../../utils/cloud-access'
+import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
 import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
@@ -76,6 +76,7 @@ const consentSections = () => {
 }
 Page({
   data: {
+    accountLink: NOTICE_LINKS_ACCOUNT,
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
     assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
     consentOpen: false, consentSections: [] as { title: string; text: string }[],

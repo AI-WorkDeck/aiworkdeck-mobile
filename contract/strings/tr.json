@@ -844,5 +844,19 @@
   "queue.confirmUpload": "Yükle",
   "queue.scratchUnavailable": "Bu hesapta şu anda kullanılabilir bulut depolama alanı bulunmadığından kayıtlar geçici projede saklanamaz. Yüklemek için bilgisayardaki bir projeyi seçin.",
   "queue.filedTo": "{project} projesine atandı",
-  "queue.openCloudStorage": "Bulut depolamayı etkinleştir"
+  "queue.openCloudStorage": "Bulut depolamayı etkinleştir",
+  "library.hiddenOther": "Bu telefonda başka bir hesapla çekilenler: {n}. Görmek için o hesaba geri dönün. O hesaba artık giremiyor musunuz? [[support.email]] adresine yazın.",
+  "library.hiddenVerifying": "Hesabınız doğrulanıyor. Kalan öğeler ({n}) internete bağlanınca görünür.",
+  "library.hiddenSignedOut": "Bu telefondaki diğer öğeler: {n}. Görmek için çekildikleri hesapla oturum açın.",
+  "library.hiddenUnrecorded": "Hangi hesapla çekildiği kaydedilmemiş eski fotoğraflar: {n}. Hepsi hâlâ bu telefonda.",
+  "library.unrecordedView": "Görüntüle",
+  "library.unrecordedConfirm.title": "Bu eski fotoğraflar ({n}) görüntülensin mi?",
+  "library.unrecordedConfirm.text": "Bu fotoğraflar başka bir hesapla çekilmiş olabilir. Görüntülediğinizde fotoğraflar ve proje adları görünür.",
+  "settings.stopRecordingFirst": "Kayıt sürüyor. Önce durdurup kaydedin, sonra çıkış yapın veya hesabı silin.",
+  "settings.deleteAccount.saveHint": "Bu telefonda henüz fotoğraf albümüne veya Dosyalar’a kaydedilmemiş öğeler: {n}. Hesabı sildikten sonra bunları uygulamada göremezsiniz. Önce bir kopya kaydedin: fotoğraf ve videolar albüme, ses kayıtları Dosyalar’a kaydedilir.",
+  "settings.deleteAccount.save": "Önce telefona kaydet",
+  "settings.deleteAccount.saving": "Telefona kaydediliyor",
+  "settings.deleteAccount.saved": "Kaydedildi: fotoğraf ve videolar albümde, ses kayıtları Dosyalar’da.",
+  "settings.deleteAccount.saveLeft": "Henüz kaydedilmeyenler: {n}. Hesabı şimdi silerseniz bu telefonda kalırlar ama uygulamada göremezsiniz.",
+  "settings.deleteAccount.saveAgain": "Yeniden kaydet"
 }

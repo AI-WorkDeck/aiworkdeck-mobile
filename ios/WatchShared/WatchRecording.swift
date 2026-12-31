@@ -14,6 +14,8 @@ struct WatchDestination: Codable, Equatable, Sendable {
 struct WatchContext: Codable, Sendable {
     let destination: WatchDestination?
     let locale: String
+    /// Whose recordings these are when no project is chosen (dev-board#3091); absent from an older phone app.
+    var binding: String? = nil
 }
 
 struct WatchRecording: Codable, Identifiable, Sendable {
@@ -24,6 +26,8 @@ struct WatchRecording: Codable, Identifiable, Sendable {
     let osVersion: String
     let appVersion: String
     var complete: Bool
+    /// The account mark of the phone when recording started; absent from an older watch app.
+    var binding: String? = nil
 }
 
 /// Both the Watch outbox and iPhone inbox survive suspension/termination.

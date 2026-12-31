@@ -1,12 +1,17 @@
 package com.aiworkdeck.mobile
 
+import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.features.library.cellLabel
 import com.aiworkdeck.mobile.features.queue.QueueSections
 import com.aiworkdeck.mobile.features.queue.expiresSoon
+import com.aiworkdeck.mobile.features.queue.viewerStatus
 import com.aiworkdeck.mobile.model.ArchiveMove
 import com.aiworkdeck.mobile.model.ArchiveMoveStatus
 import com.aiworkdeck.mobile.model.CaptureItem
 import com.aiworkdeck.mobile.model.RelayProject
 import com.aiworkdeck.mobile.model.TransferState
+import com.aiworkdeck.mobile.model.TransferTally
+import com.aiworkdeck.mobile.services.UploadHold
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
@@ -33,6 +38,32 @@ class QueueSectionsTest {
         assertEquals(listOf(waiting, uploading), s.active)
         assertEquals(listOf(staged), s.staged)
         assertEquals(listOf(landed), s.landed)
+    }
+
+    /** Review S2 (dev-board#2949): a capture held for the account is not being sent, so nothing counts or calls it "uploading". */
+    @Test fun aHeldCaptureIsOnThePhoneAndNotUploading() {
+        val held = TestItems.make(TransferState.waiting, a)
+        val waiting = TestItems.make(TransferState.waiting, a)
+        val failed = TestItems.make(TransferState.failed, a)
+        val scratch = TestItems.make(TransferState.waiting, null)
+        val all = listOf(held, waiting, failed, scratch)
+        for (reason in UploadHold.entries) {
+            val hold = { item: CaptureItem -> reason.takeIf { item.id == held.id || item.id == failed.id } }
+            val s = QueueSections.of(all, hold)
+            assertEquals(listOf(held), s.held)
+            assertEquals(listOf(waiting), s.active)
+            assertEquals(listOf(failed), s.failed)
+            assertEquals(listOf(scratch), s.unassigned)
+            val tally = TransferTally.of(all, hold)
+            assertEquals(1, tally.held)
+            assertEquals(TransferTally.of(listOf(waiting, failed)).uploading, tally.uploading)
+            assertEquals(4, tally.total)
+            val label = cellLabel(held, reason)
+            assertTrue(label, label.contains(tr("where.waiting")) && !label.contains(TransferState.waiting.caption))
+            assertEquals(tr("where.waiting"), viewerStatus(held, reason))
+        }
+        assertEquals(listOf(held, waiting), QueueSections.of(all).active)
+        assertEquals(TransferState.waiting.detail + " · " + tr("where.waiting"), viewerStatus(waiting, null))
     }
 
     @Test fun pendingMoveCountsAsActiveAndFailedMoveAsFailed() {

@@ -305,7 +305,9 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
                 val at = Instant.now(); val target = project; val location = loc
                 camera.startVideo { file ->
                     storeScope.launch {
+                        RecordingState.videosInProgress++
                         try { model.store(MediaKind.video, file, at, location, target) } catch (e: CancellationException) { throw e } catch (e: Exception) { captureError = tr("error.saveFailed", mapOf("reason" to userFacingMessage(e))) }
+                        finally { RecordingState.videosInProgress-- }
                     }
                 }
             }
@@ -392,7 +394,7 @@ fun HomeScreen(model: AppModel, active: Boolean = true, account: com.aiworkdeck.
             projectName = com.aiworkdeck.mobile.captureProjectName(project),
             enabled = !camera.isRecording,
             hasProject = project != null,
-            queueAttention = tally.uploading > 0 || tally.failed > 0,
+            queueAttention = tally.uploading > 0 || tally.failed > 0 || tally.held > 0,
             queueFailed = tally.failed > 0,
             account = account,
             onProjects = { onOpen(Overlay.Projects) },

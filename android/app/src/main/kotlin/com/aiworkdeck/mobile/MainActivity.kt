@@ -155,6 +155,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        model.copySaver = { item ->
+            AlbumSaver.save(applicationContext, item.localFile, item.kind, com.aiworkdeck.mobile.services.UploadNaming.fileName(item))
+        }
         // 上架截图模式（debug-only，见 ScreenshotMode）。必须在 bootstrap 之前定下来。
         ScreenshotMode.configure(
             on = intent.getBooleanExtra(ScreenshotMode.EXTRA, false),
@@ -186,7 +189,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) { model.bootstrap() }
             }
             if (accepted) {
-                Root(model, calendarEventId)
+                val uploadHolds by model.uploadHolds.collectAsStateWithLifecycle()
+                CompositionLocalProvider(com.aiworkdeck.mobile.design.LocalUploadHolds provides uploadHolds) { Root(model, calendarEventId) }
             } else {
                 val consentLightBars = !com.aiworkdeck.mobile.design.systemDark()
                 val consentView = androidx.compose.ui.platform.LocalView.current

@@ -60,10 +60,13 @@ fun StatusDot(state: TransferState, onDark: Boolean = LocalOnDark.current, size:
     Box(modifier.size(size).clip(CircleShape).background(dotColor(state, onDark)))
 }
 
+/** Why the queue is not sending a capture (AppModel.uploadHolds), for the pages that show captures (dev-board#2949). */
+val LocalUploadHolds = androidx.compose.runtime.compositionLocalOf<(com.aiworkdeck.mobile.model.CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?> { { null } }
+
 /** The dot of a capture: grey while it rests on the phone, since nothing is on its way. */
 @Composable
 fun StatusDot(item: com.aiworkdeck.mobile.model.CaptureItem, state: TransferState = item.state, onDark: Boolean = LocalOnDark.current, size: Dp = 5.dp) {
-    if (item.restsOnPhone) Box(Modifier.size(size).clip(CircleShape).background(if (onDark) Tk.D.fgMuted else Tk.L.fgFaint))
+    if (item.restsOnPhone || com.aiworkdeck.mobile.services.isHeld(item, LocalUploadHolds.current(item))) Box(Modifier.size(size).clip(CircleShape).background(if (onDark) Tk.D.fgMuted else Tk.L.fgFaint))
     else StatusDot(state, onDark, size)
 }
 
@@ -95,6 +98,7 @@ fun TallyRow(tally: TransferTally, onDark: Boolean = LocalOnDark.current, modifi
     CompositionLocalProvider(LocalOnDark provides onDark) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s4)) {
             if (tally.unassigned > 0) Pill(tally.unassigned, tr("library.unknownProject"), if (onDark) Tk.D.fgMuted else Tk.L.fgMuted)
+            if (tally.held > 0) Pill(tally.held, tr("where.waiting"), if (onDark) Tk.D.fgMuted else Tk.L.fgMuted)
             // hideZero：图集顶栏只说有的，「0 上传中」是噪音；已落盘一桶始终在，作为总数的锚
             if (!hideZero || tally.uploading > 0) Pill(tally.uploading, TransferPhase.uploading.caption, dotColor(TransferState.uploading, onDark))
             if (!hideZero || tally.staged > 0) Pill(tally.staged, TransferPhase.staged.caption, dotColor(TransferState.uploaded, onDark))

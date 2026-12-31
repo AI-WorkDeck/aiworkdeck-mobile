@@ -160,14 +160,17 @@ struct TransferTally: Sendable, Equatable {
     var failed: Int
     var staged: Int
     var landed: Int
+    /// Waiting for its account (dev-board#2949): on the phone, and not one of `uploading`.
+    var held = 0
 
-    var total: Int { uploading + staged + landed }
+    var total: Int { uploading + staged + landed + held }
 
     static let zero = TransferTally(uploading: 0, failed: 0, staged: 0, landed: 0)
 
-    static func of(_ items: [CaptureItem]) -> TransferTally {
+    static func of(_ items: [CaptureItem], hold: (CaptureItem) -> UploadHold? = { _ in nil }) -> TransferTally {
         var t = TransferTally.zero
         for i in items where !i.restsOnPhone {
+            if isHeld(i, hold(i)) { t.held += 1; continue }
             switch i.state.phase {
             case .uploading: t.uploading += 1
             case .staged: t.staged += 1
@@ -185,7 +188,7 @@ struct LibraryProject: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
 
-    static let unknown = LibraryProject(id: unknownID, name: tr("library.unknownProject"))
+    static var unknown: LibraryProject { LibraryProject(id: unknownID, name: tr("library.unknownProject")) }
     init(id: String, name: String) { self.id = id; self.name = name }
     init(_ p: RelayProject) { self.init(id: p.id, name: p.name) }
 }

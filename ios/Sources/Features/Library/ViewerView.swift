@@ -4,6 +4,7 @@ import SwiftUI
 /// 记录预览。深色底，左右滑切换同一天的其他件；照片可缩放，录像/录音走系统播放器。
 /// 顶部只放核对要用的：日期时间、类型、状态。哈希放在详情里（质证要用时可复制）。不做编辑、不做分享——取证件不该从这里流出去。
 struct ViewerView: View {
+    @Environment(AppModel.self) private var model: AppModel?
     let items: [CaptureItem]
     @State private var index: Int
     private let requestedIndex: Int
@@ -99,8 +100,8 @@ struct ViewerView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: T.Sp.s2) {
-                    StatusDot(item: item, size: 6, onDark: true)
-                    Text(item.queueCaption)
+                    StatusDot(item: item, hold: model?.uploadHold(item), size: 6, onDark: true)
+                    Text(queueTitle(item, hold: model?.uploadHold(item)))
                         .font(T.F.body().weight(.semibold))
                         .foregroundStyle(.white)
                     Text(RelativeTime.clock(item.capturedAt))
@@ -157,10 +158,7 @@ struct ViewerView: View {
             VStack(alignment: .leading, spacing: T.Sp.s3) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.shownProject?.name ?? tr("library.unknownProject")).font(T.F.lead(.semibold)).foregroundStyle(T.D.fg)
-                    let statusLine = item.restsOnPhone
-                        ? item.queueCaption
-                        : item.state.detail + " · " + item.state.whereItIs
-                    Text(statusLine).font(T.F.body()).foregroundStyle(T.D.fgMuted)
+                    Text(viewerStatus(item, hold: model?.uploadHold(item))).font(T.F.body()).foregroundStyle(T.D.fgMuted)
                     if let hint = item.unassignedHint { Text(hint).font(T.F.body()).foregroundStyle(T.D.fgMuted) }
                 }
                 detailRow(tr(item.kind == .audio ? "details.recordedAt" : "details.capturedAt"),

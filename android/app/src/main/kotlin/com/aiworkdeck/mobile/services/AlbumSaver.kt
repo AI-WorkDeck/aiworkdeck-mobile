@@ -23,16 +23,17 @@ object AlbumSaver {
     private const val FOLDER = com.aiworkdeck.contract.ContractBrand.name
     private val logger = Logger.getLogger("AlbumSaver")
 
-    fun save(context: Context, file: File, kind: MediaKind): Boolean {
-        if (kind == MediaKind.audio) return false
+    /** Recordings go to Download, where the phone's file app shows them; the automatic album switch never passes one. */
+    fun save(context: Context, file: File, kind: MediaKind, name: String = file.name): Boolean {
         val relative = when (kind) {
             MediaKind.video -> "${Environment.DIRECTORY_MOVIES}/$FOLDER"
+            MediaKind.audio -> "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER"
             else -> "${Environment.DIRECTORY_PICTURES}/$FOLDER"
         }
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, if (kind == MediaKind.video) "video/mp4" else "image/jpeg")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, when (kind) { MediaKind.video -> "video/mp4"; MediaKind.audio -> "audio/mp4"; else -> "image/jpeg" })
             put(MediaStore.MediaColumns.RELATIVE_PATH, relative)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -47,6 +48,7 @@ object AlbumSaver {
         return try {
             val collection = when (kind) {
                 MediaKind.video -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                MediaKind.audio -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                 else -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             }
             val target = resolver.insert(collection, values) ?: return false

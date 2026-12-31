@@ -164,6 +164,20 @@
 }
 
 /* 队列只看当前项目，别的项目的未落盘件至少提一句 */
+.verifying {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s4) 0;
+}
+
+.verifying__text {
+  flex: 1;
+  font-size: var(--t-small);
+  color: var(--fg-muted);
+  line-height: 1.5;
+}
+
 .other {
   padding: var(--s6) 0 var(--s4);
 }

@@ -17,6 +17,8 @@ import com.aiworkdeck.mobile.services.AccountRegion
 import com.aiworkdeck.mobile.services.AccountUser
 import com.aiworkdeck.mobile.services.switchAccountRegion
 import com.aiworkdeck.mobile.services.BillingBalance
+import com.aiworkdeck.mobile.services.CaptureVisibility
+import com.aiworkdeck.mobile.services.HiddenCaptures
 import com.aiworkdeck.mobile.services.Loc
 import com.aiworkdeck.mobile.services.LoginResult
 import com.aiworkdeck.mobile.services.MediaUsage
@@ -28,7 +30,9 @@ import com.aiworkdeck.mobile.services.UploadWorker
 import com.aiworkdeck.mobile.features.assistants.AssistantsHome
 import com.aiworkdeck.mobile.services.AssistantsService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -37,6 +41,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Instant
 import java.util.logging.Logger
@@ -81,9 +88,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val removedProjectName: StateFlow<String?> = _removedProjectName.asStateFlow()
     private fun setRemovedProjectName(name: String?) { prefs.removedProjectName = name; _removedProjectName.value = name }
 
+    /** One [refresh] at a time: a slower earlier read must not put its older list over a newer one. */
+    private val refreshing = Mutex()
+
     private val _items = MutableStateFlow<List<CaptureItem>>(emptyList())
-    /** 全部影像，跨项目。图集切项目、队列页数「别处还有多少」都要看全量。 */
+    /** 当前账号能看的影像，跨项目（dev-board#3091）。页面只从这里取；其余的只有件数，见 [hiddenCaptures]。 */
     val items: StateFlow<List<CaptureItem>> = _items.asStateFlow()
+
+    private val _hiddenCaptures = MutableStateFlow(HiddenCaptures())
+    val hiddenCaptures: StateFlow<HiddenCaptures> = _hiddenCaptures.asStateFlow()
 
     private val _currentItems = MutableStateFlow<List<CaptureItem>>(emptyList())
     val currentItems: StateFlow<List<CaptureItem>> = _currentItems.asStateFlow()
@@ -113,6 +126,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * 相册与上传是两条互不影响的链，任何一条断了另一条都要继续走。
      */
     var albumSaver: ((CaptureItem) -> Unit)? = null
+    /** Puts a copy in the album, or a recording in Download. False when it could not. Installed by MainActivity too. */
+    var copySaver: ((CaptureItem) -> Boolean)? = null
 
     private var lastProjectsSeenAt: Long? = null
     /** When the selected project's desktop was last seen online; kept while it is offline (iOS 'waiting {t}'). */
@@ -179,13 +194,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             _didRestore.value = true
             if (_selectedProject.value != null) {
                 UploadWorker.enqueue(getApplication<Application>())
-                _cloudExpiry.value = queue.checkDelivered()
+                readDelivered()
                 kickArchiveMoves()
                 refresh()
             }
             if (_isSignedIn.value) { replayPendingPlayPurchases(); refreshAccount() }
             startHeartbeat()
         }
+    }
+
+    private suspend fun readDelivered() {
+        val asked = backend.identity()
+        val expiry = queue.checkDelivered()
+        if (backend.identity() == asked) _cloudExpiry.value = expiry
     }
 
     /** Debug-only in-process login for single-launch walkthrough recordings (`ScreenshotMode.walkthrough`). */
@@ -222,8 +243,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(60_000)
                 if (!_isSignedIn.value) continue
+                refreshMissingAccount()
                 queue.autoKick()
-                _cloudExpiry.value = queue.checkDelivered()
+                readDelivered()
                 kickArchiveMoves()
                 refreshDesktopOnline()
                 refresh()
@@ -258,6 +280,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun didLogin(result: LoginResult) {
         if (!backend.hasSession()) throw SessionSaveFailed()
         backend.identity()?.let { (url, session) -> prefs.rememberVerifiedUser(result.user.id, session, url) }
+        retryGate.accountChanged()
+        clearCaptures()
         _account.value = result.user
         _isSignedIn.value = true
         replayPendingPlayPurchases()
@@ -272,10 +296,60 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun refreshAccount() {
         if (ScreenshotMode.enabled || !backend.hasSession()) return
+        viewModelScope.launch { fetchAccount() }
+    }
+
+    /** On the heartbeat: a start without network leaves the session without its account until something asks again. */
+    internal fun refreshMissingAccount() {
+        if (accountName(_account.value) == null) refreshAccount()
+    }
+
+    /** The signed-in account from the server, shown from now on; null when it cannot be read or the session changed meanwhile. */
+    private suspend fun fetchAccount(): AccountUser? {
         val snapshot = backend.accountSnapshot()
+        return restoredAccount(snapshot)?.takeIf { _isSignedIn.value && backend.personalAccountScope() == snapshot.personalAccountScope() }
+            ?.also { user ->
+                _account.value = user
+                if (archiveMoveBinding() == null) {
+                    snapshot.identity()?.let { (url, session) -> prefs.rememberVerifiedUser(user.id, session, url) }
+                    refresh() // whose captures these are is known from now on (dev-board#3091)
+                }
+            }
+    }
+
+    /** The queue page's retry while the account is not verified: some captures cannot be shown until it is. */
+    fun verifyAccount(onError: (String) -> Unit = {}) {
         viewModelScope.launch {
-            restoredAccount(snapshot)?.let { if (_isSignedIn.value && backend.personalAccountScope() == snapshot.personalAccountScope()) _account.value = it }
+            if (archiveMoveBinding() == null && fetchAccount() == null) { onError(tr("queue.accountUnverified")); return@launch }
+            refresh()
+            queue.kick()
         }
+    }
+
+    /** Shows the captures without a recorded account that the user was asked about, to the account that was asked. */
+    fun viewUnrecorded(asked: HiddenCaptures, shown: () -> Unit = {}) {
+        val scope = asked.accountScope ?: return
+        if (scope != archiveMoveBinding()) return
+        prefs.addViewedOldCaptures(scope, asked.unrecorded)
+        viewModelScope.launch { refresh(); shown() }
+    }
+
+    /** A copy of a capture this account asked to see has no recorded account either, and stays in sight. */
+    private fun keepViewed(copies: List<CaptureItem>) {
+        val scope = archiveMoveBinding() ?: return
+        val ids = copies.filter { it.accountScope == null }.map { it.id }.toSet()
+        if (ids.isNotEmpty()) prefs.addViewedOldCaptures(scope, ids)
+    }
+
+    /** Before another account's page is drawn: nothing of the previous one is left in memory (dev-board#3091). */
+    private fun clearCaptures() {
+        _items.value = emptyList()
+        _hiddenCaptures.value = HiddenCaptures()
+        _currentItems.value = emptyList()
+        _tally.value = TransferTally.zero
+        _otherPendingCount.value = 0
+        _cloudExpiry.value = emptyMap()
+        _organizations.value = emptyMap()
     }
 
     private fun recordingDrafts() = com.aiworkdeck.mobile.services.RecordingDrafts(File(getApplication<Application>().filesDir, "recording-drafts"))
@@ -320,6 +394,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** 复制到另一个项目：独立的新传输，原件与原回执不动。返回新件。 */
     suspend fun copy(item: CaptureItem, target: RelayProject): CaptureItem {
         val copy = evidence.copyToProject(item.id, target)
+        keepViewed(listOf(copy))
         refresh()
         UploadWorker.enqueue(getApplication<Application>())
         viewModelScope.launch { queue.kick() }
@@ -340,6 +415,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun assignCaptures(ids: Set<String>, project: RelayProject): List<CaptureItem> {
         val carriers = ids.mapNotNull { evidence.assignToProject(it, project) }
+        keepViewed(carriers)
         refresh()
         UploadWorker.enqueue(getApplication<Application>())
         viewModelScope.launch { queue.kick() }
@@ -392,6 +468,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         com.aiworkdeck.mobile.services.PersonalConversationStore.clear(getApplication())
         dropAssistants()
         val next = switchAccountRegion(prefs)
+        clearCaptures()
         _selectedProject.value = null
         setRemovedProjectName(null)
         _desktopOnline.value = false
@@ -423,6 +500,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * 登出就删是灾难性的默认。
      */
     fun signOut() {
+        clearCaptures()
         com.aiworkdeck.mobile.services.ServiceLocator.firmOrNull()?.reset()
         // Signed client PDFs never outlive the session that opened them.
         com.aiworkdeck.mobile.services.firm.FirmPdf.folder(getApplication<Application>().filesDir).deleteRecursively()
@@ -439,6 +517,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         queue.consumeScratchRefused()   // an answer for the account that is leaving
         // 排着的上传任务也撤掉：会话没了再被唤起只会对着每一件打一次 401
         runCatching { WorkManager.getInstance(getApplication()).cancelUniqueWork("upload") }
+        retryGate.accountChanged()
         _isSignedIn.value = false
         _account.value = null
         prefs.selectedProject = null
@@ -461,6 +540,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         com.aiworkdeck.mobile.services.ServiceLocator.firmOrNull()?.disconnectAll()
         signOut()
         prefs.clearOrganization(scope)
+    }
+
+    /**
+     * What the library shows and the phone's album or Download does not have yet (dev-board#3091). Old captures the
+     * user asked to see count too: a copy is made by an explicit tap, unlike the automatic album switch.
+     */
+    fun uncopied(): List<CaptureItem> = items.value.filter { !it.savedToAlbum && it.localFile.exists() }
+
+    /** Saves a copy of [uncopied] before the account is deleted. What failed stays in [uncopied]; originals stay put. */
+    suspend fun saveCopies() = withContext(NonCancellable) {
+        val me = backend.identity()
+        for (item in uncopied()) {
+            if (backend.identity() != me) break
+            val saved = withContext(Dispatchers.IO) { runCatching { copySaver?.invoke(item) == true }.getOrDefault(false) }
+            if (saved) evidence.markSavedToAlbum(item.id)
+        }
+        refresh()
     }
 
     /** 云端中转区用量。设置页进页面拉一次；失败让调用方自己决定怎么显示（那里用「—」占位）。 */
@@ -491,46 +587,40 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return item
     }
 
-    /** Why the queue page shows a capture as held (dev-board#2949); no network. */
-    fun uploadHold(item: CaptureItem): com.aiworkdeck.mobile.services.UploadHold? =
-        com.aiworkdeck.mobile.services.UploadAccounts.hold(item, com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs))
+    private val _uploadHolds = MutableStateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?>({ null })
+    /** Why a capture is not being sent (dev-board#2949); no network. Renewed by every [refresh], with the session read once. */
+    val uploadHolds: StateFlow<(CaptureItem) -> com.aiworkdeck.mobile.services.UploadHold?> = _uploadHolds.asStateFlow()
 
-    /** A retry that needs the user to confirm the account first (dev-board#2949). */
-    data class RetryPrompt(val plan: com.aiworkdeck.mobile.services.RetryPlan, val title: String, val text: String)
-
-    private fun accountName(): String = _account.value?.let { it.displayName.ifBlank { it.username } } ?: ""
-
-    private fun skippedLines(plan: com.aiworkdeck.mobile.services.RetryPlan): List<String> = listOfNotNull(
-        plan.skippedUnassigned.takeIf { it > 0 }?.let { tr("queue.skippedUnassigned", mapOf("count" to it.toString())) },
-        plan.skippedOtherAccount.takeIf { it > 0 }?.let { tr("queue.skippedOtherAccount", mapOf("count" to it.toString())) },
+    /** Retries of the upload queue; asks the user to confirm the account by name when a capture has none recorded (dev-board#2949). */
+    private val retryGate = RetryGate(
+        account = { _account.value },
+        fetchAccount = { fetchAccount() },
+        // "All" means all this account can see: the question names projects (dev-board#3091).
+        plan = { ids ->
+            if (ids == null && archiveMoveBinding() == null) fetchAccount()
+            queue.retryPlan(ids ?: _items.value.mapTo(mutableSetOf()) { it.id })
+        },
+        send = { plan, confirmed ->
+            queue.retry(plan, confirmed)
+            refresh()
+            UploadWorker.enqueue(getApplication<Application>())
+        },
     )
+    val retryPrompt: StateFlow<RetryPrompt?> get() = retryGate.prompt
+    fun dismissRetryPrompt() = retryGate.dismiss()
 
-    private fun retryPrompt(plan: com.aiworkdeck.mobile.services.RetryPlan, single: Boolean): RetryPrompt {
-        val account = accountName()
-        if (single) {
-            val project = plan.projects.firstOrNull()?.first ?: ""
-            return RetryPrompt(plan, tr("queue.confirmOne.title"), tr("queue.confirmOne.text", mapOf("account" to account, "project" to project)))
-        }
-        val count = plan.ready.size + plan.needsConfirmation.size
-        val lines = plan.projects.map { (project, n) -> tr("queue.confirmAll.project", mapOf("project" to project, "count" to n.toString())) } +
-            tr("queue.confirmAll.note") + skippedLines(plan)
-        return RetryPrompt(plan, tr("queue.confirmAll.title", mapOf("count" to count.toString(), "account" to account)), lines.joinToString("\n"))
-    }
-
-    /** Sends a retry; [confirmed] = the user confirmed the account in a [RetryPrompt]. */
-    fun confirmRetry(plan: com.aiworkdeck.mobile.services.RetryPlan, confirmed: Boolean = true, onError: (String) -> Unit = {}) {
+    private fun saying(onError: (String) -> Unit, work: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                queue.retry(plan, confirmed)
-                refresh()
-                UploadWorker.enqueue(getApplication<Application>())
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            try { work() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { onError(userFacingMessage(e)) }
         }
     }
 
+    /** Sends the captures of [prompt] to the account it names; refused once that account is no longer the signed-in one. */
+    fun confirmRetry(prompt: RetryPrompt, onError: (String) -> Unit = {}) = saying(onError) { retryGate.confirm(prompt) }
+
     /** 单件重试。队列页每行都有，不用为了一条失败去点「全部重试」。 */
-    fun retry(id: String, onError: (String) -> Unit = {}, onConfirm: (RetryPrompt) -> Unit = {}) {
+    fun retry(id: String, onError: (String) -> Unit = {}) {
         val move = _items.value.firstOrNull { it.id == id }?.archiveMove
         if (move != null && move.status != ArchiveMoveStatus.done) {
             viewModelScope.launch {
@@ -544,37 +634,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             return
         }
         // dev-board#2949: the retry also clears the cloud pause, and only sends the capture to the account it belongs to
-        viewModelScope.launch {
-            try {
-                val plan = queue.retryPlan(setOf(id))
-                when {
-                    plan.needsConfirmation.isNotEmpty() -> onConfirm(retryPrompt(plan, single = true))
-                    plan.isEmpty -> skippedLines(plan).firstOrNull()?.let(onError)
-                    else -> confirmRetry(plan, confirmed = false, onError = onError)
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { onError(userFacingMessage(e)) }
-        }
+        saying(onError) { retryGate.retry(setOf(id), onError) }
     }
 
     /** One confirmation for every capture without a recorded account; skipped captures are said, not hidden. */
-    fun retryFailedUploads(onError: (String) -> Unit = {}, onConfirm: (RetryPrompt) -> Unit = {}) {
-        viewModelScope.launch {
-            try {
-                val plan = queue.retryPlan(null)
-                if (plan.needsConfirmation.isNotEmpty()) onConfirm(retryPrompt(plan, single = false))
-                else {
-                    skippedLines(plan).takeIf { it.isNotEmpty() }?.let { onError(it.joinToString("\n")) }
-                    if (!plan.isEmpty) confirmRetry(plan, confirmed = false, onError = onError)
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { onError(userFacingMessage(e)) }
-        }
-    }
+    fun retryFailedUploads(onError: (String) -> Unit = {}) = saying(onError) { retryGate.retry(null, onError) }
 
     fun checkDelivered() {
         viewModelScope.launch {
-            _cloudExpiry.value = queue.checkDelivered()
+            readDelivered()
             kickArchiveMoves()
             refresh()
         }
@@ -582,11 +650,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** 有件还在远端移动中时整批不删，回调 [onRefused]（界面提示 queue.moveInProgress）。 */
     fun delete(ids: Set<String>, onRefused: () -> Unit = {}) {
-        val remoteIds = _items.value.filter { it.id in ids }.map { it.effectiveClientMediaId }
+        val shown = _items.value.filter { it.id in ids }
+        val shownIds = shown.map { it.id }.toSet()
         viewModelScope.launch {
             try {
-                if (!evidence.delete(ids)) { onRefused(); return@launch }
-                prefs.removeOrganizationResults(ids + remoteIds)
+                if (!evidence.delete(shownIds)) { onRefused(); return@launch }
+                prefs.removeOrganizationResults(shownIds + shown.map { it.effectiveClientMediaId })
                 refresh()
             } catch (e: Exception) {
                 logger.warning("删除出错: ${e.message}")
@@ -594,18 +663,32 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 从磁盘重读一遍并派生出各个视图值。读不出来不清空界面——宁可显示上一次的状态。 */
+    /** The one place that turns the phone's captures into what the signed-in account sees (dev-board#3091).
+     * 从磁盘重读一遍并派生出各个视图值。读不出来不清空界面——宁可显示上一次的状态。 */
     suspend fun refresh() {
-        if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
-        val all = try { evidence.loadAll() } catch (_: Exception) { return }
-        val selected = _selectedProject.value
-        _items.value = all
-        _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
-        _tally.value = TransferTally.of(_currentItems.value)
-        _otherPendingCount.value = otherPendingCount(all, selected)
-        val scope = backend.personalAccountScope()
-        _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->
-            prefs.organizationResult(scope, item.effectiveClientMediaId)?.let { item.id to it }
-        }.toMap()
+        refreshing.withLock {
+            if (queue.consumeScratchRefused() && _selectedProject.value?.isScratch == true) captureWithoutProject()
+            val stored = try { evidence.loadAllAccounts() } catch (_: Exception) { return }
+            val selected = _selectedProject.value
+            // Read after the disk, with no suspension from here on: the split is always for the account signed in now.
+            val now = com.aiworkdeck.mobile.services.UploadAccounts.stamp(backend, prefs)
+            val (all, hidden) = if (ScreenshotMode.enabled) stored to HiddenCaptures()
+                else CaptureVisibility.split(stored, now, prefs.viewedOldCaptures(now.accountScope))
+            _hiddenCaptures.value = hidden
+            val hold = { item: CaptureItem -> com.aiworkdeck.mobile.services.UploadAccounts.hold(item, now) }
+            _uploadHolds.value = hold
+            _items.value = all
+            _currentItems.value = all.filter { if (selected == null) it.shownProject == null else it.shownProject?.matches(selected) == true }
+            _tally.value = TransferTally.of(_currentItems.value, hold)
+            _otherPendingCount.value = otherPendingCount(all, selected)
+            val scope = backend.personalAccountScope()
+            _organizations.value = if (scope == null) emptyMap() else all.mapNotNull { item ->
+                prefs.organizationResult(scope, item.effectiveClientMediaId)?.let { item.id to it }
+            }.toMap()
+            // Taken in this session before its account was known: write the account down before the session ends.
+            val verified = now.accountScope
+            val unclaimed = all.filter { it.accountScope == null && it.captureSession != null && it.captureSession == now.captureSession }
+            if (verified != null && unclaimed.isNotEmpty()) evidence.claimAccount(unclaimed.map { it.id }.toSet(), verified)
+        }
     }
 }

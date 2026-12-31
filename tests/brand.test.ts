@@ -181,6 +181,24 @@ test('store texts: the default brand has every listing we publish, and a missing
   assert.deepEqual(missingListings(load(dir)), ['store/appstore', 'store/googleplay', 'store/harmony'])
 })
 
+test('review 2635: store texts are built from store/ when brand.json does not name the folder', (ctx) => {
+  const listing = (dir: string) => [...brandOutputs(load(dir))].filter(([p]) => /^(fastlane\/metadata|android\/store\/listing|harmony\/store\/listing)\//.test(p)).map(([p, text]) => [p, String(text)])
+  const named = listing(brandWith(ctx, 'brand.json', (b) => { b.store = { ...b.store, dir: 'store' } }))
+  for (const channel of ['fastlane/metadata', 'android/store/listing', 'harmony/store/listing']) assert.ok(named.some(([p]) => p.startsWith(channel)), channel)
+  assert.deepEqual(listing(brandWith(ctx, 'brand.json', (b) => { delete b.store.dir })), named)
+  const bare = listing(brandWith(ctx, 'brand.json', (b) => { delete b.store }))
+  assert.deepEqual(bare, named.filter(([p]) => !/_category\.txt$/.test(p)), 'without a store block only the categories are missing')
+})
+
+test('review 2635: the brand build searches the exported .ipa and uploads nothing but the archive and the .ipa', () => {
+  const ios = readFileSync(join(ROOT, '.github/workflows/brand-build.yml'), 'utf8').split('\n  ios:\n')[1]!
+  const step = ios.split('- name: Export the .ipa')[1]!.split('\n      - ')[0]!
+  assert.match(step, /-exportPath "\$RUNNER_TEMP\/export"/, 'export logs stay out of the upload')
+  assert.ok(step.indexOf('-exportArchive') < step.indexOf('check-output.mjs "${ipas[@]}"') && step.indexOf('check-output.mjs') < step.indexOf('cp "${ipas[@]}"'), 'searched after the export and before the copy')
+  const upload = /upload-artifact@v4\n\s+with:\n([\s\S]*?)\n      - /.exec(ios)![1]!
+  assert.deepEqual(upload.match(/out\/\S+/g), ['out/App.xcarchive.zip', 'out/*.ipa'])
+})
+
 test('the name under the icon, the selected mark and the debug name belong to the brand', () => {
   const acme = brandOutputs(load(ACME)), ours = brandOutputs(load())
   const label = (files: Map<string, any>, path: string, name: string) => JSON.parse(String(files.get(path))).string.find((s: any) => s.name === name).value

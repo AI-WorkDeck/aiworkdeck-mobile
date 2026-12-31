@@ -176,10 +176,12 @@ class CameraService(private val context: Context, private val lifecycleOwner: Li
                         file.delete()
                         done.completeExceptionally(IllegalStateException("video finalize error ${event.error}"))
                     }
+                    RecordingState.videosInProgress--
                 }
                 else -> Unit
             }
         }
+        RecordingState.videosInProgress++
     }
 
     fun pauseVideo(): Boolean {

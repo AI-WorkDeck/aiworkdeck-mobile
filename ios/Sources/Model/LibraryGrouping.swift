@@ -31,6 +31,17 @@ enum LibraryGrouping {
         }
     }
 
+    /// The project to look at so that at least one of these captures is on the page: the one on the page if it has one,
+    /// else that of the newest. Nil when none of them can be seen (dev-board#3091).
+    static func projectShowing(_ ids: Set<UUID>, of all: [CaptureItem], viewing: String, current: RelayProject?) -> String? {
+        func has(_ id: String, _ wanted: (CaptureItem) -> Bool) -> Bool {
+            items(all, in: id, project: current?.id == id ? current : nil).contains(where: wanted)
+        }
+        guard let newest = all.filter({ ids.contains($0.id) }).max(by: { $0.capturedAt < $1.capturedAt }) else { return nil }
+        if has(viewing, { ids.contains($0.id) }) { return viewing }
+        return projects(in: all, current: current).first { has($0.id) { $0.id == newest.id } }?.id
+    }
+
     struct DaySection: Identifiable {
         let id: Date
         let title: String

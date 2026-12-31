@@ -18,6 +18,7 @@ const KEY_LIBRARY_VIEW: string = 'libraryView'
 const KEY_ACCOUNT_REGION: string = 'accountRegion'
 const KEY_APP_LOCALE: string = 'appLocale'
 const KEY_RECENT_PROJECTS: string = 'recentProjectIds'
+const KEY_VIEWED_OLD_CAPTURES: string = 'viewedOldCaptures.'
 /** 选项目页「最近使用」最多记几个。 */
 const RECENT_PROJECTS_MAX: number = 5
 
@@ -67,6 +68,18 @@ export class Prefs {
     if (session.length === 0 || scope.length === 0) return
     const value: Record<string, string> = { 'session': session, 'scope': scope }
     await this.putString('uploadAccount.v1', ArkJson.stringify(value))
+  }
+
+  /** Captures without a recorded account that `accountScope` asked to see (dev-board#3091). Ids only. */
+  async viewedOldCaptures(accountScope: string | null): Promise<string[]> {
+    if (accountScope === null) return []
+    const raw: string | null = await this.readString(KEY_VIEWED_OLD_CAPTURES + accountScope)
+    return raw === null ? [] : raw.split('\n')
+  }
+
+  async addViewedOldCaptures(accountScope: string, ids: string[]): Promise<void> {
+    const all: Set<string> = new Set<string>((await this.viewedOldCaptures(accountScope)).concat(ids))
+    await this.putString(KEY_VIEWED_OLD_CAPTURES + accountScope, Array.from(all).join('\n'))
   }
 
   private async open(): Promise<preferences.Preferences> {

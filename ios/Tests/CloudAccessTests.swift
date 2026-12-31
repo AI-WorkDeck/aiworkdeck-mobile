@@ -71,7 +71,7 @@ final class CloudEpochTests: XCTestCase {
         let reloadedStore = EvidenceStore(root: root)
         let restarted = CloudEpoch(defaults: UserDefaults(suiteName: suite)!, store: reloadedStore)
         do { _ = try await restarted.authorize(request, session: session); XCTFail("restart must not adopt new generation") } catch {}
-        let rows = try await reloadedStore.loadAll()
+        let rows = try await reloadedStore.loadAllAccounts()
         XCTAssertTrue(rows.first!.cloudResumeRequired)
         XCTAssertTrue(FileManager.default.fileExists(atPath: item.localURL.path))
         XCTAssertEqual(defaults.string(forKey: "cloudEpoch.v1.https://addin.aiworkdeck.com:41"), "3")
@@ -80,11 +80,17 @@ final class CloudEpochTests: XCTestCase {
         do { _ = try await restarted.authorize(request, session: session, expectedGeneration: oldPreparation); XCTFail("old prepared upload cannot acquire reconnected epoch") } catch {}
         let connected = try await restarted.authorize(request, session: session)
         XCTAssertEqual(connected.value(forHTTPHeaderField: "X-Cloud-Epoch"), "7")
-        let after = try await reloadedStore.loadAll()
+        let after = try await reloadedStore.loadAllAccounts()
         XCTAssertTrue(after.first!.cloudResumeRequired)
         try await restarted.reconnect(base: URL(string: "https://addin.aiworkdeck.com")!, token: "rotated-same-user", session: session)
-        let repeated = try await reloadedStore.loadAll()
+        let repeated = try await reloadedStore.loadAllAccounts()
         XCTAssertTrue(repeated.first!.cloudResumeRequired)
+    }
+    func testTheNoticeLinksToTheAccountOnlyWhereSomethingIsSold() {
+        func site(_ plan: Bool, _ topUp: Bool) -> ContractBrand.Site { .init(backend: "", web: "", shortWeb: "", plan: plan, topUp: topUp) }
+        XCTAssertTrue(subscriptionNoticeLinksAccount(site(true, false)))
+        XCTAssertTrue(subscriptionNoticeLinksAccount(site(false, true)))
+        XCTAssertFalse(subscriptionNoticeLinksAccount(site(false, false)))
     }
     func testPayAsYouGoIsNamedOnlyWhereThisAppCanTurnItOn() throws {
         let offer = #"{"accepted":false,"acceptEnabled":true,"egressPrice":{"cashCentsPerGiB":60,"cashCurrency":"CNY","gibBytes":1073741824}}"#

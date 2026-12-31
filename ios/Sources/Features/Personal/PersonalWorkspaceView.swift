@@ -507,7 +507,7 @@ struct AssistantView: View {
                 if offersPro(access: status.cloudAccess, entry: model.postpaidEntry) {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
-                } else {
+                } else if subscriptionNoticeLinksAccount() {
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(PrimaryButtonStyle())
                 }
             } else if !status.backupEnabled {
@@ -779,7 +779,7 @@ private struct PersonalCalendarView: View {
                 if offersPro(access: calendar.cloudAccess, entry: model.postpaidEntry) {
                     Button(tr("subscription.store.title")) { showSubscription = true }.buttonStyle(PrimaryButtonStyle())
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(TextButtonStyle())
-                } else {
+                } else if subscriptionNoticeLinksAccount() {
                     Button(tr("settings.account")) { showSettings = true }.buttonStyle(PrimaryButtonStyle())
                 }
             } else if calendar.canWriteCloud {

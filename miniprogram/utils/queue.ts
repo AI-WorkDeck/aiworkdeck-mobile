@@ -25,6 +25,8 @@ export interface QueueItem {
   accountScope?: string | null
   /** Random tag of the sign-in, kept only while the account was not yet known; that sign-in claims it later. */
   captureSession?: string
+  /** Taken with nobody signed in: whoever uses this phone sees it, until an account files it (dev-board#3091). */
+  guest?: boolean
   organization?: CaptureOrganization
   organizationScope?: string | null
   /** uuid()，幂等键，重传不产生重复件 */
@@ -74,6 +76,10 @@ function notify(): void {
   listeners.forEach((cb) => cb())
 }
 
+/**
+ * Every capture on this phone, of every account. Only for work nobody sees (sending, recovering, counting);
+ * whatever a page shows goes through [listItems] (dev-board#3091). Not exported on purpose.
+ */
 function readItems(): QueueItem[] {
   const v = wx.getStorageSync(STORAGE_KEY)
   return Array.isArray(v) ? (v as QueueItem[]) : []
@@ -96,9 +102,74 @@ function updateItem(clientMediaId: string, mutate: (item: QueueItem) => void): b
 
 // ---------- 查询 ----------
 
-/** 新 → 旧。给 projectId 则只要该项目的。 */
+/** Who a capture belongs to, taken when it starts: a recording saved after signing out still belongs to who made it. */
+export type CaptureOwner = Pick<QueueItem, 'accountScope' | 'captureSession' | 'guest'>
+export function captureOwner(): CaptureOwner {
+  const accountScope = personalAccountScope()
+  if (accountScope) return { accountScope }
+  const captureSession = captureSessionTag()
+  return captureSession ? { captureSession } : { guest: true }
+}
+
+/** Why a capture is not shown (dev-board#3091): only a number is given, never a name or a picture. */
+type Hidden = 'otherAccount' | 'verifying' | 'signedOut' | 'unrecorded'
+
+const VIEWED_KEY = 'awd.viewedOldCaptures'
+/** Old captures the user chose to view, by account; signed out they are kept apart. Never a blanket permission. */
+function viewedIds(viewer: string): string[] {
+  const all = wx.getStorageSync(VIEWED_KEY)
+  const ids = all && typeof all === 'object' ? (all as Record<string, unknown>)[viewer] : null
+  return Array.isArray(ids) ? ids as string[] : []
+}
+
+/** The one rule for what may be shown; read once per query, so a page never mixes two accounts. */
+function visibility(): (it: QueueItem) => Hidden | null {
+  const account = personalAccountScope()
+  const tag = captureSessionTag()
+  const viewed = new Set(tag && !account ? [] : viewedIds(account ?? 'guest'))
+  return (it) => {
+    if (it.accountScope) return it.accountScope === account ? null : !tag ? 'signedOut' : account ? 'otherAccount' : 'verifying'
+    if (it.guest || (tag && it.captureSession === tag) || viewed.has(it.clientMediaId)) return null
+    if (!tag) return it.captureSession ? 'signedOut' : 'unrecorded'
+    return account ? 'unrecorded' : 'verifying'
+  }
+}
+function visibleItems(): QueueItem[] {
+  const hidden = visibility()
+  return readItems().filter((it) => hidden(it) === null)
+}
+
+/** How many captures on this phone are not shown, by reason. */
+export function hiddenCounts(): Record<Hidden, number> {
+  const counts = { otherAccount: 0, verifying: 0, signedOut: 0, unrecorded: 0 }
+  const hidden = visibility()
+  for (const it of readItems()) { const why = hidden(it); if (why) counts[why]++ }
+  return counts
+}
+
+/** The old captures with no recorded account, and who is asking; pass it to [viewUnrecorded] once the user agreed. */
+export function unrecordedCaptures(): { viewer: string; ids: string[] } {
+  const hidden = visibility()
+  return { viewer: personalAccountScope() ?? 'guest', ids: readItems().filter((it) => hidden(it) === 'unrecorded').map((it) => it.clientMediaId) }
+}
+/** Shows exactly those captures to that account. Their owner stays unrecorded: uploading still asks each time. */
+export function viewUnrecorded(asked: { viewer: string; ids: string[] }): void {
+  if ((personalAccountScope() ?? 'guest') !== asked.viewer) return
+  const all = wx.getStorageSync(VIEWED_KEY)
+  wx.setStorageSync(VIEWED_KEY, { ...(all && typeof all === 'object' ? all : {}), [asked.viewer]: Array.from(new Set([...viewedIds(asked.viewer), ...asked.ids])) })
+  notify()
+}
+
+/** The project to look at so that at least one of these captures is on the page: the one on the page if it has one, else that of the newest. */
+export function projectShowing(ids: string[], viewing: string): string | null {
+  const asked = listItems().filter((it) => ids.includes(it.clientMediaId))
+  if (!asked.length) return null
+  return asked.some((it) => projectId(it) === viewing) ? viewing : projectId(asked[0])
+}
+
+/** 新 → 旧。给 projectId 则只要该项目的。只含当前账号能看的（dev-board#3091）。 */
 export function listItems(projectIdFilter?: string): QueueItem[] {
-  return readItems()
+  return visibleItems()
     .filter((it) => !projectIdFilter || projectId(it) === projectIdFilter)
     .sort((a, b) => b.createdAt - a.createdAt)
 }
@@ -110,12 +181,13 @@ export function tallyFor(projectIdFilter: string): Tally {
 
 /** 别的项目里还没落盘的件数。队列页末尾提一句，免得它们被完全藏起来。 */
 export function otherPendingCount(projectIdFilter: string): number {
-  return readItems().filter((it) => isAssigned(it) && projectId(it) !== projectIdFilter && it.state !== 'arrived').length
+  return visibleItems().filter((it) => isAssigned(it) && projectId(it) !== projectIdFilter && it.state !== 'arrived').length
 }
 
 /** 用户主动删除：原图（留底文件）与记录一起删。记录留着而图没了，图集里会出现永远打不开的空格。 */
 export function removeItems(ids: string[]): void {
-  const set = new Set(ids)
+  const visible = new Set(visibleItems().map((it) => it.clientMediaId))
+  const set = new Set(ids.filter((id) => visible.has(id)))
   const items = readItems()
   for (const it of items) {
     if (set.has(it.clientMediaId) && it.saved) removeSavedFile(it.filePath)
@@ -138,9 +210,11 @@ export function assignCapture(id: string, project: RelayProject): boolean {
   if (!project.deviceId || !project.key) return false
   const items = readItems()
   const item = items.find(it => it.clientMediaId === id)
-  if (!item || !canAssign(item)) return false
+  if (!item || !canAssign(item) || visibility()(item) !== null) return false
   Object.assign(item, { deviceId: project.deviceId, projectKey: project.key,
     projectUid: project.projectUid, projectName: project.name, projectScratch: isScratchProject(project) || undefined })
+  // Taken signed out: whoever files it owns it from here on.
+  if (item.guest) { delete item.guest; Object.assign(item, captureOwner()) }
   writeItems(items)
   processQueue()
   return true
@@ -183,6 +257,7 @@ export function enqueueCapture(
   project: RelayProject | null,
   segmentIndex?: number,
   onSaved?: (saved: boolean) => void,
+  owner: CaptureOwner = captureOwner(),
 ): QueueItem {
   const now = new Date()
   const item: QueueItem = {
@@ -200,10 +275,8 @@ export function enqueueCapture(
     state: 'waiting',
     segmentIndex,
     createdAt: now.getTime(),
+    ...owner,
   }
-  const accountScope = personalAccountScope()
-  if (accountScope) item.accountScope = accountScope
-  else { const tag = captureSessionTag(); if (tag) item.captureSession = tag }
 
   lastEnqueued = now.getTime()
   savingIds.add(item.clientMediaId)
@@ -411,8 +484,10 @@ export function processQueue(): void {
     .catch((e: unknown) => {
       uploading = false
       if (e instanceof ApiError && e.code === 4010) {
-        // api 层已经清会话并 reLaunch 到登录页了，这里停住即可，
-        // 不重复弹窗、不继续处理队列（登录后由页面重新触发）。
+        // The sign-in this one was sent with has ended; the capture waits for its owner. api.ts signed out if that
+        // was the current one (then nothing more is sent), otherwise the next account's queue goes on.
+        updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') it.state = 'waiting' })
+        processQueue()
         return
       }
       const attempts = (next.attempts ?? 0) + 1
@@ -535,26 +610,37 @@ function removeSavedFile(filePath: string): void {
  * 删除只由用户在图集里主动做）；未 delivered → 回填 waitingSeconds。
  * 返回值：这批查询里是否还有项未抵达（供页面判断要不要继续等）。
  */
-export function pollStatus(): Promise<boolean> {
-  const uploaded = readItems().filter((it) => it.state === 'uploaded')
-  if (uploaded.length === 0) return Promise.resolve(false)
+export async function pollStatus(): Promise<boolean> {
+  const account = personalAccountScope()
+  // The account is not known yet: ask who it is (at most once a minute), nothing can be looked up before.
+  if (!account) { if (hiddenCounts().verifying) processQueue(); return false }
+  // Only this account's captures and those with no recorded account; another account's are never asked about (dev-board#3091).
+  const asking = readItems().filter((it) => it.accountScope ? it.accountScope === account && it.state === 'uploaded'
+    : (it.state === 'uploaded' || it.state === 'arrived') && !askedOld.has(account + ' ' + it.clientMediaId))
+  let stillPending = false
 
-  return mediaStatus(uploaded.map((it) => it.clientMediaId)).then((statuses) => {
+  for (let i = 0; i < asking.length; i += STATUS_BATCH) {
+    const batch = asking.slice(i, i + STATUS_BATCH)
+    const statuses = await mediaStatus(batch.map((it) => it.clientMediaId))
+    if (personalAccountScope() !== account) return false
     const byId = new Map(statuses.map((s) => [s.clientMediaId, s]))
-    let stillPending = false
-
-    for (const it of uploaded) {
+    for (const it of batch) {
+      if (!it.accountScope) askedOld.add(account + ' ' + it.clientMediaId)
       const status = byId.get(it.clientMediaId)
       if (!status) continue
       const merged = applyStatus(it.state, status)
       updateItem(it.clientMediaId, (x) => {
+        // The server only answers for the account asking, so it received this one: the old capture is theirs.
+        if (!x.accountScope) { x.accountScope = account; delete x.captureSession; delete x.guest }
         x.state = merged.state
         if (merged.waitingSeconds === null) delete x.waitingSeconds; else x.waitingSeconds = merged.waitingSeconds
         if (merged.expiresAt === null) delete x.expiresAt; else x.expiresAt = merged.expiresAt
       })
       if (merged.state === 'uploaded') stillPending = true
     }
-
-    return stillPending
-  })
+  }
+  return stillPending
 }
+const STATUS_BATCH = 50
+/** Old captures already asked about in this run, so the page does not ask for them every five seconds. */
+const askedOld = new Set<string>()
