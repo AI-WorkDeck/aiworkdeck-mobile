@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Saving to phone",
   "settings.deleteAccount.saved": "Saved: photos and videos are in the album, recordings are in Files.",
   "settings.deleteAccount.saveLeft": "Not saved yet: {n}. If you delete the account now, they stay on this phone but you can't see them in the app.",
-  "settings.deleteAccount.saveAgain": "Save again"
+  "settings.deleteAccount.saveAgain": "Save again",
+  "maintenance.today": "Under maintenance. Expected back at {time}.",
+  "maintenance.day": "Under maintenance. Expected back {date}, {time}.",
+  "maintenance.later": "Under maintenance. Please try again later."
 }

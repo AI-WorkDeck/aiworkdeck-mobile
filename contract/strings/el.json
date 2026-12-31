@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Αποθήκευση στο τηλέφωνο",
   "settings.deleteAccount.saved": "Αποθηκεύτηκαν: φωτογραφίες και βίντεο στο άλμπουμ, ηχογραφήσεις στα Αρχεία.",
   "settings.deleteAccount.saveLeft": "Δεν αποθηκεύτηκαν ακόμη: {n}. Αν διαγράψετε τώρα τον λογαριασμό, μένουν σε αυτό το τηλέφωνο, αλλά δεν θα τα βλέπετε στην εφαρμογή.",
-  "settings.deleteAccount.saveAgain": "Αποθήκευση ξανά"
+  "settings.deleteAccount.saveAgain": "Αποθήκευση ξανά",
+  "maintenance.today": "Σε συντήρηση. Αναμένεται να επανέλθει στις {time}.",
+  "maintenance.day": "Σε συντήρηση. Αναμένεται να επανέλθει στις {date}, {time}.",
+  "maintenance.later": "Σε συντήρηση. Δοκιμάστε ξανά αργότερα."
 }

@@ -1,9 +1,10 @@
 import { DD_CLIENT_PORTAL_URL } from '../../utils/contract/brand'
-import { defaultProject, getSession, getSelectedProject, myProjects, persistentCloudWritable, setSelectedProject } from '../../utils/api'
+import { MaintenanceError, defaultProject, getSession, getSelectedProject, myProjects, persistentCloudWritable, setSelectedProject } from '../../utils/api'
 import type { ApiError, RelayProject } from '../../utils/api'
 import type { Metrics } from '../../utils/layout'
 import { Icon } from '../../utils/icons'
 import { t } from '../../utils/i18n'
+import { followMaintenance } from '../../utils/maintenance'
 import { assignCapture } from '../../utils/queue'
 import { sameProject } from '../../utils/project-catalog'
 
@@ -87,16 +88,20 @@ Page({
     scrollTop: 0,
     loading: true,
     errorMessage: '',
+    /** 正在维护、但已经列出来的项目还在：这句话放在列表上面，不替换列表 */
+    maintenanceText: '',
     groups: [] as ProjectGroup[],
     guest: false,
     guestText: '',
   },
 
+  unfollow: null as (() => void) | null,
   assignmentId: '',
   projects: [] as RelayProject[],
 
   onLoad(options: { assign?: string } = {}) {
     this.assignmentId = options.assign ?? ''
+    this.unfollow = followMaintenance(this, ['errorMessage', 'maintenanceText'], () => this.loadProjects())
     const app = getApp<AppGlobal>()
     this.setData({
       metrics: app.globalData.metrics,
@@ -118,6 +123,8 @@ Page({
       showBack: getCurrentPages().length > 1,
     })
   },
+
+  onUnload() { this.unfollow?.(); this.unfollow = null },
 
   onOpenDd() { wx.navigateTo({ url: '/pages/dd-client/dd-client' }) },
 
@@ -152,7 +159,7 @@ Page({
   },
 
   loadProjects(done?: () => void) {
-    this.setData({ loading: true, errorMessage: '' })
+    this.setData({ loading: true, errorMessage: '', maintenanceText: '' })
     myProjects()
       .then((list) => {
         this.projects = this.assignmentId ? list : list.filter(p => !p.isDefault)
@@ -164,7 +171,8 @@ Page({
         })
       })
       .catch((err: ApiError) => {
-        this.setData({ loading: false, errorMessage: err.message })
+        const keep = err instanceof MaintenanceError && this.projects.length > 0
+        this.setData({ loading: false, ...(keep ? { maintenanceText: err.message } : { errorMessage: err.message }) })
       })
       .finally(() => done?.())
   },

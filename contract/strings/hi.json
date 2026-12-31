@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "फ़ोन में सेव हो रहा है",
   "settings.deleteAccount.saved": "सेव हो गया: फ़ोटो और वीडियो एल्बम में हैं, रिकॉर्डिंग Files में।",
   "settings.deleteAccount.saveLeft": "अभी सेव नहीं हुईं: {n}। अभी खाता हटाने पर वे इस फ़ोन में रहेंगी, लेकिन ऐप में नहीं दिखेंगी।",
-  "settings.deleteAccount.saveAgain": "फिर से सेव करें"
+  "settings.deleteAccount.saveAgain": "फिर से सेव करें",
+  "maintenance.today": "रखरखाव जारी है। {time} बजे सेवा बहाल होने की उम्मीद है।",
+  "maintenance.day": "रखरखाव जारी है। {date}, {time} बजे सेवा बहाल होने की उम्मीद है।",
+  "maintenance.later": "रखरखाव जारी है। कृपया बाद में फिर कोशिश करें।"
 }

@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "正在存到手机",
   "settings.deleteAccount.saved": "已经存好：照片和视频在相册，录音在「文件」。",
   "settings.deleteAccount.saveLeft": "还有 {n} 件没存好。现在注销，它们仍留在这台手机上，但在应用里看不到了。",
-  "settings.deleteAccount.saveAgain": "再存一次"
+  "settings.deleteAccount.saveAgain": "再存一次",
+  "maintenance.today": "正在维护，预计 {time} 恢复",
+  "maintenance.day": "正在维护，预计 {date} {time} 恢复",
+  "maintenance.later": "正在维护，稍后恢复"
 }

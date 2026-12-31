@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Enregistrement sur le téléphone",
   "settings.deleteAccount.saved": "C’est enregistré : photos et vidéos dans l’album, enregistrements audio dans Fichiers.",
   "settings.deleteAccount.saveLeft": "Pas encore enregistrés : {n}. Si vous supprimez le compte maintenant, ils restent sur ce téléphone, mais vous ne les verrez plus dans l’application.",
-  "settings.deleteAccount.saveAgain": "Réessayer l’enregistrement"
+  "settings.deleteAccount.saveAgain": "Réessayer l’enregistrement",
+  "maintenance.today": "Maintenance en cours. Retour prévu à {time}.",
+  "maintenance.day": "Maintenance en cours. Retour prévu le {date} à {time}.",
+  "maintenance.later": "Maintenance en cours. Veuillez réessayer plus tard."
 }

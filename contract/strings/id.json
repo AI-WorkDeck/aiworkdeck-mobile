@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Menyimpan ke ponsel",
   "settings.deleteAccount.saved": "Tersimpan: foto dan video ada di album, rekaman ada di File.",
   "settings.deleteAccount.saveLeft": "Belum tersimpan: {n}. Jika akun dihapus sekarang, item tetap ada di ponsel ini, tetapi tidak terlihat di aplikasi.",
-  "settings.deleteAccount.saveAgain": "Simpan lagi"
+  "settings.deleteAccount.saveAgain": "Simpan lagi",
+  "maintenance.today": "Sedang dalam pemeliharaan. Diperkirakan pulih pukul {time}.",
+  "maintenance.day": "Sedang dalam pemeliharaan. Diperkirakan pulih {date} pukul {time}.",
+  "maintenance.later": "Sedang dalam pemeliharaan. Silakan coba lagi nanti."
 }

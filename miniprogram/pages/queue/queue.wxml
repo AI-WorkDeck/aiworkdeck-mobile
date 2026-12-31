@@ -1,6 +1,11 @@
 <nav-bar title="{{titleText}}" subtitle="{{projectName}}" show-back="{{true}}" scroll-top="{{scrollTop}}" />
 
 <view class="page" style="padding-bottom: {{metrics.bottomInset}}px;">
+  <view class="verifying" wx:if="{{maintenanceText}}">
+    <text class="verifying__text">{{maintenanceText}}</text>
+    <view class="item__retry tappable" bindtap="onRetryMaintenance"><text>{{retryText}}</text></view>
+  </view>
+
   <view class="verifying" wx:if="{{verifyingText}}">
     <text class="verifying__text">{{verifyingText}}</text>
     <view class="item__retry tappable" bindtap="onRetryAccount"><text>{{retryText}}</text></view>

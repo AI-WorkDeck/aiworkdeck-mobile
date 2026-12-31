@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Telefona kaydediliyor",
   "settings.deleteAccount.saved": "Kaydedildi: fotoğraf ve videolar albümde, ses kayıtları Dosyalar’da.",
   "settings.deleteAccount.saveLeft": "Henüz kaydedilmeyenler: {n}. Hesabı şimdi silerseniz bu telefonda kalırlar ama uygulamada göremezsiniz.",
-  "settings.deleteAccount.saveAgain": "Yeniden kaydet"
+  "settings.deleteAccount.saveAgain": "Yeniden kaydet",
+  "maintenance.today": "Bakım yapılıyor. Tahmini dönüş: {time}.",
+  "maintenance.day": "Bakım yapılıyor. Tahmini dönüş: {date} {time}.",
+  "maintenance.later": "Bakım yapılıyor. Lütfen daha sonra tekrar deneyin."
 }

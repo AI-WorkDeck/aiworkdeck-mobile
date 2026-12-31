@@ -1,0 +1,209 @@
+import { test, mock, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+
+// 「正在维护」（dev-board#3198）：503 + maintenance 对象才算；不登出、不计失败、只留一个探测，恢复后自己续传。
+type Answer = { statusCode: number; data: any; header?: Record<string, string> } | 'offline'
+let storage: Record<string, any> = {}
+let calls: Array<{ url: string; method?: string; header?: any }> = []
+let relaunched: string[] = []
+let answer: (url: string) => Answer = () => ({ statusCode: 200, data: { code: 0 } })
+let file = ''
+const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }) : o.success(a)
+;(globalThis as any).wx = {
+  getStorageSync: (key: string) => structuredClone(storage[key]),
+  setStorageSync: (key: string, value: any) => { storage[key] = structuredClone(value) },
+  removeStorageSync: (key: string) => { delete storage[key] },
+  getFileSystemManager: () => ({
+    saveFile: (o: any) => o.success({ savedFilePath: '/saved/' + o.tempFilePath }), removeSavedFile() {},
+    readFile: (o: any) => o.success({ data: file }), getFileInfo: (o: any) => o.success({ size: file.length }),
+  }),
+  showModal() {}, showToast() {}, reLaunch: (o: any) => relaunched.push(o.url), navigateTo() {},
+  request: (o: any) => { calls.push(o); reply(o, answer(o.url)) },
+  uploadFile: (o: any) => {
+    calls.push(o)
+    const a = answer(o.url)
+    reply(o, a === 'offline' ? a : { ...a, data: JSON.stringify(a.data) })
+    return {}
+  },
+  downloadFile: (o: any) => {
+    calls.push(o)
+    const a = answer(o.url) as Exclude<Answer, 'offline'>
+    let aborted = false
+    file = JSON.stringify(a.data)
+    setTimeout(() => aborted ? o.fail({}) : o.success({ statusCode: a.statusCode, tempFilePath: '/tmp/x' }), 0)
+    return { abort() { aborted = true }, onProgressUpdate() {}, onHeadersReceived(fn: any) { fn({ header: a.header ?? {} }) } }
+  },
+}
+const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL } = await import('../miniprogram/utils/api.ts')
+const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
+const { listItems, processQueue, recoverOnLaunch, pollStatus } = await import('../miniprogram/utils/queue.ts')
+const { setLocalePreference } = await import('../miniprogram/utils/i18n.ts')
+
+const down = (until: any = null, retry = '60'): Answer => ({ statusCode: 503, header: { 'retry-after': retry }, data: { code: 503, maintenance: { until }, message: 'x' } })
+const probes = () => calls.filter(c => c.url.endsWith('/api/health/ready'))
+const uploads = () => calls.filter(c => c.url.endsWith('/api/mobile/media'))
+const flush = async () => { for (let i = 0; i < 60; i++) await Promise.resolve() }
+const row = (id: string, extra = {}) => ({ clientMediaId: id, fileName: 'x.jpg', mediaType: 'image', filePath: '/f.jpg', saved: true,
+  deviceId: 'mac', projectKey: '7', projectName: 'P', capturedAt: '2027-01-01T00:00:00Z', state: 'waiting', createdAt: 1,
+  accountScope: BASE_URL + ':71', ...extra })
+const healthy = (url: string): Answer => url.endsWith('/auth/me') ? { statusCode: 200, data: { code: 0, data: { id: 71 } } }
+  : url.endsWith('/cloud-state') ? { statusCode: 404, data: {} } : { statusCode: 200, data: { code: 0 } }
+
+beforeEach(() => {
+  observeAnswer(BASE_URL, 200, {}); observeAnswer(WEB_BASE_URL, 200, {})
+  storage = { 'awd.session': 'fake', 'awd.user': { id: 71, username: 'u', displayName: 'U' } }
+  calls = []; relaunched = []; answer = healthy
+  setLocalePreference('zh-Hans')
+})
+
+test('only a 503 with a maintenance object counts', () => {
+  assert.deepEqual(maintenanceOf(503, { code: 503, maintenance: { until: null } }), { until: null })
+  assert.deepEqual(maintenanceOf(503, { maintenance: { until: '2027-01-03T01:40:00+08:00' } }), { until: '2027-01-03T01:40:00+08:00' })
+  assert.deepEqual(maintenanceOf(503, { maintenance: { until: 5 } }), { until: null })
+  for (const [status, body] of [[503, { code: 503, message: '正在维护' }], [503, { maintenance: true }], [503, { maintenance: null }], [503, { maintenance: [] }],
+    [503, null], [503, 'x'], [200, { maintenance: { until: null } }], [502, { maintenance: { until: null } }]] as Array<[number, unknown]>) {
+    assert.equal(maintenanceOf(status, body), null, JSON.stringify([status, body]))
+  }
+})
+
+test('sentence: today, another day, passed, missing, unreadable', () => {
+  const at = (d: number, h: number, m: number) => new Date(2027, 0, d, h, m).getTime()
+  const iso = (ms: number) => new Date(ms).toISOString().replace('.000', '')
+  assert.equal(maintenanceLine(iso(at(3, 1, 40)), at(3, 0, 10)), '正在维护，预计 01:40 恢复')
+  assert.equal(maintenanceLine(iso(at(3, 1, 40)), at(2, 23, 0)), '正在维护，预计 1月3日 01:40 恢复')
+  for (const until of [null, '', 'soon', '2027-01-03T01:40:00', iso(at(3, 0, 9))]) assert.equal(maintenanceLine(until, at(3, 0, 10)), '正在维护，稍后恢复')
+  setLocalePreference('en')
+  assert.equal(maintenanceLine(iso(at(3, 1, 40)), at(3, 0, 10)), 'Under maintenance. Expected back at 01:40.')
+  assert.equal(maintenanceLine(iso(at(3, 1, 40)), at(2, 23, 0)), 'Under maintenance. Expected back Jan 3, 01:40.')
+  assert.equal(maintenanceLine(null, at(3, 0, 10)), 'Under maintenance. Please try again later.')
+})
+
+test('an offset is converted to the phone time zone', () => {
+  const now = Date.parse('2027-01-02T17:30:00Z'), d = new Date('2027-01-02T17:40:00Z')
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  assert.ok(maintenanceLine('2027-01-03T01:40:00+08:00', now).includes(hm))
+})
+
+test('maintenance keeps the sign-in; an ordinary 503, 401 and 4010 stay as they were', async () => {
+  answer = () => down()
+  await assert.rejects(myProjects(), (e: any) => e instanceof MaintenanceError && e instanceof ApiError && e.message === '正在维护，稍后恢复')
+  await assert.rejects(cloudBillingState(), MaintenanceError)
+  assert.equal(storage['awd.session'], 'fake'); assert.deepEqual(relaunched, [])
+  assert.throws(() => readEnvelope(503, { code: 503, message: 'x' }), (e: any) => !(e instanceof MaintenanceError) && e.httpStatus === 503 && /503/.test(e.message))
+  assert.throws(() => readEnvelope(401, {}), (e: any) => !(e instanceof MaintenanceError) && e.httpStatus === 401)
+  assert.throws(() => readEnvelope(200, { code: 4010 }), (e: any) => e.code === 4010)
+  assert.equal(storage['awd.session'] ?? null, null); assert.deepEqual(relaunched, ['/pages/login/login'])
+})
+
+test('one probe only, without credentials; 502, 504 and no network do not end it, any other answer does', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  const random = mock.method(Math, 'random', () => 0.5)
+  try {
+    const seen: string[] = []
+    const off = subscribeMaintenance(text => seen.push(text))
+    answer = () => down()
+    for (let i = 0; i < 5; i++) await assert.rejects(myProjects(), MaintenanceError)
+    mock.timers.tick(59_999); assert.equal(probes().length, 0)
+    mock.timers.tick(1); assert.equal(probes().length, 1)
+    assert.equal(probes()[0].url, BASE_URL + '/api/health/ready')
+    assert.equal(probes()[0].header, undefined)
+    for (const a of ['offline', { statusCode: 502, data: '' }, { statusCode: 504, data: '' }] as Answer[]) {
+      answer = () => a
+      const before = probes().length
+      mock.timers.tick(60_000); assert.equal(probes().length, before + 1)
+      assert.ok(maintenanceText(), JSON.stringify(a))
+    }
+    answer = () => ({ statusCode: 503, data: { status: 'DOWN' } })
+    mock.timers.tick(60_000)
+    assert.equal(maintenanceText(), '')
+    assert.deepEqual(seen, ['正在维护，稍后恢复', ''])
+    const count = probes().length
+    mock.timers.tick(600_000); assert.equal(probes().length, count, 'no probe after it ended')
+    off()
+  } finally { random.mock.restore(); mock.timers.reset() }
+})
+
+test('Retry-After is kept within 30 to 300 seconds, 60 by default, plus or minus 20%', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  try {
+    for (const [header, random, ms] of [['5', 0.5, 30_000], ['9999', 0.5, 300_000], [undefined, 0.5, 60_000], ['soon', 0.5, 60_000], ['60', 0, 48_000], ['60', 1, 72_000]] as Array<[string | undefined, number, number]>) {
+      const r = mock.method(Math, 'random', () => random)
+      calls = []; answer = () => 'offline'
+      observeAnswer(BASE_URL, 503, { maintenance: { until: null } }, header === undefined ? {} : { 'Retry-After': header })
+      mock.timers.tick(ms - 1); assert.equal(probes().length, 0, header)
+      mock.timers.tick(1); assert.equal(probes().length, 1, header)
+      observeAnswer(BASE_URL, 200, {}); r.mock.restore()
+    }
+  } finally { mock.timers.reset() }
+})
+
+test('foreground and retry probe at once, never two at a time, and nothing when not in maintenance', () => {
+  probeMaintenance(); assert.equal(probes().length, 0)
+  const real = (globalThis as any).wx.request
+  let pending: any = null
+  ;(globalThis as any).wx.request = (o: any) => { calls.push(o); pending = o }
+  try {
+    observeAnswer(BASE_URL, 503, { maintenance: { until: null } })
+    probeMaintenance(); probeMaintenance(); assert.equal(probes().length, 1)
+    pending.success({ statusCode: 200, data: {} }); assert.equal(maintenanceText(), '')
+  } finally { (globalThis as any).wx.request = real }
+})
+
+test('each server address is remembered apart', async () => {
+  answer = url => url.startsWith(WEB_BASE_URL) ? down() : healthy(url)
+  await assert.rejects(wxPhoneStart('c', 'r'), MaintenanceError)
+  assert.ok(maintenanceText(WEB_BASE_URL)); assert.equal(maintenanceText(), '')
+})
+
+test('the sentence changes by itself once the expected time has passed', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date(2027, 0, 3, 1, 0).getTime() })
+  try {
+    const seen: string[] = []
+    const off = subscribeMaintenance(text => seen.push(text))
+    observeAnswer(BASE_URL, 503, { maintenance: { until: new Date(2027, 0, 3, 1, 0, 20).toISOString() } })
+    mock.timers.tick(21_000)
+    assert.deepEqual(seen, ['正在维护，预计 01:00 恢复', '正在维护，稍后恢复'])
+    off(); observeAnswer(BASE_URL, 200, {})
+  } finally { mock.timers.reset() }
+})
+
+test('an upload met by maintenance goes back to waiting without an attempt, and is sent after recovery', async () => {
+  storage['awd.queue'] = [row('a', { attempts: 2 }), row('b')]
+  answer = url => url.endsWith('/api/mobile/media') ? down() : healthy(url)
+  processQueue(); await flush()
+  assert.deepEqual(listItems().map(i => [i.clientMediaId, i.state, i.attempts ?? 0, i.errorMessage]).sort(), [['a', 'waiting', 2, undefined], ['b', 'waiting', 0, undefined]])
+  assert.equal(uploads().length, 1, 'the rest of the queue waits')
+  processQueue(); await flush(); assert.equal(uploads().length, 1)
+  await pollStatus(); assert.equal(calls.filter(c => c.url.includes('/media/status')).length, 0)
+  answer = healthy
+  probeMaintenance(); await flush()
+  assert.deepEqual(listItems().map(i => i.state), ['uploaded', 'uploaded'])
+})
+
+test('maintenance on the account check before an upload also keeps the capture waiting', async () => {
+  storage['awd.queue'] = [row('c')]
+  answer = url => url.endsWith('/auth/me') ? down() : healthy(url)
+  processQueue(); await flush()
+  assert.equal(listItems()[0].state, 'waiting'); assert.equal(listItems()[0].attempts ?? 0, 0); assert.equal(uploads().length, 0)
+  answer = healthy; probeMaintenance(); await flush()
+  assert.equal(listItems()[0].state, 'uploaded')
+})
+
+test('storage answer unknown during maintenance: a scratch capture keeps its project', async () => {
+  storage['awd.queue'] = [row('s', { projectScratch: true, deviceId: 'cloud', projectKey: '41' })]
+  answer = () => down()
+  await assert.rejects(persistentCloudWritable(), MaintenanceError)
+  observeAnswer(BASE_URL, 200, {})
+  recoverOnLaunch(); await flush()
+  const [item] = listItems()
+  assert.equal(item.deviceId, 'cloud'); assert.equal(item.projectScratch, true); assert.equal(item.state, 'waiting')
+  answer = () => ({ statusCode: 500, data: {} })
+  assert.equal(await persistentCloudWritable(), false, 'other failures as before')
+})
+
+test('a file download reads the maintenance answer', async () => {
+  answer = () => ({ ...(down() as any), header: { 'Content-Type': 'application/json; charset=utf-8' } })
+  await assert.rejects(downloadProjectContent('/api/mobile/x', 3), MaintenanceError)
+  answer = () => ({ statusCode: 503, data: { code: 503 }, header: { 'Content-Type': 'application/json' } })
+  await assert.rejects(downloadProjectContent('/api/mobile/x', 3), (e: any) => e instanceof ApiError && !(e instanceof MaintenanceError))
+})

@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Wird auf dem Telefon gesichert",
   "settings.deleteAccount.saved": "Gesichert: Fotos und Videos sind im Album, Tonaufnahmen in „Dateien“.",
   "settings.deleteAccount.saveLeft": "Noch nicht gesichert: {n}. Wenn Sie das Konto jetzt löschen, bleiben sie auf diesem Telefon, sind in der App aber nicht mehr zu sehen.",
-  "settings.deleteAccount.saveAgain": "Erneut sichern"
+  "settings.deleteAccount.saveAgain": "Erneut sichern",
+  "maintenance.today": "Wartungsarbeiten. Voraussichtlich ab {time} Uhr wieder verfügbar.",
+  "maintenance.day": "Wartungsarbeiten. Voraussichtlich ab {date}, {time} Uhr wieder verfügbar.",
+  "maintenance.later": "Wartungsarbeiten. Bitte versuchen Sie es später erneut."
 }

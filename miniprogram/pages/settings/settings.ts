@@ -1,5 +1,5 @@
 import { COLOR, PLAN, RECHARGE } from '../../utils/contract/brand'
-import { cloudBillingState } from '../../utils/api'
+import { MaintenanceError, cloudBillingState } from '../../utils/api'
 import { captureOrganizationEnabled, setCaptureOrganizationEnabled, personalAccountScope } from '../../utils/api'
 import { chooseBackupConsent } from '../../utils/backup-consent'
 import { openCloudConsent } from '../../utils/cloud-consent'
@@ -28,6 +28,7 @@ import {
   type LocalePreference,
 } from '../../utils/i18n'
 import { balanceRowForError, formatMoney } from '../../utils/money'
+import { followMaintenance, maintenanceText } from '../../utils/maintenance'
 import { personalName } from '../../utils/identity'
 import { CAPS } from '../../utils/contract/capabilities'
 import { legalLinks, openLegal, type LegalLink } from '../../utils/legal'
@@ -131,7 +132,9 @@ Page({
     guest: false, signInText: '', links: [] as LegalLink[],
   },
 
+  unfollow: null as (() => void) | null,
   onLoad() {
+    this.unfollow = followMaintenance(this, ['balanceText', 'backupText'], () => { this.loadPostpaid(); this.loadBalance(); this.loadBackup(); this.loadCloudConsent() })
     const app = getApp<AppGlobal>()
     this.setData({
       metrics: app.globalData.metrics,
@@ -150,6 +153,8 @@ Page({
       organizeTitle: t('organize.title'), organizeHint: t('organize.hint'), cloudConsentTitle: t('cloudConsent.setting'),
     })
   },
+
+  onUnload() { this.unfollow?.(); this.unfollow = null },
 
   onShow() {
     this.organizationScope = personalAccountScope()
@@ -191,7 +196,7 @@ Page({
       const allowed = state === 'ok' || await openCloudConsent(state)
       if (scope === personalAccountScope() && allowed) setCaptureOrganizationEnabled(true)
     } catch {
-      if (scope === personalAccountScope()) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
+      if (scope === personalAccountScope()) wx.showToast({ icon: 'none', title: maintenanceText() || t('cloudConsent.failed') })
     }
     this.setData({ organizeEnabled: captureOrganizationEnabled() })
     this.loadCloudConsent()
@@ -275,7 +280,7 @@ Page({
         this.setData({
           subscriptionRows: [],
           balanceVisible: plan.showRow,
-          balanceText: plan.textKey ? t(plan.textKey) : '',
+          balanceText: err instanceof MaintenanceError ? err.message : plan.textKey ? t(plan.textKey) : '',
           rechargeVisible: plan.showRecharge,
           openHint: plan.textKey === 'balance.notConnected' ? t('recharge.openHint') : '',
         })
@@ -287,7 +292,7 @@ Page({
     try {
       const state = await backupConsent()
       if (session === getSession()) this.setData({ backupText: t(state.enabled ? 'backup.enabled' : 'backup.disabled') })
-    } catch { if (session === getSession()) this.setData({ backupText: t('backup.error') }) }
+    } catch { if (session === getSession()) this.setData({ backupText: maintenanceText() || t('backup.error') }) }
   },
 
   async onBackup() {
@@ -303,7 +308,7 @@ Page({
       } else { await chooseBackupConsent(state) }
       if (session === getSession()) await this.loadBackup()
     } catch {
-      if (session === getSession()) wx.showToast({ icon: 'none', title: t('backup.error') })
+      if (session === getSession()) wx.showToast({ icon: 'none', title: maintenanceText() || t('backup.error') })
     } finally { this.setData({ backupBusy: false }) }
   },
 

@@ -5,6 +5,7 @@ import { listItems, hiddenCounts, otherPendingCount, subscribe, pollStatus, proc
 import { dotClass, phaseOf, projectId, stateText } from '../../utils/phase'
 import { thumbFor, markThumbBroken } from '../../utils/thumbs'
 import { t } from '../../utils/i18n'
+import { maintenanceText, probeMaintenance, subscribeMaintenance } from '../../utils/maintenance'
 
 interface AppGlobal {
   globalData: { metrics: Metrics }
@@ -120,9 +121,12 @@ Page({
     emptyText: t('library.empty'),
     /** 登录账号还没核出来：只写还有几件，不露照片和项目名 */
     verifyingText: '',
+    /** 服务器正在维护时的那句话，空串不渲染 */
+    maintenanceText: '',
   },
 
   unsubscribe: null as (() => void) | null,
+  unsubscribeMaintenance: null as (() => void) | null,
   pollTimer: null as number | null,
 
   onLoad() {
@@ -135,6 +139,7 @@ Page({
     if (!this.unsubscribe) {
       this.unsubscribe = subscribe(() => this.refresh())
     }
+    if (!this.unsubscribeMaintenance) this.unsubscribeMaintenance = subscribeMaintenance(() => this.refresh())
     this.startPolling()
   },
 
@@ -149,6 +154,8 @@ Page({
       this.unsubscribe()
       this.unsubscribe = null
     }
+    this.unsubscribeMaintenance?.()
+    this.unsubscribeMaintenance = null
   },
 
   startPolling() {
@@ -189,6 +196,7 @@ Page({
       titleText: t('queue.title'),
       retryText: t('project.retry'),
       emptyText: t('library.empty'),
+      maintenanceText: maintenanceText(),
       verifyingText: verifying ? t('library.hiddenVerifying', { n: verifying }) : '',
     })
   },
@@ -201,9 +209,12 @@ Page({
     }
   },
 
+  onRetryMaintenance() { probeMaintenance() },
+
   /** Asks right away who is signed in; the captures come back and go on once that is known (dev-board#3091). */
   async onRetryAccount() {
-    if (!await retryPlan([])) { wx.showToast({ icon: 'none', title: t('queue.accountUnverified') }); return }
+    probeMaintenance()
+    if (!await retryPlan([])) { wx.showToast({ icon: 'none', title: maintenanceText() || t('queue.accountUnverified') }); return }
     this.refresh()
     processQueue()
   },
@@ -212,8 +223,9 @@ Page({
   async onRetry(e: WechatMiniprogram.BaseEvent<WechatMiniprogram.IAnyObject, { id: string }>) {
     const id = e.currentTarget.dataset.id
     const toast = (title: string) => wx.showToast({ icon: 'none', title })
+    probeMaintenance()
     const plan = await retryPlan([id])
-    if (!plan) { toast(t('queue.accountUnverified')); return }
+    if (!plan) { toast(maintenanceText() || t('queue.accountUnverified')); return }
     if (plan.skippedOtherAccount) { toast(t('queue.otherAccount')); return }
     const send = (confirmed: boolean) => {
       try { retryWith(plan, confirmed) } catch (err) { toast(err instanceof Error ? err.message : t('state.failed')) }

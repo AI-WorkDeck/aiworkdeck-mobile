@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Salvando no telefone",
   "settings.deleteAccount.saved": "Tudo salvo: fotos e vídeos estão no álbum e as gravações em Arquivos.",
   "settings.deleteAccount.saveLeft": "Ainda não salvos: {n}. Se você excluir a conta agora, eles continuam neste telefone, mas você não os verá mais no aplicativo.",
-  "settings.deleteAccount.saveAgain": "Salvar de novo"
+  "settings.deleteAccount.saveAgain": "Salvar de novo",
+  "maintenance.today": "Em manutenção. Previsão de retorno às {time}.",
+  "maintenance.day": "Em manutenção. Previsão de retorno em {date}, às {time}.",
+  "maintenance.later": "Em manutenção. Tente novamente mais tarde."
 }

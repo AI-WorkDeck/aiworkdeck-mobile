@@ -3,6 +3,7 @@
 import { cloudConsent, getSession, setCaptureOrganizationEnabled } from '../../utils/api'
 import { claimCloudConsent } from '../../utils/cloud-consent'
 import { isRtl, t } from '../../utils/i18n'
+import { maintenanceText } from '../../utils/maintenance'
 import type { Metrics } from '../../utils/layout'
 import { legalRegion, openLegal } from '../../utils/legal'
 
@@ -50,8 +51,8 @@ Page({
       if (!this.closed) wx.navigateBack()
     } catch {
       if (this.session !== getSession()) return
-      if (this.closed) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
-      else this.setData({ error: t('cloudConsent.failed') })
+      if (this.closed) wx.showToast({ icon: 'none', title: maintenanceText() || t('cloudConsent.failed') })
+      else this.setData({ error: maintenanceText() || t('cloudConsent.failed') })
     } finally {
       if (this.closed) this.finish(this.agreed)
       else this.setData({ busy: false })

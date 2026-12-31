@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "端末に保存しています",
   "settings.deleteAccount.saved": "保存しました。写真と動画はアルバムに、録音は「ファイル」にあります。",
   "settings.deleteAccount.saveLeft": "まだ {n} 件保存できていません。今アカウントを削除すると、この端末には残りますが、アプリでは見られなくなります。",
-  "settings.deleteAccount.saveAgain": "もう一度保存"
+  "settings.deleteAccount.saveAgain": "もう一度保存",
+  "maintenance.today": "メンテナンス中です。{time} に再開予定です。",
+  "maintenance.day": "メンテナンス中です。{date} {time} に再開予定です。",
+  "maintenance.later": "メンテナンス中です。しばらくしてからもう一度お試しください。"
 }

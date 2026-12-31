@@ -11,6 +11,7 @@ import { pauseCloudUploads } from './queue'
 import { t, wireCodeFor } from './i18n'
 import { BACKUP_CONSENT_VERSION } from './contract/capabilities'
 import { SITE } from './contract/brand'
+import { maintenanceLine, observeAnswer } from './maintenance'
 import { postpaidEntry, type PostpaidEntry } from './cloud-access'
 import { fromCatalog, sameProject, type CatalogProject, type ProjectLocation } from './project-catalog'
 
@@ -46,6 +47,15 @@ export class ApiError extends Error {
     this.kind = kind
     this.outTradeNo = outTradeNo
     this.name = 'ApiError'
+  }
+}
+
+/** 服务器正在维护（dev-board#3198）：message 就是要显示的那句话。登录不变，等恢复后再试。 */
+export class MaintenanceError extends ApiError {
+  constructor(until: string | null) {
+    super(-1, maintenanceLine(until))
+    this.httpStatus = 503
+    this.name = 'MaintenanceError'
   }
 }
 
@@ -235,8 +245,14 @@ export function setSelectedProject(p: RelayProject | null): void {
 
 // ---------- 统一响应判读 ----------
 
+/** 每个 HTTP 回答先过这一道：是维护回答就抛 MaintenanceError，其余交给原来的判读。 */
+function refuseMaintenance(base: string, statusCode: number, body: unknown, header?: Record<string, unknown>): void {
+  const down = observeAnswer(base, statusCode, body, header)
+  if (down) throw new MaintenanceError(down.until)
+}
+
 /**
- * 信封与裸数组共用一套判读，五条规则：
+ * 信封与裸数组共用一套判读，五条规则（维护回答在这之前先认，见 refuseMaintenance）：
  * 1. HTTP 非 2xx → ApiError(-1, '服务器返回 N')。
  * 2. 体是数组 → 直接成功（裸数组端点：/projects、/media/status）。
  * 3. 体是对象且有数字 code：0 成功取 data；4010 清会话并跳登录后抛错；
@@ -253,7 +269,8 @@ export function setSelectedProject(p: RelayProject | null): void {
  * export 仅为了 tests/contract.test.ts 拿 contract/fixtures/billing.json 的
  * envelope 夹具直接跑判读逻辑，不是给业务代码外部调用的公开 API。
  */
-export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean; session?: string | null } = {}): T {
+export function readEnvelope<T>(statusCode: number, body: unknown, opts: { bare?: boolean; session?: string | null; header?: Record<string, unknown> } = {}): T {
+  refuseMaintenance(BASE_URL, statusCode, body, opts.header)
   if (statusCode < 200 || statusCode >= 300) {
     const error = new ApiError(-1, t('error.httpStatus', { code: statusCode }))
     error.httpStatus = statusCode
@@ -309,6 +326,7 @@ export async function cloudWriteHeaders(path: string, method = 'POST', explicit 
     pending = new Promise<string | null>((resolve, reject) => wx.request({
       url: BASE_URL + '/api/mobile/billing/cloud-state', method: 'GET', header: headers,
       success: res => {
+        try { refuseMaintenance(BASE_URL, res.statusCode, res.data, res.header) } catch (e) { reject(e); return }
         if (res.statusCode === 404) { resolve(null); return }
         const state = res.data as {cloudAccess?: {epoch?: number}}
         const epoch = state?.cloudAccess?.epoch
@@ -366,7 +384,7 @@ async function request<T>(
       },
       success: (res) => {
         try {
-          const value = readEnvelope<T>(res.statusCode, res.data, { bare: opts.bare, session: headers['X-Session-Id'] ?? null })
+          const value = readEnvelope<T>(res.statusCode, res.data, { bare: opts.bare, session: headers['X-Session-Id'] ?? null, header: res.header })
           resolve(opts.rootEnvelope ? res.data as T : value)
         } catch (e) {
           reject(e)
@@ -617,6 +635,7 @@ export function wxPhoneStart(code: string, ref: string): Promise<WxStartResult> 
       data: { code, ref },
       header: { 'Content-Type': 'application/json' },
       success: (res) => {
+        try { refuseMaintenance(WEB_BASE_URL, res.statusCode, res.data, res.header) } catch (e) { reject(e); return }
         const body = (res.data ?? {}) as {
           user?: { username: string; displayName: string }
           isNewUser?: boolean
@@ -766,6 +785,15 @@ export function downloadProjectContent(path: string, expectedSize: number): Prom
     let contentType = ''
     const task = wx.downloadFile({ url: BASE_URL + path, header: authHeader(),
       success: result => {
+        if (result.statusCode === 503 && contentType === 'application/json') {
+          wx.getFileSystemManager().readFile({ filePath: result.tempFilePath, encoding: 'utf8',
+            success: ({ data }) => {
+              try { refuseMaintenance(BASE_URL, 503, JSON.parse(String(data))) } catch (e) { if (e instanceof MaintenanceError) { reject(e); return } }
+              reject(new ApiError(-1, t('files.error.transferFailed')))
+            }, fail: () => reject(new ApiError(-1, t('files.error.transferFailed'))),
+          })
+          return
+        }
         if (result.statusCode !== 200 || contentType !== 'application/octet-stream') { reject(new ApiError(-1, t('files.error.transferFailed'))); return }
         wx.getFileSystemManager().getFileInfo({ filePath: result.tempFilePath,
           success: info => {
@@ -779,10 +807,12 @@ export function downloadProjectContent(path: string, expectedSize: number): Prom
       for (const name of Object.keys(header)) {
         if (name.toLowerCase() === 'content-type') contentType = String(header[name]).split(';')[0].trim().toLowerCase()
       }
-      if (contentType !== 'application/octet-stream') task.abort()
+      // A JSON answer is let through: it may say the server is under maintenance.
+      if (contentType !== 'application/octet-stream' && contentType !== 'application/json') task.abort()
     })
     task.onProgressUpdate(progress => {
-      if (progress.totalBytesWritten > expectedSize || progress.totalBytesExpectedToWrite > expectedSize) task.abort()
+      const limit = contentType === 'application/json' ? 65536 : expectedSize
+      if (progress.totalBytesWritten > limit || progress.totalBytesExpectedToWrite > limit) task.abort()
     })
   })
 }
@@ -854,7 +884,7 @@ export async function reportAssistant(conversationId: string, description: strin
             reject(error)
             return
           }
-          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data, { session: account }))
+          resolve(readEnvelope<{ id?: unknown }>(res.statusCode, res.data, { session: account, header: res.header }))
         } catch (e) {
           reject(e)
         }
@@ -919,10 +949,11 @@ export function usageAllowsPersistentWrite(u: MediaUsage): boolean {
   if (u.persistentQuotaAvailable === false || typeof u.persistentQuotaBytes !== 'number') return false
   return u.persistentQuotaBytes > (u.persistentUsedBytes ?? 0)
 }
-/** 临时项目 has no desktop behind it: uploading there needs persistent cloud storage. Fails safe. */
+/** 临时项目 has no desktop behind it: uploading there needs persistent cloud storage. Fails safe, except
+ *  during maintenance: then the answer is unknown and the caller must leave the capture as it is. */
 export function persistentCloudWritable(): Promise<boolean> {
   return request<MediaUsage>('/api/mobile/media/usage', 'GET', undefined, { bare: true })
-    .then(usageAllowsPersistentWrite, () => false)
+    .then(usageAllowsPersistentWrite, (e: unknown) => { if (e instanceof MaintenanceError) throw e; return false })
 }
 export function isScratchProject(p: Pick<RelayProject, 'isDefault' | 'projectType'> | null | undefined): boolean {
   return !!p && (p.isDefault === true || p.projectType === 'SCRATCH')

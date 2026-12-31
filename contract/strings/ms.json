@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Menyimpan ke telefon",
   "settings.deleteAccount.saved": "Telah disimpan: foto dan video ada dalam album, rakaman ada dalam Fail.",
   "settings.deleteAccount.saveLeft": "Belum disimpan: {n}. Jika akaun dipadam sekarang, item kekal di telefon ini tetapi tidak kelihatan dalam aplikasi.",
-  "settings.deleteAccount.saveAgain": "Simpan semula"
+  "settings.deleteAccount.saveAgain": "Simpan semula",
+  "maintenance.today": "Sedang diselenggara. Dijangka pulih pada {time}.",
+  "maintenance.day": "Sedang diselenggara. Dijangka pulih pada {date}, {time}.",
+  "maintenance.later": "Sedang diselenggara. Sila cuba lagi nanti."
 }

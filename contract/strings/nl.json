@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Bewaren op telefoon",
   "settings.deleteAccount.saved": "Bewaard: foto’s en video’s staan in het album, opnamen in Bestanden.",
   "settings.deleteAccount.saveLeft": "Nog niet bewaard: {n}. Als je je account nu verwijdert, blijven ze op deze telefoon staan, maar zie je ze niet meer in de app.",
-  "settings.deleteAccount.saveAgain": "Opnieuw bewaren"
+  "settings.deleteAccount.saveAgain": "Opnieuw bewaren",
+  "maintenance.today": "Onderhoud bezig. Naar verwachting weer beschikbaar om {time}.",
+  "maintenance.day": "Onderhoud bezig. Naar verwachting weer beschikbaar op {date} om {time}.",
+  "maintenance.later": "Onderhoud bezig. Probeer het later opnieuw."
 }

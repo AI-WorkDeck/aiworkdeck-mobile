@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Guardando en el teléfono",
   "settings.deleteAccount.saved": "Guardado: las fotos y los vídeos están en el álbum y las grabaciones en Archivos.",
   "settings.deleteAccount.saveLeft": "Sin guardar: {n}. Si eliminas la cuenta ahora, seguirán en este teléfono, pero no los verás en la aplicación.",
-  "settings.deleteAccount.saveAgain": "Guardar de nuevo"
+  "settings.deleteAccount.saveAgain": "Guardar de nuevo",
+  "maintenance.today": "En mantenimiento. Se prevé que vuelva a estar disponible a las {time}.",
+  "maintenance.day": "En mantenimiento. Se prevé que vuelva a estar disponible el {date} a las {time}.",
+  "maintenance.later": "En mantenimiento. Inténtalo de nuevo más tarde."
 }

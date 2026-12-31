@@ -1,6 +1,7 @@
 import { getMetrics, metricsToStyle, type Metrics } from './utils/layout'
 import { getGlassMode, type GlassMode } from './utils/capability'
 import { recoverOnLaunch } from './utils/queue'
+import { probeMaintenance } from './utils/maintenance'
 import { reportDiag } from './utils/diag'
 import { initLocale, t } from './utils/i18n'
 
@@ -31,4 +32,7 @@ App<{ globalData: GlobalData }>({
     wx.onError((msg) => reportDiag(t('diag.scriptError'), String(msg)))
     wx.onUnhandledRejection((res) => reportDiag(t('diag.unhandledRejection'), String(res && res.reason)))
   },
+
+  /** 回到前台：正在维护就立刻问一次恢复了没有，不等下一次定时。 */
+  onShow() { probeMaintenance() },
 })

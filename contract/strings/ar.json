@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "جارٍ الحفظ في الهاتف",
   "settings.deleteAccount.saved": "تم الحفظ: الصور ومقاطع الفيديو في الألبوم، والتسجيلات في «الملفات».",
   "settings.deleteAccount.saveLeft": "لم يُحفظ بعد: {n}. إذا حذفت الحساب الآن فستبقى على هذا الهاتف، لكنك لن تراها في التطبيق.",
-  "settings.deleteAccount.saveAgain": "الحفظ مرة أخرى"
+  "settings.deleteAccount.saveAgain": "الحفظ مرة أخرى",
+  "maintenance.today": "جارٍ إجراء الصيانة. من المتوقع العودة الساعة {time}.",
+  "maintenance.day": "جارٍ إجراء الصيانة. من المتوقع العودة في {date} الساعة {time}.",
+  "maintenance.later": "جارٍ إجراء الصيانة. يُرجى المحاولة لاحقًا."
 }

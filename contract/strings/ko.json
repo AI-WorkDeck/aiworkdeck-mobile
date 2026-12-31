@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "휴대폰에 저장하는 중",
   "settings.deleteAccount.saved": "저장했습니다. 사진과 동영상은 앨범에, 녹음은 ‘파일’에 있습니다.",
   "settings.deleteAccount.saveLeft": "아직 {n}개를 저장하지 못했습니다. 지금 계정을 삭제하면 이 휴대폰에는 남지만 앱에서는 볼 수 없습니다.",
-  "settings.deleteAccount.saveAgain": "다시 저장"
+  "settings.deleteAccount.saveAgain": "다시 저장",
+  "maintenance.today": "점검 중입니다. {time}에 재개될 예정입니다.",
+  "maintenance.day": "점검 중입니다. {date} {time}에 재개될 예정입니다.",
+  "maintenance.later": "점검 중입니다. 잠시 후 다시 시도해 주세요."
 }

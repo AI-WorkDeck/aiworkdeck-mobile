@@ -858,5 +858,8 @@
   "settings.deleteAccount.saving": "Đang lưu vào điện thoại",
   "settings.deleteAccount.saved": "Đã lưu: ảnh và video ở trong album, bản ghi âm ở trong Tệp.",
   "settings.deleteAccount.saveLeft": "Còn {n} mục chưa lưu được. Nếu xóa tài khoản bây giờ, chúng vẫn ở trên điện thoại này nhưng bạn không xem được trong ứng dụng.",
-  "settings.deleteAccount.saveAgain": "Lưu lại"
+  "settings.deleteAccount.saveAgain": "Lưu lại",
+  "maintenance.today": "Đang bảo trì. Dự kiến hoạt động lại lúc {time}.",
+  "maintenance.day": "Đang bảo trì. Dự kiến hoạt động lại {date}, lúc {time}.",
+  "maintenance.later": "Đang bảo trì. Vui lòng thử lại sau."
 }

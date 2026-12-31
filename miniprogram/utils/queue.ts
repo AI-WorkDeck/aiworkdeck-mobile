@@ -9,10 +9,11 @@
  * pollStatus() 单次查询。
  */
 
-import { ApiError, getSession, mediaStatus, uploadMedia, uuid, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject, captureSessionTag, ensureAccountScope } from './api'
+import { ApiError, MaintenanceError, getSession, mediaStatus, uploadMedia, uuid, type MediaStatus, type RelayProject, type CaptureOrganization, personalAccountScope, persistentCloudWritable, isScratchProject, captureSessionTag, ensureAccountScope } from './api'
 import { projectId, tallyOf, type Tally } from './phase'
 import { recover, applyStatus } from './transition'
 import { t } from './i18n'
+import { maintenanceText, subscribeMaintenance } from './maintenance'
 import { RETRY_DELAYS_MS, MAX_AUTO_RETRIES, type QueueState } from './contract/states'
 
 export type { QueueState } from './contract/states'
@@ -418,6 +419,8 @@ function releaseScratch(account: string): void {
 
 /** 逐个（单飞）把 waiting → uploading → uploaded；失败 → failed，继续下一个。 */
 export function processQueue(): void {
+  // Under maintenance everything stays waiting; the subscription below starts the queue again.
+  if (maintenanceText()) return
   // Signed out nothing is sent (api.ts refuses it anyway); captures stay waiting until sign-in.
   if (uploading || scratchChecking || accountChecking || !getSession()) return
   const account = personalAccountScope()
@@ -449,7 +452,7 @@ export function processQueue(): void {
         else releaseScratch(account)
       }
       processQueue()
-    })
+    }, () => { scratchChecking = false }) // Under maintenance: unknown, the capture keeps its project.
     return
   }
   const next = all.find((it) => !it.cloudResumeRequired && it.state === 'waiting' && isAssigned(it) && !savingIds.has(it.clientMediaId) && holdOf(it, account) === null)
@@ -490,6 +493,11 @@ export function processQueue(): void {
         processQueue()
         return
       }
+      if (e instanceof MaintenanceError) {
+        // Not a failure of this capture: no attempt is counted, it goes again once maintenance is over.
+        updateItem(next.clientMediaId, (it) => { if (it.state === 'uploading') it.state = 'waiting' })
+        return
+      }
       const attempts = (next.attempts ?? 0) + 1
       updateItem(next.clientMediaId, (it) => {
         it.state = 'failed'
@@ -502,6 +510,12 @@ export function processQueue(): void {
       processQueue()
     })
 }
+
+subscribeMaintenance((text) => {
+  if (text) return
+  accountCheckAfter = 0
+  processQueue()
+})
 
 export function pauseCloudUploads(): void {
   const items = readItems()
@@ -617,11 +631,15 @@ export async function pollStatus(): Promise<boolean> {
   // Only this account's captures and those with no recorded account; another account's are never asked about (dev-board#3091).
   const asking = readItems().filter((it) => it.accountScope ? it.accountScope === account && it.state === 'uploaded'
     : (it.state === 'uploaded' || it.state === 'arrived') && !askedOld.has(account + ' ' + it.clientMediaId))
+  // The recovery probe is the only request while the server is under maintenance.
+  if (maintenanceText()) return asking.length > 0
   let stillPending = false
 
   for (let i = 0; i < asking.length; i += STATUS_BATCH) {
     const batch = asking.slice(i, i + STATUS_BATCH)
-    const statuses = await mediaStatus(batch.map((it) => it.clientMediaId))
+    let statuses: MediaStatus[]
+    try { statuses = await mediaStatus(batch.map((it) => it.clientMediaId)) }
+    catch (e) { if (e instanceof MaintenanceError) return true; throw e }
     if (personalAccountScope() !== account) return false
     const byId = new Map(statuses.map((s) => [s.clientMediaId, s]))
     for (const it of batch) {

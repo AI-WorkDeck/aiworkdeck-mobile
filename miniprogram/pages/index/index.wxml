@@ -92,7 +92,7 @@
 
   <!-- D6：能力边界明示，随模式切换 -->
   <view class="note">
-    <text class="note__text">{{modeNote}}</text>
+    <text class="note__text">{{maintenanceText || modeNote}}</text>
   </view>
 
   <!-- 底部控制区 -->
