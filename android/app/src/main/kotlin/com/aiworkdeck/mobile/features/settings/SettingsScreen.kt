@@ -68,6 +68,10 @@ import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
+import com.aiworkdeck.mobile.design.maintenanceNow
+import com.aiworkdeck.mobile.design.maintenanceOr
+import com.aiworkdeck.mobile.design.StatusLine
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.model.maskedPhone
 import com.aiworkdeck.mobile.services.ApiError
@@ -83,6 +87,7 @@ import com.aiworkdeck.mobile.services.wxpayAppEnabled
 import com.aiworkdeck.mobile.services.BillingBalance
 import com.aiworkdeck.mobile.services.PostpaidEntry
 import com.aiworkdeck.mobile.services.postpaidEntry
+import com.aiworkdeck.mobile.services.MaintenanceException
 import com.aiworkdeck.mobile.services.MediaUsage
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.userFacingMessage
@@ -121,9 +126,13 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     var cloudConsent by remember { mutableStateOf<com.aiworkdeck.mobile.services.CloudConsent?>(null) }
     var cloudQuestion by remember { mutableStateOf<CloudConsentQuestion?>(null) }
     var organizeAfterConsent by remember { mutableStateOf(false) }
-    var cloudConsentFailed by remember { mutableStateOf(false) }
+    var cloudConsentFailed by remember { mutableStateOf<String?>(null) }
     var cloudConsentReload by remember { mutableStateOf(0) }
-    LaunchedEffect(cloudConsentReload) {
+    // What the page reads it reads again once maintenance is over.
+    val down = maintenanceNow()
+    val up = down == null
+    LaunchedEffect(cloudConsentReload, up) {
+        if (!up) return@LaunchedEffect
         if (com.aiworkdeck.mobile.ScreenshotMode.demo) return@LaunchedEffect
         val consent = try { ServiceLocator.backend.cloudConsent() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
         cloudConsent = consent
@@ -181,11 +190,12 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
     var backupEnabled by remember { mutableStateOf<Boolean?>(null) }
 
     // 进页面拉一次用量。失败静默——占位「—」比一条报错更符合这行信息的分量。
-    LaunchedEffect(Unit) { usage = try { model.mediaUsage() } catch (_: Exception) { null } }
+    LaunchedEffect(up) { if (up) usage = try { model.mediaUsage() } catch (_: Exception) { usage } }
     // 备份行右侧的「已开启 / 未开启」。读不到就不写状态，只留入口。
-    LaunchedEffect(Unit) { backupEnabled = if (com.aiworkdeck.mobile.ScreenshotMode.demo) true else try { ServiceLocator.backend.backupConsent().enabled } catch (_: Exception) { null } }
+    LaunchedEffect(up) { if (up) backupEnabled = if (com.aiworkdeck.mobile.ScreenshotMode.demo) true else try { ServiceLocator.backend.backupConsent().enabled } catch (_: Exception) { backupEnabled } }
     // 同上，余额读不到时不能拖垮整个设置页；两种业务失败态分别降级显示。
-    LaunchedEffect(billingReload) {
+    LaunchedEffect(billingReload, up) {
+        if (!up) return@LaunchedEffect
         // 国际站计费未开通（dev-board#664）：不拉、不显示，hideBalanceRow 保持默认 true
         if (!region.showsBilling(BuildConfig.FLAVOR)) return@LaunchedEffect
         try {
@@ -202,6 +212,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 balanceErrorKey = key
                 hideBalanceRow = false
             }
+        } catch (_: MaintenanceException) {   // the line under the name says it
         } catch (_: Exception) {
             balanceErrorKey = "balance.unavailable"
             hideBalanceRow = false
@@ -239,6 +250,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                     .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s8),
             ) {
                 AccountHeader(account)
+                down?.let { StatusLine(it, actions = listOf(tr("project.retry") to { model.probeMaintenance() }), modifier = Modifier.padding(start = Tk.Sp.s4, top = Tk.Sp.s2)) }
 
                 // 本期只展示余额：不放任何指向官网充值的文案或链接（App Store 3.1.3）。NOT_CONNECTED/DISABLED/REVIEW_ACCOUNT
                 // 与「还没拉完」共用 hideBalanceRow 默认 true：金额不渲染（N6 不闪）。充值入口不跟着余额行显隐
@@ -339,7 +351,7 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                                         organizeAfterConsent = true
                                         cloudQuestion = if (consent.state == "blocked") CloudConsentQuestion.AfterNo else CloudConsentQuestion.First
                                     }
-                                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { cloudConsentFailed = true }
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { cloudConsentFailed = maintenanceOr(e, "cloudConsent.failed") }
                             }
                         })
                     }
@@ -433,11 +445,11 @@ fun SettingsScreen(model: AppModel, onClose: () -> Unit, onOpen: (com.aiworkdeck
                 cloudQuestion = null; organizeAfterConsent = false; cloudConsentReload++
             }, onDismiss = { cloudQuestion = null; organizeAfterConsent = false })
         }
-        if (cloudConsentFailed) ConfirmDialog(tr("cloudConsent.setting"), tr("cloudConsent.failed"), confirm = tr("common.ok"),
-            onConfirm = { cloudConsentFailed = false }, onDismiss = { cloudConsentFailed = false }, dismiss = null)
+        maintained(cloudConsentFailed)?.let { ConfirmDialog(tr("cloudConsent.setting"), it, confirm = tr("common.ok"),
+            onConfirm = { cloudConsentFailed = null }, onDismiss = { cloudConsentFailed = null }, dismiss = null) }
         if (recordingFirst) ConfirmDialog(tr("settings.stopRecordingFirst"), null, confirm = tr("common.ok"),
             onConfirm = { recordingFirst = false }, onDismiss = { recordingFirst = false }, dismiss = null)
-        deleteError?.let { message ->
+        maintained(deleteError)?.let { message ->
             ConfirmDialog(tr("settings.deleteAccount.failed"), message, confirm = tr("common.ok"), onConfirm = { deleteError = null },
                 onDismiss = { deleteError = null }, dismiss = null)
         }

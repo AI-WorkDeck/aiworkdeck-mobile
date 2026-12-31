@@ -1,0 +1,289 @@
+package com.aiworkdeck.mobile
+
+import com.aiworkdeck.mobile.design.L10n
+import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.features.assistants.failureKey
+import com.aiworkdeck.mobile.model.*
+import com.aiworkdeck.mobile.services.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Locale
+
+/** dev-board#3198: the maintenance answer, its sentence, the one probe and what keeps waiting meanwhile. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MaintenanceTest {
+    @Rule @JvmField val tmp = TemporaryFolder()
+    private lateinit var server: MockWebServer
+    private val session = MemorySessionStore()
+    private val origin get() = Maintenance.originOf(server.url("/"))
+    private val china = ZoneId.of("Asia/Shanghai")
+    private val now = Instant.parse("2027-01-02T15:00:00Z").toEpochMilli()   // 23:00 on 2 January in China
+
+    @Before fun setUp() { server = MockWebServer().apply { start() }; session.save("account-a"); L10n.locale = "zh-Hans" }
+    @After fun tearDown() { server.shutdown(); L10n.locale = "zh-Hans" }
+
+    private fun body(until: String?) = """{"code":503,"maintenance":{"until":${until?.let { "\"$it\"" }}},"message":"synthetic"}"""
+    private fun down(until: String? = null) = MockResponse().setResponseCode(503).setHeader("Retry-After", "60").setBody(body(until))
+    private fun later() = tr("maintenance.later")
+
+    // MARK: the answer
+
+    @Test fun onlyA503WithAMaintenanceObjectCounts() {
+        assertEquals(MaintenanceAnswer("2027-01-03T01:40:00+08:00"), maintenanceOf(503, body("2027-01-03T01:40:00+08:00")))
+        assertEquals(MaintenanceAnswer(null), maintenanceOf(503, body(null)))
+        assertEquals(MaintenanceAnswer(null), maintenanceOf(503, """{"maintenance":{}}"""))
+        for (other in listOf("", "<html>", "[]", """{"code":503,"message":"正在维护"}""", """{"maintenance":true}""", """{"maintenance":null}""", """{"maintenance":[]}"""))
+            assertNull(other, maintenanceOf(503, other))
+        assertNull(maintenanceOf(200, body(null)))
+        assertNull(maintenanceOf(502, body(null)))
+    }
+
+    // MARK: the sentence
+
+    private fun line(until: String?, at: Long = now, language: String = "zh-Hans", zone: ZoneId = china): String {
+        L10n.locale = language
+        // The phone's pattern for the language; there is no phone here.
+        return maintenanceLine(until, at, zone, Locale.forLanguageTag(language)) { if (language.startsWith("zh")) "M月d日" else "MMM d" }
+    }
+
+    @Test fun sentenceNamesTheTimeOnlyWhenItIsAhead() {
+        assertEquals("正在维护，预计 23:40 恢复", line("2027-01-02T23:40:00+08:00"))
+        assertEquals("Under maintenance. Expected back at 23:40.", line("2027-01-02T23:40:00+08:00", language = "en"))
+        assertEquals("正在维护，预计 1月3日 01:40 恢复", line("2027-01-03T01:40:00+08:00"))
+        assertEquals("Under maintenance. Expected back Jan 3, 01:40.", line("2027-01-03T01:40:00+08:00", language = "en"))
+        // The phone's own zone, not the server's
+        assertEquals("正在维护，预计 17:40 恢复", line("2027-01-03T01:40:00+08:00", zone = ZoneId.of("UTC")))
+        for (none in listOf(null, "", "soon", "2027-01-03T01:40:00", "2027-01-03", "2027-01-02T22:59:00+08:00", "2027-01-02T23:00:00+08:00"))
+            assertEquals("$none", "正在维护，稍后恢复", line(none))
+        assertEquals("Under maintenance. Please try again later.", line(null, language = "en"))
+    }
+
+    // MARK: the state and its one probe
+
+    private class Probe(var answer: Maintenance.Answer? = null) { var asked = 0 }
+    private fun TestScope.maintenance(probe: Probe = Probe(), start: Long = now): Maintenance {
+        val test = this
+        return Maintenance(CoroutineScope(backgroundScope.coroutineContext), { start + test.currentTime }, { 0.5 }) { _, _ -> probe.asked++; probe.answer }
+    }
+    private fun Maintenance.hit(vararg answers: MockResponse): List<Result<Int>> {
+        val client = wrap(OkHttpClient())
+        return answers.map { server.enqueue(it); runCatching { client.newCall(Request.Builder().url(server.url("/x")).build()).execute().use { it.code } } }
+    }
+
+    @Test fun oneProbeHoweverManyRequestsAreRefused() = runTest {
+        val probe = Probe(Maintenance.Answer(503, body(null), "90"))
+        val m = maintenance(probe)
+        assertTrue(m.hit(down(), down(), down()).all { it.exceptionOrNull() is MaintenanceException })
+        assertEquals(later(), m.line(origin))
+        advanceTimeBy(59_000); m.hit(down())   // must not put the probe off
+        assertEquals(0, probe.asked)
+        advanceTimeBy(1_001); assertEquals(1, probe.asked)
+        advanceTimeBy(89_000); assertEquals(1, probe.asked)
+        advanceTimeBy(1_001); assertEquals(2, probe.asked)   // Retry-After of the probe's own answer
+    }
+
+    @Test fun retryAndForegroundAskAtOnceAndNeverTwice() = runTest {
+        val probe = Probe(Maintenance.Answer(503, body(null), "60"))
+        val m = maintenance(probe)
+        assertNull(m.probeNow(origin))   // not in maintenance: nothing to ask
+        m.hit(down())
+        m.probeNow(origin); m.probeNow(origin); runCurrent()
+        assertEquals(1, probe.asked)
+        advanceTimeBy(59_000); assertEquals(1, probe.asked)
+        advanceTimeBy(1_001); assertEquals(2, probe.asked)
+    }
+
+    @Test fun gatewayErrorsAndNoNetworkAreNotTheEnd() = runTest {
+        val probe = Probe()
+        val m = maintenance(probe)
+        m.hit(down())
+        m.probeNow(origin); runCurrent(); assertNotNull(m.line(origin))   // no answer
+        for (status in listOf(502, 504)) {
+            probe.answer = Maintenance.Answer(status, "", null)
+            m.probeNow(origin); runCurrent(); assertNotNull("$status", m.line(origin))
+            m.hit(MockResponse().setResponseCode(status)); assertNotNull("$status", m.line(origin))
+        }
+        probe.answer = Maintenance.Answer(200, "{}", null)
+        m.probeNow(origin); runCurrent()
+        assertNull(m.line(origin))
+        val asked = probe.asked
+        advanceTimeBy(600_000); assertEquals(asked, probe.asked)   // over: nobody keeps asking
+    }
+
+    @Test fun anyOrdinaryAnswerEndsIt() = runTest {
+        for (status in listOf(200, 401, 404, 500, 503)) {
+            val m = maintenance()
+            m.hit(down()); assertNotNull(m.line(origin))
+            assertEquals(status, m.hit(MockResponse().setResponseCode(status).setBody("{}")).single().getOrNull())
+            assertNull("$status", m.line(origin))
+        }
+    }
+
+    @Test fun addressesAreKeptApart() = runTest {
+        val m = maintenance()
+        m.hit(down())
+        assertNull(m.line("https://other.example:443"))
+    }
+
+    @Test fun sentenceChangesByItselfOnceTheTimeHasPassed() = runTest {
+        val m = maintenance()
+        val until = Instant.ofEpochMilli(now + 20_000).toString()
+        val e = m.hit(down(until)).single().exceptionOrNull()!!
+        assertNotEquals(later(), m.line(origin))
+        assertEquals(m.line(origin), userFacingMessage(e, "fallback"))
+        advanceTimeBy(20_001)
+        assertEquals(later(), m.line(origin))
+        assertTrue(m.isLine(e.message)); assertTrue(m.isLine(later())); assertFalse(m.isLine(tr("error.network"))); assertFalse(m.isLine(null))
+    }
+
+    @Test fun theProbeCarriesNoSession() = runTest {
+        val m = Maintenance()
+        m.hit(down()); server.takeRequest()
+        server.enqueue(MockResponse().setBody("{}"))
+        m.probeNow(origin)!!.join()
+        val asked = server.takeRequest()
+        assertEquals("GET /api/health/ready", asked.method + " " + asked.path)
+        assertNull(asked.getHeader("X-Session-Id"))
+        assertNull(m.line(origin))
+    }
+
+    // MARK: every request of the account's server
+
+    private fun backend(m: Maintenance) = Backend({ origin }, session, maintenance = m)
+
+    @Test fun everyRequestSaysMaintenanceAndKeepsTheSession() = runTest {
+        val m = maintenance()
+        val b = backend(m)
+        val file = tmp.newFile().apply { writeText("x") }
+        val move = ArchiveMoveAccount("acct", origin, "s-1")
+        val calls = listOf<Pair<String, suspend () -> Unit>>(
+            "list" to { b.myProjects() }, "post" to { b.deleteAccount() }, "me" to { b.me() }, "calendar" to { b.personalCalendar() },
+            "report" to { b.assistantReport(1) }, "assistants" to { b.assistantsCall("assistants", null) },
+            "photo" to { b.avatarBytes("/photo.png") }, "snapshot" to { b.accountSnapshot().personalStatus() },
+            "upload" to { b.upload(file, "d", "p", "c", "f", "photo", "2026-01-01T00:00:00Z") {} },
+            "files" to { b.projectFiles(tmp.newFolder()).files(RelayProject("cloud", key = "1", name = "n", projectUid = "u")) },
+        )
+        for ((name, call) in calls) {
+            server.enqueue(down())
+            val e = runCatching { call() }.exceptionOrNull()
+            assertTrue("$name: $e", e is MaintenanceException)
+            assertEquals(later(), userFacingMessage(e!!))
+        }
+        assertEquals("account-a", session.current())
+        assertEquals(later(), b.maintenanceLine())
+    }
+
+    @Test fun ordinary503And401StayAsTheyWere() = runTest {
+        val b = backend(maintenance())
+        server.enqueue(MockResponse().setResponseCode(503).setBody("""{"code":503,"message":"正在维护"}"""))
+        val busy = runCatching { b.myProjects() }.exceptionOrNull()
+        assertEquals(503, (busy as ApiError).code)
+        assertEquals(tr("error.server", mapOf("code" to 503)), userFacingMessage(busy))
+        assertNull(b.maintenanceLine())
+        server.enqueue(MockResponse().setBody("""{"code":4010,"message":"x"}"""))
+        val out = runCatching { b.myProjects() }.exceptionOrNull()
+        assertTrue(out is Unauthorized)
+        assertEquals(tr("error.unauthorized"), userFacingMessage(out!!))
+        assertNull(session.current())
+    }
+
+    @Test fun assistantsSayMaintenanceNotAFailure() = runTest {
+        val b = backend(maintenance())
+        server.enqueue(down())
+        val reply = AssistantsService(b::assistantsCall).list(null)
+        assertEquals(AssistantsFailure.maintenance, (reply as AssistantsReply.Failed).reason)
+        assertEquals("maintenance.later", failureKey(reply.reason, "x"))
+    }
+
+    // MARK: uploads
+
+    private fun store() = EvidenceStore(tmp.newFolder(), DeviceFacts("Pixel 8", "14", "1.0.0"))
+    private val project = RelayProject(deviceId = "dev-1", key = "proj-1", name = "现场勘验")
+    private suspend fun EvidenceStore.photo(name: String): CaptureItem =
+        save(MediaKind.photo, tmp.newFile(name).apply { writeText(name) }, Instant.parse("2026-01-01T00:00:00Z"), null, project)
+
+    private class Uploads(val m: Maintenance, val b: Backend) : Uploader {
+        var sent = 0
+        override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
+            sent++
+            return b.upload(item.localFile, project.deviceId, project.key, item.manifest.clientMediaId, fileName, "photo", item.manifest.capturedAt, onProgress = onProgress)
+        }
+        override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = emptyList()
+        override suspend fun persistentCloudWritable() = CloudWritable.yes
+    }
+
+    @Test fun uploadWaitsWithoutCountingAndGoesOutAfterwards() = runTest {
+        val store = store(); val m = maintenance(); val b = backend(m); val uploads = Uploads(m, b)
+        val queue = UploadQueue(store, uploads, maintenance = b::maintenanceLine)
+        repeat(2) { store.photo("p$it.jpg") }
+        server.enqueue(down())
+        assertEquals(KickResult.hasMoreWaiting, queue.kick())
+        val held = store.loadAllAccounts()
+        assertTrue(held.all { it.state == TransferState.waiting && it.lastError == null })
+        assertEquals(0L, queue.nextAutoKickAt)
+        repeat(5) { queue.autoKick(); queue.kick() }
+        assertEquals("nothing is sent meanwhile", 1, uploads.sent)
+        // Over. An ordinary failure now is the first one: 60 seconds, not later.
+        m.hit(MockResponse().setBody("{}"))
+        repeat(2) { server.enqueue(MockResponse().setBody("""{"code":0,"id":1,"clientMediaId":"c","delivered":false}""")) }
+        assertEquals(KickResult.done, queue.kick())
+        assertTrue(store.loadAllAccounts().all { it.state == TransferState.uploaded })
+    }
+
+    @Test fun ordinary503StillCountsAsAFailedUpload() = runTest {
+        val store = store(); val m = maintenance(); val b = backend(m)
+        val queue = UploadQueue(store, Uploads(m, b), maintenance = b::maintenanceLine)
+        store.photo("p.jpg")
+        server.enqueue(MockResponse().setResponseCode(503))
+        queue.kick()
+        assertEquals(TransferState.failed, store.loadAllAccounts().single().state)
+        assertTrue(queue.nextAutoKickAt > 0)
+    }
+
+    @Test fun retryDuringMaintenanceNamesItInsteadOfTheAccount() = runTest {
+        val store = store()
+        val queue = UploadQueue(store, Uploads(maintenance(), backend(maintenance())), account = { null }, maintenance = { "synthetic" })
+        assertTrue(runCatching { queue.retryPlan(null) }.exceptionOrNull() is MaintenanceException)
+    }
+
+    @Test fun moveWaitsWithoutAnError() = runTest {
+        val store = store()
+        val service = object : ArchiveMoveService {
+            var asked = 0
+            override suspend fun registerMove(move: ArchiveMove, account: ArchiveMoveAccount): ArchiveMoveReply { asked++; throw MaintenanceException("synthetic") }
+            override suspend fun moveStatus(move: ArchiveMove, account: ArchiveMoveAccount) = error("not registered")
+            override suspend fun retryMove(move: ArchiveMove, account: ArchiveMoveAccount) = error("not registered")
+            override suspend fun uploadMoveTarget(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) = error("not registered")
+        }
+        val queue = ArchiveMoveQueue(store, service) { ArchiveMoveAccount("acct-1", "https://example.test", "s-1") }
+        val target = RelayProject(deviceId = "dev-2", key = "p-2", name = "乙案", projectUid = "uid-b")
+        for (name in listOf("a.jpg", "b.jpg")) {
+            val item = store.save(MediaKind.photo, tmp.newFile(name).apply { writeText(name) }, Instant.parse("2026-01-01T00:00:00Z"), null, project.copy(projectUid = "uid-a"))
+            store.updateState(item.id, TransferState.uploading); store.updateState(item.id, TransferState.uploaded, progress = 1.0)
+            queue.begin(item.id, target)
+        }
+        queue.kick()
+        assertEquals("the round stops at the first", 1, service.asked)
+        assertTrue(store.loadAllAccounts().all { it.archiveMove?.lastError == null && it.archiveMove?.registered == false })
+    }
+}

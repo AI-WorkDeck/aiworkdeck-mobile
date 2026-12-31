@@ -76,7 +76,7 @@ enum class AssistantsFailure { busy, rateLimited, unauthorized,
     /** Too many requests are waiting for the computer; this one never reached it. */
     relayBusy,
     /** The computer's account cannot pay for an answer, or is signed out. */
-    noBalance, signedOut, other }
+    noBalance, signedOut, maintenance, other }
 
 const val AWAY_OFFLINE = "assistants.offline"
 const val AWAY_NO_DESKTOP = "assistants.noDesktop"
@@ -141,6 +141,7 @@ class AssistantsService(private val call: suspend (path: String, body: JsonObjec
         parse(status, text, type)
     } catch (e: CancellationException) { throw e }
     catch (_: Unauthorized) { onSignedOut(); AssistantsReply.Failed(AssistantsFailure.unauthorized) }
+    catch (_: MaintenanceException) { AssistantsReply.Failed(AssistantsFailure.maintenance) }
     catch (_: Exception) { AssistantsReply.Failed() }
 
     companion object {

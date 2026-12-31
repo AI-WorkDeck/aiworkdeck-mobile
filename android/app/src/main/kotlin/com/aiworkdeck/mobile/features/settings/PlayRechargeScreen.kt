@@ -42,6 +42,8 @@ import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
+import com.aiworkdeck.mobile.design.maintenanceOr
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.ApiError
 import com.aiworkdeck.mobile.services.PlayPurchaseOutcome
@@ -98,8 +100,8 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                 throw e
             } catch (e: ApiError) {
                 hint = tr(playRechargeErrorKey(e.kind))
-            } catch (_: Exception) {
-                hint = tr("recharge.failed")
+            } catch (e: Exception) {
+                hint = maintenanceOr(e, "recharge.failed")
             } finally {
                 buying = false
             }
@@ -116,8 +118,8 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                 hint = if (landed > 0) tr("recharge.success") else tr("recharge.ios.restoreNone")
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                hint = tr("recharge.failed")
+            } catch (e: Exception) {
+                hint = maintenanceOr(e, "recharge.failed")
             } finally {
                 restoring = false
             }
@@ -149,7 +151,7 @@ fun PlayRechargeScreen(onClose: () -> Unit) {
                 if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                maintained(hint)?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, modifier = Modifier.padding(horizontal = Tk.Sp.s2)) }
                 selected?.takeIf { !storeUnavailable }?.let { tier ->
                     PrimaryButton(tr("recharge.entry"), onClick = { purchase(tier) }, enabled = activity != null && !restoring, busy = buying)
                 }

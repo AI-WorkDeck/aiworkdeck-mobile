@@ -34,15 +34,23 @@ class Unauthorized : Exception(tr("error.unauthorized"))
 class Backend(
     private val baseUrlProvider: () -> String,
     private val session: SessionStore,
-    private val client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = OkHttpClient(),
     /** 请求头 X-App-Language 的值（zh-CN / en-US），同样每次现取，跟着区域走。 */
     private val languageProvider: () -> String = { AccountRegion.cn.appLanguage },
+    private val maintenance: Maintenance = Maintenance.shared,
     private val accountActive: () -> Boolean = { true },
 ) : ArchiveMoveService {
     /** 固定主机，测试用。 */
     constructor(baseUrl: String, session: SessionStore, client: OkHttpClient = OkHttpClient()) : this({ baseUrl }, session, client)
 
     private val baseUrl: String get() = baseUrlProvider()
+    /** Every request to the account's server goes through this one, so a maintenance answer is seen in one place. */
+    private val client = maintenance.wrap(client)
+    private val rawClient = client
+    /** The address maintenance is recorded for ([Maintenance.lines]). */
+    val origin: String? get() = Maintenance.originOf(baseUrl)
+    /** The sentence while this account's server is in maintenance, otherwise null. */
+    fun maintenanceLine(): String? = maintenance.line(origin)
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -185,7 +193,7 @@ class Backend(
         val sameOrigin = originUrl != null && url.scheme == originUrl.scheme && url.host == originUrl.host && url.port == originUrl.port
         val b = Request.Builder().url(url).get()
         if (sameOrigin) session.current()?.let { b.header("X-Session-Id", it) }
-        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else client
+        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else rawClient
         callClient.newCall(b.build()).execute().use { resp ->
             val body = resp.body ?: return@use null
             if (!resp.isSuccessful || body.contentLength() > AVATAR_MAX_BYTES) return@use null
@@ -223,7 +231,7 @@ class Backend(
     /** 目标那一份按目标回执的 clientMediaId 上传；用冻结的账号凭据，不跟着界面上换的账号走。 */
     override suspend fun uploadMoveTarget(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) {
         val frozen = MemorySessionStore().also { it.save(account.sessionId) }
-        Backend({ account.baseUrl }, frozen, client, languageProvider).upload(
+        Backend({ account.baseUrl }, frozen, rawClient, languageProvider, maintenance).upload(
             file = item.localFile, deviceId = move.target.deviceId, projectKey = move.target.key,
             clientMediaId = move.targetClientMediaId, fileName = UploadNaming.fileName(item),
             mediaType = item.kind.mediaType, capturedAt = item.manifest.capturedAt, organize = false,
@@ -270,7 +278,7 @@ class Backend(
         val id = session.current()
         val language = languageProvider()
         val frozen = MemorySessionStore().also { if (id != null) it.save(id) }
-        return Backend({ url }, frozen, client, { language }) { id != null && baseUrl == url && session.current() == id }
+        return Backend({ url }, frozen, rawClient, { language }, maintenance) { id != null && baseUrl == url && session.current() == id }
     }
     suspend fun backupConsent(): BackupConsent = bare("/api/mobile/backup-consent")
     /** Separate consent for AI in the cloud (dev-board#2650). A server without this address has no such question. */

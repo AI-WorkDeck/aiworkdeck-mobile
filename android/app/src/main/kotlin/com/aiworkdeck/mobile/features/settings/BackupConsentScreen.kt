@@ -33,14 +33,14 @@ fun BackupConsentScreen(onClose: () -> Unit) {
             }
         }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = tr("backup.error") }
+        catch (e: Exception) { error = maintenanceOr(e, "backup.error") }
         finally { busy = false }
     }
     fun save(enabled: Boolean) { scope.launch {
         busy = true; error = null
         try { consent = backend.setBackupConsent(enabled); onClose() }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { error = tr("backup.error") }
+        catch (e: Exception) { error = maintenanceOr(e, "backup.error") }
         finally { busy = false }
     } }
     LaunchedEffect(Unit) { load() }
@@ -65,7 +65,7 @@ fun BackupConsentScreen(onClose: () -> Unit) {
                         color = if (notice == "postpaid.restricted") Tk.L.danger else Tk.L.fgMuted)
                 }
                 if (consent == null && busy) LoadingLine(Modifier.padding(top = Tk.Sp.s4))
-                error?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }), actionsEnabled = !busy) }
+                maintained(error) { load() }?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }), actionsEnabled = !busy) }
             }
             consent?.let { state ->
                 Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {

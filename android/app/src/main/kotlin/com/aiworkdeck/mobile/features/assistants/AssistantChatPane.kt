@@ -56,24 +56,26 @@ internal fun AssistantChatPane(area: AssistantArea, scope: CoroutineScope, activ
     val chat = area.chat
     val haptics = LocalHapticFeedback.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(chat, active, lifecycle) {
-        if (active) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.refresh() }
+    val down = maintenanceNow()
+    val follows = active && down == null
+    LaunchedEffect(chat, follows, lifecycle) {
+        if (follows) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.refresh() }
     }
-    LaunchedEffect(chat, chat.polling, active, lifecycle) {
-        if (active) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.watch() }
+    LaunchedEffect(chat, chat.polling, follows, lifecycle) {
+        if (follows) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { chat.watch() }
     }
     fun send(text: String) { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { chat.send(text) } }
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = Tk.Sp.s5)) {
             val label = tr("common.loading")
-            if (!chat.loaded && chat.away == null && chat.failed == null) LoadingLine(Modifier.semantics { contentDescription = label })
+            if (!chat.loaded && chat.away == null && chat.failed == null && down == null) LoadingLine(Modifier.semantics { contentDescription = label })
         }
         Messages(area, Modifier.weight(1f), onRetry = { scope.launch { chat.retry() } }, onAnswer = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { chat.answer(it) } },
             onOpener = ::send)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s5)) {
             chat.away?.let { QuietLine(it, Modifier.testTag("assistants.chat.away")) }
-            chat.failed?.let { StatusLine(tr(it), error = true, actions = listOf(tr("project.retry") to { scope.launch { chat.refresh() } })) }
-            chat.stopFailed?.let { StatusLine(tr(it), error = true) }
+            (down ?: failureSentence(chat.failed, down))?.let { StatusLine(it, error = down == null, actions = listOf(tr("project.retry") to { scope.launch { chat.refresh() } })) }
+            chat.stopFailed?.takeIf { it != "maintenance.later" }?.let { StatusLine(tr(it), error = true) }
         }
         Composer(chat, onSend = { send(chat.draft) }, onStop = { scope.launch { chat.stop() } })
     }
@@ -82,6 +84,7 @@ internal fun AssistantChatPane(area: AssistantArea, scope: CoroutineScope, activ
 @Composable
 private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Unit, onAnswer: (String) -> Unit, onOpener: (String) -> Unit) {
     val chat = area.chat
+    val down = maintenanceNow()
     val list = rememberLazyListState()
     val openers = chat.showOpeners
     val rows = chat.rows
@@ -115,13 +118,13 @@ private fun Messages(area: AssistantArea, modifier: Modifier, onRetry: () -> Uni
                     if (m.role == "assistant") AssistantAnswer(m.text, note = if (m.truncated) tr("assistants.chat.truncated") else null, end = m.end)
                     else PersonalMessage(m.role, m.text)
                 }
-                is ChatRow.Question -> QuestionCard(row.question, row.chosen, chat.answering, chat.answerFailed, enabled = chat.away == null, onAnswer)
+                is ChatRow.Question -> QuestionCard(row.question, row.chosen, chat.answering, failureSentence(chat.answerFailed, down), enabled = chat.away == null, onAnswer)
             }
         }
         chat.outgoing?.let { o ->
             item(key = o.requestId) {
                 Box(Modifier.arrive()) {
-                    PersonalMessage("user", o.text, failed = o.failed != null, failedReason = o.failed?.takeIf { it != AssistantChat.NOT_SENT }?.let { tr(it) },
+                    PersonalMessage("user", o.text, failed = o.failed != null, failedReason = o.failed?.takeIf { it != AssistantChat.NOT_SENT }?.let { failureSentence(it, down) },
                         retryEnabled = chat.composer == AssistantChat.Composer.enabled, onRetry = onRetry)
                 }
             }
@@ -147,7 +150,7 @@ private fun QuestionCard(q: ChatQuestion, chosen: ChatOption?, answering: String
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("assistants.answered"))
         else for (o in q.options) SecondaryButton(o.label, { onAnswer(o.id) }, enabled = enabled && (answering == null || answering == o.id), busy = answering == o.id,
             modifier = Modifier.testTag("assistants.option.${o.id}"))
-        if (chosen == null && failed != null) Text(tr(failed), style = Fonts.small(), color = Tk.L.danger)
+        if (chosen == null && failed != null) Text(failed, style = Fonts.small(), color = Tk.L.danger)
     }
 }
 

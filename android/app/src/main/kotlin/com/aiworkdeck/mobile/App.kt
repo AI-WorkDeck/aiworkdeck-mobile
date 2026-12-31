@@ -58,6 +58,7 @@ class App : Application() {
             store = store,
             uploader = BackendUploader(backend, prefs),
             account = { com.aiworkdeck.mobile.services.UploadAccounts.current(backend, prefs) },
+            maintenance = backend::maintenanceLine,
         )
         // 移动事务每一步都现取账号：会话或区域一换，绑定对不上就停手
         ServiceLocator.archiveMoves = ArchiveMoveQueue(store, backend) {

@@ -41,6 +41,7 @@ import com.aiworkdeck.mobile.design.StatusLine
 import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.RechargeApi
 import com.aiworkdeck.mobile.services.RechargeResult
@@ -169,7 +170,7 @@ fun RechargeScreen(onClose: (paid: Boolean) -> Unit, onChannelUnavailable: () ->
                 if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                maintained(hint)?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, modifier = Modifier.padding(horizontal = Tk.Sp.s2)) }
                 PrimaryButton(tr("recharge.pay"), onClick = { run { flow.purchase(selected) } }, enabled = !paid && !restoring, busy = buying)
             }
         }

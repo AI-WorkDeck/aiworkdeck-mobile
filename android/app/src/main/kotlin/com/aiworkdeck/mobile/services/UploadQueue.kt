@@ -48,6 +48,8 @@ class UploadQueue(
      * from another account waits for that account. Null means no account gate, for tests only: App passes the real one.
      */
     private val account: (suspend () -> UploadAccount?)? = null,
+    /** The sentence while the server is in maintenance: nothing is sent, and captures wait for the end of it. */
+    private val maintenance: () -> String? = { null },
 ) {
     private val mutex = Mutex()
 
@@ -90,6 +92,7 @@ class UploadQueue(
         else if (!mutex.tryLock()) return@withContext KickResult.alreadyRunning
         try {
             recoverStale()
+            if (maintenance() != null) return@withContext if (nextPending(false) != null) KickResult.hasMoreWaiting else KickResult.done
             val holdScratch = releaseScratchWithoutStorage()
             while (true) {
                 val generation = CloudEpoch.revision()
@@ -113,7 +116,7 @@ class UploadQueue(
 
     /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
     suspend fun autoKick() = withContext(Dispatchers.IO) {
-        if (mutex.isLocked) return@withContext
+        if (mutex.isLocked || maintenance() != null) return@withContext
         val items = sendable()
         val hasFailed = items.any { it.state == TransferState.failed }
         val hasWork = items.any { it.state == TransferState.waiting || it.state == TransferState.uploading }
@@ -139,7 +142,7 @@ class UploadQueue(
      */
     suspend fun retryPlan(ids: Set<String>?): RetryPlan = withContext(Dispatchers.IO) {
         val current = account?.invoke()
-        if (account != null && current == null) throw ApiError(1, tr("queue.accountUnverified"))
+        if (account != null && current == null) throw maintenance()?.let(::MaintenanceException) ?: ApiError(1, tr("queue.accountUnverified"))
         val candidates = owned().filter { item ->
             (ids == null || item.id in ids) &&
                 (item.state == TransferState.failed || (item.state == TransferState.waiting && current != null && item.accountScope != current.binding))
@@ -280,6 +283,11 @@ class UploadQueue(
             _changes.tryEmit(Unit)
             true
         } catch (e: UploadAccountChanged) {
+            store.updateState(item.id, TransferState.waiting, progress = 0.0)
+            clearProgress(item.id)
+            _changes.tryEmit(Unit)
+            false
+        } catch (e: MaintenanceException) { // not a failure: not counted, no backoff
             store.updateState(item.id, TransferState.waiting, progress = 0.0)
             clearProgress(item.id)
             _changes.tryEmit(Unit)

@@ -376,7 +376,9 @@ class AssistantChat(private val assistantId: Long, private val device: String?, 
         when (reply) {
             is AssistantsReply.Ok -> { misses = 0; away = null; failed = null; loaded = true; if (!fresh) take(reply.data, whole = after == null) }
             is AssistantsReply.Away -> miss { away = reply.key }
-            is AssistantsReply.Failed, AssistantsReply.Disabled -> miss {
+            is AssistantsReply.Failed, AssistantsReply.Disabled -> if ((reply as? AssistantsReply.Failed)?.reason == AssistantsFailure.maintenance)
+                failed = failureKey(AssistantsFailure.maintenance, "assistants.loadFailed")   // no missed answer: a turn is followed again afterwards
+            else miss {
                 failed = failureKey((reply as? AssistantsReply.Failed)?.reason ?: AssistantsFailure.other, "assistants.loadFailed")
             }
         }

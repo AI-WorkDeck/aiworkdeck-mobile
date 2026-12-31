@@ -16,6 +16,7 @@ import javax.net.ssl.SSLException
  * 但 JSON 解析异常与数字格式异常也是 IllegalArgument 的子类、带英文原文，先拦下。
  */
 fun userFacingMessage(e: Throwable, fallback: String = tr("error.network")): String = when (e) {
+    is MaintenanceException -> e.message!!
     is Unauthorized -> tr("error.unauthorized")
     is SessionSaveFailed -> tr("error.sessionSaveFailed")
     is ApiError -> e.message?.takeIf { it.isNotBlank() } ?: fallback

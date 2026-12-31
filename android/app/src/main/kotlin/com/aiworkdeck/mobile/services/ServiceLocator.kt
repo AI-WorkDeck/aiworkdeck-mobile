@@ -16,5 +16,7 @@ object ServiceLocator {
 
     fun firmOrNull(): com.aiworkdeck.mobile.services.firm.FirmPortal? = if (::firm.isInitialized) firm else null
 
+    fun backendOrNull(): Backend? = if (::backend.isInitialized) backend else null
+
     fun queueOrNull(): UploadQueue? = if (::queue.isInitialized) queue else null
 }

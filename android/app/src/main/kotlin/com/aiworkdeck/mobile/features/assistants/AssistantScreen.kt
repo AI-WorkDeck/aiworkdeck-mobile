@@ -105,10 +105,11 @@ private fun Tabs(selected: AssistantTab, pending: Int?, onSelect: (AssistantTab)
 /** Standing instructions, read only: in progress, waiting, completed. */
 @Composable
 private fun TasksPane(tasks: Pane<AssignmentsData>, scope: CoroutineScope) {
-    LaunchedEffect(tasks) { tasks.refresh() }
+    val down = maintenanceNow()
+    LaunchedEffect(tasks, down == null) { if (down == null) tasks.refresh() }
     val items = tasks.data?.assignments
     RefreshableList(loading = tasks.loading && items == null, onRefresh = { tasks.refresh() }, modifier = Modifier.testTag("assistants.tasks")) {
-        notices(tasks.away, tasks.failed, tasks.loading) { scope.launch { tasks.refresh() } }
+        notices(tasks.away, tasks.failed, down, tasks.loading) { scope.launch { tasks.refresh() } }
         if (items != null && items.isEmpty() && tasks.away == null) item(key = "empty") { EmptyLine("assistants.tasks.empty") }
         for (group in TaskGroup.entries) {
             val rows = items.orEmpty().filter { groupOf(it) == group }

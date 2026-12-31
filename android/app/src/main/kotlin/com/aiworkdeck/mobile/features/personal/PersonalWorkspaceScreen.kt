@@ -69,6 +69,7 @@ import com.aiworkdeck.mobile.Overlay
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.design.ReadableWidth
 import com.aiworkdeck.mobile.model.RelayProject
@@ -485,7 +486,7 @@ private fun CalendarPane(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s2)) { onDays(it) }
         Box(Modifier.fillMaxWidth().height(2.dp).padding(horizontal = Tk.Sp.s5)) { if (calendar == null && state.loading) LoadingLine() }
         Column(Modifier.padding(horizontal = Tk.Sp.s5)) {
-            state.calendarError?.let { StatusLine(it, error = true, actionsEnabled = !state.loading, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } })) }
+            maintained(state.calendarError) { state.load(context) }?.let { StatusLine(it, error = true, actionsEnabled = !state.loading, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } })) }
             if (notificationError) StatusLine(tr("personal.remindersUnavailable"), error = true)
             if (calendar?.isTruncated == true) StatusLine(tr("personal.calendarTruncated"))
         }
@@ -640,14 +641,14 @@ private fun ReportSheet(state: PersonalWorkspaceState) {
                         }
                     }
                 }
-                state.reportProgressError?.let { StatusLine(it, error = true) }
+                maintained(state.reportProgressError) { state.refreshReportProgress() }?.let { StatusLine(it, error = true) }
                 SecondaryButton(tr("personal.report.refreshProgress"), onClick = { scope.launch { state.refreshReportProgress() } }, busy = state.reportRefreshing,
                     modifier = Modifier.padding(top = Tk.Sp.s2))
             } else {
                 Text(tr("personal.report.privacy"), style = Fonts.body(), color = Tk.L.fgMuted)
                 FormField(state.reportDescription, { state.reportDescription = it.take(2000) }, tr("personal.report.reason"), minLines = 4, maxLines = 8,
                     enabled = !state.reporting)
-                state.reportError?.let { StatusLine(it, error = true) }
+                maintained(state.reportError)?.let { StatusLine(it, error = true) }
                 PrimaryButton(tr("personal.send"), onClick = { scope.launch { state.submitReport() } }, busy = state.reporting,
                     enabled = state.reportDescription.isNotBlank(), modifier = Modifier.padding(top = Tk.Sp.s1))
             }
@@ -666,7 +667,7 @@ private fun CopySheet(state: PersonalWorkspaceState, targets: List<PersonalCopyD
                 Column(Modifier.padding(top = Tk.Sp.s2, bottom = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
                     Text(tr("personal.copy.hint"), style = Fonts.body(), color = Tk.L.fgMuted)
                     if (state.copyNeedsUpgrade) Text(tr("personal.copy.upgrade"), style = Fonts.body(), color = Tk.L.fgMuted)
-                    state.error?.let { StatusLine(it, error = true) }
+                    maintained(state.error)?.let { StatusLine(it, error = true) }
                 }
             }
             if (targets.isEmpty()) item(key = "none") { Text(tr("project.emptyTitle"), style = Fonts.lead(), color = Tk.L.fgMuted, modifier = Modifier.padding(vertical = Tk.Sp.s4)) }
@@ -686,10 +687,10 @@ private fun CopySheet(state: PersonalWorkspaceState, targets: List<PersonalCopyD
 
 /**
  * What to say under "Not sent · Retry": the server's own reason when it gave one the user can act on (quota, access,
- * rate limit, signed out); nothing for network failures, HTTP errors without a message or a malformed reply.
+ * rate limit, signed out, maintenance); nothing for network failures, HTTP errors without a message or a malformed reply.
  */
 internal fun sendFailureReason(e: Exception): String? = when (e) {
-    is Unauthorized -> e.message
+    is Unauthorized, is MaintenanceException -> e.message
     is ApiError -> e.message?.trim()?.takeIf {
         it.isNotEmpty() && it != tr("error.network") && it != tr("error.badResponse") && it != tr("error.server", mapOf("code" to e.code))
     }
@@ -747,7 +748,7 @@ private fun AssistantPane(
                 onSuggest = { text -> haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { state.send(text) } })
         }
         Column(Modifier.padding(horizontal = Tk.Sp.s5)) {
-            state.error?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } }), actionsEnabled = !state.loading) }
+            maintained(state.error) { state.load(context) }?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { state.load(context) } }), actionsEnabled = !state.loading) }
             state.desktopCopy?.let { copy ->
                 StatusLine(tr(copy.statusKey), actionsEnabled = !state.loading && !state.busy, actions = buildList {
                     add(tr("common.refresh") to { scope.launch { state.refreshDesktopCopy() } })
@@ -824,7 +825,7 @@ private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProje
             itemsIndexed(state.messages, key = { i, _ -> "m$i" }) { i, message ->
                 val pendingBubble = state.sendFailed && i == state.messages.lastIndex && message.first == "user" && state.pending?.message == message.second
                 Box(Modifier.arrive(enabled = i >= settled)) {
-                    PersonalMessage(message.first, message.second, failed = pendingBubble, failedReason = state.sendFailedReason.takeIf { pendingBubble },
+                    PersonalMessage(message.first, message.second, failed = pendingBubble, failedReason = maintained(state.sendFailedReason).takeIf { pendingBubble },
                         retryEnabled = !state.busy && !state.loading, onRetry = onRetry)
                 }
             }
