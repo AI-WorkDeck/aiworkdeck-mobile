@@ -6,6 +6,7 @@ import { pasteboard } from '@kit.BasicServicesKit'
 import { util } from '@kit.ArkTS'
 import { ContractCapabilities } from 'contract'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { MaintenanceError, isMaintenanceLine, subscribeMaintenance, unsubscribeMaintenance } from '../services/Maintenance'
 import { PersonalConversationStore } from '../services/PersonalConversationStore'
 import { CalendarReminders } from '../services/CalendarReminders'
 import { stripEmoji } from '../model/ReplyText'
@@ -65,6 +66,23 @@ export struct Personal {
   private pendingConversationId: string = ''
   private conversationStore: PersonalConversationStore | null = null
   private version: number = 0
+  private maintenanceToken: number = -1
+  /** Maintenance ended while something was still running here: read again right after it. */
+  private reloadLater: boolean = false
+  private onMaintenance(text: string): void {
+    const waiting: boolean = isMaintenanceLine(this.error) || isMaintenanceLine(this.calendarError)
+    if (isMaintenanceLine(this.error)) this.error = text
+    if (isMaintenanceLine(this.calendarError)) this.calendarError = text
+    if (isMaintenanceLine(this.reportError)) this.reportError = text
+    if (text.length > 0) { this.reloadLater = false; return }
+    this.reloadLater = waiting && (this.loading || this.busy)
+    if (waiting && !this.reloadLater) this.load()
+  }
+  private reloadIfWaiting(): void {
+    if (!this.reloadLater || this.loading || this.busy) return
+    this.reloadLater = false
+    this.load()
+  }
   private async current(version: number): Promise<boolean> {
     return this.alive && version === this.version && this.conversationStore !== null && await this.conversationStore.isCurrent() && this.alive && version === this.version
   }
@@ -102,13 +120,14 @@ export struct Personal {
     this.conversationId = value.conversationId; this.pendingId = value.pendingId
     this.pendingText = value.pendingText; this.pendingConversationId = value.pendingConversationId
     if (this.pendingId.length > 0) {
-      this.draft = this.pendingText; this.busy = true
+      if (this.draft.length === 0) this.draft = this.pendingText
+      this.busy = true
       try {
         const id: string = this.pendingId
         const reply: Record<string, Object> = await this.poll(await this.request('assistant/requests/' + id), id, version)
         if (!await this.current(version) || this.pendingId !== id) return
         this.conversationId = stringField(reply, 'conversationId')
-        if (stringField(reply, 'status') === 'completed') { this.pendingId = ''; this.pendingText = ''; this.pendingConversationId = ''; this.draft = '' }
+        if (stringField(reply, 'status') === 'completed') { if (this.draft === this.pendingText) this.draft = ''; this.pendingId = ''; this.pendingText = ''; this.pendingConversationId = '' }
         else this.error = this.t('error.network')
         await this.saveConversation()
       } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
@@ -129,10 +148,11 @@ export struct Personal {
   private calendarGate(): string { return personalGateKey('calendar', this.calendarNotice, this.calendarEnabled, this.calendarSubscribed) }
   aboutToAppear(): void {
     this.alive = true; this.host = ServiceLocator.baseUrl()
+    this.maintenanceToken = subscribeMaintenance((base: string, text: string): void => { if (base === this.host) this.onMaintenance(text) })
     CalendarReminders.restore().then((enabled: boolean): void => { if (this.alive) this.reminders = enabled })
     ServiceLocator.session.current().then((session: string | null): void => { if (session !== null && this.alive) { this.session = session; this.load() } })
   }
-  aboutToDisappear(): void { this.alive = false; this.version++ }
+  aboutToDisappear(): void { this.alive = false; this.version++; unsubscribeMaintenance(this.maintenanceToken) }
   private cloudAllowed(state: Record<string, Object>, permission: string): boolean {
     const value: Object | undefined = state['cloudAccess']
     if (value === undefined || value === null) return state['subscriptionActive'] === true
@@ -180,7 +200,7 @@ export struct Personal {
       // The assistant can be on without a conversation: it was just turned on and the status refresh failed.
       if (this.conversationStore === null && this.assistantEnabled && this.assistantSubscribed) restore = true
       if (restore && this.alive && version === this.version) await this.restoreConversation(version)
-    } finally { if (version === this.version) this.loading = false }
+    } finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   private async configure(feature: string, enabled: boolean): Promise<void> {
     if (this.loading || this.busy) return
@@ -199,7 +219,7 @@ export struct Personal {
         this.loading = false; await this.load()
       }
     } catch (e) { if (this.alive && version === this.version) { if (feature === 'calendar') this.calendarError = errorText(e as Object); else this.error = errorText(e as Object) } }
-    finally { if (version === this.version) this.loading = false }
+    finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   /** Titles and texts of what the user agrees to before the assistant is turned on; each site names its own processor. */
   private consentSections(): string[][] {
@@ -245,7 +265,7 @@ export struct Personal {
       this.pendingId = ''; this.pendingText = ''; this.pendingConversationId = ''; this.draft = ''
       await this.saveConversation()
     } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
-    finally { if (version === this.version) this.busy = false }
+    finally { if (version === this.version) { this.busy = false; this.reloadIfWaiting() } }
   }
   private async copyMessage(message: PersonalMessage): Promise<void> {
     const version: number = this.version
@@ -268,7 +288,7 @@ export struct Personal {
     try {
       await ServiceLocator.backend.reportAssistant(id, this.reportDescription, this.session)
       if (await this.current(version) && this.reportConversationId === id) this.reportSubmitted = true
-    } catch (e) { if (await this.current(version) && this.reportConversationId === id) this.reportError = this.t('error.network') }
+    } catch (e) { if (await this.current(version) && this.reportConversationId === id) this.reportError = e instanceof MaintenanceError ? (e as Error).message : this.t('error.network') }
     finally { this.reporting = false }
   }
   private async prepareCopy(): Promise<void> {
@@ -280,7 +300,7 @@ export struct Personal {
       const projects: RelayProject[] = await ServiceLocator.backend.myProjects()
       if (await this.current(version)) { this.copyTargets = personalCopyTargets(projects); this.copyUpgrade = copyNeedsUpgrade(projects); this.copyReady = true }
     } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
-    finally { if (version === this.version) this.loading = false }
+    finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   private confirmCopy(project: PersonalCopyTarget): void {
     const version: number = this.version
@@ -308,8 +328,8 @@ export struct Personal {
             if (matched === null && receipt.request.sameTarget(request)) matched = receipt
           }
           if (matched !== null && !matched.terminal()) request.requestId = matched.request.requestId
-        } catch (e) { if (await this.current(version)) this.error = this.t('personal.copy.unknown'); return }
-        finally { if (version === this.version) this.loading = false }
+        } catch (e) { if (await this.current(version)) this.error = e instanceof MaintenanceError ? (e as Error).message : this.t('personal.copy.unknown'); return }
+        finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
       }
       await this.submitDesktopCopy(request, version); return
     }
@@ -320,7 +340,7 @@ export struct Personal {
       if (result['mode'] !== 'copy' || result['sourcePreserved'] !== true || result['filesCopied'] !== false || result['sourceConversationId'] !== id || result['targetProjectId'] !== target) throw new Error(this.t('error.badResponse'))
       this.copySuccess = this.t('personal.copy.success'); this.copyReady = false
     } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
-    finally { if (version === this.version) this.loading = false }
+    finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   private copyTargetLabel(target: PersonalCopyTarget): string {
     return target.project.name + ' · ' + (target.desktop === null ? this.t('personal.copy.cloud') : (target.desktop.deviceName ?? target.desktop.deviceId))
@@ -339,7 +359,7 @@ export struct Personal {
       const updated: PersonalDesktopCopy = new PersonalDesktopCopy(request); updated.receipt = receipt; this.desktopCopy = updated
       await this.saveConversation(); this.copyReady = false
     } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
-    finally { if (version === this.version) this.loading = false }
+    finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   private async restoreDesktopCopy(version: number): Promise<void> {
     const id: string = this.conversationId
@@ -369,7 +389,7 @@ export struct Personal {
   private async refreshDesktopCopy(): Promise<void> {
     if (this.loading || this.busy) return
     const version: number = this.version; this.loading = true
-    try { await this.restoreDesktopCopy(version) } finally { if (version === this.version) this.loading = false }
+    try { await this.restoreDesktopCopy(version) } finally { if (version === this.version) { this.loading = false; this.reloadIfWaiting() } }
   }
   private async retryDesktopCopy(): Promise<void> {
     const copy: PersonalDesktopCopy | null = this.desktopCopy
@@ -421,7 +441,7 @@ export struct Personal {
               if (this.busy) Text(this.t('personal.processing')).fontColor(Tk.L.fgMuted)
             }.width('100%').alignItems(HorizontalAlign.Start)
           }.layoutWeight(1).width('100%')
-          if (this.error.length > 0) { Text(this.error).fontColor(Tk.S.failed); Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() }) }
+          if (this.error.length > 0) { Text(this.error).fontColor(isMaintenanceLine(this.error) ? Tk.L.fgMuted : Tk.S.failed); Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() }) }
           if (this.desktopCopy !== null) {
             Text(this.t(this.desktopCopy.statusKey())).fontColor(Tk.L.fgMuted)
             Row() {
@@ -438,7 +458,7 @@ export struct Personal {
             else {
               Text(this.t('personal.report.privacy')).fontSize(12).fontColor(Tk.L.fgMuted)
               TextArea({ text: this.reportDescription, placeholder: this.t('personal.report.reason') }).maxLength(2000).maxLines(3).enabled(!this.reporting).onChange((value: string): void => { this.reportDescription = value })
-              if (this.reportError.length > 0) Text(this.reportError).fontColor(Tk.S.failed)
+              if (this.reportError.length > 0) Text(this.reportError).fontColor(isMaintenanceLine(this.reportError) ? Tk.L.fgMuted : Tk.S.failed)
               Button(this.t('personal.send')).enabled(!this.reporting && this.reportDescription.trim().length > 0).onClick((): void => { this.submitReport() })
             }
             Button(this.t(this.reportSubmitted ? 'common.close' : 'common.cancel')).enabled(!this.reporting).onClick((): void => { this.reportConversationId = '' })
@@ -466,11 +486,11 @@ export struct Personal {
           Text(this.t('personal.remindersHint')).fontSize(12).fontColor(Tk.L.fgMuted)
           Scroll() {
             Column({ space: Tk.Sp.s3 }) {
-              if (upcomingEvents(this.events, this.days, this.project).length === 0) Text(this.t('personal.noEvents')).fontColor(Tk.L.fgMuted)
+              if (upcomingEvents(this.events, this.days, this.project).length === 0 && !isMaintenanceLine(this.calendarError)) Text(this.t('personal.noEvents')).fontColor(Tk.L.fgMuted)
               ForEach(upcomingEvents(this.events, this.days, this.project), (event: PersonalEvent): void => { Column({ space: Tk.Sp.s2 }) { Text(event.title).fontSize(18).fontWeight(FontWeight.Medium); Text(event.dueDate + ' ' + event.dueTime + ' · ' + event.timeZone).fontColor(Tk.L.fgMuted); Text(event.projectName).fontColor(Tk.L.fgMuted) }.width('100%').alignItems(HorizontalAlign.Start).padding(Tk.Sp.s3).onClick((): void => { this.detail(event) }) }, (event: PersonalEvent): string => event.id)
             }.width('100%')
           }.layoutWeight(1).width('100%')
-          if (this.calendarError.length > 0) Text(this.calendarError).fontColor(Tk.S.failed)
+          if (this.calendarError.length > 0) Text(this.calendarError).fontColor(isMaintenanceLine(this.calendarError) ? Tk.L.fgMuted : Tk.S.failed)
           if (this.calendarEnabled) Button(this.t('personal.turnOff')).onClick((): void => { this.configure('calendar', false); CalendarReminders.clear(); this.reminders = false })
         }
       }.padding(Tk.Sp.s3).width('100%').height('100%').backgroundColor(Tk.L.bg).direction(L10n.isRtl(this.locale) ? Direction.Rtl : Direction.Ltr)

@@ -6,6 +6,7 @@ import { Unauthorized } from '../model/Envelope'
 import { formatDay } from '../model/Format'
 import { ScreenshotMode } from '../ScreenshotMode'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { isMaintenanceLine, subscribeMaintenance, unsubscribeMaintenance } from '../services/Maintenance'
 import { AssignmentRequest } from './AssignmentRequest'
 import { ProjectFilesRequest } from './ProjectFilesRequest'
 import { errorText, stopRecordingFirst, toast } from './Feedback'
@@ -29,8 +30,19 @@ export struct ProjectPicker {
   @State recentIds: string[] = []
   @State cloudWritable: boolean = false
 
+  private maintenanceToken: number = -1
+
   aboutToAppear(): void {
+    this.maintenanceToken = subscribeMaintenance((base: string, text: string): void => {
+      if (base !== ServiceLocator.baseUrl() || !isMaintenanceLine(this.failure)) return
+      this.failure = text
+      if (text.length === 0) this.load()
+    })
     this.load()
+  }
+
+  aboutToDisappear(): void {
+    unsubscribeMaintenance(this.maintenanceToken)
   }
 
   build() {
@@ -78,11 +90,12 @@ export struct ProjectPicker {
         Column() {
           if (this.loading) {
             this.loadingState()
-          } else if (this.failure.length > 0) {
+          } else if (this.failure.length > 0 && !(isMaintenanceLine(this.failure) && this.projects.length > 0)) {
             this.failureState()
           } else if (this.projects.length === 0) {
             this.emptyState()
           } else {
+            if (this.failure.length > 0) { Text(this.failure).fontSize(Tk.Ty.small).fontColor(Tk.L.fgMuted) }
             this.list()
           }
         }
@@ -126,7 +139,7 @@ export struct ProjectPicker {
     Column({ space: Tk.Sp.s3 }) {
       Text(this.failure)
         .fontSize(Tk.Ty.small)
-        .fontColor(Tk.S.failed)
+        .fontColor(isMaintenanceLine(this.failure) ? Tk.L.fgMuted : Tk.S.failed)
       this.action(tr('project.retry'))
     }
     .alignItems(HorizontalAlign.Start)

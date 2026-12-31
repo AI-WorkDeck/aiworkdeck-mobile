@@ -10,6 +10,7 @@ import { QuoteAmount, quoteAmount } from '../model/Money'
 import { currencyOf } from '../model/AccountRegion'
 import { asRecord, getNumber, getString } from './ApiTypes'
 import { ServiceLocator } from './ServiceLocator'
+import { MaintenanceError, checkUnreadable } from './Maintenance'
 import { tr } from '../design/L10n'
 
 
@@ -87,13 +88,16 @@ export class ProjectFilesService {
             const catalog: FileListing = await this.catalog(latest)
             listing.files = mergeLiveFiles(catalog.files, listing.files)
             listing.truncated = listing.truncated || catalog.truncated
-          } catch (_) { listing.truncated = true }
+          } catch (e) {
+            if (e instanceof MaintenanceError) throw e as Error
+            listing.truncated = true
+          }
         }
         await this.ensureActive()
         return listing
       } catch (e) {
         await this.ensureActive()
-        if (latest.projectUid === undefined) throw e as Error
+        if (e instanceof MaintenanceError || latest.projectUid === undefined) throw e as Error
         this.unavailableDesktop = desktop.deviceId + ':' + desktop.key
       }
     }
@@ -293,6 +297,7 @@ export class ProjectFilesService {
     let bytes: number = 0
     let validHeaders: boolean = false
     let failed: boolean = false
+    let status: number = 0
     client.on('headersReceive', (headers: Object): void => {
       const values: Record<string, Object> = headers as Record<string, Object>
       for (const name of Object.keys(values)) {
@@ -315,13 +320,15 @@ export class ProjectFilesService {
     try {
       const header: Record<string, string> = { 'X-Session-Id': this.session }
       const options: http.HttpRequestOptions = { method: http.RequestMethod.GET, header: header, connectTimeout: 15000, readTimeout: 60000, maxRedirects: 0 }
-      const status: number = await client.requestInStream(this.baseUrl + endpoint, options)
+      status = await client.requestInStream(this.baseUrl + endpoint, options)
       await ended
       await this.ensureActive()
       if (status !== 200 || !streamEnded || failed || !validHeaders || bytes !== size) throw new ApiError(1, tr('files.error.transferFailed'))
       return path
     } catch (e) {
       this.remove(path)
+      // An answer that is not the file is dropped at its headers, before its status or body can be read.
+      if (this.active && (status === 503 || (status === 0 && failed && bytes === 0))) await checkUnreadable(this.baseUrl, 503)
       throw e as Error
     } finally { clearTimeout(deadline); fs.closeSync(fd); client.destroy(); if (this.client === client) this.client = null; this.finishStream = null }
   }

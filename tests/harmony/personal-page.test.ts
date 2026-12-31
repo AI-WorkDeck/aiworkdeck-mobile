@@ -32,6 +32,7 @@ function openPage(region: unknown, request: (path: string, method: string, body:
     '../design/L10n': { LOCALE_ZH: 'zh', trIn: (_: string, key: string) => key },
     '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET', PUT: 'PUT', POST: 'POST' } } },
     '../services/PersonalConversationStore': { PersonalConversationStore: { clear: async () => {}, open: openStore } },
+    '../services/Maintenance': { MaintenanceError: class extends Error {}, isMaintenanceLine: () => false, subscribeMaintenance: () => 1, unsubscribeMaintenance() {} },
     './Feedback': { errorText: () => 'error.network' },
   }
   const module = { exports: {} as any }

@@ -4,6 +4,8 @@ import { AppModel } from '../AppModel'
 import { tr } from '../design/L10n'
 import { Tk } from '../design/Tokens'
 import { HiddenCaptures, nothingHidden } from '../model/CaptureVisibility'
+import { probeMaintenance } from '../services/Maintenance'
+import { ServiceLocator } from '../services/ServiceLocator'
 
 /** Says how many captures on this phone the signed-in account does not see, and why (dev-board#3091). */
 @Component
@@ -57,8 +59,11 @@ export struct HiddenCaptureLines {
   }
 
   private verify(): void {
+    probeMaintenance(ServiceLocator.baseUrl())
     AppModel.shared.verifyAccount().then((ok: boolean): void => {
-      if (!ok) this.getUIContext().getPromptAction().showToast({ message: tr('queue.accountUnverified') })
+      if (ok) return
+      const line: string = ServiceLocator.maintenanceLine()
+      this.getUIContext().getPromptAction().showToast({ message: line.length > 0 ? line : tr('queue.accountUnverified') })
     }).catch((): void => {})
   }
 

@@ -18,6 +18,7 @@ function loadGate(epoch:()=>number, files:string) {
   if(name==='./ApiTypes')return {asRecord:(v:any)=>v,decodeAccountUser:(o:any)=>o}
   if(name==='../model/Envelope')return {ApiError:class extends Error{constructor(_n:number,s:string){super(s)}}}
   if(name==='../design/L10n')return {tr:(s:string)=>s}
+  if(name==='./Maintenance')return {checkMaintenance(){}}
   if(name==='../model/TransferState')return {TransferState:{waiting:'waiting',uploading:'uploading',failed:'failed'}}
   return {}
  }

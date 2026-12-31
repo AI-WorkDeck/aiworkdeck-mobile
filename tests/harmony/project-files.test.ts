@@ -78,6 +78,7 @@ function fixture() {
     '@kit.ArkTS': { JSON, util: { generateRandomUUID: () => `synthetic-${++sequence}`, TextEncoder: class { encodeInto(s: string) { return new TextEncoder().encode(s) } } } },
     '@kit.CryptoArchitectureKit': { cryptoFramework: { createMd: () => { const hash = createHash('sha256'); return { updateSync: ({data}: any) => hash.update(data), digestSync: () => ({ data: hash.digest() }) } } } },
     '../model/Envelope': envelope, '../model/Capture': capture, '../model/ProjectFiles': models, '../model/Money': money, '../model/AccountRegion': regions,
+    './Maintenance': { MaintenanceError: class extends Error {}, checkUnreadable: async () => {} },
     './ApiTypes': api, './ServiceLocator': { ServiceLocator: locator }, '../design/L10n': { tr: (key: string, args?: any) => args === undefined ? key : `${key}(${args.amount})` },
   }
   const source = readFileSync(new URL('../../harmony/entry/src/main/ets/services/ProjectFilesService.ets', import.meta.url), 'utf8')

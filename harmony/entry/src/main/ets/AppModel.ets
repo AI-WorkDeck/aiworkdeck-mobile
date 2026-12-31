@@ -13,6 +13,7 @@ import { Loc } from './model/Loc'
 import { RecorderService } from './services/RecorderService'
 import { ScreenshotMode } from './ScreenshotMode'
 import { ServiceLocator } from './services/ServiceLocator'
+import { probeMaintenance, subscribeMaintenance } from './services/Maintenance'
 import { PersonalConversationStore } from './services/PersonalConversationStore'
 import { CalendarReminders } from './services/CalendarReminders'
 
@@ -133,6 +134,13 @@ export class AppModel {
     this.route = this.routeForState()
     this.emit()
     await this.refresh()
+    subscribeMaintenance((base: string, text: string): void => {
+      if (base !== ServiceLocator.baseUrl()) return
+      this.emit()
+      if (text.length === 0) this.beat().catch((e: Object): void => {
+        hilog.warn(DOMAIN, TAG, 'resume after maintenance failed: %{public}s', messageOf(e))
+      })
+    })
     ServiceLocator.queue.onChange = (): void => {
       this.scheduleRefresh()
     }
@@ -165,6 +173,8 @@ export class AppModel {
 
   private async beat(): Promise<void> {
     if (!this.signedIn) return
+    // Only the one question of Maintenance.ets is asked meanwhile; everything here runs once it is over (dev-board#3198).
+    if (ServiceLocator.maintenanceLine().length > 0) return
     await ServiceLocator.queue.autoKick()
     await this.refreshDesktopOnline()
     if (this.stamp.accountScope === null) await this.verifyAccount()
@@ -435,6 +445,7 @@ export class AppModel {
       hilog.warn(DOMAIN, TAG, 'foreground refresh failed: %{public}s', messageOf(e))
     })
     if (!ScreenshotMode.enabled) {
+      probeMaintenance(ServiceLocator.baseUrl())
       ServiceLocator.queue.autoKick().catch((e: Object): void => {
         hilog.warn(DOMAIN, TAG, 'foreground autoKick failed: %{public}s', messageOf(e))
       })

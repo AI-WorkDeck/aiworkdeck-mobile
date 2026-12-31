@@ -69,6 +69,7 @@ export struct Home {
   @State hasLocation: boolean = false
   @State projectName: string = ''
   @State tallyText: string = ''
+  @State maintenance: string = ''
   @State total: number = 0
   @State desktopOnline: boolean = false
   @State recentUri: string = ''
@@ -388,6 +389,7 @@ export struct Home {
         { 'path': tr('archive.path', { 'date': formatDay(ScreenshotMode.archiveMs(Date.now())) }) }))
         .fontSize(Tk.Ty.nano)
         .fontColor(Tk.D.fgMuted)
+      if (this.maintenance.length > 0) { Text(this.maintenance).fontSize(Tk.Ty.nano).fontColor(Tk.D.fgMuted) }
       Text(this.tallyText)
         .fontSize(Tk.Ty.nano)
         .fontColor(Tk.D.fgMuted)
@@ -844,6 +846,7 @@ export struct Home {
     const tally: Tally = model.tally()
     this.total = tally.total
     this.tallyText = tallySummary(tally)
+    this.maintenance = ServiceLocator.maintenanceLine()
     this.desktopOnline = model.desktopOnline()
     const items: CaptureItem[] = model.currentItems()
     this.hasRecent = items.length > 0

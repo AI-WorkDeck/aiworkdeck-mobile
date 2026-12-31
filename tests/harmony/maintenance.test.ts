@@ -1,0 +1,256 @@
+// SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/** The maintenance notice and the limit on uploads answered 502 (dev-board#3198), on the app's own services with fake system APIs. */
+import { test, mock, beforeEach, afterEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+
+const HARMONY = resolve(dirname(fileURLToPath(import.meta.url)), '../../harmony')
+const ETS = HARMONY + '/entry/src/main/ets/'
+const compiled = new Map<string, string>()
+
+type Answer = { status: number; body?: unknown; header?: Record<string, string> } | 'offline'
+type Call = { url: string; method: string; header: Record<string, string>; body?: string; mediaId?: string }
+let disk = new Map<string, string>()
+let bindings: Record<string, string> = {}
+let session: string | null = 'fake'
+let calls: Call[] = []
+let answer: (url: string) => Answer = () => ({ status: 200, body: { code: 0 } })
+/** false: the system reports the upload's status but not its body. */
+let uploadBody = true
+
+const kit: Record<string, any> = {
+  '@kit.PerformanceAnalysisKit': { hilog: { info() {}, warn() {}, error() {} } },
+  '@kit.ArkTS': { JSON, util: { generateRandomUUID: () => 'request' } },
+  '@kit.AbilityKit': {},
+  '@kit.CoreFileKit': { hash: {}, fileIo: {
+    OpenMode: { READ_WRITE: 1, CREATE: 2, TRUNC: 4 },
+    accessSync: (p: string) => disk.has(p), mkdirSync() {}, closeSync() {},
+    listFileSync: (dir: string) => [...disk.keys()].filter(p => p.startsWith(dir + '/')).map(p => p.slice(dir.length + 1)),
+    openSync: (p: string) => ({ fd: p }), writeSync: (fd: string, text: string) => { disk.set(fd, text) },
+    readTextSync: (p: string) => disk.get(p), unlinkSync: (p: string) => { disk.delete(p) },
+    renameSync: (a: string, b: string) => { disk.set(b, disk.get(a)!); disk.delete(a) },
+  } },
+  '@kit.NetworkKit': { http: {
+    RequestMethod: { GET: 'GET', POST: 'POST', PUT: 'PUT', DELETE: 'DELETE' }, HttpDataType: { STRING: 0 },
+    createHttp: () => ({ destroy() {}, request: async (url: string, o: any) => {
+      calls.push({ url, method: o.method, header: o.header ?? {}, body: o.extraData })
+      const a = answer(url)
+      if (a === 'offline') throw new Error('no network')
+      return { responseCode: a.status, result: JSON.stringify(a.body ?? {}), header: a.header ?? {} }
+    } }),
+  } },
+  '@kit.BasicServicesKit': { request: { agent: {
+    Action: { UPLOAD: 1 }, Mode: { BACKGROUND: 0 },
+    search: async () => [], remove: async () => {}, show: async () => ({ reason: 'upload failed', faults: 0 }),
+    create: async (_: unknown, config: any) => {
+      const on: Record<string, Function> = {}
+      return { tid: 't', on: (name: string, fn: Function) => { on[name] = fn }, start: async () => {
+        calls.push({ url: config.url, method: config.method, header: config.headers, mediaId: config.data.find((d: any) => d.name === 'clientMediaId').value })
+        const a = answer(config.url)
+        if (a === 'offline') { on.failed(); return }
+        on.response({ statusCode: a.status })
+        on.completed({ sizes: [1], processed: 1, extras: uploadBody ? { body: JSON.stringify(a.body ?? {}) } : undefined })
+      } }
+    },
+  } } },
+}
+
+/** Loads the services anew: what a reopened app starts with. Only `disk`, `bindings` and `session` outlive it. */
+function openApp(organize = false): any {
+  const loaded = new Map<string, any>()
+  const load = (path: string): any => {
+    const hit = loaded.get(path)
+    if (hit !== undefined) return hit.exports
+    if (!compiled.has(path)) compiled.set(path, ts.transpileModule(readFileSync(path, 'utf8'),
+      { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)
+    const module = { exports: {} as any }
+    loaded.set(path, module)
+    new Function('require', 'module', 'exports', compiled.get(path)!)((name: string) => {
+      if (name === './Prefs') return { Prefs: { organizationScope: (_: string, sid: string) => 'print:' + sid } }
+      if (name === 'contract') return load(HARMONY + '/contract/Index.ets')
+      return kit[name] ?? load(resolve(dirname(path), name) + '.ets')
+    }, module, module.exports)
+    return module.exports
+  }
+  const at = (name: string) => load(ETS + name + '.ets')
+  const m = at('services/Maintenance'), epoch = at('services/CloudEpoch'), region = at('model/AccountRegion')
+  const base: string = region.baseUrlOf('cn')
+  const signedIn = { current: async () => session, clear: async () => { session = null }, save: async () => {} }
+  const backend = new (at('services/Backend').Backend)(() => 'cn', signedIn)
+  const prefs = { deviceId: async () => 'phone', verifiedAccount: async () => base + ':user:71', organizeCaptures: () => organize, saveOrganization: async () => {},
+    cloudEpochBinding: async (key: string) => bindings[key] ?? '', setCloudEpochBinding: async (key: string, value: string) => { bindings[key] = value } }
+  const store = new (at('services/EvidenceStore').EvidenceStore)('/evidence', { deviceModel: '', osVersion: '', appVersion: '' })
+  epoch.configureCloudEpoch(prefs, store)
+  const uploader = new (at('services/Uploader').Uploader)({ cacheDir: '/cache' }, () => 'cn', signedIn, prefs, async (sid: string) => (await backend.cloudConsent(sid)).state)
+  // The same reads as ServiceLocator.uploadAccount and maintenanceLine.
+  const account = async () => session === null ? null : { scope: base + ':user:71', session: 'print:' + session }
+  const queue = new (at('services/UploadQueue').UploadQueue)(store, uploader, backend, account, () => m.maintenanceText(base))
+  return { m, base, backend, store, queue, ...at('model/Envelope'), L10n: at('design/L10n').L10n, tr: at('design/L10n').tr }
+}
+
+const down = (until: unknown = null, retry = '60'): Answer => ({ status: 503, header: { 'Retry-After': retry }, body: { code: 503, maintenance: { until }, message: 'x' } })
+const healthy = (url: string): Answer => url.endsWith('/auth/me') ? { status: 200, body: { code: 0, data: { id: 71 } } }
+  : url.endsWith('/ai-consent') ? { status: 200, body: { code: 0, data: { state: 'ok', answer: 'AGREED' } } }
+  : url.endsWith('/cloud-state') ? { status: 404 } : { status: 200, body: { code: 0 } }
+const onUpload = (a: Answer) => (url: string): Answer => url.endsWith('/api/mobile/media') ? a : healthy(url)
+const uploads = () => calls.filter(c => c.url.endsWith('/api/mobile/media'))
+const probes = () => calls.filter(c => c.url.endsWith('/api/health/ready'))
+const flush = async () => { for (let i = 0; i < 300; i++) await Promise.resolve() }
+const at = (local: string) => new Date(local).toISOString()
+const HOUR = 60 * 60 * 1000
+
+function capture(id: string, app: any): void {
+  disk.set(`/evidence/manifest/${id}.json`, JSON.stringify({ kind: 'photo', state: 'waiting', progress: 0, accountScope: app.base + ':user:71',
+    project: { deviceId: 'mac', key: '7', name: 'P' }, manifest: { clientMediaId: id, sha256: '', capturedAt: '2027-01-01T00:00:00Z', fromCamera: true } }))
+}
+const rowOf = (id: string) => JSON.parse(disk.get(`/evidence/manifest/${id}.json`)!)
+/** One turn of the app's heartbeat, once the wait after a failure is over. */
+async function beatLater(app: any): Promise<void> { mock.timers.tick(HOUR); app.queue.autoKick(); await flush() }
+
+beforeEach(() => {
+  disk = new Map([['/evidence', ''], ['/evidence/media', ''], ['/evidence/manifest', '']]); bindings = {}; session = 'fake'
+  calls = []; answer = healthy; uploadBody = true
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: new Date('2027-01-03T00:10:00').getTime() })
+})
+afterEach(() => mock.timers.reset())
+
+test('only a 503 with a maintenance object counts', () => {
+  const { m } = openApp()
+  const body = { code: 503, maintenance: { until: null } }
+  assert.deepEqual(m.maintenanceOf(503, body), { until: null })
+  assert.deepEqual(m.maintenanceOf(503, JSON.stringify(body)), { until: null })
+  for (const status of [200, 401, 500, 502, 504]) assert.equal(m.maintenanceOf(status, body), null, String(status))
+  for (const other of [null, '', 'x', '[]', {}, { maintenance: null }, { maintenance: true }, { maintenance: [] }, { message: 'maintenance' }]) assert.equal(m.maintenanceOf(503, other), null)
+})
+
+test('sentence: today, another day, passed, missing, unreadable; it changes by itself once the time has passed', () => {
+  const { m, L10n, base } = openApp()
+  L10n.locale = 'zh-Hans'
+  assert.equal(m.maintenanceLine(at('2027-01-03T01:40:00')), '正在维护，预计 01:40 恢复')
+  assert.equal(m.maintenanceLine(at('2027-01-04T01:40:00')), '正在维护，预计 1月4日 01:40 恢复')
+  for (const until of [at('2027-01-03T00:09:00'), null, '', 'soon', '2027-01-03']) assert.equal(m.maintenanceLine(until), '正在维护，稍后恢复')
+  L10n.locale = 'en'
+  assert.equal(m.maintenanceLine(at('2027-01-03T01:40:00')), 'Under maintenance. Expected back at 01:40.')
+  assert.equal(m.maintenanceLine(at('2027-01-04T01:40:00')), 'Under maintenance. Expected back Jan 4, 01:40.')
+  assert.equal(m.maintenanceLine(null), 'Under maintenance. Please try again later.')
+  const told: string[] = []
+  m.subscribeMaintenance((_: string, text: string) => told.push(text))
+  answer = () => 'offline'
+  m.observeAnswer(base, 503, { maintenance: { until: at('2027-01-03T01:40:00') } })
+  mock.timers.tick(90 * 60 * 1000)
+  assert.deepEqual(told, ['Under maintenance. Expected back at 01:40.', 'Under maintenance. Please try again later.'])
+})
+
+test('maintenance keeps the sign-in; an ordinary 503, 401 and 4010 stay as they were', async () => {
+  const app = openApp()
+  answer = () => down()
+  await assert.rejects(app.backend.myProjects(), (e: any) => e instanceof app.m.MaintenanceError && e.message === app.tr('maintenance.later'))
+  assert.equal(session, 'fake')
+  answer = () => ({ status: 503, body: { code: 503, message: 'busy' } })
+  await assert.rejects(app.backend.myProjects(), (e: any) => e instanceof app.ApiError && !(e instanceof app.m.MaintenanceError) && e.code === 503)
+  assert.equal(app.m.maintenanceText(app.base), '')
+  answer = () => ({ status: 401 })
+  await assert.rejects(app.backend.myProjects(), (e: any) => e.code === 401 && !(e instanceof app.m.MaintenanceError))
+  answer = () => ({ status: 200, body: { code: 4010 } })
+  await assert.rejects(app.backend.myProjects(), app.Unauthorized)
+  assert.equal(session, null)
+})
+
+test('one probe only, without credentials; 502, 504 and no network do not end maintenance, any other answer does', async () => {
+  const app = openApp()
+  answer = () => down()
+  await Promise.allSettled([app.backend.myProjects(), app.backend.mediaUsage(), app.backend.backupConsent()])
+  mock.timers.tick(47 * 1000); assert.equal(probes().length, 0, 'not before 60 seconds less 20%')
+  mock.timers.tick(25 * 1000); assert.equal(probes().length, 1)
+  app.m.probeMaintenance(app.base); app.m.probeMaintenance(app.base)
+  assert.equal(probes().length, 1, 'never a second one while one is on its way')
+  await flush()
+  assert.deepEqual(probes()[0].header, {})
+  for (const a of [{ status: 502 }, { status: 504 }, 'offline', down()] as Answer[]) {
+    answer = () => a
+    const before = probes().length
+    mock.timers.tick(72 * 1000); await flush()
+    assert.equal(probes().length, before + 1)
+    assert.equal(app.m.maintenanceText(app.base), app.tr('maintenance.later'), JSON.stringify(a))
+  }
+  answer = () => ({ status: 500 })
+  app.m.probeMaintenance(app.base); await flush()
+  assert.equal(app.m.maintenanceText(app.base), '')
+  const ended = probes().length
+  app.m.probeMaintenance(app.base); mock.timers.tick(HOUR); await flush()
+  assert.equal(probes().length, ended, 'nothing is asked once it is over')
+})
+
+for (const withBody of [true, false]) test(`an upload met by maintenance (${withBody ? 'with' : 'without'} its body) waits, uncounted, and is sent after recovery`, async () => {
+  const app = openApp()
+  // What AppModel does with the news.
+  app.m.subscribeMaintenance((_: string, text: string) => { if (text === '') app.queue.autoKick() })
+  capture('a', app); capture('b', app)
+  uploadBody = withBody
+  answer = url => url.endsWith('/api/mobile/media') || url.endsWith('/api/health/ready') ? down() : healthy(url)
+  app.queue.autoKick(); await flush()
+  assert.deepEqual(['a', 'b'].map(id => [rowOf(id).state, rowOf(id).lastError, rowOf(id).gatewayFailures]), [['waiting', undefined, undefined], ['waiting', undefined, undefined]])
+  assert.equal(app.queue.attempts.size, 0)
+  assert.equal(uploads().length, 1, 'the rest of the queue waits')
+  app.queue.autoKick(); await flush(); assert.equal(uploads().length, 1)
+  answer = healthy; app.m.probeMaintenance(app.base); await flush()
+  assert.deepEqual(['a', 'b'].map(id => rowOf(id).state), ['uploaded', 'uploaded'])
+})
+
+test('502: the server may have taken the request — not maintenance; asked, paid and deleted once', async () => {
+  const app = openApp()
+  answer = url => url.endsWith('/auth/me') || url.endsWith('/billing/cloud-state') ? healthy(url) : { status: 502, body: { code: 502 } }
+  const writes = () => calls.filter(c => c.method !== 'GET')
+  for (const [name, call] of [
+    ['ask', () => app.backend.personalRequest('assistant/chat', 'POST', { requestId: 'r', message: 'x' }, 'fake')],
+    ['pay', () => app.backend.cloudBillingState('fake', 'v1')],
+    ['delete', () => app.backend.deleteAccount()],
+  ] as Array<[string, () => Promise<unknown>]>) {
+    const before = writes().length
+    await assert.rejects(call(), (e: any) => e.code === 502 && !(e instanceof app.m.MaintenanceError), name)
+    assert.equal(writes().length, before + 1, name)
+  }
+  assert.equal(app.m.maintenanceText(app.base), ''); assert.equal(session, 'fake')
+  const sent = writes().length
+  answer = healthy; app.m.probeMaintenance(app.base); await beatLater(app)
+  assert.equal(writes().length, sent)
+})
+
+test('an upload answered 502 is sent again three times, then stops and says so; the count outlives the app', async () => {
+  let app = openApp()
+  capture('once', app)
+  answer = onUpload({ status: 502, body: { code: 502 } })
+  app.queue.autoKick(); await flush()
+  assert.deepEqual([rowOf('once').state, rowOf('once').gatewayFailures, uploads().length], ['failed', 1, 1])
+  assert.equal(app.m.maintenanceText(app.base), '')
+  await beatLater(app)
+  assert.equal(uploads().length, 2)
+  for (let sent = 3; sent <= 4; sent++) { app = openApp(); await beatLater(app); assert.equal(uploads().length, sent) }
+  assert.equal(rowOf('once').lastError, app.tr('queue.notUploaded'))
+  await beatLater(app); app = openApp(); await beatLater(app); await beatLater(app)
+  assert.equal(uploads().length, 4, 'no more by itself, not even after reopening')
+  assert.equal(rowOf('once').state, 'failed')
+  // The user sends it again: the same capture under the same id, with the count started over.
+  app.queue.retry(await app.queue.retryPlan(null), false); await flush()
+  assert.deepEqual([uploads().length, rowOf('once').gatewayFailures], [5, 1])
+  answer = healthy; await beatLater(app)
+  assert.equal(rowOf('once').state, 'uploaded')
+  assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['once']))
+})
+
+test('no network, maintenance and a 502 before the upload itself take none of the three', async () => {
+  const app = openApp(true)
+  capture('c', app)
+  answer = onUpload('offline')
+  app.queue.autoKick(); await flush(); await beatLater(app)
+  assert.deepEqual([uploads().length, rowOf('c').state, rowOf('c').gatewayFailures], [2, 'failed', undefined])
+  answer = onUpload(down()); await beatLater(app)
+  assert.deepEqual([uploads().length, rowOf('c').state, rowOf('c').gatewayFailures], [3, 'waiting', undefined])
+  answer = url => url.endsWith('/ai-consent') ? { status: 502 } : healthy(url)
+  app.m.probeMaintenance(app.base); await flush(); await beatLater(app)
+  assert.deepEqual([uploads().length, rowOf('c').state, rowOf('c').gatewayFailures], [3, 'failed', undefined], 'the consent is read first; nothing was uploaded')
+})
