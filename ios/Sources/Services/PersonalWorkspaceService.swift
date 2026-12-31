@@ -157,9 +157,23 @@ struct PersonalWorkspaceService {
     var session: URLSession = .shared
     var baseURL: () -> URL = { Backend.baseURL }
     var sessionID: () -> String? = { SessionStore.current }
+    /// False once the account or site a service was bound to is no longer the current one.
+    private var current: () -> Bool = { true }
+    init(session: URLSession = .shared, baseURL: @escaping () -> URL = { Backend.baseURL }, sessionID: @escaping () -> String? = { SessionStore.current }) {
+        self.session = session; self.baseURL = baseURL; self.sessionID = sessionID
+    }
+    /// The same service for the account and site of this moment only: after either changes it sends nothing more and
+    /// gives no late answer.
+    func bound() -> PersonalWorkspaceService {
+        let host = baseURL(), account = sessionID()
+        var bound = PersonalWorkspaceService(session: session, baseURL: { host }, sessionID: { account })
+        bound.current = { [baseURL, sessionID] in baseURL() == host && sessionID() == account }
+        return bound
+    }
     private struct Response<T: Decodable>: Decodable { let code: Int; let message: String?; let data: T? }
 
     func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil, contentType: String = "application/json") async throws -> T {
+        guard current() else { throw CancellationError() }
         let host = baseURL()
         guard let account = sessionID() else { throw APIError(message: tr("error.signInRequired")) }
         var req = API.request(host.appendingPathComponent(path))
@@ -168,10 +182,10 @@ struct PersonalWorkspaceService {
         req.timeoutInterval = 240
         if body != nil { req.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         req = try await CloudEpoch.shared.authorize(req, session: session)
-        guard sessionID() == account, baseURL() == host else { throw CancellationError() }
+        guard current(), sessionID() == account, baseURL() == host else { throw CancellationError() }
         let (data, response) = try await session.data(for: req, delegate: path.hasPrefix("/api/feedback") ? PersonalFeedbackNoRedirect() : nil)
         try Task.checkCancellation()
-        guard sessionID() == account, baseURL() == host else { throw CancellationError() }
+        guard current(), sessionID() == account, baseURL() == host else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else { throw APIError(message: tr("error.network")) }
         let envelope = try JSONDecoder().decode(Response<T>.self, from: data)
         guard envelope.code == 0, let value = envelope.data else { throw APIError(message: envelope.message ?? tr("error.badResponse")) }
@@ -203,9 +217,12 @@ struct PersonalWorkspaceService {
     }
     func status() async throws -> AssistantStatus { try await request("/api/mobile/assistant/status") }
     func calendar() async throws -> PersonalCalendar { try await request("/api/mobile/calendar/events") }
-    func configure(_ feature: String, enabled: Bool) async throws {
+    /// The server replies with the same state as `status()`.
+    func configureAssistant(enabled: Bool) async throws -> AssistantStatus { try await configure("assistant", enabled: enabled) }
+    func configureCalendar(enabled: Bool) async throws -> PersonalSettings { try await configure("calendar", enabled: enabled) }
+    private func configure<T: Decodable>(_ feature: String, enabled: Bool) async throws -> T {
         let body = try JSONSerialization.data(withJSONObject: ["enabled": enabled, "consentVersion": ContractCapabilities.personalConsentVersion])
-        let _: PersonalSettings = try await request("/api/mobile/\(feature)/settings", method: "PUT", body: body)
+        return try await request("/api/mobile/\(feature)/settings", method: "PUT", body: body)
     }
     func copyConversation(_ id: String, to project: RelayProject) async throws -> ConversationProjectCopy {
         guard let target = ConversationCopyTarget.projectID(project), !id.isEmpty,

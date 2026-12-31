@@ -57,16 +57,18 @@ final class PersonalWorkspaceModel {
     var calendarError: String?
     var desktopCopy: PersonalDesktopCopy?
     var copyBusy = false
-    var service = PersonalWorkspaceService()
+    var service: PersonalWorkspaceService
     var readPostpaidEntry: () async -> PostpaidEntry = { await API.shared.billingEntry() }
     private let storageScope = PersonalConversationStore.scope
     private var restored = false
-    init() {
+    init(service: PersonalWorkspaceService = PersonalWorkspaceService()) {
+        // Views start over with a new model after the account or site changes; a late request of this one must not follow.
+        self.service = service.bound()
         // A question still waiting after a relaunch shows as its bubble (recovered in `restore`), not as text in the field.
         if let saved = PersonalConversationStore.read(scope: storageScope) { conversationID = saved.conversationId; pending = saved.pending; desktopCopy = saved.desktopCopy }
         if let pending { showQuestion(pending) }
 #if DEBUG
-        if PersonalUITestSeed.isOn { service = PersonalUITestSeed.service() }
+        if PersonalUITestSeed.isOn { self.service = PersonalUITestSeed.service() }
 #endif
     }
     func load() async {
@@ -228,10 +230,12 @@ final class PersonalWorkspaceModel {
         guard !loading, !busy else { return }; loading = true
         defer { loading = false }
         do {
-            try await service.configure(feature, enabled: enabled)
+            if feature == "assistant" { status = try await service.configureAssistant(enabled: enabled); error = nil }
+            else { _ = try await service.configureCalendar(enabled: enabled) }
             if feature == "assistant" && !enabled { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
             await fetch()
         }
+        catch is CancellationError {}
         catch { if feature == "calendar" { calendarError = userFacingMessage(for: error) } else { self.error = userFacingMessage(for: error) }; loading = false }
     }
 }
@@ -326,6 +330,11 @@ struct AssistantView: View {
             VStack(spacing: 0) {
                 if let status = model.status, gated {
                     gate(status)
+                    if let error = model.error {
+                        StatusLine(text: error, isError: true, retry: { Task { await model.load() } }, retryID: "personal.gateRetry")
+                            .padding(.horizontal, T.Sp.s5)
+                            .padding(.bottom, T.Sp.s3)
+                    }
                 } else {
                     if model.messages.isEmpty && !model.thinking {
                         empty

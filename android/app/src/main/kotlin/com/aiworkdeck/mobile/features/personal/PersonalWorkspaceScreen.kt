@@ -315,16 +315,22 @@ class PersonalWorkspaceState(
             calendar = next; calendarError = null
             replaceReminders(calendar?.takeIf { it.enabled && it.canReadCloud }?.events ?: emptyList())
         } catch (e: CancellationException) { throw e } catch (e: Exception) { calendarError = userFacingMessage(e) }
-        return restore
+        // The assistant can be on without a conversation: it was just turned on and the status request failed.
+        return restore || (conversationStore == null && status?.enabled == true && status?.canUseCloud == true)
+    }
+    /** The part of [configure] before the reload, without what needs Android. */
+    internal suspend fun save(feature: String, enabled: Boolean, clearStore: suspend () -> Unit) {
+        if (feature != "assistant") { backend.personalSettings(feature, enabled); return }
+        status = backend.personalAssistantSettings(enabled); error = null
+        if (!enabled) {
+            clearStore()
+            desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
+        }
     }
     suspend fun configure(feature: String, enabled: Boolean, context: android.content.Context) = operations.withLock {
         loading = true
         try {
-            backend.personalSettings(feature, enabled)
-            if (feature == "assistant" && !enabled) {
-                PersonalConversationStore.clear(context); conversationStore = null
-                desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
-            }
+            save(feature, enabled) { PersonalConversationStore.clear(context); conversationStore = null }
             fetch(context)
         }
         catch (e: CancellationException) { throw e } catch (e: Exception) { if (feature == "calendar") calendarError = userFacingMessage(e) else error = userFacingMessage(e) }

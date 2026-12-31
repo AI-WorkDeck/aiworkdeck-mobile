@@ -32,6 +32,8 @@ private final class PersonalUITestProtocol: URLProtocol {
     nonisolated(unsafe) private static var reportAttempts = 0
     nonisolated(unsafe) private static var reportRefreshes = 0
     nonisolated(unsafe) private static var failedOnce = false
+    nonisolated(unsafe) private static var settingsAttempts = 0
+    nonisolated(unsafe) private static var assistantTurnedOn = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -51,9 +53,15 @@ private final class PersonalUITestProtocol: URLProtocol {
             value = ["items": [["id": 1778, "status": "RESOLVED", "aiContentReport": true, "reporterResponse": "Synthetic human review response", "responsePublishedAt": "2026-11-17T01:00:00Z"]]]
         } else if path.hasSuffix("assistant/status") {
             // -AWDAssistantGate: not turned on yet; -AWDAssistantNoAccess: no cloud subscription (the two gate states).
-            let args = ProcessInfo.processInfo.arguments
-            value = ["enabled": !args.contains("-AWDAssistantGate") && !args.contains("-AWDAssistantNoAccess"),
-                     "subscriptionActive": !args.contains("-AWDAssistantNoAccess"), "backupEnabled": true, "summaryCount": 2]
+            value = assistantStatus()
+        } else if path.hasSuffix("assistant/settings") {
+            // -AWDAssistantSettingsFail n: the nth attempt to turn the assistant on fails, the others are saved.
+            Self.settingsAttempts += 1
+            if Self.settingsAttempts == UserDefaults.standard.integer(forKey: "AWDAssistantSettingsFail") {
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return
+            }
+            Self.assistantTurnedOn = true
+            value = assistantStatus()
         } else if path.hasSuffix("calendar/events") {
             let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
             let args = ProcessInfo.processInfo.arguments
@@ -110,6 +118,11 @@ private final class PersonalUITestProtocol: URLProtocol {
         }
         let data = try! JSONSerialization.data(withJSONObject: ["code": 0, "data": value])
         finish(data)
+    }
+    private func assistantStatus() -> [String: Any] {
+        let args = ProcessInfo.processInfo.arguments
+        return ["enabled": (Self.assistantTurnedOn || !args.contains("-AWDAssistantGate")) && !args.contains("-AWDAssistantNoAccess"),
+                "subscriptionActive": !args.contains("-AWDAssistantNoAccess"), "backupEnabled": true, "summaryCount": 2]
     }
     private func finish(_ data: Data) {
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!, cacheStoragePolicy: .notAllowed)

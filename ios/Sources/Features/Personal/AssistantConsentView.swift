@@ -10,6 +10,7 @@ struct AssistantConsentView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var linkFailed = false
+    @State private var agreed = false
 
     /// Contract keys of the four parts, title then text. The two sites send content to different processors.
     static func sections(_ region: AccountRegion) -> [(title: String, text: String)] {
@@ -57,7 +58,11 @@ struct AssistantConsentView: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(T.LD.page.ignoresSafeArea())
             .pinnedActions(on: T.LD.page) {
-                Button(tr("backup.enable")) { dismiss(); agree() }
+                Button(tr("backup.enable")) {
+                    // The page can still be tapped while it closes.
+                    guard !agreed else { return }
+                    agreed = true; dismiss(); agree()
+                }
                     .buttonStyle(PrimaryButtonStyle())
                     // The style keeps one line; at the largest text sizes the label shrinks instead of being cut off.
                     .minimumScaleFactor(0.4)

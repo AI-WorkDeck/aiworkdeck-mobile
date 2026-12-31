@@ -42,6 +42,75 @@ class PersonalWorkspaceTest {
         } finally { server.shutdown() }
     }
 
+    private fun assistant(on: Boolean) =
+        MockResponse().setBody("""{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"subscriptionActive":true,"backupEnabled":true,"summaryCount":${if (on) 5 else 0}}}""")
+
+    @Test fun assistantStaysOffWhenTurningItOnFails() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            val state = PersonalWorkspaceState(backend)
+            server.enqueue(assistant(false)); server.enqueue(MockResponse().setResponseCode(500))
+            state.read({}, {})
+            server.enqueue(MockResponse().setResponseCode(500))
+            assertTrue(runCatching { state.save("assistant", true) {} }.isFailure)
+            assertEquals(false, state.status?.enabled)
+        } finally { server.shutdown() }
+    }
+
+    /** The server answers a saved setting with the whole state, so a failed refresh cannot leave the old one on screen. */
+    @Test fun assistantShowsWhatWasSavedWhenTheRefreshFails() = runTest {
+        for (on in listOf(true, false)) {
+            val server = MockWebServer(); server.start()
+            try {
+                val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+                val state = PersonalWorkspaceState(backend)
+                server.enqueue(assistant(!on)); server.enqueue(MockResponse().setResponseCode(500))
+                state.read({}, {})
+                assertEquals(!on, state.status?.enabled)
+                server.enqueue(assistant(on)); repeat(2) { server.enqueue(MockResponse().setResponseCode(500)) }
+                state.save("assistant", on) {}
+                state.read({}, {})
+                assertEquals(on, state.status?.enabled)
+                assertEquals(if (on) 5 else 0, state.status?.summaryCount)
+                assertEquals(tr("error.network"), state.error)
+            } finally { server.shutdown() }
+        }
+    }
+
+    /** Turned on while the refresh fails: the page shows the field, so a question typed there has to be sent. */
+    @Test fun aQuestionIsSentAfterTurningOnWhenTheRefreshFails() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val state = PersonalWorkspaceState(backend)
+            // What load() does around its two requests, with a store that needs no Android.
+            suspend fun refresh() { if (state.read({}, {})) state.restoreConversation(PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })) }
+            val posts = mutableListOf<String>()
+            var written = false
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = when {
+                    request.method == "PUT" -> { written = true; assistant(true) }
+                    request.method == "POST" -> {
+                        posts += request.path.orEmpty()
+                        chat(Regex("\"requestId\":\"([^\"]+)\"").find(request.body.readUtf8())!!.groupValues[1])
+                    }
+                    !written && request.path.orEmpty().endsWith("/assistant/status") -> assistant(false)
+                    else -> MockResponse().setResponseCode(500)
+                }
+            }
+            refresh()
+            state.save("assistant", true) {}
+            refresh()
+            assertEquals(true, state.status?.enabled)
+            assertEquals(tr("error.network"), state.error)
+            state.send("What is due?")
+            assertEquals(listOf("/api/mobile/assistant/chat"), posts)
+            assertEquals(listOf("user" to "What is due?", "assistant" to "Answer"), state.messages.toList())
+        } finally { server.shutdown() }
+    }
+
     /** R1 D8: truncated:true shows the line; false, absent, null or a wrong type do not, and never fail the calendar. */
     @Test fun calendarTruncatedFlag() = runTest {
         val server = MockWebServer(); server.start()

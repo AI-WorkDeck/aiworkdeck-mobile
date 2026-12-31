@@ -105,6 +105,43 @@ test('turning the assistant on shows the four parts and sends nothing until the 
   assert.equal(writes[0].method, 'PUT')
   assert.equal(writes[0].data.enabled, true)
 })
+/** Answers the assistant's settings request and its status request separately; undefined means the request fails. */
+function answerAssistant(replies: { settings?: object; status?: object }) {
+  const request = (globalThis as any).wx.request
+  ;(globalThis as any).wx.request = (opts: any) => {
+    const feature = opts.url.endsWith('/assistant/settings') ? 'settings' : opts.url.endsWith('/assistant/status') ? 'status' : undefined
+    if (!feature) return request(opts)
+    const data = replies[feature]
+    return data ? opts.success({ statusCode: 200, data: { code: 0, data } }) : opts.fail()
+  }
+}
+const assistantOff = { enabled: false, consentEnabled: false, subscriptionActive: true, backupEnabled: true, summaryCount: 0 }
+const assistantOn = { ...assistantOff, enabled: true, consentEnabled: true, summaryCount: 5 }
+test('when turning the assistant on fails it stays off and the reason is shown', async () => {
+  const { page } = fixture()
+  page.data.status = assistantOff
+  answerAssistant({ status: assistantOff })
+  await page.onConsent(turnOn); await page.onConsentAgree()
+  assert.equal(page.data.status.enabled, false)
+  assert.equal(page.data.error, t('error.unreachable'))
+  assert.equal(page.data.loading, false)
+})
+test('the assistant shows as on or off as the server saved it, even when the status refresh then fails', async () => {
+  const { page } = fixture()
+  page.data.status = assistantOff
+  answerAssistant({ settings: assistantOn })
+  await page.onConsent(turnOn); await page.onConsentAgree()
+  assert.deepEqual(page.data.status, assistantOn)
+  assert.equal(page.data.assistantAllowed, true)
+  assert.equal(page.data.summary, t('personal.summaries', { count: 5 }))
+  assert.equal(page.data.error, t('error.unreachable'))
+
+  const off = fixture().page
+  answerAssistant({ settings: assistantOff })
+  await off.onConsent({ currentTarget: { dataset: { feature: 'assistant', enabled: false } } })
+  assert.deepEqual(off.data.status, assistantOff)
+  assert.equal(off.data.error, t('error.unreachable'))
+})
 test('an answer given after the account changed is not saved for the new account', async () => {
   const { page, calls, changeAccount } = fixture()
   await page.onConsent(turnOn); changeAccount(); await page.onConsentAgree()

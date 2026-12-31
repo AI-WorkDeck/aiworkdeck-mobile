@@ -151,13 +151,17 @@ Page({
   },
   onUnload() { this.active = false },
   alive() { return this.active && this.session === getSession() },
+  /** The status request and a saved setting answer with the same state. */
+  showAssistant(status: AssistantStatus, entry: PostpaidEntry) {
+    this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
+  },
   async load() {
     const account = this.session
     if (this.data.loading) return
     this.setData({ loading: true })
     let entry: PostpaidEntry = 'unknown'
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
-      this.setData({ assistantAllowed: cloudCanUse(status), assistantNotice: t(cloudNoticeKey(status, 'personal.subscription', entry)), status, error: '', summary: t('personal.summaries', { count: status.summaryCount }) })
+      this.showAssistant(status, entry)
       if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', draftOverLimit: false, draftLimitError: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
@@ -527,9 +531,15 @@ Page({
     const account = this.session
     this.setData({ loading: true })
     try {
-      await personalRequest(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
+      const saved = await personalRequest<unknown>(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
       if (this.alive() && this.session === account) {
         if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', draft: '', draftOverLimit: false, draftLimitError: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+        if (feature === 'assistant') {
+          const status = saved as AssistantStatus
+          const entry: PostpaidEntry = cloudCanUse(status) ? 'unknown' : await billingEntry()
+          if (!this.alive() || this.session !== account) return
+          this.showAssistant(status, entry)
+        }
         this.setData({ loading: false }); await this.load()
       }
     }
