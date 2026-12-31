@@ -9,8 +9,9 @@ import { STRINGS } from '../miniprogram/utils/contract/strings'
 import { applyRegionLocale, getLocale, normalizeLocale, resolveSystemLocale, setLocale, setLocalePreference, type Locale } from '../miniprogram/utils/i18n'
 import { L10n, tr } from '../harmony/entry/src/main/ets/design/L10n.ets'
 import { BRAND_PLAN, BRAND_RECHARGE, SITES } from '../harmony/contract/src/main/ets/Brand.ets'
-import { AccountRegion, billingAvailableIn, postpaidShownIn, regionOffered } from '../harmony/entry/src/main/ets/model/AccountRegion.ets'
+import { AccountRegion, billingAvailableIn, noticeLinksAccount, postpaidShownIn, regionOffered } from '../harmony/entry/src/main/ets/model/AccountRegion.ets'
 import { t } from '../miniprogram/utils/i18n'
+import { NOTICE_LINKS_ACCOUNT } from '../miniprogram/utils/cloud-access'
 
 const g = globalThis as any
 const pages: Record<string, any> = {} // a page registers itself once, on its first import
@@ -86,6 +87,18 @@ test('texts that ask for a plan or a top-up change when the account site sells n
   assert.equal(t('assistants.chat.noBalance'), variant('assistants.chat.noBalance', SITE.topUp, '.noTopUp'))
   for (const site of SITES) { L10n.site = site.id; assert.equal(tr('assistants.chat.noBalance'), variant('assistants.chat.noBalance', site.topUp, '.noTopUp')) }
   L10n.site = before
+})
+
+test('the "no cloud access" notice links to the account only where something is sold', () => {
+  const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+  assert.equal(NOTICE_LINKS_ACCOUNT, SITE.plan || SITE.topUp)
+  for (const site of SITES) assert.equal(noticeLinksAccount(site.id as AccountRegion), site.plan || site.topUp, site.id)
+  const wxml = read('miniprogram/pages/personal/personal.wxml'), ets = read('harmony/entry/src/main/ets/pages/Personal.ets'), swift = read('ios/Sources/Features/Personal/PersonalWorkspaceView.swift')
+  const links = [...wxml.matchAll(/<button wx:if="{{([^}]*)}}" bindtap="onSettings">/g)].map((m) => m[1])
+  assert.deepEqual(links, ['assistantAllowed ? !status.backupEnabled : accountLink', '!calendarAllowed && accountLink'])
+  assert.equal(ets.split('noticeLinksAccount(ServiceLocator.region)').length - 1, 2)
+  assert.equal(swift.split('} else if subscriptionNoticeLinksAccount() {').length - 1, 2)
+  assert.equal(swift.split('Button(tr("settings.account"))').length - 1, 4, 'two next to the Pro button, two alone')
 })
 
 test('the whole billing group of the settings page depends on the switch', () => {
