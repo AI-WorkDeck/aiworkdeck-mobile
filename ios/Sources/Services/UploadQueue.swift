@@ -13,12 +13,15 @@ actor UploadQueue {
     typealias Send = @Sendable (CaptureItem, RelayProject, String, Int) async throws -> Void
     private let store: EvidenceStore
     private let send: Send
+    /// The sentence while the server is in maintenance: nothing is sent, and captures wait for the end of it.
+    private let maintenance: @Sendable () -> String?
     /// Tests pass their own store and sender.
     init(store: EvidenceStore = .shared, send: @escaping Send = { item, project, name, generation in
         try await API.shared.upload(item: item, project: project, fileName: name, cloudGeneration: generation) { _ in }
-    }) {
+    }, maintenance: @escaping @Sendable () -> String? = { Maintenance.shared.line(Backend.baseURL) }) {
         self.store = store
         self.send = send
+        self.maintenance = maintenance
     }
 
     private var running = false
@@ -70,6 +73,7 @@ actor UploadQueue {
             try? await store.updateState(s.id, to: s.state.recovered(), progress: 0)
         }
         if !stale.isEmpty { await onChange?() }
+        guard maintenance() == nil else { return }
 
         // 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those
         // captures go back to the phone instead of failing. Asked once per round, only when needed, and only for
@@ -99,6 +103,10 @@ actor UploadQueue {
                 try await store.updateState(item.id, to: .uploaded, progress: 1)
                 autoRetryBackoff = 60
                 await onChange?()
+            } catch is MaintenanceError {   // not a failure: not counted, no backoff
+                try? await store.updateState(item.id, to: .waiting, progress: 0)
+                await onChange?()
+                break
             } catch {
                 // 失败退回 failed 而不是 waiting：否则会立刻被下一轮捞起来无限重试，
                 // 把弱网下本来能成的那几条也挤掉。重试由用户或下次启动触发。
@@ -119,7 +127,7 @@ actor UploadQueue {
     /// 周期性自愈（AppModel 每分钟叫一次，回前台立刻叫）：滞留/待传直接续跑，
     /// 失败按退避自动重排——现场没人会盯着队列页点重试。dev-board#241。
     func autoKick() async {
-        guard !running, let account = await accountProvider() else { return }
+        guard !running, maintenance() == nil, let account = await accountProvider() else { return }
         let items = ((try? await store.loadAllAccounts()) ?? []).filter { !$0.restsOnPhone && Self.sendable($0, for: account) }
         let hasFailed = items.contains { $0.state == .failed }
         let hasWork = items.contains { $0.state == .waiting || $0.state == .uploading }
@@ -211,7 +219,10 @@ actor UploadQueue {
     /// What retrying `ids` (nil: every failed capture) would send. Throws when the signed-in account cannot be
     /// verified: nothing is retried for an account nobody confirmed.
     func retryPlan(_ ids: Set<UUID>?) async throws -> RetryPlan {
-        guard let account = await accountProvider() else { throw APIError(message: tr("queue.accountUnverified")) }
+        guard let account = await accountProvider() else {
+            if let line = maintenance() { throw MaintenanceError(message: line) }
+            throw APIError(message: tr("queue.accountUnverified"))
+        }
         return try await store.retryPlan(ids, account: account)
     }
 

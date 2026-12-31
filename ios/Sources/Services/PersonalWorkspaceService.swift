@@ -183,7 +183,7 @@ struct PersonalWorkspaceService {
         if body != nil { req.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         req = try await CloudEpoch.shared.authorize(req, session: session)
         guard current(), sessionID() == account, baseURL() == host else { throw CancellationError() }
-        let (data, response) = try await session.data(for: req, delegate: path.hasPrefix("/api/feedback") ? PersonalFeedbackNoRedirect() : nil)
+        let (data, response) = try await session.answered(for: req, delegate: path.hasPrefix("/api/feedback") ? PersonalFeedbackNoRedirect() : nil)
         try Task.checkCancellation()
         guard current(), sessionID() == account, baseURL() == host else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else { throw APIError(message: tr("error.network")) }

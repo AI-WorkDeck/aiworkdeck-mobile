@@ -283,6 +283,8 @@ enum AssistantsProblem: Equatable, Sendable {
     case noBalance, signedOut
     /// The assistant was deleted on the computer.
     case gone
+    /// The server is in maintenance (dev-board#3198).
+    case maintenance
     /// `rejected`: the server answered and said no, as opposed to no usable answer at all.
     case failed(rejected: Bool)
 
@@ -305,6 +307,7 @@ enum AssistantsProblem: Equatable, Sendable {
         case .signedOut: return "assistants.chat.signedOut"
         case .unauthorized: return "error.unauthorized"
         case .gone: return "assistants.gone"
+        case .maintenance: return "maintenance.later"
         case .disabled, .failed: return other
         }
     }
@@ -471,9 +474,9 @@ struct AssistantsService: Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let result: (Data, URLResponse)
-        do { result = try await session.data(for: request) } catch {
+        do { result = try await session.answered(for: request) } catch {
             if error is CancellationError || (error as? URLError)?.code == .cancelled { throw CancellationError() }
-            return AssistantsReply(problem: .failed(rejected: false))
+            return AssistantsReply(problem: error is MaintenanceError ? .maintenance : .failed(rejected: false))
         }
         try Task.checkCancellation()
         guard sessionID() == account, baseURL() == host else { throw CancellationError() }

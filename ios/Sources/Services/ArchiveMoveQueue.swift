@@ -56,16 +56,17 @@ actor ArchiveMoveQueue {
                 guard let move = item.archiveMove, move.accountBinding == account.binding,
                       move.status != .done, !move.registrationRejected,
                       move.status != .failed || move.retryRequested else { continue }
-                await advance(item, move: move, account: account)
+                guard await advance(item, move: move, account: account) else { return }
             }
         } while runAgain
     }
 
-    private func advance(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async {
+    /// False when the server is in maintenance: the round ends and every move waits as it is.
+    private func advance(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async -> Bool {
         let provider = currentAccount
         let isCurrent: @Sendable () -> Bool = { provider() == account }
         do {
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let reply: ArchiveMoveReply
             if !move.registered {
                 // Registration must precede upload, including after a lost registration response.
@@ -75,34 +76,36 @@ actor ArchiveMoveQueue {
             } else {
                 reply = try await service.moveStatus(move, account: account)
             }
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             try await store.applyArchiveMoveReply(item.id, requestID: move.requestID, reply: reply,
                                                   accountIsCurrent: isCurrent)
             await onChange?()
             guard isCurrent(), let latest = try await store.archiveMoveItem(item.id),
                   let pending = latest.archiveMove, pending.requestID == move.requestID,
-                  pending.status == .waitingTarget, !pending.targetUploaded else { return }
+                  pending.status == .waitingTarget, !pending.targetUploaded else { return true }
             guard FileManager.default.fileExists(atPath: latest.localURL.path) else {
                 throw APIError(message: tr("queue.copyMissing"))
             }
             guard try EvidenceStore.sha256(of: latest.localURL) == pending.sha256 else {
                 throw APIError(message: tr("queue.copyCorrupt"))
             }
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             try await service.uploadMoveTarget(latest, move: pending, account: account)
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             try await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.targetUploaded = true; $0.lastError = nil
             }
             await onChange?()
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let status = try await service.moveStatus(pending, account: account)
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             try await store.applyArchiveMoveReply(item.id, requestID: move.requestID, reply: status,
                                                   accountIsCurrent: isCurrent)
             await onChange?()
+        } catch is MaintenanceError {
+            return false
         } catch {
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let message = userFacingMessage(for: error)
             let rejected = !move.registered && error is ArchiveMoveRegistrationRejected
             try? await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
@@ -111,5 +114,6 @@ actor ArchiveMoveQueue {
             }
             await onChange?()
         }
+        return true
     }
 }
