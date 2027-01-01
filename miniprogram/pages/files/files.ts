@@ -6,6 +6,7 @@ import { validatePreview, previewQuote, cloudPreviewQuote, hasCloudPreview, hasP
 import { sameProject } from '../../utils/project-catalog'
 import type { Metrics } from '../../utils/layout'
 import { t } from '../../utils/i18n'
+import { followMaintenance } from '../../utils/maintenance'
 
 interface Listing { files: ProjectFile[]; truncated?: boolean }
 Page({
@@ -23,8 +24,12 @@ Page({
   session: null as string | null,
   audio: null as WechatMiniprogram.InnerAudioContext | null,
 
+  unfollow: null as (() => void) | null,
+
   onLoad() {
     this.active = true
+    // Inside a folder the listing stays where it is; loading again would jump back to the root.
+    this.unfollow = followMaintenance(this, ['error'], () => { if (!this.data.folder) this.loadFiles() })
     this.session = getSession()
     this.project = takePersonalPreview() ?? getSelectedProject()
     this.setData({
@@ -41,7 +46,7 @@ Page({
     try { await this.loadFiles() } finally { wx.stopPullDownRefresh() }
   },
   onHide() { this.audio?.pause(); this.setData({ audioPlaying: false, videoPath: '' }) },
-  onUnload() { this.active = false; this.audio?.destroy(); this.audio = null; clearCompletedPreviews(this.session) },
+  onUnload() { this.unfollow?.(); this.unfollow = null; this.active = false; this.audio?.destroy(); this.audio = null; clearCompletedPreviews(this.session) },
   async loadFiles() {
     if (!this.project || this.data.loading) return
     this.setData({ loading: true, error: '' })

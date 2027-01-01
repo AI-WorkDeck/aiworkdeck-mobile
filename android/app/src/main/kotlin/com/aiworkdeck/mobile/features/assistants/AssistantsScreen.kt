@@ -47,13 +47,14 @@ import kotlinx.coroutines.launch
 internal const val CLOUD_ASSISTANT_KEY = "assistants.personal"
 private const val REFRESH_MS = 30_000L
 
-/** Runs [work] now and every 30 seconds while the screen is visible and [on]. */
+/** Runs [work] now and every 30 seconds while the screen is visible and [on]; not in maintenance, and at once after it. */
 @Composable
 internal fun WhileVisible(key: Any, on: Boolean, work: suspend () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latest by rememberUpdatedState(work)
-    LaunchedEffect(key, on, lifecycle) {
-        if (on) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { latest(); delay(REFRESH_MS) } }
+    val up = maintenanceNow() == null
+    LaunchedEffect(key, on && up, lifecycle) {
+        if (on && up) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { while (true) { latest(); delay(REFRESH_MS) } }
     }
 }
 
@@ -64,13 +65,14 @@ internal fun WhileVisible(key: Any, on: Boolean, work: suspend () -> Unit) {
 @Composable
 fun AssistantsScreen(home: AssistantsHome, covered: Boolean, account: AccountUser?, onSettings: () -> Unit, onCloud: () -> Unit) {
     WhileVisible(home, !covered) { home.refresh() }
+    val down = maintenanceNow()
     LightStatusBar()
     // Under a pushed page a screen reader must not find the list.
     Column(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics {} else Modifier).background(Tk.L.page).safeDrawingPadding()) {
         SheetTopBar(tr("assistants.title"), onClose = null, trailing = { AccountAvatarButton(account, onSettings) })
-        RefreshableList(loading = !home.loaded, onRefresh = { home.refresh() }, modifier = Modifier.weight(1f).testTag("assistants.list")) {
+        RefreshableList(loading = !home.loaded && down == null, onRefresh = { home.refresh() }, modifier = Modifier.weight(1f).testTag("assistants.list")) {
             if (home.gone) item(key = "gone") { QuietLine("assistants.gone", Modifier.testTag("assistants.gone")) }
-            notices(home.away, home.failed, home.loading) { home.scope.launch { home.refresh() } }
+            notices(home.away, home.failed, down, home.loading) { home.scope.launch { home.refresh() } }
             itemsIndexed(home.assistants, key = { _, a -> a.id }) { i, a ->
                 if (i > 0) Hairline(color = Tk.L.rule)
                 AssistantRow(a, home.pendingOf(a), dimmed = home.dimmed) { home.show(a) }
@@ -145,12 +147,12 @@ internal fun RefreshableList(loading: Boolean, onRefresh: suspend () -> Unit, mo
     }
 }
 
-/** One quiet line above the list: the computer is away, or the list did not load (with Retry). */
-internal fun LazyListScope.notices(away: String?, failed: String?, loading: Boolean, onRetry: () -> Unit) {
+/** One quiet line above the list: the computer is away, or the list did not load (with Retry), or the server is in maintenance ([down]). */
+internal fun LazyListScope.notices(away: String?, failed: String?, down: String?, loading: Boolean, onRetry: () -> Unit) {
     if (away != null) item(key = "away") { QuietLine(away, Modifier.testTag("assistants.away")) }
-    if (failed != null) item(key = "failed") {
-        StatusLine(tr(failed), Modifier.testTag("assistants.failed"), error = true, actionsEnabled = !loading, actions = listOf(tr("project.retry") to onRetry))
-    }
+    (down ?: failureSentence(failed, down))?.let { text -> item(key = "failed") {
+        StatusLine(text, Modifier.testTag("assistants.failed"), error = down == null, actionsEnabled = !loading, actions = listOf(tr("project.retry") to onRetry))
+    } }
 }
 
 /** Why there is nothing newer, at reading size: it is all there is to say on the page. */

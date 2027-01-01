@@ -32,7 +32,7 @@ struct ConversationCopyView: View {
                     if upgrade {
                         StatusLine(text: tr("personal.copy.upgrade")).padding(.horizontal, T.Sp.s4)
                     }
-                    if let error {
+                    if let error = MaintenanceState.shared.text(error) {
                         StatusLine(text: error, isError: true, retry: targets.isEmpty ? { attempt += 1 } : nil)
                             .padding(.horizontal, T.Sp.s4)
                             .transition(.opacity)
@@ -55,6 +55,7 @@ struct ConversationCopyView: View {
                     SheetCloseButton(action: onClose).disabled(choosing != nil).accessibilityIdentifier("personal.copy.close")
                 }
             }
+            .afterMaintenance(loading || choosing != nil || !targets.isEmpty ? nil : error) { attempt += 1 }
             .task(id: attempt) {
                 loading = true; error = nil
                 defer { loading = false }
@@ -78,7 +79,7 @@ struct ConversationCopyView: View {
                         onCloudCopied()
                     }
                     onClose()
-                } catch { self.error = target.desktop == nil ? userFacingMessage(for: error) : tr("personal.copy.unknown") }
+                } catch { self.error = target.desktop == nil ? userFacingMessage(for: error) : maintenanceOr(error, "personal.copy.unknown") }
             }
         } label: {
             HStack(spacing: T.Sp.s3) {

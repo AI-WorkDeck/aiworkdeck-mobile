@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { cloudConsent, getSession, setCaptureOrganizationEnabled } from '../../utils/api'
+import { cloudConsent, getSession, knownOr, setCaptureOrganizationEnabled } from '../../utils/api'
 import { claimCloudConsent } from '../../utils/cloud-consent'
 import { isRtl, t } from '../../utils/i18n'
 import type { Metrics } from '../../utils/layout'
@@ -48,10 +48,10 @@ Page({
       if (!agree) setCaptureOrganizationEnabled(false)
       this.agreed = agree
       if (!this.closed) wx.navigateBack()
-    } catch {
+    } catch (e) {
       if (this.session !== getSession()) return
-      if (this.closed) wx.showToast({ icon: 'none', title: t('cloudConsent.failed') })
-      else this.setData({ error: t('cloudConsent.failed') })
+      if (this.closed) wx.showToast({ icon: 'none', title: knownOr(e, 'cloudConsent.failed') })
+      else this.setData({ error: knownOr(e, 'cloudConsent.failed') })
     } finally {
       if (this.closed) this.finish(this.agreed)
       else this.setData({ busy: false })

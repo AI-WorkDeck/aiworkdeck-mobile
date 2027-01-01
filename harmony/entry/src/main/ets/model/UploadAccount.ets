@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { CaptureItem } from './Capture'
 import { TransferState } from './TransferState'
+import { organizingHeld } from './Organizing'
 
 /**
  * Whose capture is it (dev-board#2949). `scope` is the verified account (site origin + user id, stable across
@@ -20,16 +21,18 @@ export interface CaptureStamp {
 
 /**
  * Why the queue is not sending a capture with a project: taken under another account, with no account recorded,
- * or waiting until the signed-in account is verified (not uploading meanwhile).
+ * waiting until the signed-in account is verified (not uploading meanwhile), or still being organized by the server.
  */
 export enum UploadHold {
   otherAccount = 'otherAccount',
   confirmAccount = 'confirmAccount',
   verifyingAccount = 'verifyingAccount',
+  organizing = 'organizing',
 }
 
 export function holdMessageKey(hold: UploadHold): string {
   if (hold === UploadHold.otherAccount) return 'queue.otherAccount'
+  if (hold === UploadHold.organizing) return 'queue.stillOrganizing'
   return hold === UploadHold.verifyingAccount ? 'queue.accountVerifying' : 'queue.confirmAccount'
 }
 
@@ -38,15 +41,19 @@ export function uploadHoldOf(item: CaptureItem, now: CaptureStamp): UploadHold |
   if (item.project === null || (item.state !== TransferState.waiting && item.state !== TransferState.failed)) return null
   if (item.accountScope !== null) {
     if (now.accountScope === null) return UploadHold.verifyingAccount
-    return item.accountScope !== now.accountScope ? UploadHold.otherAccount : null
+    return item.accountScope !== now.accountScope ? UploadHold.otherAccount : organizingHoldOf(item)
   }
   if (item.captureSession !== null && item.captureSession === now.captureSession) {
-    return now.accountScope === null ? UploadHold.verifyingAccount : null
+    return now.accountScope === null ? UploadHold.verifyingAccount : organizingHoldOf(item)
   }
   return UploadHold.confirmAccount
 }
 
-/** Waiting for its account, not for its turn: it stays on the phone, and "uploading" would be untrue. */
+function organizingHoldOf(item: CaptureItem): UploadHold | null {
+  return item.state === TransferState.waiting && organizingHeld(item.organizingSince, Date.now()) ? UploadHold.organizing : null
+}
+
+/** Held, not waiting for its turn: it stays on the phone, and "uploading" would be untrue. */
 export function isHeldOnPhone(item: CaptureItem, now: CaptureStamp): boolean {
   return item.state === TransferState.waiting && uploadHoldOf(item, now) !== null
 }
@@ -107,7 +114,8 @@ export function buildRetryPlan(items: CaptureItem[], ids: string[] | null, accou
   for (const item of items) {
     if (ids !== null && !ids.includes(item.id)) continue
     const candidate: boolean = item.state === TransferState.failed ||
-      (item.state === TransferState.waiting && account !== null && item.accountScope !== account.scope)
+      (item.state === TransferState.waiting &&
+        ((account !== null && item.accountScope !== account.scope) || organizingHeld(item.organizingSince, Date.now())))
     if (!candidate) continue
     if (item.project === null) { unassigned++; continue }
     if (account === null || item.accountScope === account.scope) ready.push(item.id)

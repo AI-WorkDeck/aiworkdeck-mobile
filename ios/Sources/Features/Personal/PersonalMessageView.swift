@@ -9,7 +9,11 @@ struct PersonalMessageView: View {
     let message: PersonalMessage
     var failed = false
     var failureReason: String? = nil
+    var refresh: (() -> Void)? = nil
+    var canRefresh = true
     var retry: () -> Void = {}
+    /// It may have been sent: the reason stands alone, in full.
+    private var maybeProcessed: Bool { failureReason == tr("error.maybeProcessed") }
 
     var body: some View {
         if message.role == "assistant" {
@@ -38,8 +42,15 @@ struct PersonalMessageView: View {
                     .containerRelativeFrame(.horizontal, alignment: .trailing) { width, _ in width * 0.8 }
                 if failed {
                     HStack(spacing: T.Sp.s2) {
-                        Text(tr("personal.notSent")).font(T.F.small()).foregroundStyle(T.LD.danger)
-                            .accessibilityIdentifier("personal.notSent")
+                        if !maybeProcessed {
+                            Text(tr("personal.notSent")).font(T.F.small()).foregroundStyle(T.LD.danger)
+                                .accessibilityIdentifier("personal.notSent")
+                        } else if let refresh {
+                            Button(tr("common.refresh"), action: refresh)
+                                .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                                .disabled(!canRefresh)
+                                .accessibilityIdentifier("personal.refreshSent")
+                        }
                         Button(tr("project.retry"), action: retry)
                             .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
                             .accessibilityIdentifier("personal.retrySend")
@@ -50,7 +61,7 @@ struct PersonalMessageView: View {
                             .font(T.F.small())
                             .foregroundStyle(T.LD.fgMuted)
                             .multilineTextAlignment(.trailing)
-                            .lineLimit(2)
+                            .lineLimit(maybeProcessed ? nil : 2)
                             .containerRelativeFrame(.horizontal, alignment: .trailing) { width, _ in width * 0.8 }
                             .accessibilityIdentifier("personal.notSentReason")
                             .transition(.opacity)

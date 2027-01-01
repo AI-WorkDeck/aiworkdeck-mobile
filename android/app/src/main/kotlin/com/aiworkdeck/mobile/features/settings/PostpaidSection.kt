@@ -33,18 +33,20 @@ private class PostpaidLoad {
     private val backend = ServiceLocator.backend.accountSnapshot()
     var state by mutableStateOf<PostpaidState?>(null); private set
     var busy by mutableStateOf(false); private set
-    var failed by mutableStateOf(false); private set
+    /** The sentence for a request that failed. */
+    var failed by mutableStateOf<String?>(null); private set
     suspend fun load(accept: Boolean = false, resume: Boolean = false) {
         if (busy) return
-        busy = true; failed = false
+        busy = true; failed = null
         try {
-            if (resume) { com.aiworkdeck.mobile.services.CloudEpoch.invalidate(); ServiceLocator.queue.pauseCloudUploads() }
+            // Asked first: uploads are only paused once the server is known to be there.
+            if (resume) { backend.cloudBillingState(); com.aiworkdeck.mobile.services.CloudEpoch.invalidate(); ServiceLocator.queue.pauseCloudUploads() }
             state = if (com.aiworkdeck.mobile.ScreenshotMode.demo) com.aiworkdeck.mobile.ScreenshotMode.demoPostpaid
             else if (accept || (resume && state?.cloudAccess?.frozen == true)) backend.acceptPostpaid(requireNotNull(state).billing.policyVersion, resume) else backend.cloudBillingState()
             if (accept || resume) { backend.reconnectCloud() }
         }
         catch (e: CancellationException) { throw e }
-        catch (_: Exception) { failed = true }
+        catch (e: Exception) { failed = maintenanceOr(e, "balance.unavailable") }
         finally { busy = false }
     }
 }
@@ -55,7 +57,7 @@ fun PostpaidPage(canRepay: Boolean, repay: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val model = remember { PostpaidLoad() }
     LaunchedEffect(Unit) { model.load() }
-    PostpaidDetail(state = model.state, busy = model.busy, failed = model.failed, canRepay = canRepay, repay = repay, onClose = onClose,
+    PostpaidDetail(state = model.state, busy = model.busy, failed = maintained(model.failed) { model.load() }, canRepay = canRepay, repay = repay, onClose = onClose,
         reload = { accept, resume -> scope.launch { model.load(accept, resume) } })
 }
 
@@ -71,9 +73,10 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
     var open by remember { mutableStateOf(com.aiworkdeck.mobile.ScreenshotMode.sheet == "postpaid") }
     LaunchedEffect(Unit) { model.load() }
 
+    val failed = maintained(model.failed) { model.load() }
     val b = state?.billing
     val status: String? = when {
-        model.failed -> "—"
+        failed != null -> "—"
         b == null -> null
         b.debtCents > 0 -> amount(b.debtCents, b.cashCurrency)
         !b.accepted -> tr("postpaid.status.off")
@@ -86,7 +89,7 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
     if (open) {
         val close = { open = false; scope.launch { model.load() }; Unit }
         PostpaidDetail(
-            state = state, busy = model.busy, failed = model.failed, canRepay = canRepay,
+            state = state, busy = model.busy, failed = failed, canRepay = canRepay,
             repay = { close(); repay() }, onClose = close,
             reload = { accept, resume -> scope.launch { model.load(accept, resume) } },
         )
@@ -99,7 +102,7 @@ fun PostpaidSection(canRepay: Boolean, repay: () -> Unit) {
  */
 @Composable
 private fun PostpaidDetail(
-    state: PostpaidState?, busy: Boolean, failed: Boolean, canRepay: Boolean,
+    state: PostpaidState?, busy: Boolean, failed: String?, canRepay: Boolean,
     repay: () -> Unit, onClose: () -> Unit, reload: (accept: Boolean, resume: Boolean) -> Unit,
 ) {
     var confirm by remember { mutableStateOf(false) }
@@ -112,7 +115,7 @@ private fun PostpaidDetail(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth()
                     .padding(horizontal = Tk.Sp.s4).padding(bottom = Tk.Sp.s6),
             ) {
-                if (failed) StatusLine(tr("balance.unavailable"), error = true, actions = listOf(tr("project.retry") to { reload(false, false) }),
+                if (failed != null) StatusLine(failed, error = true, actions = listOf(tr("project.retry") to { reload(false, false) }),
                     actionsEnabled = !busy, modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
                 if (state != null) {
                     val b = state.billing

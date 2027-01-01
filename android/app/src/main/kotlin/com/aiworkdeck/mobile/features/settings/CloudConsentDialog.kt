@@ -35,7 +35,10 @@ import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
+import com.aiworkdeck.mobile.design.maintenanceOr
 import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.services.Maintenance
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
 import kotlinx.coroutines.CancellationException
@@ -55,10 +58,10 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
     fun save(agree: Boolean) {
         if (busy) return
-        busy = true; failed = false
+        busy = true; failed = null
         scope.launch {
             try {
                 backend.setCloudConsent(agree)
@@ -66,7 +69,7 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
                 // A no switches the sorting off: Settings shows it, and switching it on again offers the consent again.
                 if (!agree) ServiceLocator.prefs.setOrganizeCaptures(account, false)
                 onAnswered(agree)
-            } catch (e: CancellationException) { throw e } catch (_: Exception) { failed = true } finally { busy = false }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { failed = maintenanceOr(e, "cloudConsent.failed") } finally { busy = false }
         }
     }
     // As in ConfirmDialog: the dialog's window follows the phone's direction, its content the app's.
@@ -82,7 +85,7 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
                         TextLinkButton(tr("cloudConsent.view"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, color = Tk.L.fgMuted,
                             modifier = Modifier.offset(x = -Tk.Sp.s2))   // in line with the text: the button has its own padding
                         if (question == CloudConsentQuestion.First) Text(tr("cloudConsent.once"), style = Fonts.small(), color = Tk.L.fgMuted)
-                        if (failed) Text(tr("cloudConsent.failed"), style = Fonts.small(), color = Tk.L.danger)
+                        maintained(failed)?.let { Text(it, style = Fonts.small(), color = if (Maintenance.shared.isLine(it)) Tk.L.fgMuted else Tk.L.danger) }
                         FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (question == CloudConsentQuestion.Agreed) TextLinkButton(tr("common.close"), onDismiss, enabled = !busy, color = Tk.L.accentText)
                             TextLinkButton(tr(if (question == CloudConsentQuestion.Agreed) "cloudConsent.withdraw" else "cloudConsent.decline"),

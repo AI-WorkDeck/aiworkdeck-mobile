@@ -1,6 +1,7 @@
 import { cloudCanWrite, cloudNoticeKey } from './cloud-access'
 import { backupConsent, billingEntry, setBackupConsent, getSession, type BackupConsent } from './api'
 import { t } from './i18n'
+import { maintenanceText } from './maintenance'
 
 let promptSession: string | null = null
 /** No local grant: only a saved server decision authorizes backup and later offline retrieval. */
@@ -27,6 +28,6 @@ export async function promptBackupOnFirstUse(): Promise<void> {
     if (session !== getSession()) return
     if (!current.decided && cloudCanWrite(current)) await chooseBackupConsent(current)
   } catch {
-    if (session === getSession()) wx.showToast({ icon: 'none', title: t('backup.error') })
+    if (session === getSession()) wx.showToast({ icon: 'none', title: maintenanceText() || t('backup.error') })
   } finally { if (promptSession === session) promptSession = null }
 }

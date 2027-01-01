@@ -5,6 +5,9 @@ import Foundation
 /// Resumes the same persisted transaction after an unknown network outcome.
 /// A target delivery receipt alone never authorizes a local project change.
 actor ArchiveMoveQueue {
+    /// Registering or retrying a move again by itself after a 502 (dev-board#3198). Off: it stops at once and waits for the user.
+    nonisolated(unsafe) static var autoResend = false
+
     static let shared = ArchiveMoveQueue(store: .shared, service: API.shared)
     private let store: EvidenceStore
     private let service: any ArchiveMoveServing
@@ -39,6 +42,7 @@ actor ArchiveMoveQueue {
             $0.retryRequested = true
             $0.registrationRejected = false
             $0.lastError = nil
+            $0.gatewayFailures = nil
         }
         await onChange?()
     }
@@ -56,16 +60,20 @@ actor ArchiveMoveQueue {
                 guard let move = item.archiveMove, move.accountBinding == account.binding,
                       move.status != .done, !move.registrationRejected,
                       move.status != .failed || move.retryRequested else { continue }
-                await advance(item, move: move, account: account)
+                guard await advance(item, move: move, account: account) else { return }
             }
         } while runAgain
     }
 
-    private func advance(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async {
+    /// False when the server is in maintenance: the round ends and every move waits as it is.
+    private func advance(_ item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) async -> Bool {
         let provider = currentAccount
         let isCurrent: @Sendable () -> Bool = { provider() == account }
+        // True while the request on its way sends something again, not while it only asks.
+        var sending = !move.registered || move.retryRequested
+        var uploading = false // the capture itself is sent again like any upload
         do {
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let reply: ArchiveMoveReply
             if !move.registered {
                 // Registration must precede upload, including after a lost registration response.
@@ -75,41 +83,54 @@ actor ArchiveMoveQueue {
             } else {
                 reply = try await service.moveStatus(move, account: account)
             }
-            guard isCurrent() else { return }
+            sending = false
+            guard isCurrent() else { return true }
             try await store.applyArchiveMoveReply(item.id, requestID: move.requestID, reply: reply,
                                                   accountIsCurrent: isCurrent)
             await onChange?()
             guard isCurrent(), let latest = try await store.archiveMoveItem(item.id),
                   let pending = latest.archiveMove, pending.requestID == move.requestID,
-                  pending.status == .waitingTarget, !pending.targetUploaded else { return }
+                  pending.status == .waitingTarget, !pending.targetUploaded else { return true }
             guard FileManager.default.fileExists(atPath: latest.localURL.path) else {
                 throw APIError(message: tr("queue.copyMissing"))
             }
             guard try EvidenceStore.sha256(of: latest.localURL) == pending.sha256 else {
                 throw APIError(message: tr("queue.copyCorrupt"))
             }
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
+            sending = true; uploading = true
             try await service.uploadMoveTarget(latest, move: pending, account: account)
-            guard isCurrent() else { return }
+            sending = false
+            guard isCurrent() else { return true }
             try await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.targetUploaded = true; $0.lastError = nil
             }
             await onChange?()
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let status = try await service.moveStatus(pending, account: account)
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             try await store.applyArchiveMoveReply(item.id, requestID: move.requestID, reply: status,
                                                   accountIsCurrent: isCurrent)
             await onChange?()
+        } catch is MaintenanceError {
+            return false
         } catch {
-            guard isCurrent() else { return }
+            guard isCurrent() else { return true }
             let message = userFacingMessage(for: error)
             let rejected = !move.registered && error is ArchiveMoveRegistrationRejected
+            let gateway = sending && (error as? APIError)?.status == 502, stop = !uploading && !Self.autoResend
             try? await store.updateArchiveMove(item.id, requestID: move.requestID, accountIsCurrent: isCurrent) {
                 $0.lastError = message
                 if rejected { $0.registrationRejected = true; $0.status = .failed; $0.retryRequested = false }
+                if gateway {
+                    let failures = ($0.gatewayFailures ?? 0) + 1
+                    $0.gatewayFailures = failures
+                    // Sent again by itself as often as allowed: it stays unfinished until the user retries the move.
+                    if stop || failures > ContractStates.maxAutoRetries { $0.status = .failed; $0.retryRequested = false }
+                }
             }
             await onChange?()
         }
+        return true
     }
 }

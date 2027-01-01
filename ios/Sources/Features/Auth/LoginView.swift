@@ -105,7 +105,7 @@ struct LoginView: View {
                     .id(Self.fieldsAnchor)
                     agreementRow
                         .padding(.top, T.Sp.s3)
-                    if let error {
+                    if let error = MaintenanceState.shared.text(error) {
                         StatusLine(text: error, isError: true)
                             .accessibilityIdentifier("login.error")
                             .padding(.top, T.Sp.s1)

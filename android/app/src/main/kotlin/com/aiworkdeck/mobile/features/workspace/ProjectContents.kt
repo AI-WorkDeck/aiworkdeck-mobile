@@ -61,6 +61,7 @@ import com.aiworkdeck.mobile.design.RowItem
 import com.aiworkdeck.mobile.design.Segmented
 import com.aiworkdeck.mobile.design.LocalWindowLayout
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.library.LibraryScreen
 import com.aiworkdeck.mobile.model.CaptureItem
@@ -172,6 +173,7 @@ internal fun ProjectContents(
         query = ""; folder = ""; closeReading()
         load()
     }
+    val shownError = maintained(error) { load() }
     BackHandler(enabled = selection != null || folder.isNotEmpty() || reader.busy) {
         when {
             reader.busy -> Unit
@@ -207,7 +209,7 @@ internal fun ProjectContents(
                 ) {
                     FilesPane(project, storage, locationAlias = { locationAlias = it }, folder, { folder = it }, query, { query = it },
                         files = if (loadedKey == storageKey) files else emptyList(), truncated = truncated && loadedKey == storageKey,
-                        loading = loading, error = error, busy = reader.busy, selectedRow = reading?.file?.rowID,
+                        loading = loading, error = shownError, failed = error != null, busy = reader.busy, selectedRow = reading?.file?.rowID,
                         onRefresh = { scope.launch { load() } }, onOpen = ::open)
                 }
                 if (reading != null) Box(
@@ -231,7 +233,7 @@ internal fun ProjectContents(
 private fun FilesPane(
     project: RelayProject, storage: RelayProject, locationAlias: (String) -> Unit,
     folder: String, onFolder: (String) -> Unit, query: String, onQuery: (String) -> Unit,
-    files: List<ProjectFile>, truncated: Boolean, loading: Boolean, error: String?, busy: Boolean, selectedRow: String?,
+    files: List<ProjectFile>, truncated: Boolean, loading: Boolean, error: String?, failed: Boolean, busy: Boolean, selectedRow: String?,
     onRefresh: () -> Unit, onOpen: (ProjectFile) -> Unit,
 ) {
     val context = LocalContext.current
@@ -296,7 +298,7 @@ private fun FilesPane(
                     }
                     Hairline(color = Tk.L.rule)
                 }
-                if (!loading && error == null && entries.isEmpty()) item(key = "empty") {
+                if (!loading && !failed && entries.isEmpty()) item(key = "empty") {
                     val cloud = storage.deviceId == "cloud" || storage.deviceId.startsWith("cloud:")
                     GateState(tr(if (query.isEmpty()) "workspace.noFiles" else "workspace.noMatches"), tr(if (cloud) "workspace.cloudHint" else "workspace.desktopHint"),
                         primary = null, modifier = Modifier.padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s10).arrive())
@@ -337,7 +339,7 @@ private fun ReaderPane(file: ProjectFile, cloud: Boolean, state: ReaderState, on
                 LoadingLine()
                 Text(tr(if (cloud) "workspace.cloudDownload" else "workspace.downloading"), style = Fonts.body(), color = Tk.L.fgMuted)
             }
-            state.error?.let { StatusLine(it, error = true) }
+            maintained(state.error)?.let { StatusLine(it, error = true) }
             when {
                 state.canConfirm -> {
                     Text(state.quote.orEmpty(), style = Fonts.lead(), color = Tk.L.fg)

@@ -73,6 +73,7 @@ import com.aiworkdeck.mobile.design.Hairline
 import com.aiworkdeck.mobile.design.RowItem
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.library.LibraryScreen
 import com.aiworkdeck.mobile.features.library.ViewerScreen
@@ -136,6 +137,7 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
         } finally { loading = false }
     }
     if (browse) LaunchedEffect(Unit) { load() }
+    val shownError = maintained(error) { load() }
 
     fun capture(project: RelayProject) {
         // A running recording keeps its destination; the button then only returns to it.
@@ -162,7 +164,7 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
                 SheetTopBar(tr("workspace.title"), onClose = onClose)
                 StatusLine(tr("files.error.closed"), error = true, modifier = Modifier.padding(horizontal = Tk.Sp.s5))
             } else if (project == null) {
-                ProjectList(projects, search, { search = it }, loading, error,
+                ProjectList(projects, search, { search = it }, loading, shownError, failed = error != null,
                     showsDueDiligence = showsCaseLibrary(BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion),
                     onRefresh = { scope.launch { load() } }, onClose = onClose,
                     onSettings = { route = Route.Settings }, onSelect = { selected = it },
@@ -198,7 +200,7 @@ fun WorkspaceScreen(model: AppModel, initialProject: RelayProject?, browse: Bool
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProjectList(
-    projects: List<RelayProject>, search: String, onSearch: (String) -> Unit, loading: Boolean, error: String?,
+    projects: List<RelayProject>, search: String, onSearch: (String) -> Unit, loading: Boolean, error: String?, failed: Boolean,
     showsDueDiligence: Boolean, onRefresh: () -> Unit, onClose: () -> Unit, onSettings: () -> Unit,
     onSelect: (RelayProject) -> Unit, onQuickCapture: () -> Unit, onLibrary: () -> Unit,
 ) {
@@ -241,7 +243,7 @@ private fun ProjectList(
                     }
                     Hairline(Modifier.padding(horizontal = Tk.Sp.s5), color = Tk.L.rule)
                 }
-                if (!loading && error == null && projects.isEmpty()) item(key = "empty") {
+                if (!loading && !failed && projects.isEmpty()) item(key = "empty") {
                     GateState(tr("project.emptyTitle"), tr("project.emptyHint"), primary = tr("project.reload") to onRefresh,
                         modifier = Modifier.padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s10))
                 } else if (projects.isNotEmpty() && matches.isEmpty()) item(key = "no-match") {

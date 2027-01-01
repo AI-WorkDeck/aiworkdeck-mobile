@@ -6,7 +6,9 @@ import { StatusMerge, TransferEvent, TransferState, TransferStateOps } from '../
 import { Backoff } from '../model/Backoff'
 import { uploadFileName } from '../model/UploadNaming'
 import { ApiError, Unauthorized } from '../model/Envelope'
+import { MaintenanceError } from './Maintenance'
 import { RetryPlan, UploadAccount, UploadAccountChanged, sameAccount, sendableFor } from '../model/UploadAccount'
+import { CaptureOrganizingError, organizingDelay, organizingHeld } from '../model/Organizing'
 import { tr } from '../design/L10n'
 import { EvidenceStore } from './EvidenceStore'
 import { Uploader } from './Uploader'
@@ -52,6 +54,8 @@ export class UploadQueue {
   private running: boolean = false
   /** 失败次数计数，纯内存、不落盘（lastError 只留最近一条原因，推不出次数）。 */
   private readonly attempts: Map<string, number> = new Map<string, number>()
+  /** When a capture still being organized may be sent again; in memory, so a reopened app asks at once. */
+  private readonly organizingNextAt: Map<string, number> = new Map<string, number>()
   private readonly backoff: Backoff = new Backoff()
   /** 队列里最近一次遇到 4010：AppModel 据此触发登出，本类不碰界面、不弹提示。 */
   private unauthorized: boolean = false
@@ -66,12 +70,16 @@ export class UploadQueue {
    */
   private readonly account: (() => Promise<UploadAccount | null>) | null
 
+  /** The maintenance sentence of the account's address, '' when it is up (dev-board#3198). */
+  private readonly maintenance: () => string
+
   constructor(store: EvidenceStore, uploader: Uploader, backend: Backend,
-    account: (() => Promise<UploadAccount | null>) | null = null) {
+    account: (() => Promise<UploadAccount | null>) | null = null, maintenance: () => string = (): string => '') {
     this.store = store
     this.uploader = uploader
     this.backend = backend
     this.account = account
+    this.maintenance = maintenance
   }
 
   /**
@@ -90,7 +98,7 @@ export class UploadQueue {
     this.running = true
     try {
       await this.recoverStale()
-      await this.releaseScratchWithoutStorage()
+      if (this.maintenance().length === 0) await this.releaseScratchWithoutStorage()
       let account: UploadAccount | null = null
       while (true) {
         // Generation first, then the account: a sign-in in between fails the upload (generation) instead of
@@ -99,6 +107,8 @@ export class UploadQueue {
         const gate: Gate = await this.gate()
         if (!gate.open) break
         account = gate.account
+        // Nothing is sent during maintenance; the queue is started again when it is over.
+        if (this.maintenance().length > 0) break
         const item: CaptureItem | null = await this.nextPending(account)
         if (item === null) break
         const ok: boolean = await this.uploadOne(item, generation)
@@ -112,7 +122,12 @@ export class UploadQueue {
 
   /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
   async autoKick(): Promise<void> {
-    if (this.running) return
+    if (this.running || this.maintenance().length > 0) return
+    let due: boolean = false
+    for (const id of Array.from(this.organizingNextAt.keys())) {
+      if (!this.organizingLater(id)) { this.organizingNextAt.delete(id); due = true }
+    }
+    if (due) this.emit()   // sent again now, or past its time and shown as such
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     const hasFailed: boolean = items.some((i: CaptureItem): boolean => i.state === TransferState.failed)
     const hasWork: boolean = items.some((i: CaptureItem): boolean =>
@@ -139,7 +154,7 @@ export class UploadQueue {
    */
   async retryPlan(ids: string[] | null): Promise<RetryPlan> {
     const gate: Gate = await this.gate()
-    if (!gate.open) throw new ApiError(1, tr('queue.accountUnverified'))
+    if (!gate.open) throw this.notNow('queue.accountUnverified')
     return await this.store.retryPlan(ids, gate.account)
   }
 
@@ -150,9 +165,13 @@ export class UploadQueue {
    */
   async retry(plan: RetryPlan, confirmed: boolean): Promise<void> {
     const gate: Gate = await this.gate()
-    if (!gate.open || !sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
+    if (!gate.open) throw this.notNow('queue.retryAccountChanged')
+    if (!sameAccount(gate.account, plan.account)) throw new ApiError(1, tr('queue.retryAccountChanged'))
     const queued: string[] = await this.store.retry(plan, confirmed)
-    for (const id of queued) this.attempts.delete(id)
+    for (const id of queued) {
+      this.attempts.delete(id)
+      this.organizingNextAt.delete(id)
+    }
     if (queued.length > 0) this.emit()
     await this.kick()
   }
@@ -167,6 +186,7 @@ export class UploadQueue {
    */
   async checkDelivered(): Promise<Map<string, string>> {
     const expiry: Map<string, string> = new Map<string, string>()
+    if (this.maintenance().length > 0) return expiry
     const gate: Gate = await this.gate()
     if (!gate.open) return expiry
     const owner: UploadAccount | null = gate.account
@@ -222,6 +242,12 @@ export class UploadQueue {
 
   // ---- 内部 ----
 
+  /** Why the account cannot be known now: maintenance if that is it, else the given line. */
+  private notNow(key: string): Error {
+    const line: string = this.maintenance()
+    return line.length > 0 ? new MaintenanceError(line) : new ApiError(1, tr(key))
+  }
+
   /**
    * 滞留的「传输中」= 上一次进程死在上传半路。串行队列走到这里没有任何在途上传，
    * 所以此刻所有 uploading 都是尸体——按契约的 app_launch 回拨重传，
@@ -254,7 +280,13 @@ export class UploadQueue {
       i.project !== null && (i.project.isDefault === true || i.project.projectType === 'SCRATCH') &&
       (i.state === TransferState.waiting || i.state === TransferState.failed) &&
       (owner === null || sendableFor(i, owner))).map((i: CaptureItem): string => i.id)
-    if (ids.length === 0 || await this.backend.persistentCloudWritable()) return
+    if (ids.length === 0) return
+    try {
+      if (await this.backend.persistentCloudWritable()) return
+    } catch (e) {
+      if (e instanceof MaintenanceError) return   // not an answer: nothing is given back to the phone
+      throw e as Error
+    }
     if (owner !== null) {
       const after: Gate = await this.gate()
       if (!sameAccount(owner, after.account)) return
@@ -269,15 +301,25 @@ export class UploadQueue {
   private async nextPending(account: UploadAccount | null): Promise<CaptureItem | null> {
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     const pending: CaptureItem[] = items.filter((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
+      this.maySend(i, account))
     return pending.length === 0 ? null : pending[pending.length - 1]
+  }
+
+  private maySend(i: CaptureItem, account: UploadAccount | null): boolean {
+    return !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null &&
+      (account === null || sendableFor(i, account)) && !organizingHeld(i.organizingSince, Date.now()) && !this.organizingLater(i.id)
+  }
+
+  private organizingLater(id: string): boolean {
+    const at: number | undefined = this.organizingNextAt.get(id)
+    return at !== undefined && Date.now() < at
   }
 
   private async hasActionableWaiting(account: UploadAccount | null): Promise<boolean> {
     if (this.account !== null && account === null) return false
     const items: CaptureItem[] = await this.store.loadAllAccounts()
     return items.some((i: CaptureItem): boolean =>
-      !i.cloudResumeRequired && i.state === TransferState.waiting && i.project !== null && (account === null || sendableFor(i, account)))
+      this.maySend(i, account))
   }
 
   /**
@@ -298,7 +340,7 @@ export class UploadQueue {
     return { open: true, account: account }
   }
 
-  /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
+  /** 一件的上传。成功或还在整理 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
   private async uploadOne(item: CaptureItem, generation: number): Promise<boolean> {
     const project: RelayProject | null = item.project
     if (project === null) return false
@@ -319,27 +361,41 @@ export class UploadQueue {
       this.emit()
       return true
     } catch (e) {
-      if (e instanceof UploadAccountChanged) {
-        // Not a failure: the account changed after the pick. The capture waits for its own account.
+      if (e instanceof UploadAccountChanged || e instanceof MaintenanceError) {
+        // Not a failure: the account changed after the pick and the capture waits for its own account, or the service
+        // is under maintenance and it waits for the end of that.
         await this.store.updateState(item.id, TransferState.waiting, 0, null)
         this.progress.delete(item.id)
         this.emit()
         return false
       }
+      if (e instanceof CaptureOrganizingError) {
+        // Not a failure and not counted; it says nothing about the others, so they go on.
+        const since: number = await this.store.recordOrganizing(item.id)
+        this.organizingNextAt.set(item.id, Date.now() + organizingDelay(since, Date.now()))
+        this.progress.delete(item.id)
+        this.emit()
+        return true
+      }
       if (e instanceof Unauthorized) {
         this.unauthorized = true
         await this.recordFailure(item.id, messageOf(e), false)
       } else {
-        await this.recordFailure(item.id, messageOf(e), true)
+        await this.recordFailure(item.id, messageOf(e), true, e instanceof ApiError && (e as ApiError).code === 502)
       }
       return false
     }
   }
 
   /** 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。 */
-  private async recordFailure(id: string, message: string, backoff: boolean): Promise<void> {
-    this.attempts.set(id, this.attemptsOf(id) + 1)
-    await this.store.updateState(id, TransferState.failed, 0, message)
+  private async recordFailure(id: string, message: string, backoff: boolean, gateway: boolean = false): Promise<void> {
+    // A 502 has its own count, on disk (dev-board#3198); no network and the rest keep theirs in memory.
+    if (gateway) {
+      await this.store.recordGatewayFailure(id, message)
+    } else {
+      this.attempts.set(id, this.attemptsOf(id) + 1)
+      await this.store.updateState(id, TransferState.failed, 0, message)
+    }
     this.progress.delete(id)
     if (backoff) {
       this.backoff.onFailure(Date.now())
@@ -357,7 +413,7 @@ export class UploadQueue {
     if (!gate.open) return
     const account: UploadAccount | null = gate.account
     const items: CaptureItem[] = await this.store.loadAllAccounts()
-    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired &&
+    const failed: CaptureItem[] = items.filter((i: CaptureItem): boolean => !i.cloudResumeRequired && !i.gatewayExhausted &&
       i.state === TransferState.failed && (account === null || sendableFor(i, account)))
     let any: boolean = false
     for (const f of failed) {

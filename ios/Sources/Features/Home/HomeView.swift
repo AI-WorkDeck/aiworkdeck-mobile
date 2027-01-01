@@ -701,6 +701,7 @@ struct HomeView: View {
     }
 
     private var linkCaption: String {
+        if let down = MaintenanceState.shared.line { return down }
         guard model.link.isOnline else {
             // 离线时说清楚已经等了多久 —— 照片悬在中转区这件事不能藏
             if let t = model.link.lastSyncedAt {

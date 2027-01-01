@@ -20,6 +20,7 @@ import com.aiworkdeck.mobile.services.BillingBalance
 import com.aiworkdeck.mobile.services.CaptureVisibility
 import com.aiworkdeck.mobile.services.HiddenCaptures
 import com.aiworkdeck.mobile.services.Loc
+import com.aiworkdeck.mobile.services.Maintenance
 import com.aiworkdeck.mobile.services.LoginResult
 import com.aiworkdeck.mobile.services.MediaUsage
 import com.aiworkdeck.mobile.services.RecordingState
@@ -141,6 +142,27 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // The upload queue changes captures on its own (sent, failed, handed back from 临时项目): show it at once.
         viewModelScope.launch { queue.changes.collect { refresh() } }
         archiveMoves.onChange = { refresh() }
+        viewModelScope.launch {
+            var down = emptySet<String>()
+            Maintenance.shared.lines.collect { lines ->
+                val here = backend.origin
+                val over = here in down && here !in lines
+                down = lines.keys
+                if (over && _isSignedIn.value) launch { catchUp() }
+            }
+        }
+    }
+
+    /** Maintenance is over: everything the heartbeat would do, now, and the captures that waited go out. */
+    private suspend fun catchUp() {
+        UploadWorker.enqueue(getApplication<Application>())
+        refreshMissingAccount()
+        kickArchiveMoves()
+        refreshDesktopOnline()
+        readDelivered()
+        queue.autoKick()
+        queue.kick()
+        refresh()
     }
 
     override fun onCleared() {
@@ -204,6 +226,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun readDelivered() {
+        if (backend.maintenanceLine() != null) return   // what is shown stays
         val asked = backend.identity()
         val expiry = queue.checkDelivered()
         if (backend.identity() == asked) _cloudExpiry.value = expiry
@@ -243,10 +266,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(60_000)
                 if (!_isSignedIn.value) continue
-                refreshMissingAccount()
-                queue.autoKick()
-                readDelivered()
-                kickArchiveMoves()
+                if (backend.maintenanceLine() == null) { // otherwise only the one probe asks
+                    refreshMissingAccount()
+                    queue.autoKick()
+                    readDelivered()
+                    kickArchiveMoves()
+                }
                 refreshDesktopOnline()
                 refresh()
                 if (queue.consumeUnauthorized()) signOut()
@@ -257,7 +282,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** 统一目录长期保留项目；在线状态只认来源位置的真实心跳。 */
     private suspend fun refreshDesktopOnline() {
         val current = _selectedProject.value ?: return
-        try {
+        if (backend.maintenanceLine() == null) try {
             val projects = backend.myProjects()
             // Only if the user did not pick another project while this poll was in flight.
             if (_selectedProject.value == current && reconcileSelection(projects)) return
@@ -317,10 +342,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
+    private fun accountUnverified(): String = backend.maintenanceLine() ?: tr("queue.accountUnverified")
+
     /** The queue page's retry while the account is not verified: some captures cannot be shown until it is. */
     fun verifyAccount(onError: (String) -> Unit = {}) {
         viewModelScope.launch {
-            if (archiveMoveBinding() == null && fetchAccount() == null) { onError(tr("queue.accountUnverified")); return@launch }
+            if (archiveMoveBinding() == null && fetchAccount() == null) { onError(accountUnverified()); return@launch }
             refresh()
             queue.kick()
         }
@@ -610,17 +637,22 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun dismissRetryPrompt() = retryGate.dismiss()
 
     private fun saying(onError: (String) -> Unit, work: suspend () -> Unit) {
+        probeMaintenance()
         viewModelScope.launch {
             try { work() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { onError(userFacingMessage(e)) }
+            catch (e: Exception) { onError(userFacingMessage(e).let { if (it == tr("queue.accountUnverified")) accountUnverified() else it }) }
         }
     }
+
+    /** A retry asks at once whether maintenance is over; nothing happens outside maintenance. */
+    fun probeMaintenance() { Maintenance.shared.probeNow(backend.origin) }
 
     /** Sends the captures of [prompt] to the account it names; refused once that account is no longer the signed-in one. */
     fun confirmRetry(prompt: RetryPrompt, onError: (String) -> Unit = {}) = saying(onError) { retryGate.confirm(prompt) }
 
     /** 单件重试。队列页每行都有，不用为了一条失败去点「全部重试」。 */
     fun retry(id: String, onError: (String) -> Unit = {}) {
+        probeMaintenance()
         val move = _items.value.firstOrNull { it.id == id }?.archiveMove
         if (move != null && move.status != ArchiveMoveStatus.done) {
             viewModelScope.launch {
@@ -643,7 +675,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun checkDelivered() {
         viewModelScope.launch {
             readDelivered()
-            kickArchiveMoves()
+            if (backend.maintenanceLine() == null) kickArchiveMoves()
             refresh()
         }
     }

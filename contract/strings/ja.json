@@ -453,6 +453,7 @@
   "error.regionCnOnly": "現在中国大陸の携帯電話番号のみ対応しています。",
   "error.rateLimited": "試行回数が多すぎます。1分待ってから再試行してください。",
   "error.serviceUnavailable": "サービスが一時的に利用できません。しばらくしてからもう一度お試しください。",
+  "error.maybeProcessed": "リクエストはすでに処理されている可能性があります。更新して結果を確認してから、再試行するかどうかを決めてください。",
   "diag.cameraError": "カメラエラー",
   "diag.noErrMsg": "(errMsgなし)",
   "diag.payFailed": "決済エラー",
@@ -526,7 +527,7 @@
   "organize.ready": "自動整理済み",
   "organize.review": "認識結果の確認が必要です",
   "organize.unknown": "整理結果を受信できませんでした。保存先のファイルを確認してください",
-  "organize.notApplied": "自動整理は未適用・元の名前を保持",
+  "organize.notApplied": "元のファイルを元の名前で保存済み・自動整理なし",
   "cloudConsent.title": "内容が中国本土以外で処理されることがあります。同意しますか？",
   "cloudConsent.message": "スマートフォンの記録整理、会話アシスタント、顧客向け Q&A アシスタントは [[brand]] のクラウドで動作します。使用時に、関連する内容が中国本土以外で処理されることがあります。",
   "cloudConsent.once": "確認は一度だけです。「設定」で変更できます。",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "未分類のファイル {count} 件をスキップしました：先にプロジェクトへ分類してください。",
   "queue.skippedOtherAccount": "別のアカウントのファイル {count} 件をスキップしました：そのアカウントに戻すとアップロードされます。",
   "queue.confirmUpload": "アップロード",
+  "queue.notUploaded": "アップロードできませんでした。手動で再試行できます。",
+  "queue.stillOrganizing": "まだ整理中です。後でもう一度ご確認ください。",
   "queue.scratchUnavailable": "このアカウントでは現在クラウドストレージを利用できないため、撮影した資料を一時プロジェクトに保存できません。パソコン側のプロジェクトを選択してアップロードしてください。",
   "queue.filedTo": "{project} に割り当て済み",
   "queue.openCloudStorage": "クラウドストレージを有効にする",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "端末に保存しています",
   "settings.deleteAccount.saved": "保存しました。写真と動画はアルバムに、録音は「ファイル」にあります。",
   "settings.deleteAccount.saveLeft": "まだ {n} 件保存できていません。今アカウントを削除すると、この端末には残りますが、アプリでは見られなくなります。",
-  "settings.deleteAccount.saveAgain": "もう一度保存"
+  "settings.deleteAccount.saveAgain": "もう一度保存",
+  "maintenance.today": "メンテナンス中です。{time} に再開予定です。",
+  "maintenance.day": "メンテナンス中です。{date} {time} に再開予定です。",
+  "maintenance.later": "メンテナンス中です。しばらくしてからもう一度お試しください。"
 }

@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
-import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
+import { ApiError, MaintenanceError, MaybeProcessedError, assistantReport, billingEntry, getSession, knownOr, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
 import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
+import { followMaintenance, isMaintenanceLine, maintenanceText } from '../../utils/maintenance'
 import { openLegal } from '../../utils/legal'
 import { stripEmoji } from '../../utils/reply-text'
 import type { Metrics } from '../../utils/layout'
@@ -86,11 +87,15 @@ Page({
     copyTargets: [] as PersonalCopyDestination[], copyReady: false, copyUpgrade: false, copyStatus: '', copyCanRetry: false, copySuccess: '',
     ...REPORT_RESET,
     draft: '', draftOverLimit: false, draftLimitError: '', busy: false, loading: false, error: '', calendarError: '', summary: '',
+    /** 正在维护、日程还没拉到：不能显示成没有日程 */
+    calendarUnknown: false,
     guest: false, guestTitle: '', guestText: '', loginText: '', guestTexts: {} as Record<string, string>,
   },
   conversation: new PersonalConversation(),
   session: null as string | null,
   active: true,
+  unfollow: null as (() => void) | null,
+  loadAgain: false,
   restored: false,
   reportConversationScope: '',
   reportRefreshingKey: '',
@@ -108,6 +113,14 @@ Page({
   },
   onLoad() {
     this.active = true
+    this.unfollow = followMaintenance(this, ['error', 'calendarError', 'reportError', 'reportProgressError'], () => {
+      for (const report of Object.values(this.answerReports)) {
+        if (isMaintenanceLine(report.error)) report.error = ''
+        if (isMaintenanceLine(report.progressError)) report.progressError = ''
+      }
+      if (this.data.loading) this.loadAgain = true
+      else this.load()
+    })
     this.conversation = new PersonalConversation()
     this.reportConversationScope = ''
     this.reportRefreshingKey = ''
@@ -134,7 +147,7 @@ Page({
       emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'),
       projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'),
       consentTitle: t('personal.assistantConsent.title'), consentAgree: t('backup.enable'), consentDecline: t('backup.decline'), privacyPolicy: t('privacy.policy'),
-      retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'),
+      retry: t('project.retry'), refresh: t('common.refresh'), maybeProcessed: t('error.maybeProcessed'), settings: t('home.settings'),
       next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files'),
     })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
@@ -149,7 +162,7 @@ Page({
     this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
     this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', ...draftLimitState(this.data.draft), sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
-  onUnload() { this.active = false },
+  onUnload() { this.unfollow?.(); this.unfollow = null; this.active = false },
   alive() { return this.active && this.session === getSession() },
   /** The status request and a saved setting answer with the same state. */
   showAssistant(status: AssistantStatus, entry: PostpaidEntry) {
@@ -172,10 +185,10 @@ Page({
       if (this.alive() && this.session === account) {
         const seen = new Set<string>()
         const projects = [{ id: '', name: t('personal.allProjects') }, ...calendar.events.filter(e => { const key = projectIdentity(e); if (seen.has(key)) return false; seen.add(key); return true }).map(e => ({ id: projectIdentity(e), name: e.projectName }))]
-        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription', entry)), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
+        this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription', entry)), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', calendarUnknown: false, projectIndex: 0 }); this.filter()
       }
-    } catch (error) { if (this.alive() && this.session === account) this.setData({ calendarError: (error as Error).message }) }
-    if (this.alive() && this.session === account) { this.setData({ loading: false }); if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }
+    } catch (error) { if (this.alive() && this.session === account) this.setData({ calendarError: (error as Error).message, calendarUnknown: error instanceof MaintenanceError && !this.data.calendar }) }
+    if (this.alive() && this.session === account) { this.setData({ loading: false }); if (this.loadAgain) { this.loadAgain = false; await this.load(); return } if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }
   },
   restoreLocal() {
     this.restored = false
@@ -199,7 +212,8 @@ Page({
     return sources.map(source => ({ ...source, sourceUpdatedAt: formatDateTime(source.sourceUpdatedAt) }))
   },
   saveRecent() { savePersonalConversation({ conversationId: this.conversation.conversationId, pending: this.conversation.pending, desktopCopy: this.conversation.desktopCopy }) },
-  async restoreRemote() {
+  /** `quiet`: a failure changes nothing on the page. */
+  async restoreRemote(quiet = false) {
     if (this.data.busy) return
     const account = this.session
     const question = this.conversation.pending
@@ -247,7 +261,8 @@ Page({
             clearPendingReportDraft()
           }
         }
-        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft: '', draftOverLimit: false, draftLimitError: '', error: '' })
+        const draft = quiet && this.data.draft.trim() !== question?.message ? this.data.draft : ''
+        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft, ...draftLimitState(draft), error: '' })
         if (!this.conversation.desktopCopy) {
           try {
             const receipts = await personalRequest<DesktopCopyReceipt[]>('assistant/conversations/' + encodeURIComponent(id) + '/desktop-copies')
@@ -260,7 +275,7 @@ Page({
         }
       }
       this.restored = true
-    } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
+    } catch (error) { if (!quiet && this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
   onTab(e: { currentTarget: { dataset: { tab: string } } }) { this.setData({ tab: e.currentTarget.dataset.tab }) },
@@ -296,7 +311,10 @@ Page({
       const nextId = this.conversation.conversationId ?? ''
       const reportPatch = this.reportConversationScope && this.reportConversationScope !== nextId ? this.resetReport() : {}
       this.setData({ ...reportPatch, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: nextId, messages: displayMessages(this.conversation.messages), sources: this.displaySources(this.conversation.sources) })
-    } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
+    } catch (error) { if (this.alive() && this.session === account) {
+      if (error instanceof MaybeProcessedError) this.restored = false // the next refresh looks for this question
+      this.setData({ error: (error as Error).message })
+    } }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
   async onPrepareCopy() {
@@ -368,7 +386,7 @@ Page({
       if (!this.alive() || this.session !== account || this.conversation.desktopCopy?.request.requestId !== value.request.requestId) return
       if (!desktopCopyMatches(receipt, value.request)) throw new Error(t('error.badResponse'))
       this.conversation.desktopCopy = { request: value.request, receipt }; this.saveRecent(); this.renderCopy(); this.setData({ error: '' })
-    } catch { if (this.alive() && this.session === account) this.setData({ error: t('personal.copy.unknown') }) }
+    } catch { if (this.alive() && this.session === account) this.setData({ error: maintenanceText() || t('personal.copy.unknown') }) }
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
   },
   async onCopyRetry() {
@@ -383,8 +401,13 @@ Page({
       this.saveRecent(); this.renderCopy()
       await this.submitDesktopCopy(account)
       if (this.alive() && this.session === account) this.setData({ error: '' })
-    } catch { if (this.alive() && this.session === account) this.setData({ error: t('personal.copy.unknown') }) }
+    } catch (e) { if (this.alive() && this.session === account) this.setData({ error: knownOr(e, 'personal.copy.unknown') }) }
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
+  },
+  /** "Refresh" beside Retry when the question may already be done: only reads, by the same request id. */
+  async onCheckAgain() {
+    if (this.data.busy || this.data.loading) return
+    await (this.conversation.pending ? this.restoreRemote(true) : this.load())
   },
   onRetry() { if (this.conversation.pending) this.onSend(); else this.load() },
   onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', ...this.resetReport() }) },

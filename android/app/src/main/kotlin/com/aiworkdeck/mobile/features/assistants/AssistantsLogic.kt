@@ -54,6 +54,8 @@ fun failureKey(reason: AssistantsFailure, fallback: String): String = when (reas
     AssistantsFailure.relayBusy -> "assistants.relayBusy"
     AssistantsFailure.noBalance -> "assistants.chat.noBalance"
     AssistantsFailure.signedOut -> "assistants.chat.signedOut"
+    AssistantsFailure.maintenance -> "maintenance.later"
+    AssistantsFailure.maybeProcessed -> "error.maybeProcessed"
     AssistantsFailure.other -> fallback
 }
 

@@ -17,14 +17,14 @@ data class CaptureStamp(val accountScope: String?, val captureSession: String?)
 
 /**
  * Why the queue is not sending a capture with a project: taken under another account, with no account recorded,
- * or waiting until the signed-in account is verified (not uploading meanwhile).
+ * waiting until the signed-in account is verified (not uploading meanwhile), or still being organized by the server.
  */
-enum class UploadHold { otherAccount, confirmAccount, verifyingAccount }
+enum class UploadHold { otherAccount, confirmAccount, verifyingAccount, organizing }
 
 /** The session changed between choosing a capture and sending it: the capture is left waiting, not failed. */
 class UploadAccountChanged : Exception()
 
-/** Waiting for the account, not for its turn: "uploading" would be untrue, the capture rests on the phone. */
+/** Held, not waiting for its turn: "uploading" would be untrue, the capture rests on the phone. */
 fun isHeld(item: CaptureItem, hold: UploadHold?): Boolean = hold != null && item.state == TransferState.waiting
 
 object UploadAccounts {
@@ -52,13 +52,14 @@ object UploadAccounts {
         ?: (item.captureSession != null && item.captureSession == now.captureSession)
 
     /** For the queue page, without network: [now] is [stamp] of the current session. */
-    fun hold(item: CaptureItem, now: CaptureStamp): UploadHold? {
+    fun hold(item: CaptureItem, now: CaptureStamp, at: Long = System.currentTimeMillis()): UploadHold? {
         if (item.project == null || item.archiveMove != null || item.state !in setOf(TransferState.waiting, TransferState.failed)) return null
         val scope = item.accountScope
+        val organizing = UploadHold.organizing.takeIf { item.state == TransferState.waiting && Organizing.isHeld(item.organizingSince, at) }
         return when {
-            scope != null -> when (now.accountScope) { null -> UploadHold.verifyingAccount; scope -> null; else -> UploadHold.otherAccount }
+            scope != null -> when (now.accountScope) { null -> UploadHold.verifyingAccount; scope -> organizing; else -> UploadHold.otherAccount }
             item.captureSession != null && item.captureSession == now.captureSession ->
-                if (now.accountScope == null) UploadHold.verifyingAccount else null
+                if (now.accountScope == null) UploadHold.verifyingAccount else organizing
             else -> UploadHold.confirmAccount
         }
     }

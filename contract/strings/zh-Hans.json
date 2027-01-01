@@ -453,6 +453,7 @@
   "error.regionCnOnly": "目前仅支持中国大陆手机号",
   "error.rateLimited": "操作太频繁，稍等一分钟再试",
   "error.serviceUnavailable": "服务暂时不可用，稍后再试",
+  "error.maybeProcessed": "请求可能已经处理，请先刷新确认，再决定要不要重试。",
   "diag.cameraError": "相机错误",
   "diag.noErrMsg": "(无 errMsg)",
   "diag.payFailed": "支付失败",
@@ -526,7 +527,7 @@
   "organize.ready": "已自动整理",
   "organize.review": "识别结果待核对",
   "organize.unknown": "未收到整理结果，请在归档文件中核对",
-  "organize.notApplied": "未应用自动整理，保留原名",
+  "organize.notApplied": "原件已按原名保存，未自动整理",
   "cloudConsent.title": "内容可能离开中国内地，是否同意？",
   "cloudConsent.message": "手机采集整理、会话助理和客户问答助手在 [[brand]] 云端运行。使用时，相关内容可能会传到中国内地以外处理。",
   "cloudConsent.once": "只问这一次，可在“设置”中更改。",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "已跳过 {count} 个未归类的文件：先归类到项目再上传。",
   "queue.skippedOtherAccount": "已跳过 {count} 个其他账号拍摄的文件：换回拍摄时的账号后会继续上传。",
   "queue.confirmUpload": "上传",
+  "queue.notUploaded": "没有传上，可以手动重试。",
+  "queue.stillOrganizing": "还在整理，稍后再看。",
   "queue.scratchUnavailable": "此账号当前没有可用的云存储，资料无法放入临时项目。请选择电脑端项目后上传。",
   "queue.filedTo": "已归类到 {project}",
   "queue.openCloudStorage": "开通云存储",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "正在存到手机",
   "settings.deleteAccount.saved": "已经存好：照片和视频在相册，录音在「文件」。",
   "settings.deleteAccount.saveLeft": "还有 {n} 件没存好。现在注销，它们仍留在这台手机上，但在应用里看不到了。",
-  "settings.deleteAccount.saveAgain": "再存一次"
+  "settings.deleteAccount.saveAgain": "再存一次",
+  "maintenance.today": "正在维护，预计 {time} 恢复",
+  "maintenance.day": "正在维护，预计 {date} {time} 恢复",
+  "maintenance.later": "正在维护，稍后恢复"
 }

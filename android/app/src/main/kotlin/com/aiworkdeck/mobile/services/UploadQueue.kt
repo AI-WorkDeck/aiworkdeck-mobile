@@ -48,11 +48,16 @@ class UploadQueue(
      * from another account waits for that account. Null means no account gate, for tests only: App passes the real one.
      */
     private val account: (suspend () -> UploadAccount?)? = null,
+    /** The sentence while the server is in maintenance: nothing is sent, and captures wait for the end of it. */
+    private val maintenance: () -> String? = { null },
 ) {
     private val mutex = Mutex()
 
     /** 失败次数计数，纯内存、不落盘（EvidenceStore 的 lastError 只留最近一条原因，推不出次数）。*/
     private val attempts = mutableMapOf<String, Int>()
+
+    /** When a capture still being organized may be sent again; in memory, so a reopened app asks at once. */
+    private val organizingNextAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     /** 失败退避：首败 60 秒，逐次翻倍，封顶 15 分钟；一旦传成即复位。 */
     private var backoffSeconds = 60L
@@ -90,6 +95,7 @@ class UploadQueue(
         else if (!mutex.tryLock()) return@withContext KickResult.alreadyRunning
         try {
             recoverStale()
+            if (maintenance() != null) return@withContext if (nextPending(false) != null) KickResult.hasMoreWaiting else KickResult.done
             val holdScratch = releaseScratchWithoutStorage()
             while (true) {
                 val generation = CloudEpoch.revision()
@@ -108,12 +114,14 @@ class UploadQueue(
 
     /** 还有没有等着退避到期自动重排的失败件——对 Worker 来说同样算「这一轮没干完」。 */
     suspend fun hasRetryableFailed(): Boolean = withContext(Dispatchers.IO) {
-        sendable().any { it.state == TransferState.failed && it.project != null }
+        sendable().any { it.state == TransferState.failed && it.project != null && !it.gatewayExhausted }
     }
 
     /** 周期性自愈：滞留/待传直接续跑；失败按退避到期才自动重排，不到期就什么也不做。 */
     suspend fun autoKick() = withContext(Dispatchers.IO) {
-        if (mutex.isLocked) return@withContext
+        if (mutex.isLocked || maintenance() != null) return@withContext
+        // Sent again now, or past its time and shown as such.
+        if (organizingNextAt.values.removeAll { clock() >= it }) _changes.tryEmit(Unit)
         val items = sendable()
         val hasFailed = items.any { it.state == TransferState.failed }
         val hasWork = items.any { it.state == TransferState.waiting || it.state == TransferState.uploading }
@@ -139,10 +147,11 @@ class UploadQueue(
      */
     suspend fun retryPlan(ids: Set<String>?): RetryPlan = withContext(Dispatchers.IO) {
         val current = account?.invoke()
-        if (account != null && current == null) throw ApiError(1, tr("queue.accountUnverified"))
+        if (account != null && current == null) throw maintenance()?.let(::MaintenanceException) ?: ApiError(1, tr("queue.accountUnverified"))
         val candidates = owned().filter { item ->
             (ids == null || item.id in ids) &&
-                (item.state == TransferState.failed || (item.state == TransferState.waiting && current != null && item.accountScope != current.binding))
+                (item.state == TransferState.failed || (item.state == TransferState.waiting &&
+                    ((current != null && item.accountScope != current.binding) || Organizing.isHeld(item.organizingSince, clock()))))
         }
         val ready = mutableListOf<CaptureItem>(); val unconfirmed = mutableListOf<CaptureItem>()
         var unassigned = 0; var otherAccount = 0
@@ -170,7 +179,8 @@ class UploadQueue(
             store.claimAccount(ids.toSet(), current.binding)
         }
         val retrying = owned().filter { it.id in ids && it.project != null && (account == null || it.accountScope == plan.account?.binding) }
-        for (item in retrying) store.updateState(item.id, TransferState.waiting, progress = 0.0, cloudResumeRequired = false)
+        for (item in retrying) store.updateState(item.id, TransferState.waiting, progress = 0.0, cloudResumeRequired = false, gatewayFailures = 0)
+        organizingNextAt.keys.removeAll(retrying.map { it.id }.toSet())
         if (retrying.isNotEmpty()) _changes.tryEmit(Unit)
         kick()
         Unit
@@ -258,12 +268,14 @@ class UploadQueue(
      * 先传最早拍的：loadAll 按拍摄时间降序，取最后一个即最早。 */
     private suspend fun nextPending(holdScratch: Boolean): CaptureItem? =
         sendable().filter { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null &&
-            !(holdScratch && it.project.isScratch) }.lastOrNull()
+            !(holdScratch && it.project.isScratch) && !Organizing.isHeld(it.organizingSince, clock()) &&
+            clock() >= (organizingNextAt[it.id] ?: 0) }.lastOrNull()
 
     private suspend fun hasActionableWaiting(): Boolean =
-        sendable().any { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null }
+        sendable().any { !it.cloudResumeRequired && it.state == TransferState.waiting && it.project != null &&
+            !Organizing.isHeld(it.organizingSince, clock()) }
 
-    /** 一件的上传。成功 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
+    /** 一件的上传。成功或还在整理 true；失败/未授权 false——调用方据此 break，弱网下不把后面几条也挤掉。 */
     private suspend fun uploadOne(item: CaptureItem): Boolean {
         val project = item.project ?: return false
         store.updateState(item.id, TransferState.uploading, progress = 0.0)
@@ -284,6 +296,17 @@ class UploadQueue(
             clearProgress(item.id)
             _changes.tryEmit(Unit)
             false
+        } catch (e: MaintenanceException) { // not a failure: not counted, no backoff
+            store.updateState(item.id, TransferState.waiting, progress = 0.0)
+            clearProgress(item.id)
+            _changes.tryEmit(Unit)
+            false
+        } catch (e: CaptureOrganizing) { // not a failure and not counted; it says nothing about the others, so they go on
+            val since = store.recordOrganizing(item.id, clock())
+            organizingNextAt[item.id] = clock() + Organizing.delay(since, clock())
+            clearProgress(item.id)
+            _changes.tryEmit(Unit)
+            true
         } catch (e: Unauthorized) {
             lastUnauthorized = userFacingMessage(e)
             recordFailure(item.id, userFacingMessage(e), backoff = false)
@@ -292,15 +315,19 @@ class UploadQueue(
             recordFailure(item.id, userFacingMessage(e), backoff = true)
             false
         } catch (e: Exception) {
-            recordFailure(item.id, userFacingMessage(e), backoff = true)
+            recordFailure(item.id, userFacingMessage(e), backoff = true, gateway = e is ApiError && e.code == 502)
             false
         }
     }
 
     /** 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。 */
-    private suspend fun recordFailure(id: String, message: String?, backoff: Boolean) {
-        attempts[id] = (attempts[id] ?: 0) + 1
-        store.updateState(id, TransferState.failed, error = message)
+    private suspend fun recordFailure(id: String, message: String, backoff: Boolean, gateway: Boolean = false) {
+        // A 502 has its own count, on disk (dev-board#3198); no network and the rest keep theirs in memory.
+        if (gateway) store.recordGatewayFailure(id, message)
+        else {
+            attempts[id] = (attempts[id] ?: 0) + 1
+            store.updateState(id, TransferState.failed, error = message)
+        }
         clearProgress(id)
         if (backoff) {
             nextAutoKickAt = clock() + backoffSeconds * 1000
@@ -312,7 +339,7 @@ class UploadQueue(
     /** 自动重排：走契约的 retry_auto 事件与 guard（attempts <= maxAutoRetries），
      * 超过次数的件留在 failed，等用户手动 retryFailed()。 */
     private suspend fun autoRetryFailed() {
-        val failed = sendable().filter { !it.cloudResumeRequired && it.state == TransferState.failed }
+        val failed = sendable().filter { !it.cloudResumeRequired && it.state == TransferState.failed && !it.gatewayExhausted }
         var any = false
         for (f in failed) {
             val n = attempts[f.id] ?: 0

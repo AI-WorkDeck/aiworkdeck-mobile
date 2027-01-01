@@ -42,7 +42,7 @@ actor CloudEpoch {
             func read(_ path: String) async throws -> (Data, Int) {
                 var probe = request; probe.url = URL(string: origin + path)!
                 probe.httpMethod = "GET"; probe.httpBody = nil; probe.setValue(nil, forHTTPHeaderField: "Content-Type")
-                let (data, response) = try await session.data(for: probe)
+                let (data, response) = try await session.answered(for: probe)
                 guard let http = response as? HTTPURLResponse else { throw APIError(message: tr("postpaid.refresh")) }
                 return (data, http.statusCode)
             }

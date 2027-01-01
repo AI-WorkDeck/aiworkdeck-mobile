@@ -35,8 +35,9 @@ import kotlinx.coroutines.launch
 internal fun DecisionsPane(decisions: AssistantDecisions, scope: CoroutineScope) {
     val pane = decisions.pane
     val entries = decisions.entries
+    val down = maintenanceNow()
     RefreshableList(loading = pane.loading && pane.data == null, onRefresh = { decisions.refresh() }, modifier = Modifier.testTag("assistants.decisions")) {
-        notices(pane.away, pane.failed, pane.loading) { scope.launch { decisions.refresh() } }
+        notices(pane.away, pane.failed, down, pane.loading) { scope.launch { decisions.refresh() } }
         if (pane.data != null && entries.isEmpty() && pane.away == null) item(key = "empty") { EmptyLine("assistants.decisions.empty") }
         itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
             Column(Modifier.animateItem()) {
@@ -66,6 +67,7 @@ private fun EntryRow(e: InboxEntry, dimmed: Boolean, onClick: () -> Unit) {
 @Composable
 internal fun EntryDetail(name: String, decisions: AssistantDecisions, entry: InboxEntry, scope: CoroutineScope) {
     var confirming by remember(entry.id) { mutableStateOf(false) }
+    val down = maintenanceNow()
     val haptics = LocalHapticFeedback.current
     fun act(action: EntryAction) { haptics.performHapticFeedback(HapticFeedbackType.Confirm); scope.launch { decisions.decide(entry, action) } }
     LightStatusBar()
@@ -98,7 +100,7 @@ internal fun EntryDetail(name: String, decisions: AssistantDecisions, entry: Inb
         Hairline(color = Tk.L.rule)
         Column(Modifier.fillMaxWidth().readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s2)) {
             decisions.pane.away?.let { QuietLine(it, Modifier.padding(horizontal = Tk.Sp.s1)) }
-            decisions.errors[entry.id]?.let { StatusLine(tr(it), Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.detail.error"), error = true) }
+            failureSentence(decisions.errors[entry.id], down)?.let { StatusLine(it, Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.detail.error"), error = true) }
             if (opensOnDesktop(entry)) QuietLine("assistants.entry.openOnDesktop", Modifier.padding(horizontal = Tk.Sp.s1).testTag("assistants.openOnDesktop"), color = Tk.L.fg)
             // Offline nothing can be decided; while this one is on its way its outcome already shows.
             val ready = entry.id !in decisions.deciding && decisions.pane.away == null

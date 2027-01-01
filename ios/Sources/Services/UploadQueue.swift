@@ -13,12 +13,20 @@ actor UploadQueue {
     typealias Send = @Sendable (CaptureItem, RelayProject, String, Int) async throws -> Void
     private let store: EvidenceStore
     private let send: Send
+    /// The sentence while the server is in maintenance: nothing is sent, and captures wait for the end of it.
+    private let maintenance: @Sendable () -> String?
+    private let now: @Sendable () -> Date
+    /// When a capture still being organized may be sent again; in memory, so a reopened app asks at once.
+    private var organizingNextAt: [UUID: Date] = [:]
     /// Tests pass their own store and sender.
     init(store: EvidenceStore = .shared, send: @escaping Send = { item, project, name, generation in
         try await API.shared.upload(item: item, project: project, fileName: name, cloudGeneration: generation) { _ in }
-    }) {
+    }, maintenance: @escaping @Sendable () -> String? = { Maintenance.shared.line(Backend.baseURL) },
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.store = store
         self.send = send
+        self.maintenance = maintenance
+        self.now = now
     }
 
     private var running = false
@@ -70,6 +78,7 @@ actor UploadQueue {
             try? await store.updateState(s.id, to: s.state.recovered(), progress: 0)
         }
         if !stale.isEmpty { await onChange?() }
+        guard maintenance() == nil else { return }
 
         // 临时项目 is cloud-only: without persistent cloud storage the server refuses it, so those
         // captures go back to the phone instead of failing. Asked once per round, only when needed, and only for
@@ -88,7 +97,8 @@ actor UploadQueue {
             guard let account = await accountProvider(), account == roundAccount else { break }
             if scratchWritable == .no { scratchRefused = true }
             // Unassigned captures stay local until the user explicitly moves them.
-            guard let item = try? await store.claimNextUpload(scratchWritable: scratchWritable, account: account),
+            let time = now(), later = Set(organizingNextAt.filter { $0.value > time }.keys)
+            guard let item = try? await store.claimNextUpload(scratchWritable: scratchWritable, account: account, skipping: later, now: time),
                   let target = item.project else { break }
             do {
                 await onChange?()
@@ -99,13 +109,25 @@ actor UploadQueue {
                 try await store.updateState(item.id, to: .uploaded, progress: 1)
                 autoRetryBackoff = 60
                 await onChange?()
+            } catch is MaintenanceError {   // not a failure: not counted, no backoff
+                try? await store.updateState(item.id, to: .waiting, progress: 0)
+                await onChange?()
+                break
+            } catch is CaptureOrganizingError { // not a failure and not counted; it says nothing about the others, so they go on
+                let time = now()
+                guard let since = try? await store.recordOrganizing(item.id, at: time) else { break }
+                organizingNextAt[item.id] = time.addingTimeInterval(Organizing.delay(since: since, at: time))
+                await onChange?()
             } catch {
                 // 失败退回 failed 而不是 waiting：否则会立刻被下一轮捞起来无限重试，
                 // 把弱网下本来能成的那几条也挤掉。重试由用户或下次启动触发。
                 // 原因照实落盘——队列页要显示「为什么失败」，光一个红点用户没法自救。
-                try? await store.updateState(
-                    item.id, to: .failed, progress: 0,
-                    error: userFacingMessage(for: error))
+                let reason = userFacingMessage(for: error)
+                if (error as? APIError)?.status == 502 { // counted on disk, up to a limit (dev-board#3198)
+                    try? await store.recordGatewayFailure(item.id, error: reason)
+                } else {
+                    try? await store.updateState(item.id, to: .failed, progress: 0, error: reason)
+                }
                 lastFailedRoundAt = Date()
                 autoRetryBackoff = min(autoRetryBackoff * 2, 15 * 60)
                 await onChange?()
@@ -119,14 +141,18 @@ actor UploadQueue {
     /// 周期性自愈（AppModel 每分钟叫一次，回前台立刻叫）：滞留/待传直接续跑，
     /// 失败按退避自动重排——现场没人会盯着队列页点重试。dev-board#241。
     func autoKick() async {
-        guard !running, let account = await accountProvider() else { return }
+        guard !running, maintenance() == nil, let account = await accountProvider() else { return }
+        let time = now()
+        let due = organizingNextAt.filter { $0.value <= time }.keys
+        for id in due { organizingNextAt[id] = nil }
+        if !due.isEmpty { await onChange?() } // sent again now, or past its time and shown as such
         let items = ((try? await store.loadAllAccounts()) ?? []).filter { !$0.restsOnPhone && Self.sendable($0, for: account) }
         let hasFailed = items.contains { $0.state == .failed }
-        let hasWork = items.contains { $0.state == .waiting || $0.state == .uploading }
+        let hasWork = items.contains { ($0.state == .waiting && organizingNextAt[$0.id] == nil && !Organizing.isHeld($0.organizingSince, at: time)) || $0.state == .uploading }
         if hasFailed {
             let waited = lastFailedRoundAt.map { Date().timeIntervalSince($0) } ?? .infinity
             if waited >= autoRetryBackoff {
-                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired {
+                for f in items where f.state == .failed && !f.moveBlocksMutation && !f.cloudResumeRequired && !f.gatewayExhausted {
                     try? await store.updateState(f.id, to: .waiting, progress: 0)
                 }
                 await onChange?()
@@ -211,8 +237,11 @@ actor UploadQueue {
     /// What retrying `ids` (nil: every failed capture) would send. Throws when the signed-in account cannot be
     /// verified: nothing is retried for an account nobody confirmed.
     func retryPlan(_ ids: Set<UUID>?) async throws -> RetryPlan {
-        guard let account = await accountProvider() else { throw APIError(message: tr("queue.accountUnverified")) }
-        return try await store.retryPlan(ids, account: account)
+        guard let account = await accountProvider() else {
+            if let line = maintenance() { throw MaintenanceError(message: line) }
+            throw APIError(message: tr("queue.accountUnverified"))
+        }
+        return try await store.retryPlan(ids, account: account, now: now())
     }
 
     /// Puts a plan back in the queue, clearing the cloud pause of what it retries; `confirmed` = the user confirmed
@@ -222,6 +251,7 @@ actor UploadQueue {
             throw APIError(message: tr("queue.retryAccountChanged"))
         }
         try await store.retry(plan, confirmed: confirmed)
+        for id in plan.ready + (confirmed ? plan.needsConfirmation : []) { organizingNextAt[id] = nil }
         await onChange?()
         await kick()
     }

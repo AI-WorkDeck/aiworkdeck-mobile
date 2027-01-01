@@ -163,16 +163,25 @@ struct QueueView: View {
     /// What went wrong with a retry, on the page itself: nothing else is visible while the queue is open.
     @ViewBuilder
     private var errorLine: some View {
-        if let error = model.lastError {
-            HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
-                StatusLine(text: error, isError: true).accessibilityIdentifier("queue.error")
-                Button(tr("common.close")) { model.lastError = nil }
-                    .buttonStyle(TextButtonStyle(font: T.F.body()))
-                    .accessibilityIdentifier("queue.error.close")
+        VStack(spacing: 0) {
+            if let down = MaintenanceState.shared.line {
+                StatusLine(text: down, retry: { model.probeMaintenance() }, retryID: "queue.maintenance.retry")
+                    .accessibilityIdentifier("queue.maintenance")
+                    .padding(.horizontal, T.Sp.s5)
+                    .padding(.vertical, T.Sp.s2)
+                    .background(T.LD.raised)
             }
-            .padding(.horizontal, T.Sp.s5)
-            .padding(.vertical, T.Sp.s2)
-            .background(T.LD.raised)
+            if let error = model.lastError, !Maintenance.shared.isLine(error) {
+                HStack(alignment: .firstTextBaseline, spacing: T.Sp.s3) {
+                    StatusLine(text: error, isError: true).accessibilityIdentifier("queue.error")
+                    Button(tr("common.close")) { model.lastError = nil }
+                        .buttonStyle(TextButtonStyle(font: T.F.body()))
+                        .accessibilityIdentifier("queue.error.close")
+                }
+                .padding(.horizontal, T.Sp.s5)
+                .padding(.vertical, T.Sp.s2)
+                .background(T.LD.raised)
+            }
         }
     }
 
@@ -313,7 +322,7 @@ struct QueueView: View {
             if let error = item.lastError, item.state == .failed, item.archiveMove == nil {
                 StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4)
             }
-            if canRetry(item, hold) && (item.lastError != nil || hold == .confirmAccount || hold == .verifyingAccount) {
+            if canRetry(item, hold) && (item.lastError != nil || hold == .confirmAccount || hold == .verifyingAccount || hold == .organizing) {
                 Button(tr("project.retry")) { model.retry(item) }
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("queue.retrySelected")
@@ -463,7 +472,7 @@ struct QueueView: View {
     /// verified to verify it again; a failed one unless it is another account's.
     private func canRetry(_ item: CaptureItem, _ hold: UploadHold?) -> Bool {
         guard item.archiveMove == nil else { return false }
-        return hold == .confirmAccount || hold == .verifyingAccount || (item.state == .failed && hold != .otherAccount)
+        return hold == .confirmAccount || hold == .verifyingAccount || hold == .organizing || (item.state == .failed && hold != .otherAccount)
     }
 
     private static func monthDay(_ d: Date) -> String {

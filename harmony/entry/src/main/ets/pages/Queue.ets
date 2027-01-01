@@ -14,6 +14,7 @@ import { formatHm } from '../model/Format'
 import { EXPIRY_WARN_DAYS, expiryDaysLeft } from '../model/QueueExpiry'
 import { TransferPhase, TransferState, TransferStateOps } from '../model/TransferState'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { probeMaintenance } from '../services/Maintenance'
 import { verifiedUser } from '../services/CloudEpoch'
 import { AccountUser } from '../services/ApiTypes'
 import { baseUrlOf, currentAppLanguage } from '../model/AccountRegion'
@@ -87,6 +88,7 @@ export struct Queue {
   @State sections: QueueSection[] = []
   @State total: number = 0
   @State canRetryAll: boolean = false
+  @State maintenance: string = ''
   @State otherPending: number = 0
   @State hidden: HiddenCaptures = nothingHidden()
   @State projectName: string = EMPTY
@@ -234,6 +236,13 @@ export struct Queue {
       .padding({ left: Tk.Sp.s2, right: Tk.Sp.gutter, bottom: Tk.Sp.s2 })
 
       Divider().color(Tk.L.rule)
+      if (this.maintenance.length > 0) {
+        Text(this.maintenance)
+          .fontSize(Tk.Ty.nano)
+          .fontColor(Tk.L.fgMuted)
+          .width('100%')
+          .padding({ left: Tk.Sp.gutter, right: Tk.Sp.gutter, top: Tk.Sp.s2, bottom: Tk.Sp.s2 })
+      }
     }
     .width('100%')
   }
@@ -351,6 +360,7 @@ export struct Queue {
    */
   private retryAll(): void {
     if (this.asking) return
+    probeMaintenance(ServiceLocator.baseUrl())
     const generation: number = AppModel.shared.accountGeneration
     const asked: number = ++this.retrySeq
     // The page, the account and the request itself can change during every wait below.
@@ -368,7 +378,7 @@ export struct Queue {
       const account: string | null = await this.accountName()
       if (!current()) return
       if (account === null) {
-        this.toast(tr('queue.accountUnverified'))
+        this.toast(this.unverifiedLine())
         return
       }
       const lines: string[] = plan.projects.map((p: ProjectCount): string =>
@@ -398,7 +408,7 @@ export struct Queue {
   /** Sends the captures to the account the user confirmed by name; refused without a name, and once somebody signed in or out. */
   private confirmRetry(plan: RetryPlan, account: string, generation: number): void {
     if (account.trim().length === 0) {
-      this.toast(tr('queue.accountUnverified'))
+      this.toast(this.unverifiedLine())
       return
     }
     if (generation !== AppModel.shared.accountGeneration) {
@@ -406,6 +416,12 @@ export struct Queue {
       return
     }
     ServiceLocator.queue.retry(plan, true).then((): void => this.refreshStamp()).catch((e: Object): void => this.retryFailedWith(e))
+  }
+
+  /** Why there is no account to name: maintenance if that is it. */
+  private unverifiedLine(): string {
+    const line: string = ServiceLocator.maintenanceLine()
+    return line.length > 0 ? line : tr('queue.accountUnverified')
   }
 
   private retryFailedWith(e: Object): void {
@@ -481,6 +497,7 @@ export struct Queue {
    */
   private syncModel(): void {
     const model: AppModel = AppModel.shared
+    this.maintenance = ServiceLocator.maintenanceLine()
     const scoped: CaptureItem[] = model.currentItems()
     const failed: CaptureItem[] = []
     const unassigned: CaptureItem[] = []
@@ -516,7 +533,7 @@ export struct Queue {
     this.canRetryAll = failed.length > 0 ||
       held.some((i: CaptureItem): boolean => {
         const hold: UploadHold | null = uploadHoldOf(i, this.stamp)
-        return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount
+        return hold === UploadHold.confirmAccount || hold === UploadHold.verifyingAccount || hold === UploadHold.organizing
       })
     this.otherPending = model.otherPending()
     this.hidden = model.hiddenCaptures

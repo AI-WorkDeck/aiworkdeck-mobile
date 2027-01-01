@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aiworkdeck.mobile.R
 import com.aiworkdeck.mobile.model.PersonalName
+import com.aiworkdeck.mobile.services.Maintenance
 import com.aiworkdeck.mobile.services.ServiceLocator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -412,7 +413,7 @@ fun StatusLine(text: String, modifier: Modifier = Modifier, error: Boolean = fal
                actionsEnabled: Boolean = true, actionTags: List<String?> = emptyList()) {
     Row(modifier.fillMaxWidth().heightIn(min = TouchMin), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-        Text(text, style = Fonts.small(), color = if (error) Tk.L.danger else Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false))
+        Text(text, style = Fonts.small(), color = if (error && !Maintenance.shared.isLine(text)) Tk.L.danger else Tk.L.fgMuted, modifier = Modifier.weight(1f, fill = false))
         actions.forEachIndexed { i, (label, action) ->
             val tag = actionTags.getOrNull(i)
             TextLinkButton(label, action, modifier = if (tag != null) Modifier.testTag(tag) else Modifier, enabled = actionsEnabled, small = true)

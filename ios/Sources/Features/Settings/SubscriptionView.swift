@@ -32,9 +32,9 @@ struct SubscriptionView: View {
                         } else if let product {
                             plan(product)
                         } else {
-                            CardText(text: closed ? tr("subscription.store.closed")
+                            CardText(text: MaintenanceState.shared.line ?? (closed ? tr("subscription.store.closed")
                                      : missingRegion.map { tr("subscription.store.regionUnavailable", ["region": $0]) }
-                                     ?? tr("recharge.ios.storeUnavailable"), font: T.F.lead(), color: T.LD.fg)
+                                     ?? tr("recharge.ios.storeUnavailable")), font: T.F.lead(), color: T.LD.fg)
                                 .accessibilityIdentifier("subscription.unavailable")
                         }
                     }
@@ -58,8 +58,8 @@ struct SubscriptionView: View {
             }
             .background(T.LD.groupedPage.ignoresSafeArea())
             .pinnedActions(on: T.LD.groupedPage) {
-                if !hint.isEmpty {
-                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError ? T.LD.danger : T.LD.fgMuted)
+                if let hint = MaintenanceState.shared.text(hint), !hint.isEmpty {
+                    Text(hint).font(T.F.small()).foregroundStyle(hintIsError && !Maintenance.shared.isLine(hint) ? T.LD.danger : T.LD.fgMuted)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, T.Sp.s2)
@@ -84,7 +84,10 @@ struct SubscriptionView: View {
             .animation(T.A.arrive, value: hint)
             .sheetTopBar(tr("subscription.store.title"), closeID: "subscription.close") { dismiss() }
             .manageSubscriptionsSheet(isPresented: $manage)
-            .task {
+            // Read again when maintenance is over; a plan already on screen stays.
+            .task(id: MaintenanceState.shared.line == nil) {
+                guard product == nil else { return }
+                loading = true
                 defer { loading = false }
                 guard let capability = try? await API.shared.subscriptionCapability() else { return }
                 // 服务端没开售：说「暂未开放」，不要甩锅给 App Store
@@ -158,7 +161,7 @@ struct SubscriptionView: View {
                 print("Subscription fixture purchase failed: \(failure.domain) / \(failure.code)")
             }
 #endif
-            fail(tr("recharge.failed"))
+            fail(maintenanceOr(error, "recharge.failed"))
         }
     }
 
@@ -172,6 +175,6 @@ struct SubscriptionView: View {
         do {
             hint = try await IAP.restoreSubscriptions() > 0 ? tr("common.ok") : tr("recharge.ios.restoreNone")
         } catch let error as API.BillingError { fail(error.message) }
-        catch { fail(tr("recharge.failed")) }
+        catch { fail(maintenanceOr(error, "recharge.failed")) }
     }
 }

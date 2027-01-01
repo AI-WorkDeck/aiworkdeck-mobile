@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Por ahora solo se admiten números de móvil de China continental.",
   "error.rateLimited": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
   "error.serviceUnavailable": "Servicio temporalmente no disponible. Inténtalo de nuevo en breve.",
+  "error.maybeProcessed": "Es posible que tu solicitud ya se haya procesado. Actualiza para comprobar el resultado antes de decidir si quieres reintentarlo.",
   "diag.cameraError": "Error de cámara",
   "diag.noErrMsg": "(sin errMsg)",
   "diag.payFailed": "Error de pago",
@@ -526,7 +527,7 @@
   "organize.ready": "Organizado automáticamente",
   "organize.review": "Reconocimiento pendiente de revisión",
   "organize.unknown": "No se recibió el resultado; comprueba el archivo guardado",
-  "organize.notApplied": "Organización automática no aplicada; nombre original conservado",
+  "organize.notApplied": "Original guardado con su nombre; no se organizó automáticamente",
   "cloudConsent.title": "El contenido puede procesarse fuera de China continental. ¿Acepta?",
   "cloudConsent.message": "La organización de capturas del teléfono, el asistente de conversación y el asistente para clientes funcionan en la nube de [[brand]]. Al usarlos, el contenido puede procesarse fuera de China continental.",
   "cloudConsent.once": "Solo se pregunta una vez. Puede cambiarlo en «Ajustes».",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "Se omitieron {count} archivo(s) sin asignar: asígnalos primero a un proyecto.",
   "queue.skippedOtherAccount": "Se omitieron {count} archivo(s) de otra cuenta: se subirán cuando vuelvas a esa cuenta.",
   "queue.confirmUpload": "Subir",
+  "queue.notUploaded": "No se subió. Puede reintentarlo.",
+  "queue.stillOrganizing": "Todavía se está organizando. Vuelva a mirar más tarde.",
   "queue.scratchUnavailable": "Esta cuenta no tiene almacenamiento en la nube disponible actualmente, por lo que las capturas no se pueden guardar en el proyecto temporal. Elige un proyecto de escritorio para subirlas.",
   "queue.filedTo": "Asignado a {project}",
   "queue.openCloudStorage": "Activar el almacenamiento en la nube",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Guardando en el teléfono",
   "settings.deleteAccount.saved": "Guardado: las fotos y los vídeos están en el álbum y las grabaciones en Archivos.",
   "settings.deleteAccount.saveLeft": "Sin guardar: {n}. Si eliminas la cuenta ahora, seguirán en este teléfono, pero no los verás en la aplicación.",
-  "settings.deleteAccount.saveAgain": "Guardar de nuevo"
+  "settings.deleteAccount.saveAgain": "Guardar de nuevo",
+  "maintenance.today": "En mantenimiento. Se prevé que vuelva a estar disponible a las {time}.",
+  "maintenance.day": "En mantenimiento. Se prevé que vuelva a estar disponible el {date} a las {time}.",
+  "maintenance.later": "En mantenimiento. Inténtalo de nuevo más tarde."
 }

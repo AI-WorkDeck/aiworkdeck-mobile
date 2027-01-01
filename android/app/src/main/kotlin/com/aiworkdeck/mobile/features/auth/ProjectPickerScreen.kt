@@ -63,6 +63,7 @@ import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.Hairline
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.queue.noRipple
 import com.aiworkdeck.mobile.model.RelayProject
@@ -128,6 +129,9 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
     }
 
     LaunchedEffect(Unit) { load() }
+    val shownError = maintained(error) { load() }
+    // Projects already on the phone stay to choose from in maintenance; any other failure stands alone, as before.
+    val listStays = projects.isNotEmpty() && com.aiworkdeck.mobile.services.Maintenance.shared.isLine(error)
 
     // 选择页只做一件事：尽快点到要的项目。顺序：临时项目 → 最近用过 → 全部；有搜索词时只显示匹配。
     val candidates = projects.filter { !it.isScratch }
@@ -176,11 +180,14 @@ fun ProjectPickerScreen(model: AppModel, onClose: () -> Unit = {}, purpose: Pick
             Column(Modifier.weight(1f)) {
                 when {
                     loading && content == PickerContent.empty -> {}
-                    error != null -> Column {
+                    error != null && !listStays -> Column {
                         first()
-                        StatusLine(error.orEmpty(), error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }))
+                        shownError?.let { StatusLine(it, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } })) }
                     }
                     else -> LazyColumn {
+                        if (listStays && shownError != null) item(key = "maintenance") {
+                            StatusLine(shownError, error = true, actions = listOf(tr("project.retry") to { scope.launch { load() } }))
+                        }
                         if (q.isEmpty()) item(key = "none") {
                             first()
                         }

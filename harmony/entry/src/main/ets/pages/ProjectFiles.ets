@@ -2,6 +2,7 @@ import { RelayProject } from '../model/Capture'
 import { FileEntry, ProjectFile, folderEntries, FileListing } from '../model/ProjectFiles'
 import { ProjectFilesService } from '../services/ProjectFilesService'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { isMaintenanceLine, subscribeMaintenance, unsubscribeMaintenance } from '../services/Maintenance'
 import { ProjectFilesRequest } from './ProjectFilesRequest'
 import { tr } from '../design/L10n'
 import { Tk } from '../design/Tokens'
@@ -21,14 +22,20 @@ export struct ProjectFiles {
   private project: RelayProject | null = null
   private service: ProjectFilesService | null = null
   private alive: boolean = false
+  private maintenanceToken: number = -1
 
   aboutToAppear(): void {
     this.alive = true
+    this.maintenanceToken = subscribeMaintenance((base: string, text: string): void => {
+      if (base !== ServiceLocator.baseUrl() || !isMaintenanceLine(this.failure)) return
+      this.failure = text
+      if (text.length === 0 && this.entries.length === 0) this.load()
+    })
     this.project = ProjectFilesRequest.project
     this.titleText = this.project?.name ?? tr('workspace.files')
     this.initialize().catch((e: Object): void => { if (this.alive) this.failure = errorText(e) })
   }
-  aboutToDisappear(): void { this.alive = false; this.service?.close() }
+  aboutToDisappear(): void { this.alive = false; unsubscribeMaintenance(this.maintenanceToken); this.service?.close() }
   private async initialize(): Promise<void> {
     const session: string | null = await ServiceLocator.session.current()
     if (!this.alive) return
@@ -99,9 +106,9 @@ export struct ProjectFiles {
           LoadingProgress().width(Tk.touchMin).height(Tk.touchMin)
           Text(tr(this.loading ? 'workspace.loading' : 'workspace.downloading')).fontSize(Tk.Ty.small)
         }
-        if (this.failure.length > 0) { Text(this.failure).fontColor(Tk.S.failed) }
+        if (this.failure.length > 0) { Text(this.failure).fontColor(isMaintenanceLine(this.failure) ? Tk.L.fgMuted : Tk.S.failed) }
         if (this.truncated) { Text(tr('workspace.limit')).fontSize(Tk.Ty.micro) }
-        if (!this.loading && this.entries.length === 0) { Text(tr('files.empty')) }
+        if (!this.loading && this.entries.length === 0 && !isMaintenanceLine(this.failure)) { Text(tr('files.empty')) }
         List() {
           ForEach(this.entries, (entry: FileEntry): void => {
             ListItem() {

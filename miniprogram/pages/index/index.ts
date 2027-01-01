@@ -17,6 +17,7 @@ import { getSession, getSelectedProject, type RelayProject } from '../../utils/a
 import { listItems, tallyFor, subscribe, pollStatus, processQueue, enqueueCapture, captureOwner, lastEnqueuedAt, type CaptureOwner, type QueueItem } from '../../utils/queue'
 import { dotClass, phaseLabels, projectId, tallyTotal, PHASE_LABEL, type Tally } from '../../utils/phase'
 import { t } from '../../utils/i18n'
+import { maintenanceText, subscribeMaintenance } from '../../utils/maintenance'
 import { reportDiag } from '../../utils/diag'
 import { startRecording, stopRecording, isRecording, takeRecordingNotice, recordingSnapshot, bindRecordingCallbacks, pauseRecording, resumeRecording, answerSilenceReminder } from '../../utils/recorder'
 import { CAPS, DEGRADED_NOTICE } from '../../utils/contract/capabilities'
@@ -140,6 +141,8 @@ Page({
     recent: null as RecentDisplay | null,
     mode: 'photo' as CaptureMode,
     modeNote: modeNoteFor('photo'),
+    /** 服务器正在维护时代替 modeNote 的那句话 */
+    maintenanceText: '',
     /** pending：等相机初始化；ready：取景中；denied：权限被拒/初始化失败 */
     cameraState: 'pending' as 'pending' | 'ready' | 'denied',
     /** <camera> 原生组件挂不挂。只在本页可见时为 true，见 mountCamera/unmountCamera（dev-board#536） */
@@ -161,6 +164,7 @@ Page({
   },
 
   unsubscribe: null as (() => void) | null,
+  unsubscribeMaintenance: null as (() => void) | null,
   /** 本页是不是当前可见页。bindstop 的恢复只在可见时做，页面被盖住时重挂没有意义。 */
   visible: false,
   pageReady: false,
@@ -208,6 +212,7 @@ Page({
       project: { name: project?.name ?? t('home.selectProject'), archivePath: todayArchivePath() },
       archiveTo: project ? t('home.archiveTo', { path: todayArchivePath() }) : '',
       modeNote: guest ? t('guest.captureLocal') : project ? modeNoteFor(this.data.mode) : t('workspace.unassignedHint'),
+      maintenanceText: guest ? '' : maintenanceText(),
       guest,
     })
 
@@ -234,6 +239,7 @@ Page({
     if (!this.unsubscribe) {
       this.unsubscribe = subscribe(() => this.refresh())
     }
+    if (!this.unsubscribeMaintenance) this.unsubscribeMaintenance = subscribeMaintenance((text) => this.setData({ maintenanceText: this.data.guest ? '' : text }))
     if (!guest) this.startPolling()
     this.startWatermark()
     // 启动时未登录的话 recoverOnLaunch 不动队列；守门通过说明已登录，
@@ -284,6 +290,8 @@ Page({
       this.unsubscribe()
       this.unsubscribe = null
     }
+    this.unsubscribeMaintenance?.()
+    this.unsubscribeMaintenance = null
   },
 
   camera(): WechatMiniprogram.CameraContext {

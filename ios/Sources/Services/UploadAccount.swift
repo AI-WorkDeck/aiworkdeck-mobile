@@ -35,27 +35,30 @@ extension CaptureItem {
 }
 
 /// Why the queue is not sending a capture with a project: taken under another account, with no account recorded,
-/// or waiting until the signed-in account is verified (not uploading meanwhile).
+/// waiting until the signed-in account is verified (not uploading meanwhile), or still being organized by the server.
 enum UploadHold: Sendable {
-    case otherAccount, confirmAccount, verifyingAccount
+    case otherAccount, confirmAccount, verifyingAccount, organizing
     var messageKey: String {
         switch self {
         case .otherAccount: "queue.otherAccount"
         case .confirmAccount: "queue.confirmAccount"
         case .verifyingAccount: "queue.accountVerifying"
+        case .organizing: "queue.stillOrganizing"
         }
     }
 
     /// For the queue page, without network: `now` is the stamp of the current session.
-    static func of(_ item: CaptureItem, now: CaptureStamp) -> UploadHold? {
-        guard item.project != nil, item.archiveMove == nil, item.watchAccountBinding == nil,
+    static func of(_ item: CaptureItem, now: CaptureStamp, at time: Date = Date()) -> UploadHold? {
+        guard item.project != nil, item.archiveMove == nil,
               item.state == .waiting || item.state == .failed else { return nil }
+        let organizing: UploadHold? = item.state == .waiting && Organizing.isHeld(item.organizingSince, at: time) ? .organizing : nil
+        if item.watchAccountBinding != nil { return organizing }
         if let scope = item.accountScope {
             guard let current = now.accountScope else { return .verifyingAccount }
-            return scope != current ? .otherAccount : nil
+            return scope != current ? .otherAccount : organizing
         }
         if let session = item.captureSession, session == now.captureSession {
-            return now.accountScope == nil ? .verifyingAccount : nil
+            return now.accountScope == nil ? .verifyingAccount : organizing
         }
         return .confirmAccount
     }

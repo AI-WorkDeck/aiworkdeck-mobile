@@ -32,6 +32,7 @@ function openPage(region: unknown, request: (path: string, method: string, body:
     '../design/L10n': { LOCALE_ZH: 'zh', trIn: (_: string, key: string) => key },
     '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET', PUT: 'PUT', POST: 'POST' } } },
     '../services/PersonalConversationStore': { PersonalConversationStore: { clear: async () => {}, open: openStore } },
+    '../services/Maintenance': { MaintenanceError: class extends Error {}, isMaintenanceLine: () => false, subscribeMaintenance: () => 1, unsubscribeMaintenance() {} },
     './Feedback': { errorText: () => 'error.network' },
   }
   const module = { exports: {} as any }
@@ -217,4 +218,36 @@ test('Personal: the assistant consent has four parts and names the processor of 
   assert.match(layout, /bindSheet\(this\.consentOpen, this\.assistantConsentSheet\(\)/)
   assert.match(layout, /this\.t\('privacy\.policy'\)[\s\S]*this\.openPrivacy\(\)/)
   assert.match(source, /uri: privacyUrlOf\(ServiceLocator\.region\)/)
+})
+
+// Refresh beside Retry under "may already be done": it only reads, and anything but the answer leaves everything as it was.
+test('refresh after a 502 only reads: kept when not found or failed, one read per tap, the answer when it is done', async () => {
+  const row = layout.slice(layout.indexOf('if (this.error.length > 0)'), layout.indexOf('if (this.desktopCopy !== null)'))
+  assert.match(row, /if \(this\.error === this\.t\('error\.maybeProcessed'\)\) Button\(this\.t\('common\.refresh'\)\)\.enabled\(!this\.loading && !this\.busy\)\.onClick\(\(\): void => \{ this\.checkAgain\(\) \}\)/)
+  const sent: string[] = [], reads: string[] = []
+  let answer = 'missing'
+  const page = openPage(AccountRegion.mainland, async (path, method) => {
+    if (method !== 'GET') { sent.push(path); throw new Error('502') }
+    if (path === 'assistant/conversations/c') return { conversationId: 'c', messages: [{ role: 'user', content: 'Synthetic question' }, { role: 'assistant', content: 'Answer' }] }
+    reads.push(path)
+    if (answer !== 'done') throw new Error(answer)
+    return { status: 'completed', requestId: 'request', conversationId: 'c', answer: 'Answer' }
+  }, async () => 'unknown')
+  page.conversationStore = { isCurrent: async () => true, save: async () => true }
+  page.assistantEnabled = page.assistantSubscribed = true
+  page.draft = 'Synthetic question'
+  await page.send()
+  assert.deepEqual([sent, page.pendingId], [['assistant/chat'], 'request'])
+  page.error = 'error.maybeProcessed'; page.draft = 'Something typed since'
+  for (answer of ['missing', 'down', 'offline']) {
+    reads.length = 0
+    await Promise.all([page.checkAgain(), page.checkAgain(), page.checkAgain()])
+    assert.deepEqual(reads, ['assistant/requests/request'], answer)
+    assert.deepEqual([page.error, page.draft, page.pendingId, page.pendingText, page.busy], ['error.maybeProcessed', 'Something typed since', 'request', 'Synthetic question', false], answer)
+  }
+  answer = 'done'
+  await page.checkAgain()
+  assert.deepEqual(page.messages.map((m: any) => m.content), ['Synthetic question', 'Answer'])
+  assert.deepEqual([page.error, page.draft, page.pendingId, page.conversationId], ['', 'Something typed since', '', 'c'])
+  assert.equal(sent.length - 1, 0, 'refresh sends no question')
 })

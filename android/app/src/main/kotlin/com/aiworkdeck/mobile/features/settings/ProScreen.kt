@@ -41,6 +41,7 @@ import com.aiworkdeck.mobile.design.TextLinkButton
 import com.aiworkdeck.mobile.design.readableWidth
 import com.aiworkdeck.mobile.design.PrimaryButton
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.design.withBrand
 import com.aiworkdeck.mobile.services.ApiError
@@ -190,11 +191,12 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage).safeDrawingPadding()) {
             SheetTopBar(planTitle(), onClose = { if (!busy) close() }, modifier = Modifier.readableWidth())
             val q = quote
+            val shownQuoteError = maintained(quoteError) { loadQuote() }
             val skuId = q?.skuId
             val buyable = q != null && q.available && !skuId.isNullOrBlank() && q.amountCents > 0
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).readableWidth().padding(horizontal = Tk.Sp.s4)) {
                 when {
-                    q == null && quoteError != null -> StatusLine(quoteError!!, error = true, actions = listOf(tr("project.retry") to { scope.launch { loadQuote() } }),
+                    q == null && shownQuoteError != null -> StatusLine(shownQuoteError, error = true, actions = listOf(tr("project.retry") to { scope.launch { loadQuote() } }),
                         modifier = Modifier.padding(top = Tk.Sp.s4, start = Tk.Sp.s4))
                     q == null -> LoadingLine(Modifier.padding(top = Tk.Sp.s6))
                     !buyable -> GroupedSection { row {
@@ -217,7 +219,7 @@ fun ProScreen(onClose: (paid: Boolean) -> Unit) {
                 if (restoring) LoadingLine(Modifier.padding(top = Tk.Sp.s2, start = Tk.Sp.s4, end = Tk.Sp.s4))
             }
             Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s4, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s2)) {
-                if (hint.isNotEmpty()) StatusLine(hint, modifier = Modifier.padding(horizontal = Tk.Sp.s2))
+                maintained(hint)?.takeIf { it.isNotEmpty() }?.let { StatusLine(it, modifier = Modifier.padding(horizontal = Tk.Sp.s2)) }
                 if (buyable) PrimaryButton(
                     tr("subscription.wxpay.pay", mapOf("price" to formatMoney(q!!.amountCents, PRO_CURRENCY))),
                     onClick = { run { flow(skuId!!).purchase(q.amountCents) } }, enabled = !paid && !restoring, busy = buying,

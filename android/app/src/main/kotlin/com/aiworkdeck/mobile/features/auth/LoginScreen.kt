@@ -64,6 +64,7 @@ import com.aiworkdeck.mobile.design.LightStatusBar
 import com.aiworkdeck.mobile.design.Fonts
 import com.aiworkdeck.mobile.design.L10n
 import com.aiworkdeck.mobile.design.Tk
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.services.AccountRegion
 import com.aiworkdeck.mobile.services.ServiceLocator
@@ -186,7 +187,7 @@ fun LoginScreen(model: AppModel) {
                             .padding(horizontal = Tk.Sp.s1).wrapContentHeight(Alignment.CenterVertically))
                 }
             }
-            error?.let { StatusLine(it, error = true) }
+            maintained(error)?.let { StatusLine(it, error = true) }
             PrimaryButton(text = tr("login.title"), onClick = { keyboard?.hide(); signIn() }, busy = busy,
                 enabled = identity.isNotBlank() && password.isNotEmpty() && agreementsAccepted, modifier = Modifier.padding(top = Tk.Sp.s1))
         }

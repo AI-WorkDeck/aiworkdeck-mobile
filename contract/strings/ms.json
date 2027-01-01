@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Hanya nombor mudah alih Tanah Besar China disokong buat masa ini.",
   "error.rateLimited": "Terlalu banyak percubaan. Tunggu seminit dan cuba lagi.",
   "error.serviceUnavailable": "Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar nanti.",
+  "error.maybeProcessed": "Permintaan anda mungkin telah diproses. Sila muat semula untuk menyemak hasilnya sebelum memutuskan sama ada mahu mencuba lagi.",
   "diag.cameraError": "Ralat kamera",
   "diag.noErrMsg": "(tiada errMsg)",
   "diag.payFailed": "Ralat pembayaran",
@@ -526,7 +527,7 @@
   "organize.ready": "Disusun secara automatik",
   "organize.review": "Hasil pengecaman perlu disemak",
   "organize.unknown": "Hasil tidak diterima; semak fail arkib",
-  "organize.notApplied": "Penyusunan automatik tidak digunakan; nama asal dikekalkan",
+  "organize.notApplied": "Fail asal disimpan dengan namanya; tidak disusun secara automatik",
   "cloudConsent.title": "Kandungan mungkin diproses di luar tanah besar China. Setuju?",
   "cloudConsent.message": "Penyusunan tangkapan telefon, pembantu perbualan dan pembantu klien berjalan di awan [[brand]]. Apabila digunakan, kandungan berkaitan mungkin diproses di luar tanah besar China.",
   "cloudConsent.once": "Ditanya sekali sahaja. Boleh diubah di “Tetapan”.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "{count} fail tanpa projek dilangkau: tetapkan kepada projek dahulu.",
   "queue.skippedOtherAccount": "{count} fail daripada akaun lain dilangkau: akan dimuat naik apabila anda kembali ke akaun itu.",
   "queue.confirmUpload": "Muat naik",
+  "queue.notUploaded": "Tidak dimuat naik. Anda boleh mencuba semula.",
+  "queue.stillOrganizing": "Masih disusun. Semak semula nanti.",
   "queue.scratchUnavailable": "Akaun ini tiada storan awan yang tersedia buat masa ini, jadi rakaman tidak dapat disimpan dalam projek sementara. Pilih projek komputer untuk memuat naik.",
   "queue.filedTo": "Telah ditugaskan ke {project}",
   "queue.openCloudStorage": "Aktifkan storan awan",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Menyimpan ke telefon",
   "settings.deleteAccount.saved": "Telah disimpan: foto dan video ada dalam album, rakaman ada dalam Fail.",
   "settings.deleteAccount.saveLeft": "Belum disimpan: {n}. Jika akaun dipadam sekarang, item kekal di telefon ini tetapi tidak kelihatan dalam aplikasi.",
-  "settings.deleteAccount.saveAgain": "Simpan semula"
+  "settings.deleteAccount.saveAgain": "Simpan semula",
+  "maintenance.today": "Sedang diselenggara. Dijangka pulih pada {time}.",
+  "maintenance.day": "Sedang diselenggara. Dijangka pulih pada {date}, {time}.",
+  "maintenance.later": "Sedang diselenggara. Sila cuba lagi nanti."
 }

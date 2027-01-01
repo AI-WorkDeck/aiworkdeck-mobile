@@ -88,6 +88,8 @@ import com.aiworkdeck.mobile.design.StatusDot
 import com.aiworkdeck.mobile.design.LocalWindowLayout
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
+import com.aiworkdeck.mobile.design.maintenanceNow
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.auth.ProjectPickerScreen
 import com.aiworkdeck.mobile.features.library.EvidenceThumb
@@ -128,6 +130,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
     var actionId by rememberSaveable { mutableStateOf<String?>(null) }
     var action by rememberSaveable { mutableStateOf(ProjectAction.move) }
     var error by remember { mutableStateOf<String?>(null) }
+    val down = maintenanceNow()
+    val shownError = maintained(error).takeIf { it != down }
     val prompt by model.retryPrompt.collectAsStateWithLifecycle()
     DisposableEffect(Unit) { onDispose { model.dismissRetryPrompt() } }
     val scope = rememberCoroutineScope()
@@ -156,14 +160,14 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
             val list: @Composable (Modifier) -> Unit = { modifier ->
                 Column(modifier) {
                     TopBar(
-                        canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount } },
+                        canRetryAll = sections.failed.any { it.archiveMove == null } || all.any { hold(it).let { h -> h == UploadHold.confirmAccount || h == UploadHold.verifyingAccount || h == UploadHold.organizing } },
                         onRetryAll = { model.retryFailedUploads(onError = { error = it }) },
                         onClose = onClose,
                     )
                     // LazyColumn's content isn't composable: read the theme-aware colours here
                     val onDark = LocalOnDark.current
                     val unassignedTint = Tk.L.fgMuted
-                    if (wide || selected == null) error?.let { ErrorLine(it) { error = null } }
+                    if (wide || selected == null) { MaintenanceLine(down, model); shownError?.let { ErrorLine(it) { error = null } } }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = Tk.Sp.s5, end = Tk.Sp.s5, bottom = Tk.Sp.s4),
@@ -228,7 +232,8 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
                         Column(Modifier.fillMaxSize().background(Tk.L.groupedPage)) {
                             DetailBar(showBack = true, onBack = { selectedId = null })
                             // On a phone this page covers the list, so it has to say it itself (dev-board#2949).
-                            error?.let { ErrorLine(it) { error = null } }
+                            MaintenanceLine(down, model)
+                            shownError?.let { ErrorLine(it) { error = null } }
                             if (detailScroll.value > 0) Hairline(color = Tk.L.rule)
                             Details(
                                 item = item,
@@ -290,6 +295,11 @@ fun QueueScreen(model: AppModel, onClose: () -> Unit) {
 }
 
 /** What went wrong with the last action on this page, until the user closes it. */
+@Composable
+private fun MaintenanceLine(text: String?, model: AppModel) {
+    if (text != null) StatusLine(text, actions = listOf(tr("project.retry") to { model.probeMaintenance() }), actionTags = listOf("maintenance-retry"), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
+}
+
 @Composable
 private fun ErrorLine(message: String, onDismiss: () -> Unit) {
     StatusLine(message, error = true, actions = listOf(tr("common.ok") to onDismiss), modifier = Modifier.padding(horizontal = Tk.Sp.s5))
@@ -394,12 +404,13 @@ private fun QueueRow(
 
 /** Retry: failed captures of this account, and captures waiting for the user to confirm their account (dev-board#2949). */
 private fun canRetry(item: CaptureItem, hold: UploadHold?): Boolean =
-    hold == UploadHold.confirmAccount || hold == UploadHold.verifyingAccount || (item.state == TransferState.failed && item.archiveMove == null && hold != UploadHold.otherAccount)
+    hold == UploadHold.confirmAccount || hold == UploadHold.verifyingAccount || hold == UploadHold.organizing || (item.state == TransferState.failed && item.archiveMove == null && hold != UploadHold.otherAccount)
 
 private val UploadHold.messageKey: String get() = when (this) {
     UploadHold.otherAccount -> "queue.otherAccount"
     UploadHold.confirmAccount -> "queue.confirmAccount"
     UploadHold.verifyingAccount -> "queue.accountVerifying"
+    UploadHold.organizing -> "queue.stillOrganizing"
 }
 
 /** 长按菜单：只在真能移动时给「移动」（规则同 iOS projectActions）；移动进行中不能复制。 */

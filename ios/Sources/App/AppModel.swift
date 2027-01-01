@@ -43,13 +43,32 @@ final class AppModel {
         Prefs.addViewedOldCaptures([copy.id], accountScope: scope)
     }
 
+    private var accountUnverified: String { MaintenanceState.shared.line ?? tr("queue.accountUnverified") }
+
+    /// A retry or coming back asks at once whether maintenance is over; nothing happens outside maintenance.
+    func probeMaintenance() { Maintenance.shared.probeNow(Backend.baseURL) }
+
+    /// Maintenance is over: everything the heartbeat would do, now, and the captures that waited go out.
+    func catchUp() async {
+        if Maintenance.shared.isLine(lastError) { lastError = nil }
+        await refreshMissingAccount()
+        if Maintenance.shared.isLine(backupError) { await refreshBackupConsent(promptIfNeeded: false) }
+        await UploadQueue.shared.autoKick()
+        await UploadQueue.shared.kick()
+        await ArchiveMoveQueue.shared.kick()
+        await readDelivered()
+        await refreshDesktopOnline()
+        await refresh()
+    }
+
     /// The queue page's retry while the account is not verified: some captures cannot be shown until it is.
     func verifyAccount() async {
         lastError = nil
+        probeMaintenance()
         let generation = accountGeneration
         if stamp.accountScope == nil { await refreshAccount() }
         guard generation == accountGeneration else { return }
-        guard stamp.accountScope != nil else { lastError = tr("queue.accountUnverified"); return }
+        guard stamp.accountScope != nil else { lastError = accountUnverified; return }
         await refresh()
         kickUpload()
     }
@@ -127,7 +146,7 @@ final class AppModel {
     func refreshDesktopOnline() async {
         guard let current = selectedProject else { return }
         var seen = desktopSeenAt
-        if let catalog = try? await catalogFetcher() {
+        if MaintenanceState.shared.line == nil, let catalog = try? await catalogFetcher() {
             seen = Self.desktopOnline(for: current, in: catalog) ? Date() : nil
         }
         // The user picked another project while this poll was in flight.
@@ -172,7 +191,7 @@ final class AppModel {
             if promptIfNeeded { showBackupPrompt = !consent.decided && consent.canWriteCloud }
         } catch {
             guard generation == accountGeneration else { return }
-            backupError = tr("backup.error")
+            backupError = maintenanceOr(error, "backup.error")
         }
     }
 
@@ -185,7 +204,7 @@ final class AppModel {
             return consent.decided
         } catch {
             guard generation == accountGeneration else { return false }
-            backupError = tr("backup.error")
+            backupError = maintenanceOr(error, "backup.error")
             return false
         }
     }
@@ -385,7 +404,7 @@ final class AppModel {
         dismissRetryPrompt()
         do {
             guard !prompt.account.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw APIError(message: tr("queue.accountUnverified"))
+                throw APIError(message: accountUnverified)
             }
             guard prompt.generation == accountGeneration else { throw APIError(message: tr("queue.retryAccountChanged")) }
             try await sendRetry(prompt.plan, true)
@@ -398,6 +417,7 @@ final class AppModel {
     func retryUploads(_ ids: Set<UUID>?) async {
         dismissRetryPrompt()
         lastError = nil
+        probeMaintenance()
         let generation = accountGeneration, asked = retryRequest
         do {
             // "All" means all this account can see: the question names projects (dev-board#3091).
@@ -408,7 +428,7 @@ final class AppModel {
             if !plan.needsConfirmation.isEmpty {
                 if accountName == nil { await refreshAccount() }
                 guard asked == retryRequest else { return }
-                guard let name = accountName else { throw APIError(message: tr("queue.accountUnverified")) }
+                guard let name = accountName else { throw APIError(message: accountUnverified) }
                 retryPrompt = makeRetryPrompt(for: plan, account: name, generation: generation, single: ids != nil)
                 return
             }
@@ -429,6 +449,7 @@ final class AppModel {
     /// 单条重试。队列页每行都有，不用为了一条失败去点「全部重试」。
     func retry(_ item: CaptureItem) {
         if let move = item.archiveMove, move.status != .done {
+            probeMaintenance()
             Task {
                 do {
                     try await ArchiveMoveQueue.shared.retry(item.id)
@@ -573,13 +594,14 @@ final class AppModel {
 #endif
         Task {
             await readDelivered()
-            await ArchiveMoveQueue.shared.kick()
+            if MaintenanceState.shared.line == nil { await ArchiveMoveQueue.shared.kick() }
             await refresh()
         }
     }
 
     /// The expiry dates are the asking account's: dropped when somebody signed in or out meanwhile.
     private func readDelivered() async {
+        guard MaintenanceState.shared.line == nil else { return }  // what is shown stays
         let generation = accountGeneration
         let expiry = await UploadQueue.shared.checkDelivered()
         if generation == accountGeneration { cloudExpiry = expiry }
@@ -782,7 +804,9 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(60))
                 await WatchPhoneBridge.shared.importPending()
                 WatchPhoneBridge.shared.publishContext()
-                if self.isSignedIn {
+                if self.isSignedIn, MaintenanceState.shared.line != nil {  // only the one probe asks
+                    await self.refreshDesktopOnline()
+                } else if self.isSignedIn {
                     await self.refreshMissingAccount()
                     await UploadQueue.shared.autoKick()
                     await ArchiveMoveQueue.shared.kick()

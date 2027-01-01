@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Şu anda yalnızca Çin anakarası telefon numaraları desteklenmektedir.",
   "error.rateLimited": "Çok fazla deneme yapıldı. Bir dakika bekleyin ve tekrar deneyin.",
   "error.serviceUnavailable": "Hizmet geçici olarak kullanılamıyor. Kısa süre sonra tekrar deneyin.",
+  "error.maybeProcessed": "İsteğiniz zaten işlenmiş olabilir. Yeniden denemeye karar vermeden önce lütfen yenileyip sonucu kontrol edin.",
   "diag.cameraError": "Kamera hatası",
   "diag.noErrMsg": "(errMsg yok)",
   "diag.payFailed": "Ödeme hatası",
@@ -526,7 +527,7 @@
   "organize.ready": "Otomatik düzenlendi",
   "organize.review": "Tanıma sonucu incelenmeli",
   "organize.unknown": "Sonuç alınamadı; arşivlenen dosyayı kontrol edin",
-  "organize.notApplied": "Otomatik düzenleme uygulanmadı; özgün ad korundu",
+  "organize.notApplied": "Özgün dosya kendi adıyla kaydedildi; otomatik düzenlenmedi",
   "cloudConsent.title": "İçerik Çin ana karası dışında işlenebilir. Kabul ediyor musunuz?",
   "cloudConsent.message": "Telefon kayıtlarını düzenleme, sohbet asistanı ve müvekkil asistanı [[brand]] bulutunda çalışır. Kullandığınızda ilgili içerik Çin ana karası dışında işlenebilir.",
   "cloudConsent.once": "Yalnızca bir kez sorulur. “Ayarlar” bölümünden değiştirebilirsiniz.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "Projesi olmayan {count} dosya atlandı: önce bir projeye atayın.",
   "queue.skippedOtherAccount": "Başka bir hesaba ait {count} dosya atlandı: o hesaba geri döndüğünüzde yüklenir.",
   "queue.confirmUpload": "Yükle",
+  "queue.notUploaded": "Yüklenmedi. Yeniden deneyebilirsiniz.",
+  "queue.stillOrganizing": "Hâlâ düzenleniyor. Daha sonra yeniden bakın.",
   "queue.scratchUnavailable": "Bu hesapta şu anda kullanılabilir bulut depolama alanı bulunmadığından kayıtlar geçici projede saklanamaz. Yüklemek için bilgisayardaki bir projeyi seçin.",
   "queue.filedTo": "{project} projesine atandı",
   "queue.openCloudStorage": "Bulut depolamayı etkinleştir",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Telefona kaydediliyor",
   "settings.deleteAccount.saved": "Kaydedildi: fotoğraf ve videolar albümde, ses kayıtları Dosyalar’da.",
   "settings.deleteAccount.saveLeft": "Henüz kaydedilmeyenler: {n}. Hesabı şimdi silerseniz bu telefonda kalırlar ama uygulamada göremezsiniz.",
-  "settings.deleteAccount.saveAgain": "Yeniden kaydet"
+  "settings.deleteAccount.saveAgain": "Yeniden kaydet",
+  "maintenance.today": "Bakım yapılıyor. Tahmini dönüş: {time}.",
+  "maintenance.day": "Bakım yapılıyor. Tahmini dönüş: {date} {time}.",
+  "maintenance.later": "Bakım yapılıyor. Lütfen daha sonra tekrar deneyin."
 }

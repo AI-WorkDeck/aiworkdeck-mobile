@@ -121,6 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (!ScreenshotMode.localeForced) L10n.applyPreference(ServiceLocator.prefs.appLocale, ServiceLocator.prefs.accountRegion)
+        com.aiworkdeck.mobile.services.Maintenance.shared.probeNow(ServiceLocator.backend.origin)
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); calendarEventId = intent.getStringExtra("calendarEventId") }

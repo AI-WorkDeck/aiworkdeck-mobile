@@ -225,6 +225,8 @@ protocol UserFacingError: LocalizedError {}
 
 struct APIError: UserFacingError {
     let message: String
+    /// The HTTP status, where the caller acts on it.
+    var status: Int? = nil
     var errorDescription: String? { message }
 }
 
@@ -480,18 +482,19 @@ actor API: ArchiveMoveServing {
 
         progress(0.05)
         let frozen = try await CloudEpoch.shared.authorize(req, session: session, expectedGeneration: uploadRevision)
-        let (data, resp) = try await session.upload(for: frozen, fromFile: tmp)
+        let (data, resp) = try await session.answeredUpload(for: frozen, fromFile: tmp)
         progress(1)
 
         guard let http = resp as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             let sc = (resp as? HTTPURLResponse)?.statusCode ?? -1
-            throw APIError(message: tr("error.uploadFailed", ["code": String(sc)]))
+            throw APIError(message: tr("error.uploadFailed", ["code": String(sc)]), status: sc)
         }
         // 后端这条返回 {code,...}；code 非 0 也算失败
         if account != nil, (try? JSONDecoder().decode(CodeOnly.self, from: data)) == nil {
             throw APIError(message: tr("error.badResponse"))
         }
         if let env = try? JSONDecoder().decode(CodeOnly.self, from: data), env.code != 0 {
+            if Organizing.isAnswer(data) { throw CaptureOrganizingError() }
             throw APIError(message: env.message ?? tr("error.uploadRejected"))
         }
         struct OrganizationEnvelope: Decodable { let organization: CaptureOrganization? }
@@ -513,7 +516,7 @@ actor API: ArchiveMoveServing {
     func verifiedAccount(sessionID: String, baseURL: URL) async throws -> AccountUser {
         var request = Self.request(baseURL.appendingPathComponent("/api/auth/me"))
         request.setValue(sessionID, forHTTPHeaderField: "X-Session-Id")
-        let (data, response) = try await session.data(for: try await authorize(request))
+        let (data, response) = try await session.answered(for: try await authorize(request))
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
               let envelope = try? JSONDecoder().decode(Envelope<AccountUser>.self, from: data),
               envelope.code == 0, let user = envelope.data, user.id > 0 else {
@@ -565,7 +568,9 @@ actor API: ArchiveMoveServing {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpMethod = method
         request.httpBody = body
-        let (data, response) = try await session.data(for: try await authorize(request))
+        let (data, response): (Data, URLResponse)
+        do { (data, response) = try await session.answered(for: try await authorize(request)) }
+        catch is MaybeProcessedError { throw APIError(message: tr("queue.moveUnavailable"), status: 502) } // a move is counted like an upload
         guard let http = response as? HTTPURLResponse else { throw APIError(message: tr("error.badResponse")) }
         return try Self.decodeMoveResponse(data, statusCode: http.statusCode, registration: registration)
     }
@@ -581,7 +586,7 @@ actor API: ArchiveMoveServing {
         }
         guard (200...299).contains(statusCode), let envelope,
               envelope.code == 0, let result = envelope.data else {
-            throw APIError(message: envelope?.message ?? tr("queue.moveUnavailable"))
+            throw APIError(message: envelope?.message ?? tr("queue.moveUnavailable"), status: statusCode)
         }
         return result
     }
@@ -1064,7 +1069,8 @@ actor API: ArchiveMoveServing {
     }
 
     private func send(_ req: URLRequest) async throws -> (Data, URLResponse) {
-        do { return try await session.data(for: try await authorize(req)) }
+        do { return try await session.answered(for: try await authorize(req)) }
+        catch let error as any AnswerError { throw error }
         catch { throw APIError(message: tr("error.network")) }
     }
 
@@ -1078,7 +1084,9 @@ actor API: ArchiveMoveServing {
 
         let (data, resp): (Data, URLResponse)
         do {
-            (data, resp) = try await session.data(for: try await authorize(req))
+            (data, resp) = try await session.answered(for: try await authorize(req))
+        } catch let error as any AnswerError {
+            throw error
         } catch {
             // 网络层失败要与业务失败分开说。用户看到「验证码错误」和看到
             // 「连不上服务器」会做完全不同的事。

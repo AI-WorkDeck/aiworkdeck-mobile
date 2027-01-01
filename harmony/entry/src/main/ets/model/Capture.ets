@@ -1,5 +1,6 @@
 import { TransferState, TransferStateOps } from './TransferState'
 import { parseIso } from './IsoTime'
+import { ContractStates } from 'contract'
 import { tr } from '../design/L10n'
 
 export enum MediaKind {
@@ -91,6 +92,10 @@ export interface StoredRow {
   accountScope?: string
   /** Fingerprint of the capturing session, kept only while its account is not verified yet. */
   captureSession?: string
+  /** Uploads answered 502 since the last manual retry (dev-board#3198). On disk: reopening the app does not start over. */
+  gatewayFailures?: number
+  /** When the server first said it is still organizing this capture; a manual retry clears it. */
+  organizingSince?: number
 }
 
 export class CaptureItem {
@@ -108,6 +113,12 @@ export class CaptureItem {
   accountScope: string | null = null
   captureSession: string | null = null
   scratchReleased: boolean = false
+  gatewayFailures: number = 0
+  /** 0 = never. */
+  organizingSince: number = 0
+
+  /** Sent again by itself as often as allowed after a 502: only a manual retry sends it now. */
+  get gatewayExhausted(): boolean { return this.gatewayFailures > ContractStates.maxAutoRetries }
 
   get isUnassignedWaiting(): boolean { return this.project === null && this.state === TransferState.waiting }
   get queueCaption(): string { return this.isUnassignedWaiting ? tr('queue.unassigned') : TransferStateOps.caption(this.state) }

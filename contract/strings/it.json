@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Al momento sono supportati solo numeri di cellulare della Cina continentale.",
   "error.rateLimited": "Troppi tentativi. Attendi un minuto e riprova.",
   "error.serviceUnavailable": "Servizio temporaneamente non disponibile. Riprova a breve.",
+  "error.maybeProcessed": "La richiesta potrebbe essere già stata elaborata. Aggiorna per verificare il risultato prima di decidere se riprovare.",
   "diag.cameraError": "Errore fotocamera",
   "diag.noErrMsg": "(nessun errMsg)",
   "diag.payFailed": "Errore di pagamento",
@@ -526,7 +527,7 @@
   "organize.ready": "Organizzato automaticamente",
   "organize.review": "Riconoscimento da verificare",
   "organize.unknown": "Risultato non ricevuto; verifica il file archiviato",
-  "organize.notApplied": "Organizzazione automatica non applicata; nome originale conservato",
+  "organize.notApplied": "Originale salvato con il suo nome; non organizzato automaticamente",
   "cloudConsent.title": "I contenuti possono essere elaborati fuori dalla Cina continentale. Accetti?",
   "cloudConsent.message": "L’organizzazione delle acquisizioni dal telefono, l’assistente di conversazione e l’assistente per i clienti funzionano nel cloud [[brand]]. Usandoli, i contenuti possono essere elaborati fuori dalla Cina continentale.",
   "cloudConsent.once": "Viene chiesto una sola volta. Puoi modificarlo in «Impostazioni».",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "Saltati {count} file non assegnati: assegnali prima a un progetto.",
   "queue.skippedOtherAccount": "Saltati {count} file di un altro account: verranno caricati quando tornerai a quell’account.",
   "queue.confirmUpload": "Carica",
+  "queue.notUploaded": "Non caricato. Puoi riprovare.",
+  "queue.stillOrganizing": "Organizzazione ancora in corso. Ricontrolla più tardi.",
   "queue.scratchUnavailable": "Questo account non dispone al momento di spazio cloud disponibile, quindi le acquisizioni non possono essere salvate nel progetto temporaneo. Scegli un progetto sul computer per caricarle.",
   "queue.filedTo": "Assegnato a {project}",
   "queue.openCloudStorage": "Attiva lo spazio cloud",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Salvataggio sul telefono",
   "settings.deleteAccount.saved": "Salvati: foto e video sono nell’album, le registrazioni in File.",
   "settings.deleteAccount.saveLeft": "Non ancora salvati: {n}. Se elimini l’account ora, restano su questo telefono ma non li vedrai più nell’app.",
-  "settings.deleteAccount.saveAgain": "Salva di nuovo"
+  "settings.deleteAccount.saveAgain": "Salva di nuovo",
+  "maintenance.today": "Manutenzione in corso. Ripristino previsto alle {time}.",
+  "maintenance.day": "Manutenzione in corso. Ripristino previsto il {date} alle {time}.",
+  "maintenance.later": "Manutenzione in corso. Riprova più tardi."
 }

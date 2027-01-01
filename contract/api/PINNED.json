@@ -1,6 +1,6 @@
 {
-  "serverCommit": "3109576ba534dea9e6dde29fadcfe64015a376ae",
-  "sha256": "2c6a3221535c7ad68b580290732e578e8dfcd8bb328ea42494ce5721eb667842",
-  "pulledAt": "2026-12-23T14:33:57.582Z",
-  "note": "钉自 /Volumes/AgentData/Workspaces/orca/aiworkdeck/melusine 的干净工作区，照 serverCommit 可复现。"
+  "serverCommit": "71a569b692b220b92fdec18cf2bf8cf96aab98ac",
+  "sha256": "8e2e565c139dcb183dcb9b694b418f11aa605619f56ba8c4baea4736d5728abe",
+  "pulledAt": "2026-12-31T21:04:56.500Z",
+  "note": "在 serverCommit 那一份上，手机仓先写入了 reason=CAPTURE_ORGANIZING（两处说明），主仓还没有上线，照 serverCommit 拉不出同样的 sha256。主仓合入后重跑 contract/tools/pull-api.mjs 整份替换。"
 }

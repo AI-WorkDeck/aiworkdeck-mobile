@@ -18,6 +18,7 @@ import { HiddenCaptures } from '../model/CaptureVisibility'
 import { Unauthorized } from '../model/Envelope'
 import { AccountUser, BillingSnapshot, MediaUsage, SubscriptionBalance, asRecord } from '../services/ApiTypes'
 import { ServiceLocator } from '../services/ServiceLocator'
+import { MaintenanceError, isMaintenanceLine, knownOr } from '../services/Maintenance'
 import { AccountRegion, billingAvailableIn, postpaidShownIn, regionLabelKey, siteOf } from '../model/AccountRegion'
 import { errorText, stopRecordingFirst, toast } from './Feedback'
 import { PrimaryButton } from '../design/Components'
@@ -80,6 +81,7 @@ export struct Settings {
   @State postpaidBusy: boolean = false
   @State postpaidError: string = ''
   @State postpaidOpen: boolean = false
+  @State maintenance: string = ''
   /** A copy is being saved before the account is deleted (dev-board#3091). */
   @State copying: boolean = false
   private postpaidSession: string = ''
@@ -100,11 +102,16 @@ export struct Settings {
     }).catch((): void => {})
     this.token = AppModel.shared.subscribe((): void => this.syncProject())
     this.syncProject()
-    ServiceLocator.backend.backupConsent().then((v: BackupConsent): void => { if (this.alive) this.backup = v }).catch((): void => {})
     ServiceLocator.prefs.saveToAlbum().then((v: boolean): void => {
       if (!this.alive) return
       this.saveToAlbum = v
     }).catch((): void => {})
+    this.loadRemote()
+  }
+
+  /** What this page shows from the server; read again once maintenance is over. */
+  private loadRemote(): void {
+    ServiceLocator.backend.backupConsent().then((v: BackupConsent): void => { if (this.alive) this.backup = v }).catch((): void => {})
     if (postpaidShownIn(ServiceLocator.region)) this.loadPostpaid().catch((): void => {})
     this.loadCloudConsent().catch((): void => {})
     if (billingAvailableIn(ServiceLocator.region)) {
@@ -143,6 +150,7 @@ export struct Settings {
         Scroll() {
           Column() {
             this.accountHeader()
+            if (this.maintenance.length > 0) { Text(this.maintenance).fontSize(Tk.Ty.small).fontColor(Tk.L.fgMuted).margin({ top: Tk.Sp.s2 }) }
             if (billingAvailableIn(ServiceLocator.region)) {
               this.billingGroup()
             }
@@ -220,9 +228,9 @@ export struct Settings {
               try {
                 const consent: CloudConsent = await ServiceLocator.backend.cloudConsent(sid)
                 on = consent.state === 'ok' || await CloudConsentService.ask(this.getUIContext(), consent.state === 'blocked' ? 'afterNo' : 'first', sid)
-              } catch (_) {
+              } catch (e) {
                 on = false
-                if (this.alive) toast(this.getUIContext(), this.t('cloudConsent.failed'))
+                if (this.alive) toast(this.getUIContext(), e instanceof MaintenanceError ? (e as Error).message : this.t('cloudConsent.failed'))
               }
             }
             const now: string | null = await ServiceLocator.session.current()
@@ -350,7 +358,7 @@ export struct Settings {
       this.infoRow(this.t('settings.persistent'), this.persistentCaption())
     }
     this.navRow({ title: this.t('backup.title'), value: this.backup === null ? DASH : this.t(this.backup.enabled ? 'backup.enabled' : 'backup.disabled'), action: (): void => {
-      this.changeBackup().catch((): void => toast(this.getUIContext(), this.t('backup.error')))
+      this.changeBackup().catch((e: Object): void => toast(this.getUIContext(), knownOr(e, this.t('backup.error'))))
     } })
     // 不计费区域照旧渲染后付费段（它自己显示「通道不可用」），只是不给还款入口
     if (postpaidShownIn(ServiceLocator.region) && !billingAvailableIn(ServiceLocator.region)) {
@@ -459,7 +467,7 @@ export struct Settings {
             .margin({ top: Tk.Sp.s10 })
         }
         if (this.postpaidError.length > 0) {
-          Text(this.postpaidError).fontSize(Tk.Ty.small).fontColor(Tk.S.failed).margin({ top: Tk.Sp.s4 })
+          Text(this.postpaidError).fontSize(Tk.Ty.small).fontColor(isMaintenanceLine(this.postpaidError) ? Tk.L.fgMuted : Tk.S.failed).margin({ top: Tk.Sp.s4 })
           Text(this.t('project.retry'))
             .fontSize(Tk.Ty.small)
             .fontColor(Tk.L.accent)
@@ -639,6 +647,10 @@ export struct Settings {
   private syncProject(): void {
     const p: RelayProject | null = AppModel.shared.selectedProject
     this.projectName = p === null ? DASH : p.name
+    const before: string = this.maintenance
+    this.maintenance = ServiceLocator.maintenanceLine()
+    if (isMaintenanceLine(this.postpaidError)) this.postpaidError = this.maintenance
+    if (before.length > 0 && this.maintenance.length === 0) this.loadRemote()
   }
 
   /** 「已用 / 配额」。满了之后上传会被拒并提示去桌面端收件，这行让用户提前有数。 */
@@ -716,10 +728,14 @@ export struct Settings {
       const billing: Record<string, Object> | null = this.postpaid === null ? null : asRecord(this.postpaid['billing'])
       const frozenAccess: Record<string, Object> | null = this.postpaid === null ? null : asRecord(this.postpaid['cloudAccess'])
       const version: string | undefined = (accept || (resume && frozenAccess !== null && frozenAccess['frozen'] === true)) && billing !== null ? billing['policyVersion'] as string : undefined
-      if (resume) { invalidateCloudEpoch(); await ServiceLocator.queue.pauseCloudUploads() }
+      if (resume) {
+        // Asked first: uploads are only paused once the server is known to be there.
+        await ServiceLocator.backend.cloudBillingState(session)
+        invalidateCloudEpoch(); await ServiceLocator.queue.pauseCloudUploads()
+      }
       const value: Record<string, Object> = await ServiceLocator.backend.cloudBillingState(session, version, resume)
       if (this.alive && session === await ServiceLocator.session.current()) { this.postpaid = value; this.postpaidSession = session; if (accept || resume) { await ServiceLocator.backend.reconnectCloud(session) } }
-    } catch (_) { if (this.alive) this.postpaidError = this.t('balance.unavailable') }
+    } catch (e) { if (this.alive) this.postpaidError = knownOr(e as Object, this.t('balance.unavailable')) }
     finally { if (this.alive) this.postpaidBusy = false }
   }
   private postpaidBilling(): Record<string, Object> | null {

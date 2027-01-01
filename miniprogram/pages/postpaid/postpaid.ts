@@ -1,9 +1,10 @@
 import { pauseCloudUploads } from '../../utils/queue'
-import { cloudBillingState, acceptPostpaid, resumeCloud, reconnectCloud, invalidateCloudEpoch, getSession } from '../../utils/api'
+import { cloudBillingState, acceptPostpaid, resumeCloud, reconnectCloud, invalidateCloudEpoch, getSession, knownOr } from '../../utils/api'
 import type { PostpaidState } from '../../utils/cloud-access'
 import { RECHARGE } from '../../utils/contract/brand'
 import type { Metrics } from '../../utils/layout'
 import { t, isRtl } from '../../utils/i18n'
+import { followMaintenance } from '../../utils/maintenance'
 import { formatMoney } from '../../utils/money'
 /**
  * 后付费详情页：设置页只留一行状态，授信、费率、条款与开通/还款/恢复都在这里。
@@ -40,9 +41,13 @@ Page({
     guest: false, guestText: '',
   },
 
+  unfollow: null as (() => void) | null,
   onLoad() {
+    this.unfollow = followMaintenance(this, ['postpaidError'], () => { this.loadPostpaid() })
     this.setData({ metrics: getApp<AppGlobal>().globalData.metrics, ...labels() })
   },
+
+  onUnload() { this.unfollow?.(); this.unfollow = null },
 
   onShow() {
     this.setData(labels())
@@ -75,7 +80,7 @@ Page({
       const rateLines = [t('postpaid.storageRate', {amount: formatMoney(b.storagePrice.cashCentsPerGiBMonth, b.storagePrice.cashCurrency)})]
       if (b.egressPrice) rateLines.push(t('postpaid.egressRate', {amount: formatMoney(b.egressPrice.cashCentsPerGiB, b.egressPrice.cashCurrency)}))
       this.setData({loaded: true, postpaidRows: rows, rateLines, canResumeCloud: b.accepted && (state.cloudAccess.frozen !== true || b.debtCents === 0), canAcceptPostpaid: !b.accepted && b.acceptEnabled && !!b.egressPrice, hasDebt: b.debtCents > 0, postpaidState: state.cloudAccess.cleanupState === 'complete' ? t('postpaid.cleared') : b.accepted && !state.cloudAccess.canUse ? t('postpaid.restricted') : ''})
-    } catch { if (session === getSession()) this.setData({postpaidError: t('balance.unavailable')}) }
+    } catch (e) { if (session === getSession()) this.setData({postpaidError: knownOr(e, 'balance.unavailable')}) }
     finally { if (session === getSession()) this.setData({postpaidBusy: false}) }
   },
   async onAcceptPostpaid() {

@@ -126,6 +126,11 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: T.Sp.s6) {
                     header
+                    if let down = MaintenanceState.shared.line {
+                        StatusLine(text: down, retry: { model.probeMaintenance() }, retryID: "settings.maintenance.retry")
+                            .accessibilityIdentifier("settings.maintenance")
+                            .padding(.horizontal, T.Sp.s4)
+                    }
 
                     // 费用：余额与充值放一起，国际区不计费时整组不出现。
                     if AccountRegion.current.billingEnabled {
@@ -177,7 +182,7 @@ struct SettingsView: View {
                                 PostpaidSection(canRepay: false, repay: {})
                             }
                         }
-                        if let error = model.backupError { StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4) }
+                        if let error = model.backupError, !Maintenance.shared.isLine(error) { StatusLine(text: error, isError: true).padding(.horizontal, T.Sp.s4) }
                     }
 
                     // Firm review: a lawyer joins the firm's portal here; the Reviews tab appears once approved.
@@ -316,13 +321,19 @@ struct SettingsView: View {
             // 三者都不会自己恢复，整行不渲染（N2）；映射表见 API.decodeBillingBalance。
             .task { await loadBalance() }
             .task { await loadCloudConsent() }
+            .onChange(of: MaintenanceState.shared.line == nil) { _, over in
+                guard over else { return }
+                Task { if let fresh = try? await API.shared.mediaUsage() { usage = fresh } }
+                Task { await loadBalance() }
+                Task { await loadCloudConsent() }
+            }
             .cloudConsentAlert($cloudQuestion) { agreed in
                 // Agreeing here answers the question the switch asked; from the row it only changes the answer.
                 if agreed, organizeAfterConsent { storeOrganize(true) }
                 organizeAfterConsent = false
                 Task { await loadCloudConsent() }
             }
-            .alert(tr("cloudConsent.failed"), isPresented: $cloudConsentFailed) { Button(tr("common.ok"), role: .cancel) {} }
+            .alert(MaintenanceState.shared.line ?? tr("cloudConsent.failed"), isPresented: $cloudConsentFailed) { Button(tr("common.ok"), role: .cancel) {} }
             // A relaunch keeps only the session: fetch the name and photo again whenever the sheet opens (code-map 5.3).
             .task { await model.refreshAccount() }
             .sheetTopBar(tr("home.settings"), closeID: "settings.close", onClose: onClose)
@@ -556,12 +567,14 @@ struct SettingsView: View {
         if Shot.isOn || WorkspaceUITestSeed.isOn { return }
 #endif
         guard AccountRegion.current.billingEnabled else { return }
-        if let result = try? await API.shared.billingBalance() {
-            switch result {
+        do {
+            switch try await API.shared.billingBalance() {
             case .ok(let b): balanceState = .ok(b)
             case .failed(let kind): balanceState = .failed(kind)
             }
-        } else {
+        } catch is MaintenanceError {
+            // What was read stays; the line under the name says why nothing newer is.
+        } catch {
             balanceState = .failed(nil)
         }
     }

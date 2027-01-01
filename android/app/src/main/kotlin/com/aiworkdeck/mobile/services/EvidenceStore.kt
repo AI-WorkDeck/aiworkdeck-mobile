@@ -74,7 +74,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
     /** Every capture on the phone, whoever took it. Screens read [com.aiworkdeck.mobile.AppModel.items] instead (dev-board#3091). */
     suspend fun loadAllAccounts(): List<CaptureItem> = withContext(Dispatchers.IO) { mutex.withLock { loadAllLocked() } }
 
-    suspend fun updateState(id: String, to: TransferState, progress: Double = 0.0, error: String? = null, cloudResumeRequired: Boolean? = null) = withContext(Dispatchers.IO) {
+    suspend fun updateState(id: String, to: TransferState, progress: Double = 0.0, error: String? = null, cloudResumeRequired: Boolean? = null, gatewayFailures: Int? = null) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val row = readRowLocked(id) ?: return@withLock
             // 远端移动进行中：这件归移动事务管，上传链与暂停都不许改它
@@ -84,8 +84,32 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             // 一旦进了「上传中」，服务端就可能已经收到——之后改项目只能走副本或远端移动
             val attempted = row.uploadAttempted ?: (row.project != null)
             val updated = row.copy(cloudResumeRequired = paused, state = if (paused) TransferState.failed.raw else to.raw, progress = if (paused) 0.0 else progress, lastError = if (paused) tr("postpaid.uploadPaused") else if (to == TransferState.failed) error else null,
-                uploadAttempted = attempted || (!paused && to == TransferState.uploading))
+                uploadAttempted = attempted || (!paused && to == TransferState.uploading),
+                gatewayFailures = gatewayFailures ?: row.gatewayFailures,
+                organizingSince = row.organizingSince.takeIf { gatewayFailures == null }) // given only by a manual retry: both start over
             writeRowLocked(id, updated)
+        }
+    }
+
+    /** The upload was answered 502: counted, and past the limit the reason says it was not uploaded. */
+    suspend fun recordGatewayFailure(id: String, error: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row = readRowLocked(id) ?: return@withLock
+            if (row.archiveMove?.blocksMutation == true) return@withLock
+            val counted = row.copy(gatewayFailures = row.gatewayFailures + 1)
+            writeRowLocked(id, counted.copy(state = TransferState.failed.raw, progress = 0.0,
+                lastError = if (row.cloudResumeRequired) row.lastError else if (toItem(id, counted).gatewayExhausted) tr("queue.notUploaded") else error))
+        }
+    }
+
+    /** The server is still organizing this capture: it waits, uncounted. Returns when it first said so. */
+    suspend fun recordOrganizing(id: String, now: Long): Long = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val row = readRowLocked(id) ?: return@withLock now
+            val since = row.organizingSince ?: now
+            if (row.archiveMove?.blocksMutation != true) writeRowLocked(id, row.copy(organizingSince = since, progress = 0.0,
+                state = if (row.cloudResumeRequired) row.state else TransferState.waiting.raw))
+            since
         }
     }
 
@@ -100,7 +124,7 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
                 if (item.id !in ids || item.moveBlocksMutation || item.project?.isScratch != true || item.state !in setOf(TransferState.waiting, TransferState.failed)) continue
                 val row = readRowLocked(item.id) ?: continue
                 writeRowLocked(item.id, row.copy(project = null, state = TransferState.waiting.raw, progress = 0.0, lastError = null, cloudResumeRequired = false, scratchReleased = true,
-                    uploadAttempted = item.uploadAttempted))
+                    uploadAttempted = item.uploadAttempted, gatewayFailures = 0, organizingSince = null))
                 n++
             }
             n
@@ -358,7 +382,8 @@ class EvidenceStore(private val root: File, private val facts: DeviceFacts) {
             uploadAttempted = row.uploadAttempted ?: (row.project != null), archiveMove = row.archiveMove,
             remoteClientMediaId = row.remoteClientMediaId, accountBinding = row.accountBinding,
             accountScope = row.accountScope, captureSession = row.captureSession,
-            scratchReleased = row.scratchReleased, filedTo = row.filedTo,
+            scratchReleased = row.scratchReleased, filedTo = row.filedTo, gatewayFailures = row.gatewayFailures,
+            organizingSince = row.organizingSince,
         )
     }
 

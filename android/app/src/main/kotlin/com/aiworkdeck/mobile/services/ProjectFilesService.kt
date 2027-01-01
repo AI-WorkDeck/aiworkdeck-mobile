@@ -99,7 +99,7 @@ class ProjectFilesService(private val baseURL: String, private val session: Stri
             ?: if (project.locations == null && project.deviceId != "cloud" && !project.deviceId.startsWith("cloud:")) com.aiworkdeck.mobile.model.ProjectLocation("desktop", project.deviceId, project.key, online = true) else null
         val catalog = project.projectUid?.let { uid -> try {
             json.decodeFromJsonElement<ProjectFileListing>(request("/api/mobile/catalog/${segment(uid)}/files"))
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: MaintenanceException) { throw e } catch (_: Exception) { null } }
         ensureOpen(); coroutineContext.ensureActive()
         if (desktop == null) return catalog ?: throw IllegalStateException(tr("files.desktopRequired"))
         return try {
@@ -206,8 +206,10 @@ class ProjectFilesService(private val baseURL: String, private val session: Stri
         ensureOpen()
         client.newCall(authorized).execute().use { response ->
             ensureOpen(); coroutineContext.ensureActive()
+            val text = response.body?.string() ?: ""
+            if (body != null && maybeProcessed(response.code, text)) throw MaybeProcessed()
             check(response.isSuccessful) { tr("files.error.response") }
-            val value = json.parseToJsonElement(response.body?.string() ?: "").jsonObject
+            val value = json.parseToJsonElement(text).jsonObject
             val code = value["code"]?.jsonPrimitive?.intOrNull
             check(code == null || code == 0) { value["message"]?.jsonPrimitive?.contentOrNull ?: tr("files.error.response") }
             value

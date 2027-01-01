@@ -25,7 +25,10 @@ class BackendUploader(private val backend: Backend, private val organizationPref
         val scope = active.personalAccountScope()
         val organizeWanted = organizationPrefs?.organizeCaptures(scope) == true
         // Separate consent for AI in the cloud (dev-board#2650): without it the capture is uploaded as usual, only not sorted.
-        val organize = organizeWanted && active.cloudConsent().state == "ok"
+        val organize = organizeWanted && try { active.cloudConsent().state == "ok" } catch (e: ApiError) {
+            // The queue counts a 502 on the upload itself (dev-board#3198); this one came before it.
+            throw if (e.code == 502) ApiError(1, e.message!!) else e
+        }
         val result = active.upload(
             file = item.localFile,
             // 收件方是项目所在的那台电脑（云端项目为 "cloud"），与 iOS 相同；

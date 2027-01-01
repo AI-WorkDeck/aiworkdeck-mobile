@@ -95,7 +95,10 @@ private struct RootView: View {
         }
         // A phone language change applies when the app comes back, without killing it (spec 6).
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.followPhoneLanguage() }
+            if phase == .active { model.followPhoneLanguage(); model.probeMaintenance() }
+        }
+        .onChange(of: MaintenanceState.shared.line == nil) { _, over in
+            if over, model.isSignedIn { Task { await model.catchUp() } }
         }
         .onChange(of: scenePhase) { _, phase in
             guard runsRecordingLifecycle else { return }
@@ -249,7 +252,7 @@ struct CaptureFlowView: View {
 #if DEBUG
         .onAppear { PersonalUITestSeed.startCaptureFixture() }
 #endif
-        .alert(tr("error.generic"), isPresented: Binding(get: { model.lastError != nil && !model.showsQueue }, set: { if !$0 { model.lastError = nil } })) {
+        .alert(tr("error.generic"), isPresented: Binding(get: { model.lastError != nil && !Maintenance.shared.isLine(model.lastError) && !model.showsQueue }, set: { if !$0 { model.lastError = nil } })) {
             Button(tr("common.close")) { model.lastError = nil }
         } message: { Text(model.lastError ?? "") }
         // The viewfinder is dark by function, not by theme. Scope it to this subtree: preferredColorScheme is

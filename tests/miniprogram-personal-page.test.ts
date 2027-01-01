@@ -197,6 +197,77 @@ test('restart recovers original pending result and history with GET only', async
   assert.ok(requests[0].endsWith('/requests/persisted-id'))
 })
 
+// The server finished the question and the connection broke before its answer: the page says so, sends nothing again,
+// and the next refresh finds the one that was done.
+test('a question done before the connection broke is found by a refresh, not asked again', async () => {
+  const { page } = fixture()
+  const posts: any[] = []
+  const done = new Map<string, string>()
+  ;(globalThis as any).wx.request = (opts: any) => {
+    const ok = (data: unknown) => opts.success({ statusCode: 200, data: { code: 0, data } })
+    if (opts.url.endsWith('/auth/me')) return ok({ id: 71 })
+    if (opts.url.endsWith('/billing/cloud-state')) return opts.success({ statusCode: 404, data: {} })
+    if (opts.url.endsWith('/assistant/chat')) {
+      posts.push(opts.data); done.set(opts.data.requestId, opts.data.message)
+      return opts.success({ statusCode: 502, data: { code: 502, reason: 'maybe_processed', message: 'server text' } })
+    }
+    if (opts.url.endsWith('/assistant/status')) return ok({ enabled: true, subscriptionActive: true, backupEnabled: true, summaryCount: 0 })
+    if (opts.url.endsWith('/calendar/events')) return ok({ enabled: false, subscriptionActive: true, events: [] })
+    const id = opts.url.split('/requests/')[1]
+    if (id) return done.has(id) ? ok({ status: 'completed', conversationId: 'conversation', requestId: id, answer: 'Answer', sources: [] }) : opts.success({ statusCode: 404, data: {} })
+    if (opts.url.endsWith('/desktop-copies')) return ok([])
+    ok({ conversationId: 'conversation', messages: [...done.values()].flatMap(q => [{ role: 'user', content: q }, { role: 'assistant', content: 'Answer' }]) })
+  }
+  await page.load() // an ordinary visit: nothing is waiting, and the page counts as restored
+  page.data.draft = 'Synthetic question'
+  await page.onSend()
+  assert.equal(page.data.error, t('error.maybeProcessed'))
+  assert.equal(page.data.draft, 'Synthetic question')
+  assert.equal(page.conversation.pending.requestId, posts[0].requestId)
+  await new Promise(resolve => setTimeout(resolve, 50))
+  assert.equal(posts.length, 1, 'nothing is sent again by itself')
+  await page.load()
+  assert.deepEqual(page.data.messages.map((m: any) => m.content), ['Synthetic question', 'Answer'])
+  assert.deepEqual([page.data.error, page.data.draft, page.conversation.pending], ['', '', undefined])
+  assert.deepEqual([posts.length, done.size], [1, 1])
+})
+
+// Refresh beside Retry under that sentence: it only reads, and anything but the answer leaves everything as it was.
+test('refresh after a 502 only reads: kept when not found or failed, one read per tap, the answer when it is done', async () => {
+  const wxml = readFileSync(new URL('../miniprogram/pages/personal/personal.wxml', import.meta.url), 'utf8')
+  assert.match(wxml, /<button wx:if="\{\{error === labels\.maybeProcessed\}\}"[^>]*disabled="\{\{loading \|\| busy\}\}"[^>]*bindtap="onCheckAgain">\{\{labels\.refresh\}\}<\/button>\s*<button[^>]*bindtap="onRetry"/)
+  const { page } = fixture()
+  const posts: any[] = [], reads: string[] = []
+  let answer: 'missing' | 'down' | 'offline' | 'done' = 'missing'
+  ;(globalThis as any).wx.request = (opts: any) => {
+    const ok = (data: unknown) => opts.success({ statusCode: 200, data: { code: 0, data } })
+    if (opts.url.endsWith('/auth/me')) return ok({ id: 71 })
+    if (opts.url.endsWith('/assistant/chat')) { posts.push(opts.data); return opts.success({ statusCode: 502, data: { code: 502, reason: 'maybe_processed', message: 'server text' } }) }
+    if (opts.url.endsWith('/desktop-copies')) return ok([])
+    const id = opts.url.split('/requests/')[1]
+    if (!id) return ok({ conversationId: 'conversation', messages: [{ role: 'user', content: 'Synthetic question' }, { role: 'assistant', content: 'Answer' }] })
+    reads.push(id)
+    if (answer === 'offline') return opts.fail({ errMsg: 'request:fail' })
+    if (answer === 'done') return ok({ status: 'completed', conversationId: 'conversation', requestId: id, answer: 'Answer', sources: [] })
+    return opts.success({ statusCode: answer === 'down' ? 503 : 404, data: {} })
+  }
+  page.data.draft = 'Synthetic question'
+  await page.onSend()
+  const id = posts[0].requestId
+  page.data.draft = 'Something typed since'
+  for (answer of ['missing', 'down', 'offline'] as const) {
+    reads.length = 0
+    await Promise.all([page.onCheckAgain(), page.onCheckAgain(), page.onCheckAgain()])
+    assert.deepEqual(reads, [id], answer)
+    assert.deepEqual([page.data.error, page.data.draft, page.conversation.pending.requestId, page.data.busy], [t('error.maybeProcessed'), 'Something typed since', id, false], answer)
+  }
+  answer = 'done'
+  await page.onCheckAgain()
+  assert.deepEqual(page.data.messages.map((m: any) => m.content), ['Synthetic question', 'Answer'])
+  assert.deepEqual([page.data.error, page.data.draft, page.conversation.pending], ['', 'Something typed since', undefined])
+  assert.equal(posts.length - 1, 0, 'refresh sends no question')
+})
+
 test('copy uses cloud location ID, preserves source history and requires confirmation', async () => {
   const { page } = fixture()
   page.conversation.conversationId = 'source-id'

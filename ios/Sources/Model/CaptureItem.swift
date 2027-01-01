@@ -123,6 +123,12 @@ struct CaptureItem: Identifiable, Sendable {
     var remoteClientMediaId: UUID? = nil
     /// Set on an already attempted original that was filed as a copy (dev-board#2949): it stays on the phone, and is done.
     var filedTo: FiledCopy? = nil
+    /// Uploads of this capture answered 502 since the last manual retry (dev-board#3198). On disk: reopening the app does not start over.
+    var gatewayFailures = 0
+    /// When the server first said it is still organizing this capture; a manual retry clears it.
+    var organizingSince: Date? = nil
+    /// Sent again by itself as often as allowed after a 502: only a manual retry sends it now.
+    var gatewayExhausted: Bool { gatewayFailures > ContractStates.maxAutoRetries }
     var effectiveClientMediaId: UUID { remoteClientMediaId ?? manifest.clientMediaId }
     var moveBlocksMutation: Bool { archiveMove?.blocksMutation == true }
     var canMoveToProject: Bool { !moveBlocksMutation && !uploadAttempted && (state == .waiting || state == .failed) }

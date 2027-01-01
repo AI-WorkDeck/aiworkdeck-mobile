@@ -24,7 +24,9 @@ import java.io.File
  * kind/outTradeNo 仅信封分支（[checkEnvelopeCode]）才会带上；网络层/HTTP 层失败
  * （[execute] 里的非 2xx）两者恒为 null——那两种失败压根没有信封可读。
  */
-class ApiError(val code: Int, message: String, val kind: EnvelopeKind? = null, val outTradeNo: String? = null) : Exception(message)
+open class ApiError(val code: Int, message: String, val kind: EnvelopeKind? = null, val outTradeNo: String? = null) : Exception(message)
+/** Look at the result first, then decide whether to send it again; never sent again by itself ([maybeProcessed]). */
+class MaybeProcessed : ApiError(502, tr("error.maybeProcessed"))
 class Unauthorized : Exception(tr("error.unauthorized"))
 
 /**
@@ -34,15 +36,23 @@ class Unauthorized : Exception(tr("error.unauthorized"))
 class Backend(
     private val baseUrlProvider: () -> String,
     private val session: SessionStore,
-    private val client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = OkHttpClient(),
     /** 请求头 X-App-Language 的值（zh-CN / en-US），同样每次现取，跟着区域走。 */
     private val languageProvider: () -> String = { AccountRegion.cn.appLanguage },
+    private val maintenance: Maintenance = Maintenance.shared,
     private val accountActive: () -> Boolean = { true },
 ) : ArchiveMoveService {
     /** 固定主机，测试用。 */
     constructor(baseUrl: String, session: SessionStore, client: OkHttpClient = OkHttpClient()) : this({ baseUrl }, session, client)
 
     private val baseUrl: String get() = baseUrlProvider()
+    /** Every request to the account's server goes through this one, so a maintenance answer is seen in one place. */
+    private val client = maintenance.wrap(client)
+    private val rawClient = client
+    /** The address maintenance is recorded for ([Maintenance.lines]). */
+    val origin: String? get() = Maintenance.originOf(baseUrl)
+    /** The sentence while this account's server is in maintenance, otherwise null. */
+    fun maintenanceLine(): String? = maintenance.line(origin)
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -142,7 +152,7 @@ class Backend(
             .addFormDataPart("file", fileName, ProgressBody(file, onProgress)).build()
         val text = execute(Request.Builder().url(baseUrl + "/api/mobile/media").post(body), upload = true)
         val el = json.parseToJsonElement(text).jsonObject
-        checkEnvelopeCode(el)
+        try { checkEnvelopeCode(el) } catch (e: ApiError) { throw if (Organizing.isAnswer(el)) CaptureOrganizing(e.code) else e }
         json.decodeFromJsonElement<UploadResult>(el)
     }
 
@@ -185,7 +195,7 @@ class Backend(
         val sameOrigin = originUrl != null && url.scheme == originUrl.scheme && url.host == originUrl.host && url.port == originUrl.port
         val b = Request.Builder().url(url).get()
         if (sameOrigin) session.current()?.let { b.header("X-Session-Id", it) }
-        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else client
+        val callClient = if (sameOrigin) client.newBuilder().followRedirects(false).followSslRedirects(false).build() else rawClient
         callClient.newCall(b.build()).execute().use { resp ->
             val body = resp.body ?: return@use null
             if (!resp.isSuccessful || body.contentLength() > AVATAR_MAX_BYTES) return@use null
@@ -223,7 +233,7 @@ class Backend(
     /** 目标那一份按目标回执的 clientMediaId 上传；用冻结的账号凭据，不跟着界面上换的账号走。 */
     override suspend fun uploadMoveTarget(item: CaptureItem, move: ArchiveMove, account: ArchiveMoveAccount) {
         val frozen = MemorySessionStore().also { it.save(account.sessionId) }
-        Backend({ account.baseUrl }, frozen, client, languageProvider).upload(
+        Backend({ account.baseUrl }, frozen, rawClient, languageProvider, maintenance).upload(
             file = item.localFile, deviceId = move.target.deviceId, projectKey = move.target.key,
             clientMediaId = move.targetClientMediaId, fileName = UploadNaming.fileName(item),
             mediaType = item.kind.mediaType, capturedAt = item.manifest.capturedAt, organize = false,
@@ -253,7 +263,7 @@ class Backend(
         fun decodeMoveResponse(text: String, statusCode: Int, registration: Boolean): ArchiveMoveReply {
             val envelope = runCatching { moveJson.parseToJsonElement(text).jsonObject }.getOrNull()
             val code = envelope?.get("code")?.jsonPrimitive?.intOrNull
-            val message = envelope?.get("message")?.jsonPrimitive?.contentOrNull
+            val message = if (maybeProcessed(statusCode, text)) null else envelope?.get("message")?.jsonPrimitive?.contentOrNull
             val kind = envelope?.get("kind")?.jsonPrimitive?.contentOrNull
             if (registration && statusCode in 200..499 && code != null && code != 0 && kind == "MOVE_NOT_REGISTERED") {
                 throw ArchiveMoveRegistrationRejected(message ?: tr("queue.moveUnavailable"))
@@ -261,7 +271,7 @@ class Backend(
             val data = envelope?.get("data")
             val reply = if (statusCode in 200..299 && code == 0 && data != null && data !is JsonNull)
                 runCatching { moveJson.decodeFromJsonElement<ArchiveMoveReply>(data) }.getOrNull() else null
-            return reply ?: throw ApiError(1, message ?: tr("queue.moveUnavailable"))
+            return reply ?: throw ApiError(if (statusCode == 502) 502 else 1, message ?: tr("queue.moveUnavailable"))
         }
     }
 
@@ -270,7 +280,7 @@ class Backend(
         val id = session.current()
         val language = languageProvider()
         val frozen = MemorySessionStore().also { if (id != null) it.save(id) }
-        return Backend({ url }, frozen, client, { language }) { id != null && baseUrl == url && session.current() == id }
+        return Backend({ url }, frozen, rawClient, { language }, maintenance) { id != null && baseUrl == url && session.current() == id }
     }
     suspend fun backupConsent(): BackupConsent = bare("/api/mobile/backup-consent")
     /** Separate consent for AI in the cloud (dev-board#2650). A server without this address has no such question. */
@@ -377,6 +387,7 @@ class Backend(
             check(accountActive() && session.current() == account && baseUrl == host) { tr("files.error.closed") }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             val text = response.body?.string() ?: ""
+            if (body != null && maybeProcessed(response.code, text)) throw MaybeProcessed()
             if (!response.isSuccessful) throw ApiError(response.code, tr("error.network"))
             val result = envelope(text)
             json.decodeFromJsonElement<T>(result["data"] ?: throw ApiError(1, tr("error.badResponse")))
@@ -448,6 +459,7 @@ class Backend(
             val text = resp.body?.string() ?: ""
             check(accountActive()) { tr("files.error.closed") }
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (!upload && request.method != "GET" && maybeProcessed(resp.code, text)) throw MaybeProcessed()
             if (!resp.isSuccessful) throw ApiError(resp.code, tr("error.server", mapOf("code" to resp.code)))
             text
         }

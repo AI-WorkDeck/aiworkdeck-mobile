@@ -99,9 +99,9 @@ struct PersonalAssistantReportView: View {
                                 }
                         }
                     }
-                    if let error = model.error {
+                    if let error = MaintenanceState.shared.text(model.error) {
                         HStack(alignment: .firstTextBaseline, spacing: T.Sp.s2) {
-                            Text(error).font(T.F.small()).foregroundStyle(T.LD.danger)
+                            Text(error).font(T.F.small()).foregroundStyle(Maintenance.shared.isLine(error) ? T.LD.fgMuted : T.LD.danger)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("personal.reportError")
                             Button(tr("project.retry")) { Task { if model.reportID == nil { await model.submit() } else { await model.refresh() } } }

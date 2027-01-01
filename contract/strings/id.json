@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Saat ini hanya nomor ponsel Tiongkok Daratan yang didukung.",
   "error.rateLimited": "Terlalu banyak percobaan. Tunggu sebentar dan coba lagi.",
   "error.serviceUnavailable": "Layanan sementara tidak tersedia. Coba lagi nanti.",
+  "error.maybeProcessed": "Permintaan Anda mungkin sudah diproses. Segarkan untuk memeriksa hasilnya sebelum memutuskan apakah akan mencoba lagi.",
   "diag.cameraError": "Kesalahan kamera",
   "diag.noErrMsg": "(tanpa errMsg)",
   "diag.payFailed": "Kesalahan pembayaran",
@@ -526,7 +527,7 @@
   "organize.ready": "Ditata otomatis",
   "organize.review": "Hasil pengenalan perlu diperiksa",
   "organize.unknown": "Hasil tidak diterima; periksa berkas arsip",
-  "organize.notApplied": "Penataan otomatis tidak diterapkan; nama asli dipertahankan",
+  "organize.notApplied": "File asli tersimpan dengan namanya; tidak ditata otomatis",
   "cloudConsent.title": "Konten dapat diproses di luar Tiongkok daratan. Setuju?",
   "cloudConsent.message": "Penataan hasil tangkapan ponsel, asisten percakapan, dan asisten klien berjalan di cloud [[brand]]. Saat digunakan, konten terkait dapat diproses di luar Tiongkok daratan.",
   "cloudConsent.once": "Hanya ditanyakan sekali. Dapat diubah di “Pengaturan”.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "{count} file tanpa proyek dilewati: tetapkan ke proyek terlebih dahulu.",
   "queue.skippedOtherAccount": "{count} file dari akun lain dilewati: akan diunggah saat Anda kembali ke akun itu.",
   "queue.confirmUpload": "Unggah",
+  "queue.notUploaded": "Tidak terunggah. Anda dapat mencobanya lagi.",
+  "queue.stillOrganizing": "Masih dirapikan. Periksa lagi nanti.",
   "queue.scratchUnavailable": "Akun ini saat ini tidak memiliki penyimpanan cloud yang tersedia, sehingga hasil pengambilan tidak dapat disimpan dalam proyek sementara. Pilih proyek desktop untuk mengunggah.",
   "queue.filedTo": "Sudah ditetapkan ke {project}",
   "queue.openCloudStorage": "Aktifkan penyimpanan cloud",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Menyimpan ke ponsel",
   "settings.deleteAccount.saved": "Tersimpan: foto dan video ada di album, rekaman ada di File.",
   "settings.deleteAccount.saveLeft": "Belum tersimpan: {n}. Jika akun dihapus sekarang, item tetap ada di ponsel ini, tetapi tidak terlihat di aplikasi.",
-  "settings.deleteAccount.saveAgain": "Simpan lagi"
+  "settings.deleteAccount.saveAgain": "Simpan lagi",
+  "maintenance.today": "Sedang dalam pemeliharaan. Diperkirakan pulih pukul {time}.",
+  "maintenance.day": "Sedang dalam pemeliharaan. Diperkirakan pulih {date} pukul {time}.",
+  "maintenance.later": "Sedang dalam pemeliharaan. Silakan coba lagi nanti."
 }

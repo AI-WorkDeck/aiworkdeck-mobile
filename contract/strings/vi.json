@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Hiện chỉ hỗ trợ số điện thoại di động Trung Quốc đại lục.",
   "error.rateLimited": "Quá nhiều lần thử. Vui lòng đợi một phút rồi thử lại.",
   "error.serviceUnavailable": "Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.",
+  "error.maybeProcessed": "Yêu cầu của bạn có thể đã được xử lý. Vui lòng làm mới để kiểm tra kết quả trước khi quyết định có thử lại hay không.",
   "diag.cameraError": "Lỗi camera",
   "diag.noErrMsg": "(không có errMsg)",
   "diag.payFailed": "Lỗi thanh toán",
@@ -526,7 +527,7 @@
   "organize.ready": "Đã tự động sắp xếp",
   "organize.review": "Cần kiểm tra kết quả nhận dạng",
   "organize.unknown": "Chưa nhận được kết quả; hãy kiểm tra tệp đã lưu",
-  "organize.notApplied": "Chưa áp dụng sắp xếp tự động; giữ tên gốc",
+  "organize.notApplied": "Đã lưu tệp gốc với tên gốc; không sắp xếp tự động",
   "cloudConsent.title": "Nội dung có thể được xử lý ngoài Trung Quốc đại lục. Đồng ý?",
   "cloudConsent.message": "Sắp xếp tư liệu từ điện thoại, trợ lý hội thoại và trợ lý khách hàng chạy trên đám mây [[brand]]. Khi sử dụng, nội dung liên quan có thể được xử lý ngoài Trung Quốc đại lục.",
   "cloudConsent.once": "Chỉ hỏi một lần. Có thể thay đổi trong “Cài đặt”.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "Đã bỏ qua {count} tệp chưa phân loại: hãy phân loại vào dự án trước.",
   "queue.skippedOtherAccount": "Đã bỏ qua {count} tệp của tài khoản khác: sẽ tải lên khi bạn chuyển lại tài khoản đó.",
   "queue.confirmUpload": "Tải lên",
+  "queue.notUploaded": "Chưa tải lên được. Bạn có thể thử lại.",
+  "queue.stillOrganizing": "Vẫn đang sắp xếp. Vui lòng xem lại sau.",
   "queue.scratchUnavailable": "Tài khoản này hiện không có dung lượng lưu trữ đám mây khả dụng nên không thể lưu nội dung đã ghi vào dự án tạm thời. Hãy chọn một dự án trên máy tính để tải lên.",
   "queue.filedTo": "Đã gán vào {project}",
   "queue.openCloudStorage": "Bật lưu trữ đám mây",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Đang lưu vào điện thoại",
   "settings.deleteAccount.saved": "Đã lưu: ảnh và video ở trong album, bản ghi âm ở trong Tệp.",
   "settings.deleteAccount.saveLeft": "Còn {n} mục chưa lưu được. Nếu xóa tài khoản bây giờ, chúng vẫn ở trên điện thoại này nhưng bạn không xem được trong ứng dụng.",
-  "settings.deleteAccount.saveAgain": "Lưu lại"
+  "settings.deleteAccount.saveAgain": "Lưu lại",
+  "maintenance.today": "Đang bảo trì. Dự kiến hoạt động lại lúc {time}.",
+  "maintenance.day": "Đang bảo trì. Dự kiến hoạt động lại {date}, lúc {time}.",
+  "maintenance.later": "Đang bảo trì. Vui lòng thử lại sau."
 }

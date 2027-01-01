@@ -7,6 +7,8 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { CaptureItem, MediaKind, MediaKindOps, RelayProject } from '../model/Capture'
 import { ApiError, Unauthorized, checkEnvelope } from '../model/Envelope'
 import { SessionStore } from './SessionStore'
+import { CaptureOrganizingError, isOrganizing } from '../model/Organizing'
+import { MaintenanceError, checkMaintenance, checkUnreadable, maintenanceOf } from './Maintenance'
 import { tr } from '../design/L10n'
 import { Prefs } from './Prefs'
 import { CaptureOrganization, UploadResult, asRecord, decodeUploadResult } from './ApiTypes'
@@ -95,7 +97,16 @@ export class Uploader {
     const organizationScope: string = Prefs.organizationScope(baseUrlOf(region), sid)
     const organizeWanted: boolean = this.prefs.organizeCaptures(organizationScope)
     // Without the consent the capture is uploaded as usual, only not sorted.
-    const organize: boolean = organizeWanted && await this.consentState(sid) === 'ok'
+    let organize: boolean = false
+    if (organizeWanted) {
+      try {
+        organize = await this.consentState(sid) === 'ok'
+      } catch (e) {
+        // The queue counts a 502 on the upload itself (dev-board#3198); this one came before it.
+        if (e instanceof ApiError && (e as ApiError).code === 502) throw new ApiError(1, (e as Error).message)
+        throw e as Error
+      }
+    }
     if (sid !== await this.session.current() || region !== this.region()) throw new UploadAccountChanged()
 
     let copiedPath: string | null = null
@@ -147,13 +158,13 @@ export class Uploader {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      this.finish(tid, statusCode, p, clientMediaId, copiedPath, sid).then(resolveFn, rejectFn)
+      this.finish(tid, statusCode, p, clientMediaId, copiedPath, sid, baseUrlOf(region)).then(resolveFn, rejectFn)
     })
     task.on('failed', (): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
-      this.fail(tid, statusCode, copiedPath).then(rejectFn, rejectFn)
+      this.fail(tid, statusCode, copiedPath, baseUrlOf(region)).then(rejectFn, rejectFn)
     })
 
     try {
@@ -247,12 +258,15 @@ export class Uploader {
   }
 
   private async finish(tid: string, statusCode: number, p: request.agent.Progress,
-    clientMediaId: string, copiedPath: string | null, sid: string): Promise<UploadResult> {
+    clientMediaId: string, copiedPath: string | null, sid: string, base: string): Promise<UploadResult> {
     await this.cleanup(tid, copiedPath)
+    const body: Record<string, Object> | null = bodyOf(p.extras)
+    // The system does not always hand over the body of a 503: then the address itself is asked what it means.
+    if (statusCode === 503 && maintenanceOf(statusCode, body) === null) await checkUnreadable(base, statusCode)
+    else if (statusCode !== 0) checkMaintenance(base, statusCode, body)
     if (statusCode !== 0 && (statusCode < 200 || statusCode >= 300)) {
       throw new ApiError(statusCode, `HTTP ${statusCode}`)
     }
-    const body: Record<string, Object> | null = bodyOf(p.extras)
     if (body === null) {
       // 拿不到正文：2xx 即成功。服务端按 clientMediaId 幂等，重传不会产生重复件。
       const fallback: UploadResult = { code: 0, id: 0, clientMediaId: clientMediaId, delivered: false }
@@ -266,14 +280,14 @@ export class Uploader {
         // Somebody else signed in while this was on its way: it says nothing about them (dev-board#3091).
         if (await this.session.current() !== sid) throw new UploadAccountChanged()
         await this.session.clear()
-      }
+      } else if (isOrganizing(body)) throw new CaptureOrganizingError()
       throw e as Error
     }
     return decodeUploadResult(body, clientMediaId)
   }
 
   /** 失败终态。faults / reason 是系统给的诊断串，原样落进 lastError（英文，非界面文案）。 */
-  private async fail(tid: string, statusCode: number, copiedPath: string | null): Promise<Error> {
+  private async fail(tid: string, statusCode: number, copiedPath: string | null, base: string): Promise<Error> {
     let reason: string = 'upload failed'
     try {
       const info: request.agent.TaskInfo = await request.agent.show(tid)
@@ -282,6 +296,9 @@ export class Uploader {
       hilog.warn(DOMAIN, TAG, 'show(tid) failed: %{public}s', (e as Error).message)
     }
     await this.cleanup(tid, copiedPath)
+    if (statusCode !== 0) {
+      try { await checkUnreadable(base, statusCode) } catch (e) { if (e instanceof MaintenanceError) return e as MaintenanceError }
+    }
     const code: number = statusCode === 0 ? 1 : statusCode
     return new ApiError(code, reason)
   }

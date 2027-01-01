@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Derzeit werden nur Mobilfunknummern aus Festlandchina unterstützt.",
   "error.rateLimited": "Zu viele Versuche. Warten Sie eine Minute und versuchen Sie es erneut.",
   "error.serviceUnavailable": "Dienst vorübergehend nicht verfügbar. Versuchen Sie es in Kürze erneut.",
+  "error.maybeProcessed": "Ihre Anfrage wurde möglicherweise bereits verarbeitet. Bitte aktualisieren Sie und prüfen Sie das Ergebnis, bevor Sie es erneut versuchen.",
   "diag.cameraError": "Kamerafehler",
   "diag.noErrMsg": "(keine errMsg)",
   "diag.payFailed": "Zahlungsfehler",
@@ -526,7 +527,7 @@
   "organize.ready": "Automatisch geordnet",
   "organize.review": "Erkennung prüfen",
   "organize.unknown": "Kein Ergebnis erhalten; archivierte Datei prüfen",
-  "organize.notApplied": "Automatische Ordnung nicht angewendet; ursprünglicher Name erhalten",
+  "organize.notApplied": "Original unter seinem Namen gespeichert; nicht automatisch geordnet",
   "cloudConsent.title": "Inhalte können außerhalb von Festlandchina verarbeitet werden. Zustimmen?",
   "cloudConsent.message": "Das Ordnen von Handyaufnahmen, der Chat-Assistent und der Mandanten-Assistent laufen in der [[brand]] Cloud. Bei der Nutzung können Inhalte außerhalb von Festlandchina verarbeitet werden.",
   "cloudConsent.once": "Wird nur einmal gefragt. Änderung in den „Einstellungen“.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "{count} nicht zugeordnete Datei(en) übersprungen: zuerst einem Projekt zuordnen.",
   "queue.skippedOtherAccount": "{count} Datei(en) eines anderen Kontos übersprungen: werden hochgeladen, sobald Sie zu diesem Konto zurückwechseln.",
   "queue.confirmUpload": "Hochladen",
+  "queue.notUploaded": "Nicht hochgeladen. Sie können es erneut versuchen.",
+  "queue.stillOrganizing": "Wird noch sortiert. Bitte später erneut nachsehen.",
   "queue.scratchUnavailable": "Für dieses Konto ist derzeit kein Cloud-Speicher verfügbar. Aufnahmen können daher nicht im temporären Projekt gespeichert werden. Wählen Sie zum Hochladen ein Desktop-Projekt.",
   "queue.filedTo": "Zugewiesen an {project}",
   "queue.openCloudStorage": "Cloud-Speicher aktivieren",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Wird auf dem Telefon gesichert",
   "settings.deleteAccount.saved": "Gesichert: Fotos und Videos sind im Album, Tonaufnahmen in „Dateien“.",
   "settings.deleteAccount.saveLeft": "Noch nicht gesichert: {n}. Wenn Sie das Konto jetzt löschen, bleiben sie auf diesem Telefon, sind in der App aber nicht mehr zu sehen.",
-  "settings.deleteAccount.saveAgain": "Erneut sichern"
+  "settings.deleteAccount.saveAgain": "Erneut sichern",
+  "maintenance.today": "Wartungsarbeiten. Voraussichtlich ab {time} Uhr wieder verfügbar.",
+  "maintenance.day": "Wartungsarbeiten. Voraussichtlich ab {date}, {time} Uhr wieder verfügbar.",
+  "maintenance.later": "Wartungsarbeiten. Bitte versuchen Sie es später erneut."
 }

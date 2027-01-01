@@ -82,6 +82,7 @@ import com.aiworkdeck.mobile.design.StatusDot
 import com.aiworkdeck.mobile.design.TallyRow
 import com.aiworkdeck.mobile.design.Tk
 import com.aiworkdeck.mobile.design.WorkdeckTheme
+import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.queue.queueTitle
 import com.aiworkdeck.mobile.model.CaptureItem
@@ -352,7 +353,7 @@ fun LibraryScreen(
             ) }
         }
         openingPage?.let { CloudOpeningPage(it) { openingPage = null; openingReload++ } }
-        (moveError ?: deleteError)?.let { message ->
+        (maintained(moveError) ?: deleteError)?.let { message ->
             com.aiworkdeck.mobile.design.ConfirmDialog(tr(if (deleteError != null) "library.delete" else "library.move"), message, confirm = tr("common.ok"),
                 onConfirm = { moveError = null; deleteError = null }, onDismiss = { moveError = null; deleteError = null }, dismiss = null)
         }

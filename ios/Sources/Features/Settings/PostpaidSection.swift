@@ -14,6 +14,7 @@ struct PostpaidSection: View {
         NavRow(title: tr("postpaid.title"), value: status, valueColor: statusColor) { open = true }
             .accessibilityIdentifier("settings.postpaid")
             .task { await model.load() }
+            .afterMaintenance(model.busy ? nil : model.error) { await model.load() }
             .sheet(isPresented: $open, onDismiss: { Task { await model.load() } }) {
                 PostpaidView(model: model, canRepay: canRepay, repay: { open = false; repay() })
             }
@@ -71,6 +72,9 @@ final class PostpaidModel {
         guard !busy, accountSession == SessionStore.current, accountBase == Backend.baseURL else { return }
         busy = true; error = nil
         do {
+            // Asked first: under maintenance nothing may be paused, because the resume that undoes it is refused.
+            if resume { _ = try await API.shared.cloudBillingState() }
+            guard accountSession == SessionStore.current, accountBase == Backend.baseURL else { throw APIError(message: tr("files.error.closed")) }
             if resume { await CloudEpoch.shared.invalidate(); try await UploadQueue.shared.pauseCloudUploads() }
             guard accountSession == SessionStore.current, accountBase == Backend.baseURL else { throw APIError(message: tr("files.error.closed")) }
             state = try await API.shared.cloudBillingState(policyVersion: (accept || (resume && state?.cloudAccess.frozen == true)) ? state?.billing.policyVersion : nil, resume: resume)
@@ -78,7 +82,7 @@ final class PostpaidModel {
                 if let accountSession { try await CloudEpoch.shared.reconnect(base: accountBase, token: accountSession) }
             }
         }
-        catch { self.error = tr("balance.unavailable") }
+        catch { self.error = maintenanceOr(error, "balance.unavailable") }
         busy = false
     }
 }
@@ -130,7 +134,7 @@ struct PostpaidView: View {
                     } else if model.busy {
                         GroupCard { LoadingSlot() }
                     }
-                    if let error = model.error {
+                    if let error = MaintenanceState.shared.text(model.error) {
                         StatusLine(text: error, isError: true, retry: { Task { await model.load() } })
                             .disabled(model.busy)
                             .padding(.horizontal, T.Sp.s4)

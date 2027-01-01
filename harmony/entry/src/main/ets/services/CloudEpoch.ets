@@ -5,6 +5,7 @@ import { http } from '@kit.NetworkKit'
 import { JSON as ArkJson } from '@kit.ArkTS'
 import { AccountUser, asRecord, decodeAccountUser } from './ApiTypes'
 import { ApiError } from '../model/Envelope'
+import { checkMaintenance } from './Maintenance'
 import { tr } from '../design/L10n'
 
 let prefs: Prefs | null = null
@@ -72,6 +73,7 @@ async function loadEpoch(origin: string, sid: string, language: string): Promise
       method: http.RequestMethod.GET, header: header, expectDataType: http.HttpDataType.STRING,
       connectTimeout: 15000, readTimeout: 30000, maxRedirects: 0,
     })
+    checkMaintenance(origin, response.responseCode, response.result as Object, response.header)
     if (response.responseCode === 404) return null
     const root: Record<string, Object> | null = typeof response.result === 'string' ? asRecord(ArkJson.parse(response.result as string)) : null
     const access: Record<string, Object> | null = root === null ? null : asRecord(root['cloudAccess'])
@@ -93,6 +95,7 @@ export async function verifiedUser(origin: string, sid: string, language: string
       method: http.RequestMethod.GET, header: { 'X-Session-Id': sid, 'X-App-Language': language },
       expectDataType: http.HttpDataType.STRING, connectTimeout: 15000, readTimeout: 30000, maxRedirects: 0,
     })
+    checkMaintenance(origin, response.responseCode, response.result as Object, response.header)
     const root: Record<string, Object> | null = typeof response.result === 'string' ? asRecord(ArkJson.parse(response.result as string)) : null
     const data: Record<string, Object> | null = root === null ? null : asRecord(root['data'])
     const id: number = data === null ? 0 : data['id'] as number

@@ -41,10 +41,11 @@ struct AssistantPageView: View {
             }
         }
         // Read with the page, so the other tabs and the count are ready when they are looked at.
-        .task(id: area.visible) {
+        .task(id: [area.visible, MaintenanceState.shared.line == nil]) {
             while area.visible, !Task.isCancelled {
                 await page.refreshInbox()
                 await page.refreshTasks()
+                if MaintenanceState.shared.line != nil { return }
                 try? await Task.sleep(for: .seconds(30))
             }
         }
@@ -241,8 +242,8 @@ struct AssistantEntryView: View {
         VStack(alignment: .leading, spacing: T.Sp.s2) {
             if away {
                 note(page.inboxProblem?.key("") ?? "")
-            } else if let reason = page.failedEntries[entry.id] {
-                StatusLine(text: tr(reason), isError: true).accessibilityIdentifier("assistants.saveFailed")
+            } else if let reason = page.failedEntries[entry.id].flatMap({ MaintenanceState.shared.words($0) }) {
+                StatusLine(text: reason, isError: true).accessibilityIdentifier("assistants.saveFailed")
             }
             if entry.decision == "PENDING" {
                 if entry.openOnDesktop { note("assistants.entry.openOnDesktop", color: T.LD.fg) }

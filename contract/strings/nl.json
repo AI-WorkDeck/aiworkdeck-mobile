@@ -453,6 +453,7 @@
   "error.regionCnOnly": "Momenteel worden alleen mobiele nummers uit vasteland-China ondersteund.",
   "error.rateLimited": "Te veel pogingen. Wacht een minuut en probeer het opnieuw.",
   "error.serviceUnavailable": "Service tijdelijk niet beschikbaar. Probeer het zo dadelijk opnieuw.",
+  "error.maybeProcessed": "Je verzoek is mogelijk al verwerkt. Vernieuw om het resultaat te controleren voordat je besluit het opnieuw te proberen.",
   "diag.cameraError": "Camerafout",
   "diag.noErrMsg": "(geen errMsg)",
   "diag.payFailed": "Betaalfout",
@@ -526,7 +527,7 @@
   "organize.ready": "Automatisch geordend",
   "organize.review": "Herkenning controleren",
   "organize.unknown": "Geen resultaat ontvangen; controleer het gearchiveerde bestand",
-  "organize.notApplied": "Automatisch ordenen niet toegepast; oorspronkelijke naam behouden",
+  "organize.notApplied": "Origineel onder eigen naam opgeslagen; niet automatisch geordend",
   "cloudConsent.title": "Inhoud kan buiten het vasteland van China worden verwerkt. Akkoord?",
   "cloudConsent.message": "Het ordenen van telefoonopnamen, de gespreksassistent en de cliëntassistent draaien in de [[brand]]-cloud. Bij gebruik kan inhoud buiten het vasteland van China worden verwerkt.",
   "cloudConsent.once": "Wordt maar één keer gevraagd. Wijzigen kan via ‘Instellingen’.",
@@ -842,6 +843,8 @@
   "queue.skippedUnassigned": "{count} niet-toegewezen bestand(en) overgeslagen: wijs ze eerst toe aan een project.",
   "queue.skippedOtherAccount": "{count} bestand(en) van een ander account overgeslagen: ze worden geüpload zodra je terugschakelt naar dat account.",
   "queue.confirmUpload": "Uploaden",
+  "queue.notUploaded": "Niet geüpload. U kunt het opnieuw proberen.",
+  "queue.stillOrganizing": "Wordt nog geordend. Kijk later nog eens.",
   "queue.scratchUnavailable": "Dit account heeft momenteel geen beschikbare cloudopslag. Opnamen kunnen daarom niet in het tijdelijke project worden opgeslagen. Kies een desktopproject om te uploaden.",
   "queue.filedTo": "Toegewezen aan {project}",
   "queue.openCloudStorage": "Cloudopslag inschakelen",
@@ -858,5 +861,8 @@
   "settings.deleteAccount.saving": "Bewaren op telefoon",
   "settings.deleteAccount.saved": "Bewaard: foto’s en video’s staan in het album, opnamen in Bestanden.",
   "settings.deleteAccount.saveLeft": "Nog niet bewaard: {n}. Als je je account nu verwijdert, blijven ze op deze telefoon staan, maar zie je ze niet meer in de app.",
-  "settings.deleteAccount.saveAgain": "Opnieuw bewaren"
+  "settings.deleteAccount.saveAgain": "Opnieuw bewaren",
+  "maintenance.today": "Onderhoud bezig. Naar verwachting weer beschikbaar om {time}.",
+  "maintenance.day": "Onderhoud bezig. Naar verwachting weer beschikbaar op {date} om {time}.",
+  "maintenance.later": "Onderhoud bezig. Probeer het later opnieuw."
 }
