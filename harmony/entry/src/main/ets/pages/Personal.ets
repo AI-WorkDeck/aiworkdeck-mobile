@@ -462,12 +462,7 @@ export struct Personal {
               if (this.busy) Text(this.t('personal.processing')).fontColor(Tk.L.fgMuted)
             }.width('100%').alignItems(HorizontalAlign.Start)
           }.layoutWeight(1).width('100%')
-          if (this.error.length > 0) { Text(this.error).fontColor(isMaintenanceLine(this.error) ? Tk.L.fgMuted : Tk.S.failed)
-            Row({ space: Tk.Sp.s2 }) {
-              if (this.error === this.t('error.maybeProcessed')) Button(this.t('common.refresh')).enabled(!this.loading && !this.busy).onClick((): void => { this.checkAgain() })
-              Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() })
-            }
-          }
+          if (this.error.length > 0) { Text(this.error).fontColor(isMaintenanceLine(this.error) ? Tk.L.fgMuted : Tk.S.failed); Row({ space: Tk.Sp.s2 }) { if (this.error === this.t('error.maybeProcessed')) Button(this.t('common.refresh')).enabled(!this.loading && !this.busy).onClick((): void => { this.checkAgain() }); Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() }) } }
           if (this.desktopCopy !== null) {
             Text(this.t(this.desktopCopy.statusKey())).fontColor(Tk.L.fgMuted)
             Row() {
