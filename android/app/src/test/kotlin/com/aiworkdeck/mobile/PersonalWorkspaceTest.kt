@@ -315,6 +315,7 @@ class PersonalWorkspaceTest {
             val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
             val state = PersonalWorkspaceState(backend, store)
             val done = java.util.concurrent.CopyOnWriteArrayList<Pair<String, String>>()
+            val conversation = java.util.UUID.randomUUID().toString()
             val posts = java.util.concurrent.atomic.AtomicInteger()
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
@@ -329,8 +330,8 @@ class PersonalWorkspaceTest {
                     }
                     if (path.endsWith("/assistant/status")) return ok("""{"enabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}""")
                     if (path.endsWith("/calendar/events")) return ok("""{"enabled":false,"subscriptionActive":true,"events":[]}""")
-                    done.find { path.endsWith("/requests/" + it.first) }?.let { return chat(it.first) }
-                    if (path.endsWith("/conversations/conversation")) return ok("""{"conversationId":"conversation","messages":[${
+                    done.find { path.endsWith("/requests/" + it.first) }?.let { return ok("""{"status":"completed","conversationId":"$conversation","requestId":"${it.first}","answer":"Answer","sources":[]}""") }
+                    if (path.endsWith("/conversations/$conversation")) return ok("""{"conversationId":"$conversation","messages":[${
                         done.joinToString(",") { """{"role":"user","content":"${it.second}"},{"role":"assistant","content":"Answer"}""" }}]}""")
                     return MockResponse().setResponseCode(404)
                 }
