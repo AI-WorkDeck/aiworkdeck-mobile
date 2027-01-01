@@ -385,6 +385,23 @@ class PersonalWorkspaceState(
 
     /** Re-sends the unanswered question with its original request id (the "Retry" under its bubble). */
     suspend fun retry() { pending?.let { send(it.message) } }
+
+    /** "Refresh" beside Retry when the question may already be done: only reads, by the same request id. Anything but its answer changes nothing. */
+    suspend fun checkAgain() {
+        val question = pending ?: return
+        val store = conversationStore ?: return
+        if (busy || loading || !store.isCurrent()) return
+        busy = true
+        try {
+            val reply = backend.personalRequest(question.requestId)
+            if (reply.status != "completed") return
+            val history = backend.personalHistory(reply.conversationId)
+            if (!store.isCurrent() || pending?.requestId != question.requestId || history.conversationId != reply.conversationId) return
+            messages.clear(); messages.addAll(history.messages.map { it.role to it.content })
+            sources = reply.sources; conversationId = reply.conversationId; pending = null; sendFailed = false; sendFailedReason = null; saveConversation()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { /* not known yet: the sentence, Refresh and Retry stay */ }
+        finally { busy = false }
+    }
 }
 
 @Composable
@@ -744,7 +761,7 @@ private fun AssistantPane(
                 val sentence = tr(if (status.canUseCloud) "personal.assistantConsent" else cloudNoticeKey("personal.subscription", status.cloudAccess, status.billing, state.postpaidEntry, BuildConfig.FLAVOR, ServiceLocator.prefs.accountRegion))
                 GateState(title = tr("personal.assistant"), body = sentence, primary = actions.getOrNull(0), secondary = actions.getOrNull(1), busy = state.loading,
                     modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = Tk.Sp.s5).arrive())
-            } else Conversation(state, usable, onProject, onRetry = { scope.launch { state.retry() } },
+            } else Conversation(state, usable, onProject, onRetry = { scope.launch { state.retry() } }, onRefresh = { scope.launch { state.checkAgain() } },
                 onSuggest = { text -> haptics.performHapticFeedback(HapticFeedbackType.ContextClick); scope.launch { state.send(text) } })
         }
         Column(Modifier.padding(horizontal = Tk.Sp.s5)) {
@@ -795,7 +812,7 @@ private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDi
 
 /** Messages, sources and the thinking line; the empty state with three starter questions when there is nothing yet. */
 @Composable
-private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProject: (RelayProject) -> Unit, onRetry: () -> Unit, onSuggest: (String) -> Unit) {
+private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProject: (RelayProject) -> Unit, onRetry: () -> Unit, onRefresh: () -> Unit, onSuggest: (String) -> Unit) {
     val list = rememberLazyListState()
     val empty = state.messages.isEmpty() && !state.busy
     // Empty: the title and questions sit at the bottom, 24dp above the composer field (12 here + its own 12).
@@ -826,7 +843,7 @@ private fun Conversation(state: PersonalWorkspaceState, usable: Boolean, onProje
                 val pendingBubble = state.sendFailed && i == state.messages.lastIndex && message.first == "user" && state.pending?.message == message.second
                 Box(Modifier.arrive(enabled = i >= settled)) {
                     PersonalMessage(message.first, message.second, failed = pendingBubble, failedReason = maintained(state.sendFailedReason).takeIf { pendingBubble },
-                        retryEnabled = !state.busy && !state.loading, onRetry = onRetry)
+                        retryEnabled = !state.busy && !state.loading, onRefresh = onRefresh, onRetry = onRetry)
                 }
             }
             if (state.sources.isNotEmpty() && !state.busy) {

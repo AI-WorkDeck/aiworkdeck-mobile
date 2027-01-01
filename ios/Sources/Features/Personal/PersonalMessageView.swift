@@ -9,6 +9,8 @@ struct PersonalMessageView: View {
     let message: PersonalMessage
     var failed = false
     var failureReason: String? = nil
+    var refresh: (() -> Void)? = nil
+    var canRefresh = true
     var retry: () -> Void = {}
     /// It may have been sent: the reason stands alone, in full.
     private var maybeProcessed: Bool { failureReason == tr("error.maybeProcessed") }
@@ -43,6 +45,11 @@ struct PersonalMessageView: View {
                         if !maybeProcessed {
                             Text(tr("personal.notSent")).font(T.F.small()).foregroundStyle(T.LD.danger)
                                 .accessibilityIdentifier("personal.notSent")
+                        } else if let refresh {
+                            Button(tr("common.refresh"), action: refresh)
+                                .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))
+                                .disabled(!canRefresh)
+                                .accessibilityIdentifier("personal.refreshSent")
                         }
                         Button(tr("project.retry"), action: retry)
                             .buttonStyle(TextButtonStyle(font: T.F.small().weight(.semibold)))

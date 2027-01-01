@@ -147,7 +147,7 @@ Page({
       emptyProjects: t('project.emptyTitle'), backup: t('backup.title'), account: t('settings.account'),
       projects: t('workspace.title'), capture: t('workspace.capture'), on: t('personal.turnOn'), off: t('personal.turnOff'),
       consentTitle: t('personal.assistantConsent.title'), consentAgree: t('backup.enable'), consentDecline: t('backup.decline'), privacyPolicy: t('privacy.policy'),
-      retry: t('project.retry'), refresh: t('common.refresh'), settings: t('home.settings'),
+      retry: t('project.retry'), refresh: t('common.refresh'), maybeProcessed: t('error.maybeProcessed'), settings: t('home.settings'),
       next3: t('personal.nextDays', { days: 3 }), next5: t('personal.nextDays', { days: 5 }), files: t('project.files'),
     })
     // WeChat review (rejected 2026-11-16): never force login. Signed out, the main page stays open with a sign-in prompt.
@@ -212,7 +212,8 @@ Page({
     return sources.map(source => ({ ...source, sourceUpdatedAt: formatDateTime(source.sourceUpdatedAt) }))
   },
   saveRecent() { savePersonalConversation({ conversationId: this.conversation.conversationId, pending: this.conversation.pending, desktopCopy: this.conversation.desktopCopy }) },
-  async restoreRemote() {
+  /** `quiet`: a failure changes nothing on the page. */
+  async restoreRemote(quiet = false) {
     if (this.data.busy) return
     const account = this.session
     const question = this.conversation.pending
@@ -260,7 +261,8 @@ Page({
             clearPendingReportDraft()
           }
         }
-        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft: '', draftOverLimit: false, draftLimitError: '', error: '' })
+        const draft = quiet && this.data.draft.trim() !== question?.message ? this.data.draft : ''
+        this.setData({ ...reportPatch, conversationId: id, messages: shown, sources: this.displaySources(this.conversation.sources), draft, ...draftLimitState(draft), error: '' })
         if (!this.conversation.desktopCopy) {
           try {
             const receipts = await personalRequest<DesktopCopyReceipt[]>('assistant/conversations/' + encodeURIComponent(id) + '/desktop-copies')
@@ -273,7 +275,7 @@ Page({
         }
       }
       this.restored = true
-    } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
+    } catch (error) { if (!quiet && this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
   onTab(e: { currentTarget: { dataset: { tab: string } } }) { this.setData({ tab: e.currentTarget.dataset.tab }) },
@@ -401,6 +403,11 @@ Page({
       if (this.alive() && this.session === account) this.setData({ error: '' })
     } catch (e) { if (this.alive() && this.session === account) this.setData({ error: knownOr(e, 'personal.copy.unknown') }) }
     finally { if (this.alive() && this.session === account) this.setData({ loading: false }) }
+  },
+  /** "Refresh" beside Retry when the question may already be done: only reads, by the same request id. */
+  async onCheckAgain() {
+    if (this.data.busy || this.data.loading) return
+    await (this.conversation.pending ? this.restoreRemote(true) : this.load())
   },
   onRetry() { if (this.conversation.pending) this.onSend(); else this.load() },
   onNewChat() { if (this.data.busy || this.data.loading || this.conversation.pending) return; this.conversation = new PersonalConversation(); this.saveRecent(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], error: '', copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', ...this.resetReport() }) },

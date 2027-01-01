@@ -817,6 +817,55 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(posts(), 1); XCTAssertEqual(done.count, 1)
         PersonalConversationStore.clear()
     }
+
+    /// Refresh beside Retry: it only reads; anything but the answer leaves everything as it was; one read per tap.
+    @MainActor func testRefreshAfterA502OnlyReadsAndKeepsEverythingUntilTheAnswerIsThere() async throws {
+        let model = PersonalWorkspaceModel(service: PersonalWorkspaceService(session: MaintenanceStub.session(), baseURL: { URL(string: "https://synthetic.invalid")! }, sessionID: { "synthetic" }))
+        model.conversationID = nil; model.pending = nil; model.messages = []
+        nonisolated(unsafe) var answer = "missing"
+        MaintenanceStub.answer = { request in
+            let path = request.url!.path
+            if path.hasSuffix("/assistant/chat") { return (502, #"{"code":502,"reason":"maybe_processed","message":"server text"}"#) }
+            if path.hasSuffix("/assistant/status") { return (200, #"{"code":0,"data":{"enabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#) }
+            if path.hasSuffix("/calendar/events") { return (200, #"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#) }
+            if path.hasSuffix("/conversations/conversation") {
+                return (200, #"{"code":0,"data":{"conversationId":"conversation","messages":[{"role":"user","content":"Synthetic question"},{"role":"assistant","content":"Answer"}]}}"#)
+            }
+            let id = request.url!.lastPathComponent
+            switch answer {
+            case "done", "failed": return (200, #"{"code":0,"data":{"status":"\#(answer == "done" ? "completed" : "failed")","conversationId":"conversation","requestId":"\#(id)","answer":"Answer","sources":[]}}"#)
+            case "down": return (503, "{}")
+            default: return (404, "{}")
+            }
+        }
+        func posts() -> Int { MaintenanceStub.requests.filter { $0.httpMethod == "POST" }.count }
+        func reads() -> [String] { MaintenanceStub.requests.filter { $0.url!.path.contains("/requests/") }.map { $0.url!.lastPathComponent } }
+        await model.load()
+        model.draft = "Synthetic question"
+        await model.send()
+        XCTAssertEqual(model.failedReason, tr("error.maybeProcessed"))
+        let id = try XCTUnwrap(model.pending?.requestId), sent = posts()
+        model.draft = "Something typed since"
+        for next in ["missing", "failed", "down"] {
+            answer = next
+            let before = reads().count
+            async let first: Void = model.checkAgain()
+            async let second: Void = model.checkAgain()
+            async let third: Void = model.checkAgain()
+            _ = await (first, second, third)
+            XCTAssertEqual(Array(reads().dropFirst(before)), [id], next)
+            XCTAssertEqual(model.messages.map(\.content), ["Synthetic question"], next)
+            XCTAssertEqual(model.failedReason, tr("error.maybeProcessed"), next); XCTAssertEqual(model.failedRequestID, id, next)
+            XCTAssertEqual(model.pending?.requestId, id, next); XCTAssertEqual(model.draft, "Something typed since", next); XCTAssertFalse(model.busy, next)
+        }
+        answer = "done"
+        await model.checkAgain()
+        XCTAssertEqual(model.messages.map(\.content), ["Synthetic question", "Answer"])
+        XCTAssertNil(model.pending); XCTAssertNil(model.failedRequestID); XCTAssertNil(model.failedReason)
+        XCTAssertEqual(model.draft, "Something typed since")
+        XCTAssertEqual(posts() - sent, 0, "refresh sends no question")
+        PersonalConversationStore.clear()
+    }
 }
 
 /// Answers every request from `answer`; nothing leaves the machine.

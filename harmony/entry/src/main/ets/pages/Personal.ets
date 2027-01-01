@@ -268,6 +268,26 @@ export struct Personal {
     } catch (e) { if (await this.current(version)) this.error = errorText(e as Object) }
     finally { if (version === this.version) { this.busy = false; this.reloadIfWaiting() } }
   }
+  /** "Refresh" beside Retry when the question may already be done: only reads, by the same request id. Anything but its answer changes nothing. */
+  private async checkAgain(): Promise<void> {
+    const id: string = this.pendingId
+    const version: number = this.version
+    if (this.busy || this.loading) return
+    if (id.length === 0) { await this.load(); return }
+    this.busy = true
+    try {
+      const reply: Record<string, Object> = await this.poll(await this.request('assistant/requests/' + id), id, version)
+      if (stringField(reply, 'status') !== 'completed') return
+      const conversation: string = stringField(reply, 'conversationId')
+      const history: Record<string, Object> = await this.request('assistant/conversations/' + conversation)
+      if (!await this.current(version) || this.pendingId !== id || stringField(history, 'conversationId') !== conversation) return
+      this.conversationId = conversation; this.messages = personalMessages(history['messages']); this.sources = personalHistorySources(history['messages'])
+      if (this.draft.trim() === this.pendingText) this.draft = ''
+      this.pendingId = ''; this.pendingText = ''; this.pendingConversationId = ''; this.error = ''
+      await this.saveConversation()
+    } catch (_) { // not known yet: the sentence, Refresh and Retry stay
+    } finally { if (version === this.version) { this.busy = false; this.reloadIfWaiting() } }
+  }
   private async copyMessage(message: PersonalMessage): Promise<void> {
     const version: number = this.version
     if (!await this.current(version)) return
@@ -442,7 +462,12 @@ export struct Personal {
               if (this.busy) Text(this.t('personal.processing')).fontColor(Tk.L.fgMuted)
             }.width('100%').alignItems(HorizontalAlign.Start)
           }.layoutWeight(1).width('100%')
-          if (this.error.length > 0) { Text(this.error).fontColor(isMaintenanceLine(this.error) ? Tk.L.fgMuted : Tk.S.failed); Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() }) }
+          if (this.error.length > 0) { Text(this.error).fontColor(isMaintenanceLine(this.error) ? Tk.L.fgMuted : Tk.S.failed)
+            Row({ space: Tk.Sp.s2 }) {
+              if (this.error === this.t('error.maybeProcessed')) Button(this.t('common.refresh')).enabled(!this.loading && !this.busy).onClick((): void => { this.checkAgain() })
+              Button(this.t('project.retry')).enabled(!this.busy).onClick((): void => { if (this.pendingId.length > 0) { this.draft = this.pendingText; this.send() } else this.load() })
+            }
+          }
           if (this.desktopCopy !== null) {
             Text(this.t(this.desktopCopy.statusKey())).fontColor(Tk.L.fgMuted)
             Row() {

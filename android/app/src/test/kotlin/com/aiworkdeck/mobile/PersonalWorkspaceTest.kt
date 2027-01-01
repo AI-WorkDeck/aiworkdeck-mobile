@@ -6,6 +6,7 @@ import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
 import com.aiworkdeck.mobile.features.personal.assistantConsentSections
 import com.aiworkdeck.mobile.features.personal.sendFailureReason
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -349,6 +350,56 @@ class PersonalWorkspaceTest {
             assertEquals(listOf("user" to "Synthetic", "assistant" to "Answer"), state.messages.toList())
             assertFalse(state.sendFailed); assertNull(state.sendFailedReason); assertNull(state.pending); assertNull(store.load().pending)
             assertEquals(1, posts.get()); assertEquals(1, done.size)
+        } finally { server.shutdown() }
+    }
+
+    /** Refresh beside Retry: it only reads; anything but the answer leaves everything as it was; one read per tap. */
+    @Test fun refreshAfterA502OnlyReadsAndKeepsEverythingUntilTheAnswerIsThere() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            var saved: String? = null
+            val store = PersonalConversationStore(backend::personalAccountScope, { saved }, { saved = it })
+            val state = PersonalWorkspaceState(backend, store)
+            state.status = PersonalStatus(true, true, true, 1)
+            val conversation = java.util.UUID.randomUUID().toString()
+            val posts = java.util.concurrent.atomic.AtomicInteger(); val reads = java.util.concurrent.CopyOnWriteArrayList<String>()
+            var answer = "missing"
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val path = request.path!!
+                    if (request.method == "POST") { posts.incrementAndGet(); return MockResponse().setResponseCode(502).setBody("""{"code":502,"reason":"maybe_processed","message":"server text"}""") }
+                    if (path.contains("/conversations/")) return MockResponse().setBody("""{"code":0,"data":{"conversationId":"$conversation","messages":[{"role":"user","content":"Synthetic"},{"role":"assistant","content":"Answer"}]}}""")
+                    val id = path.substringAfter("/requests/"); reads += id
+                    return when (answer) {
+                        "done" -> MockResponse().setBody("""{"code":0,"data":{"status":"completed","conversationId":"$conversation","requestId":"$id","answer":"Answer","sources":[]}}""")
+                        "failed" -> MockResponse().setBody("""{"code":0,"data":{"status":"failed","conversationId":"$conversation","requestId":"$id","answer":"","sources":[]}}""")
+                        "down" -> MockResponse().setResponseCode(503)
+                        "offline" -> MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            state.draft = "Synthetic"
+            state.send()
+            assertEquals(tr("error.maybeProcessed"), state.sendFailedReason)
+            val question = state.pending!!; val sent = posts.get()
+            state.draft = "Something typed since"
+            for (next in listOf("missing", "failed", "down", "offline")) {
+                answer = next; reads.clear()
+                kotlinx.coroutines.coroutineScope { repeat(3) { launch { state.checkAgain() } } }
+                assertEquals(next, question.requestId, reads.distinct().single())
+                if (next != "offline") assertEquals(next, 1, reads.size) // the client itself may read twice after a cut connection
+                assertEquals(next, listOf("user" to "Synthetic"), state.messages.toList())
+                assertTrue(next, state.sendFailed); assertEquals(next, tr("error.maybeProcessed"), state.sendFailedReason)
+                assertEquals(next, question, state.pending); assertEquals(next, "Something typed since", state.draft); assertFalse(next, state.busy)
+            }
+            answer = "done"
+            state.checkAgain()
+            assertEquals(listOf("user" to "Synthetic", "assistant" to "Answer"), state.messages.toList())
+            assertFalse(state.sendFailed); assertNull(state.sendFailedReason); assertNull(state.pending); assertNull(store.load().pending)
+            assertEquals("Something typed since", state.draft)
+            assertEquals("refresh sends no question", 0, posts.get() - sent)
         } finally { server.shutdown() }
     }
 

@@ -111,7 +111,7 @@ final class PersonalWorkspaceModel {
     var refused: String? { loading || busy ? nil : [error, calendarError, failedReason].first { Maintenance.shared.isLine($0) } ?? nil }
 
     /// Waiting for the answer to the question at the end of the list (drawn as the thinking line).
-    var thinking: Bool { busy && pending != nil && failedRequestID == nil }
+    var thinking: Bool { busy && pending != nil }
 
     /// Optimistic send (spec 3, C7): the field clears and the question appears at once; the request keeps its UUID
     /// (persisted as `pending`) so Retry and recovery after a relaunch never ask twice. `text` sends a suggestion.
@@ -149,6 +149,15 @@ final class PersonalWorkspaceModel {
     func retry() async {
         guard let pending else { return }
         await send(pending.message)
+    }
+    /// "Refresh" beside Retry when the question may already be done: only reads, by the same request id. Anything but
+    /// its answer changes nothing.
+    func checkAgain() async {
+        guard !busy, let question = pending else { return }
+        busy = true; defer { busy = false }
+        guard let reply = try? await service.recover(question), let history = try? await service.history(reply.conversationId) else { return }
+        messages = history.messages; sources = reply.sources; conversationID = reply.conversationId
+        pending = nil; failedRequestID = nil; failedReason = nil; save()
     }
     private func showQuestion(_ question: PendingPersonalQuestion) {
         guard !messages.contains(where: { $0.role == "user" && $0.createdAt == question.requestId }) else { return }
@@ -423,6 +432,8 @@ struct AssistantView: View {
                             message: message,
                             failed: message.role == "user" && message.createdAt != nil && message.createdAt == model.failedRequestID,
                             failureReason: MaintenanceState.shared.text(model.failedReason),
+                            refresh: { Task { await model.checkAgain() } },
+                            canRefresh: !model.busy,
                             retry: { sendTick += 1; Task { await model.retry() } }
                         )
                         .arrivalTransition(reduceMotion: reduceMotion)

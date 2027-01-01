@@ -58,7 +58,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 internal fun PersonalMessage(role: String, content: String, failed: Boolean = false, failedReason: String? = null, retryEnabled: Boolean = true,
-                             onRetry: () -> Unit = {}) {
+                             onRefresh: (() -> Unit)? = null, onRetry: () -> Unit = {}) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     if (role == "assistant") {
@@ -86,6 +86,7 @@ internal fun PersonalMessage(role: String, content: String, failed: Boolean = fa
             val maybeProcessed = failedReason == tr("error.maybeProcessed")
             if (failed) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!maybeProcessed) Text(tr("personal.notSent"), style = Fonts.small(), color = Tk.L.danger)
+                else if (onRefresh != null) TextLinkButton(tr("common.refresh"), onRefresh, enabled = retryEnabled, small = true)
                 TextLinkButton(tr("project.retry"), onRetry, enabled = retryEnabled, small = true)
             }
             if (failed && failedReason != null) Text(failedReason, style = Fonts.small(), color = Tk.L.fgMuted, maxLines = if (maybeProcessed) Int.MAX_VALUE else 2,
