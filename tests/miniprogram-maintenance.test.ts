@@ -34,7 +34,7 @@ const reply = (o: any, a: Answer) => a === 'offline' ? o.fail({ errMsg: 'fail' }
     return { abort() { aborted = true }, onProgressUpdate() {}, onHeadersReceived(fn: any) { fn({ header: a.header ?? {} }) } }
   },
 }
-const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent, knownOr } = await import('../miniprogram/utils/api.ts')
+const { ApiError, MaintenanceError, BASE_URL, readEnvelope, myProjects, persistentCloudWritable, downloadProjectContent, cloudBillingState, wxPhoneStart, WEB_BASE_URL, personalRequest, billingRecharge, cloudConsent, knownOr, captureOrganizationCaption } = await import('../miniprogram/utils/api.ts')
 const { maintenanceOf, maintenanceLine, maintenanceText, observeAnswer, probeMaintenance, subscribeMaintenance } = await import('../miniprogram/utils/maintenance.ts')
 const { listItems, processQueue, recoverOnLaunch, pollStatus, retryPlan, retryWith, holdOf, holdMessage } = await import('../miniprogram/utils/queue.ts')
 const { autoResend } = await import('../miniprogram/utils/organizing.ts')
@@ -332,6 +332,24 @@ test('an upload still being organized: not failed, not counted, says so, and goe
     mediaAnswers({ statusCode: 200, data: { code: 0 } }); retryWith((await retryPlan(['o']))!, false); await flush()
     const done = listItems().find(i => i.clientMediaId === 'o')!
     assert.equal(done.state, 'uploaded'); assert.equal(done.organizingSince, undefined); assert.deepEqual(ids(), ['o', 'next'])
+  } finally { mock.timers.reset() }
+})
+
+// What the server answers once an organizing that ran out of time is sent again: the original is kept under its own name.
+const SAVED = { code: 0, id: 1, organization: { state: 'failed', originalName: 'x.jpg', fileName: 'x.jpg', tags: [] } }
+
+test('sent again and answered "not organized, original saved": it is uploaded, says the original is saved, and never goes out again', async () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() })
+  try {
+    storage['awd.queue'] = [row('o')]
+    mediaAnswers(organizing); processQueue(); await flush()
+    mediaAnswers({ statusCode: 200, data: SAVED }); retryWith((await retryPlan(['o']))!, false); await flush()
+    const it = listItems()[0]
+    assert.deepEqual([listItems().length, it.clientMediaId, it.state, it.errorMessage, it.organizingSince], [1, 'o', 'uploaded', undefined, undefined])
+    assert.equal(holdOf(it, BASE_URL + ':71'), null)
+    assert.equal(captureOrganizationCaption(it.organization!), '原件已按原名保存，未自动整理')
+    processQueue(); mock.timers.tick(60 * 60 * 1000); await flush(); recoverOnLaunch(); await flush()
+    assert.deepEqual(uploads().map((c: any) => c.formData.clientMediaId), ['o', 'o'])
   } finally { mock.timers.reset() }
 })
 

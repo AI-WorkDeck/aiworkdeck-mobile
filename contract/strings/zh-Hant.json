@@ -527,7 +527,7 @@
   "organize.ready": "已自動整理",
   "organize.review": "辨識結果待核對",
   "organize.unknown": "未收到整理結果，請在歸檔檔案中核對",
-  "organize.notApplied": "未套用自動整理，保留原名",
+  "organize.notApplied": "原件已按原名儲存，未自動整理",
   "cloudConsent.title": "內容可能離開中國內地，是否同意？",
   "cloudConsent.message": "手機採集整理、會話助理和客戶問答助手在 [[brand]] 雲端執行。使用時，相關內容可能會傳到中國內地以外處理。",
   "cloudConsent.once": "只問這一次，可在「設定」中更改。",

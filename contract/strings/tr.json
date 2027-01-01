@@ -527,7 +527,7 @@
   "organize.ready": "Otomatik düzenlendi",
   "organize.review": "Tanıma sonucu incelenmeli",
   "organize.unknown": "Sonuç alınamadı; arşivlenen dosyayı kontrol edin",
-  "organize.notApplied": "Otomatik düzenleme uygulanmadı; özgün ad korundu",
+  "organize.notApplied": "Özgün dosya kendi adıyla kaydedildi; otomatik düzenlenmedi",
   "cloudConsent.title": "İçerik Çin ana karası dışında işlenebilir. Kabul ediyor musunuz?",
   "cloudConsent.message": "Telefon kayıtlarını düzenleme, sohbet asistanı ve müvekkil asistanı [[brand]] bulutunda çalışır. Kullandığınızda ilgili içerik Çin ana karası dışında işlenebilir.",
   "cloudConsent.once": "Yalnızca bir kez sorulur. “Ayarlar” bölümünden değiştirebilirsiniz.",

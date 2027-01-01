@@ -59,6 +59,9 @@ const kit: Record<string, any> = {
   } } },
 }
 
+/** What the phone noted about organizing, by capture. */
+const organizations: Record<string, any> = {}
+
 /** Loads the services anew: what a reopened app starts with. Only `disk`, `bindings` and `session` outlive it. */
 function openApp(organize = false): any {
   const loaded = new Map<string, any>()
@@ -81,7 +84,7 @@ function openApp(organize = false): any {
   const base: string = region.baseUrlOf('cn')
   const signedIn = { current: async () => session, clear: async () => { session = null }, save: async () => {} }
   const backend = new (at('services/Backend').Backend)(() => 'cn', signedIn)
-  const prefs = { deviceId: async () => 'phone', verifiedAccount: async () => base + ':user:71', organizeCaptures: () => organize, saveOrganization: async () => {},
+  const prefs = { deviceId: async () => 'phone', verifiedAccount: async () => base + ':user:71', organizeCaptures: () => organize, saveOrganization: async (_: string, id: string, result: any) => { organizations[id] = result },
     cloudEpochBinding: async (key: string) => bindings[key] ?? '', setCloudEpochBinding: async (key: string, value: string) => { bindings[key] = value } }
   const store = new (at('services/EvidenceStore').EvidenceStore)('/evidence', { deviceModel: '', osVersion: '', appVersion: '' })
   epoch.configureCloudEpoch(prefs, store)
@@ -89,7 +92,7 @@ function openApp(organize = false): any {
   // The same reads as ServiceLocator.uploadAccount and maintenanceLine.
   const account = async () => session === null ? null : { scope: base + ':user:71', session: 'print:' + session }
   const queue = new (at('services/UploadQueue').UploadQueue)(store, uploader, backend, account, () => m.maintenanceText(base))
-  return { m, base, backend, store, queue, ...at('model/Envelope'), hold: at('model/UploadAccount'), organizing: at('model/Organizing'), L10n: at('design/L10n').L10n, tr: at('design/L10n').tr }
+  return { m, base, backend, store, queue, ...at('model/Envelope'), ...at('services/ApiTypes'), hold: at('model/UploadAccount'), organizing: at('model/Organizing'), L10n: at('design/L10n').L10n, tr: at('design/L10n').tr }
 }
 
 const down = (until: unknown = null, retry = '60'): Answer => ({ status: 503, header: { 'Retry-After': retry }, body: { code: 503, maintenance: { until }, message: 'x' } })
@@ -332,6 +335,20 @@ test('an upload still being organized: not failed, not counted, says so, and goe
   answer = healthy; app.queue.retry(await app.queue.retryPlan(null), false); await flush(); await flush()
   assert.deepEqual([rowOf('a').state, rowOf('b').state, uploads().length], ['uploaded', 'uploaded', 5])
   assert.deepEqual(new Set(uploads().map(c => c.mediaId)), new Set(['a', 'b']))
+})
+
+test('sent again and answered "not organized, original saved": it is uploaded, says the original is saved, and never goes out again', async () => {
+  let app = openApp()
+  capture('a', app); disk.set((await app.store.loadAllAccounts())[0].localPath, 'photo')
+  answer = onUpload(ORGANIZING); app.queue.autoKick(); await flush()
+  // What the server answers once an organizing that ran out of time is sent again.
+  answer = onUpload({ status: 200, body: { code: 0, id: 1, organization: { state: 'failed', originalName: 'a.jpg', fileName: 'a.jpg', tags: [] } } })
+  app.queue.retry(await app.queue.retryPlan(['a']), false); await flush(); await flush()
+  assert.deepEqual([rowOf('a').state, rowOf('a').lastError, rowOf('a').organizingSince, await heldLine(app, 'a')], ['uploaded', undefined, undefined, ''])
+  const { organizationCaptionKey, organizationNotice } = app
+  assert.equal(organizationNotice(organizations['a']) ?? app.tr('organize.' + organizationCaptionKey(organizations['a'])), '原件已按原名保存，未自动整理')
+  await beatLater(app); app = openApp(); await beatLater(app)
+  assert.deepEqual(uploads().map(c => c.mediaId), ['a', 'a'])
 })
 
 test('with the switch on it goes again by itself, further and further apart, and stops after 10 minutes', async () => {

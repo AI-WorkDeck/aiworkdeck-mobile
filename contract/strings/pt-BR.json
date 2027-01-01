@@ -527,7 +527,7 @@
   "organize.ready": "Organizado automaticamente",
   "organize.review": "Reconhecimento requer revisão",
   "organize.unknown": "Resultado não recebido; confira o arquivo arquivado",
-  "organize.notApplied": "Organização automática não aplicada; nome original mantido",
+  "organize.notApplied": "Original salvo com o próprio nome; não organizado automaticamente",
   "cloudConsent.title": "O conteúdo pode ser processado fora da China continental. Concorda?",
   "cloudConsent.message": "A organização de capturas do celular, o assistente de conversa e o assistente para clientes funcionam na nuvem do [[brand]]. Ao usá-los, o conteúdo pode ser processado fora da China continental.",
   "cloudConsent.once": "Perguntado só uma vez. Você pode alterar em “Configurações”.",

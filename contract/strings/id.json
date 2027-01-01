@@ -527,7 +527,7 @@
   "organize.ready": "Ditata otomatis",
   "organize.review": "Hasil pengenalan perlu diperiksa",
   "organize.unknown": "Hasil tidak diterima; periksa berkas arsip",
-  "organize.notApplied": "Penataan otomatis tidak diterapkan; nama asli dipertahankan",
+  "organize.notApplied": "File asli tersimpan dengan namanya; tidak ditata otomatis",
   "cloudConsent.title": "Konten dapat diproses di luar Tiongkok daratan. Setuju?",
   "cloudConsent.message": "Penataan hasil tangkapan ponsel, asisten percakapan, dan asisten klien berjalan di cloud [[brand]]. Saat digunakan, konten terkait dapat diproses di luar Tiongkok daratan.",
   "cloudConsent.once": "Hanya ditanyakan sekali. Dapat diubah di “Pengaturan”.",

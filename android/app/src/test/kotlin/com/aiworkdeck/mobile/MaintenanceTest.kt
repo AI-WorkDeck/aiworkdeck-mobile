@@ -431,9 +431,10 @@ class MaintenanceTest {
     /** Uploads through the real [Backend], noting which capture went out. */
     private class Sent(val b: Backend) : Uploader {
         val ids = mutableListOf<String>()
+        var last: UploadResult? = null
         override suspend fun upload(item: CaptureItem, project: RelayProject, fileName: String, onProgress: (Double) -> Unit): UploadResult {
             ids += item.effectiveClientMediaId
-            return b.upload(item.localFile, project.deviceId, project.key, item.effectiveClientMediaId, fileName, "photo", item.manifest.capturedAt, onProgress = onProgress)
+            return b.upload(item.localFile, project.deviceId, project.key, item.effectiveClientMediaId, fileName, "photo", item.manifest.capturedAt, onProgress = onProgress).also { last = it }
         }
         override suspend fun mediaStatus(ids: List<String>): List<MediaStatus> = emptyList()
         override suspend fun persistentCloudWritable() = CloudWritable.yes
@@ -467,6 +468,23 @@ class MaintenanceTest {
         answer(done); queue().retryFailed()
         assertTrue(reopened().loadAllAccounts().all { it.state == TransferState.uploaded && it.organizingSince == null })
         assertEquals(6, sent.ids.size); assertEquals(ids, sent.ids.toSet())
+    }
+
+    @Test fun sentAgainAndNotOrganizedItSaysTheOriginalIsSavedAndNeverGoesOutAgain() = runTest {
+        val root = tmp.newFolder(); var clock = now
+        fun reopened() = EvidenceStore(root, DeviceFacts("Pixel 8", "14", "1.0.0"))
+        val sent = Sent(backend(maintenance()))
+        fun queue() = UploadQueue(reopened(), sent, clock = { clock }, account = { mine })
+        val id = reopened().mine("a.jpg").effectiveClientMediaId
+        answer(organizing); queue().kick()
+        // What the server answers once an organizing that ran out of time is sent again.
+        answer("""{"code":0,"id":1,"clientMediaId":"c","delivered":false,"organization":{"state":"failed","originalName":"a.jpg","fileName":"a.jpg","tags":[]}}""")
+        queue().retryFailed()
+        val item = reopened().loadAllAccounts().single()
+        assertEquals(TransferState.uploaded, item.state); assertNull(item.lastError); assertNull(item.organizingSince); assertNull(hold(item, clock))
+        assertEquals("原件已按原名保存，未自动整理", sent.last!!.organization!!.caption)
+        repeat(3) { clock += 3_600_000; queue().autoKick(); queue().kick(); queue().retryFailed() }
+        assertEquals(listOf(id, id), sent.ids)
     }
 
     @Test fun withTheSwitchOnItGoesAgainFurtherAndFurtherApartAndStopsAfterTenMinutes() = runTest {

@@ -629,6 +629,23 @@ final class MaintenanceTests: XCTestCase {
         XCTAssertEqual(log.ids.count, 6); XCTAssertEqual(Set(log.ids), ids)
     }
 
+    func testSentAgainAndNotOrganizedItSaysTheOriginalIsSavedAndNeverGoesOutAgain() async throws {
+        let store = store(), account = try signedInAccount(), log = Sent(), clock = Clock(start)
+        let queue = await sending(store, log, clock, account)
+        let id = try await photo(store).effectiveClientMediaId
+        addTeardownBlock { CaptureOrganizationStore.removeResults(ids: [id]) }
+        upload(Self.organizing); await queue.kick()
+        // What the server answers once an organizing that ran out of time is sent again.
+        upload(#"{"code":0,"id":1,"organization":{"state":"failed","originalName":"a.jpg","fileName":"a.jpg","tags":[]}}"#)
+        try await queue.retry(try await queue.retryPlan(nil), confirmed: false)
+        let rows = try await store.loadAllAccounts(), row = try XCTUnwrap(rows.first)
+        XCTAssertEqual(rows.count, 1); XCTAssertEqual(row.state, .uploaded); XCTAssertNil(row.lastError); XCTAssertNil(row.organizingSince)
+        XCTAssertNil(hold(row, account, clock))
+        XCTAssertEqual(CaptureOrganizationStore.result(id: id)?.caption, "原件已按原名保存，未自动整理")
+        for _ in 0..<3 { clock.move(3600); await queue.autoKick(); await queue.kick() }
+        XCTAssertEqual(log.ids, [id, id])
+    }
+
     func testWithTheSwitchOnItGoesAgainFurtherAndFurtherApartAndStopsAfterTenMinutes() async throws {
         Organizing.autoResend = true
         defer { Organizing.autoResend = false }
