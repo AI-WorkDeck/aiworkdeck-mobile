@@ -584,7 +584,7 @@ final class MaintenanceTests: XCTestCase {
         }
     }
     /// Uploads through the real `API`, noting which capture went out.
-    private func queue(_ store: EvidenceStore, _ log: Sent, _ clock: Clock, _ account: UploadAccount) async -> UploadQueue {
+    private func sending(_ store: EvidenceStore, _ log: Sent, _ clock: Clock, _ account: UploadAccount) async -> UploadQueue {
         let api = API(session: MaintenanceStub.session())
         let queue = UploadQueue(store: store, send: { item, project, name, _ in
             _ = log.add(item.effectiveClientMediaId)
@@ -602,7 +602,7 @@ final class MaintenanceTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let account = try signedInAccount(), log = Sent(), clock = Clock(start)
-        func opened() async -> UploadQueue { await queue(EvidenceStore(root: root), log, clock, account) }
+        func opened() async -> UploadQueue { await sending(EvidenceStore(root: root), log, clock, account) }
         func rows() async throws -> [CaptureItem] { try await EvidenceStore(root: root).loadAllAccounts() }
         let store = EvidenceStore(root: root)
         let ids = Set([try await photo(store, 1).id, try await photo(store, 2).id])
@@ -633,7 +633,7 @@ final class MaintenanceTests: XCTestCase {
         Organizing.autoResend = true
         defer { Organizing.autoResend = false }
         let store = store(), account = try signedInAccount(), log = Sent(), clock = Clock(start)
-        let queue = await queue(store, log, clock, account)
+        let queue = await sending(store, log, clock, account)
         let item = try await photo(store)
         upload(Self.organizing); await queue.autoKick()
         var sentAt = [0]
@@ -656,7 +656,7 @@ final class MaintenanceTests: XCTestCase {
 
     func testTheSameWordsWithoutTheReasonStayAnOrdinaryFailure() async throws {
         let store = store(), log = Sent()
-        let queue = await queue(store, log, Clock(start), try signedInAccount())
+        let queue = await sending(store, log, Clock(start), try signedInAccount())
         _ = try await photo(store)
         upload(#"{"code":1,"message":"这份采集正在整理，请稍后使用同一采集重试"}"#)
         await queue.kick()
