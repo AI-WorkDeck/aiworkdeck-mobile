@@ -38,6 +38,7 @@ import com.aiworkdeck.mobile.design.WorkdeckTheme
 import com.aiworkdeck.mobile.design.maintained
 import com.aiworkdeck.mobile.design.maintenanceOr
 import com.aiworkdeck.mobile.design.tr
+import com.aiworkdeck.mobile.services.Maintenance
 import com.aiworkdeck.mobile.services.ServiceLocator
 import com.aiworkdeck.mobile.services.mobilePrivacyUrl
 import kotlinx.coroutines.CancellationException
@@ -84,7 +85,7 @@ fun CloudConsentDialog(question: CloudConsentQuestion, onAnswered: (Boolean) -> 
                         TextLinkButton(tr("cloudConsent.view"), { uriHandler.openUri(mobilePrivacyUrl(BuildConfig.FLAVOR)) }, color = Tk.L.fgMuted,
                             modifier = Modifier.offset(x = -Tk.Sp.s2))   // in line with the text: the button has its own padding
                         if (question == CloudConsentQuestion.First) Text(tr("cloudConsent.once"), style = Fonts.small(), color = Tk.L.fgMuted)
-                        maintained(failed)?.let { Text(it, style = Fonts.small(), color = Tk.L.danger) }
+                        maintained(failed)?.let { Text(it, style = Fonts.small(), color = if (Maintenance.shared.isLine(it)) Tk.L.fgMuted else Tk.L.danger) }
                         FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (question == CloudConsentQuestion.Agreed) TextLinkButton(tr("common.close"), onDismiss, enabled = !busy, color = Tk.L.accentText)
                             TextLinkButton(tr(if (question == CloudConsentQuestion.Agreed) "cloudConsent.withdraw" else "cloudConsent.decline"),
