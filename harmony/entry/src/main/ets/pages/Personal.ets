@@ -39,7 +39,8 @@ export struct Personal {
   @State calendarWritable: boolean = false
   @State calendarSubscribed: boolean = false
   @State calendarNotice: string = ''
-  @State summaryCount: number = 0
+  /** -1 until the server has said how many. */
+  @State summaryCount: number = -1
   @State messages: PersonalMessage[] = []
   @State sources: PersonalSource[] = []
   @State events: PersonalEvent[] = []
@@ -428,7 +429,7 @@ export struct Personal {
           if (this.assistantNotice !== '' && (this.assistantSubscribed ? !this.backupEnabled : noticeLinksAccount(ServiceLocator.region))) Button(this.t(this.assistantSubscribed ? 'backup.title' : 'settings.account')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) })
           Scroll() {
             Column({ space: Tk.Sp.s4 }) {
-              if (this.messages.length === 0) { Text(this.t('personal.ask')).fontSize(20); Text(this.t('personal.summaries', { 'count': this.summaryCount })).fontColor(Tk.L.fgMuted) }
+              if (this.messages.length === 0) { Text(this.t('personal.ask')).fontSize(20); if (this.summaryCount >= 0) Text(this.t('personal.summaries', { 'count': this.summaryCount })).fontColor(Tk.L.fgMuted) }
               ForEach(this.messages, (message: PersonalMessage): void => {
                 Column({ space: Tk.Sp.s2 }) {
                   if (message.role === 'assistant') Text(this.t('personal.aiGenerated')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(Tk.L.fg)
