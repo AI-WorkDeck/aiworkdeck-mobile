@@ -21,9 +21,24 @@ final class AssistantConsentTests: AWDUITestCase {
                                "-AWDAssistantSettingsFail", String(attempt), "-accountRegion", region, "-AWDUITestLocale", language, "-AppleLanguages", "(\(language))"]
             + (type.map { ["-UIPreferredContentSizeCategoryName", $0] } ?? [])
         launchReady(app)
+        openAssistant(app)
+        turnOn(app)
+        return app
+    }
+
+    @MainActor private func openAssistant(_ app: XCUIApplication) {
         let tab = app.buttons.containing(NSPredicate(format: "identifier IN %@", ["bubble.left.and.bubble.right", "bubble.left.and.bubble.right.fill"])).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 20)); tab.tap()
-        turnOn(app)
+    }
+
+    @MainActor private func openReconfirmation(failing attempt: Int = 0, latestOnly: Bool = false) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AWDWorkspaceUITest", "-AWDPersonalUITest", "-AWDWorkspaceDemoNames", "-AWDNoRecordingRecovery", "-AWDAssistantReconfirm",
+                               "-AWDAssistantSettingsFail", String(attempt), "-accountRegion", "cn", "-AWDUITestLocale", "zh-Hans", "-AppleLanguages", "(zh-Hans)"]
+            + (latestOnly ? ["-AWDAssistantLatestOnly"] : [])
+        launchReady(app)
+        openAssistant(app)
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForExistence(timeout: 12))
         return app
     }
 
@@ -85,6 +100,42 @@ final class AssistantConsentTests: AWDUITestCase {
         XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.waitForExistence(timeout: 8))
         Thread.sleep(forTimeInterval: 2)
         XCTAssertFalse(app.buttons["Retry"].exists)
+    }
+
+    @MainActor func testOldConsentCanWaitFailConfirmAndThenStaysConfirmed() {
+        let app = openReconfirmation(failing: 1)
+        app.buttons["assistantConsent.decline"].tap()
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.waitForExistence(timeout: 8), "Before latest-only mode, declining keeps the assistant usable")
+
+        app.buttons["camera"].tap(); openAssistant(app)
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForExistence(timeout: 8), "The next visit asks again")
+        app.buttons["assistantConsent.agree"].tap()
+        XCTAssertTrue(app.buttons["personal.gateRetry"].waitForExistence(timeout: 8), "A failed confirmation is shown without changing the old consent")
+        XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.exists)
+
+        app.buttons["camera"].tap(); openAssistant(app)
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForExistence(timeout: 8))
+        if let folder = env["AWD_SHOT_DIR"] { shot("reconfirm-before-success", folder) }
+        app.buttons["assistantConsent.agree"].tap()
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["personal.gateRetry"].waitForNonExistence(timeout: 8))
+
+        app.buttons["camera"].tap(); openAssistant(app)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["assistantConsent.agree"].exists, "A successful confirmation does not prompt on later visits")
+        XCTAssertTrue(app.descendants(matching: .any)["personal.input"].firstMatch.exists)
+    }
+
+    @MainActor func testOldConsentCanStillTurnOffInLatestOnlyMode() {
+        let app = openReconfirmation(latestOnly: true)
+        app.buttons["assistantConsent.decline"].tap()
+        XCTAssertTrue(app.buttons["assistantConsent.agree"].waitForNonExistence(timeout: 8))
+        app.buttons["personal.actions"].tap()
+        let off = app.buttons["personal.turnOffAssistant"]
+        XCTAssertTrue(off.waitForExistence(timeout: 8)); off.tap()
+        XCTAssertTrue(app.buttons["personal.turnOn"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["assistantConsent.agree"].exists)
     }
 
     @MainActor func testShots() throws {

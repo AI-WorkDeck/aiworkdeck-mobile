@@ -4,6 +4,7 @@ package com.aiworkdeck.mobile.features.personal
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -41,14 +42,29 @@ class AssistantConsentDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val region = ServiceLocator.prefs.accountRegion
     private val writes = CopyOnWriteArrayList<String>()
+    private var oldConsent = false
+    private var confirmed = false
+    private var turnedOff = false
     private val server = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
                 if (request.method != "GET") writes.add("${request.method} $path")
+                if (path.endsWith("/assistant/settings")) {
+                    val enabled = request.body.readUtf8().contains("\"enabled\":true")
+                    turnedOff = !enabled
+                    if (enabled) confirmed = true
+                    val on = if (oldConsent) !turnedOff else enabled
+                    val reconfirm = oldConsent && !confirmed && !turnedOff
+                    return MockResponse().setBody("""{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"reconfirmRequired":$reconfirm,"subscriptionActive":true,"backupEnabled":true,"summaryCount":2}}""")
+                }
                 return MockResponse().setBody(when {
                     path.endsWith("/settings") -> """{"code":0,"data":{"enabled":true,"subscriptionActive":true}}"""
-                    path.endsWith("/status") -> """{"code":0,"data":{"enabled":false,"consentEnabled":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"""
+                    path.endsWith("/status") -> {
+                        val on = oldConsent && !turnedOff
+                        val reconfirm = oldConsent && !confirmed && !turnedOff
+                        """{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"reconfirmRequired":$reconfirm,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"""
+                    }
                     else -> """{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"""
                 })
             }
@@ -96,6 +112,31 @@ class AssistantConsentDeviceTest {
         compose.onNodeWithTag("assistantConsent.agree").performClick()
         compose.waitUntil(15_000) { writes.isNotEmpty() && !state.loading }
         assertEquals(listOf("PUT /api/mobile/assistant/settings"), writes)
+        compose.onNodeWithTag("assistantConsent.agree").assertDoesNotExist()
+    }
+
+    @Test fun reconfirmation() {
+        oldConsent = true
+        server.start()
+        val state = PersonalWorkspaceState(Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot())
+        val tab = mutableStateOf("assistant")
+        compose.setContent { WorkdeckTheme(dark = false) { PersonalWorkspaceScreen(state, tab.value, null, {}, {}) } }
+        compose.waitUntil(15_000) { !state.loading && state.status != null }
+        compose.waitForIdle()
+        compose.onNodeWithTag("assistantConsent.agree").assertIsDisplayed()
+        shot("reconfirm")
+        compose.onNodeWithTag("assistantConsent.decline").performClick()
+        compose.waitForIdle()
+        assertEquals("Declining sends nothing", emptyList<String>(), writes)
+        compose.runOnUiThread { tab.value = "calendar" }; compose.waitForIdle()
+        compose.runOnUiThread { tab.value = "assistant" }; compose.waitForIdle()
+        compose.onNodeWithTag("assistantConsent.agree").assertIsDisplayed()
+        compose.onNodeWithTag("assistantConsent.agree").performClick()
+        compose.waitUntil(15_000) { writes.isNotEmpty() && !state.loading }
+        assertEquals(listOf("PUT /api/mobile/assistant/settings"), writes)
+        compose.onNodeWithTag("assistantConsent.agree").assertDoesNotExist()
+        compose.runOnUiThread { tab.value = "calendar" }; compose.waitForIdle()
+        compose.runOnUiThread { tab.value = "assistant" }; compose.waitForIdle()
         compose.onNodeWithTag("assistantConsent.agree").assertDoesNotExist()
     }
 

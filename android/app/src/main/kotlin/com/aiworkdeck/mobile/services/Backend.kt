@@ -333,11 +333,14 @@ class Backend(
     }
     suspend fun personalStatus(): PersonalStatus = personal("assistant/status")
     suspend fun personalCalendar(): PersonalCalendar = personal("calendar/events")
-    suspend fun personalSettings(feature: String, enabled: Boolean): PersonalSettings = personal(feature + "/settings", "PUT", personalConsent(enabled))
-    /** Saves the answer about the assistant; the server replies with the same state as [personalStatus]. */
-    suspend fun personalAssistantSettings(enabled: Boolean): PersonalStatus = personal("assistant/settings", "PUT", personalConsent(enabled))
-    private fun personalConsent(enabled: Boolean) =
-        buildJsonObject { put("enabled", enabled); put("consentVersion", com.aiworkdeck.contract.ContractCapabilities.personalConsentVersion) }
+    suspend fun personalSettings(feature: String, enabled: Boolean): PersonalSettings = personal(feature + "/settings", "PUT",
+        personalConsent(enabled, com.aiworkdeck.contract.ContractCapabilities.calendarConsentVersion))
+    /** Saves the answer about the assistant; shutdown deliberately sends no consent version. */
+    suspend fun personalAssistantSettings(enabled: Boolean): PersonalStatus = personal("assistant/settings", "PUT",
+        personalConsent(enabled, if (enabled) com.aiworkdeck.contract.ContractCapabilities.assistantConsentVersion else null))
+    private fun personalConsent(enabled: Boolean, version: String?) = buildJsonObject {
+        put("enabled", enabled); if (version != null) put("consentVersion", version)
+    }
     suspend fun personalDesktopCopy(request: DesktopCopyRequest): DesktopCopyReceipt = personal<DesktopCopyReceipt>(
         "assistant/conversations/" + java.util.UUID.fromString(request.sourceConversationId) + "/copy-to-desktop", "POST",
         buildJsonObject { put("requestId", request.requestId); put("targetProjectUid", request.targetProjectUid); put("targetDeviceId", request.targetDeviceId); put("targetProjectKey", request.targetProjectKey) }).also { it.validate(request) }

@@ -499,6 +499,89 @@ final class PersonalWorkspaceTests: XCTestCase {
         XCTAssertTrue(tr(key + ".processor.intl").contains("OpenRouter")); XCTAssertFalse(tr(key + ".processor.cn").contains("OpenRouter"))
     }
 
+    private func assistantStatus(_ tail: String = "") throws -> AssistantStatus {
+        try JSONDecoder().decode(AssistantStatus.self, from: Data((#"{"enabled":true,"consentEnabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1"# + tail + "}").utf8))
+    }
+
+    func testReconfirmRequiredDecodesTrueFalseAndMissing() throws {
+        XCTAssertEqual(try assistantStatus().reconfirmRequired, nil)
+        XCTAssertEqual(try assistantStatus(#","reconfirmRequired":false"#).reconfirmRequired, false)
+        XCTAssertEqual(try assistantStatus(#","reconfirmRequired":true"#).reconfirmRequired, true)
+    }
+
+    @MainActor func testReconfirmationPresentationUsesOnlyTheServerFlagAndOneDismissalPerVisit() throws {
+        let old = try assistantStatus(#","reconfirmRequired":true"#)
+        XCTAssertTrue(AssistantView.shouldPresentReconfirmation(status: old, dismissed: false, consentOpen: false, loading: false))
+        XCTAssertFalse(AssistantView.shouldPresentReconfirmation(status: old, dismissed: true, consentOpen: false, loading: false))
+        XCTAssertFalse(AssistantView.shouldPresentReconfirmation(status: old, dismissed: false, consentOpen: true, loading: false))
+        XCTAssertFalse(AssistantView.shouldPresentReconfirmation(status: old, dismissed: false, consentOpen: false, loading: true))
+        XCTAssertFalse(AssistantView.shouldPresentReconfirmation(status: try assistantStatus(), dismissed: false, consentOpen: false, loading: false))
+        XCTAssertFalse(AssistantView.shouldPresentReconfirmation(status: try assistantStatus(#","reconfirmRequired":false"#), dismissed: false, consentOpen: false, loading: false))
+    }
+
+    func testAssistantAndCalendarUseSeparateVersionsAndShutdownNeedsNone() async throws {
+        nonisolated(unsafe) var bodies: [[String: Any]] = []
+        PersonalTestProtocol.handler = { request in
+            bodies.append(Self.requestBody(request))
+            if request.url!.path.hasSuffix("assistant/settings") { return Self.assistant(on: true) }
+            return Data(#"{"code":0,"data":{"enabled":true,"subscriptionActive":true}}"#.utf8)
+        }
+        _ = try await service().configureAssistant(enabled: true)
+        _ = try await service().configureAssistant(enabled: false)
+        _ = try await service().configureCalendar(enabled: true)
+        _ = try await service().configureCalendar(enabled: false)
+        XCTAssertEqual(bodies[0]["enabled"] as? Bool, true)
+        XCTAssertEqual(bodies[0]["consentVersion"] as? String, "2026-12-29")
+        XCTAssertEqual(bodies[1]["enabled"] as? Bool, false)
+        XCTAssertNil(bodies[1]["consentVersion"])
+        for body in bodies.dropFirst(2) {
+            XCTAssertEqual(body["consentVersion"] as? String, "2026-10-27")
+            XCTAssertEqual(Set(body.keys), ["enabled", "consentVersion"])
+        }
+    }
+
+    @MainActor func testReconfirmationFailureKeepsOldStateAndSuccessStopsThePrompt() async throws {
+        let model = PersonalWorkspaceModel(service: service())
+        PersonalTestProtocol.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":true,"consentEnabled":true,"reconfirmRequired":true,"consentVersion":"2026-10-27","subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#.utf8) }
+            if path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
+            throw URLError(.networkConnectionLost)
+        }
+        await model.load()
+        XCTAssertEqual(model.status?.reconfirmRequired, true)
+        await model.configure("assistant", enabled: true)
+        XCTAssertEqual(model.status?.reconfirmRequired, true)
+        XCTAssertNotNil(model.error)
+
+        PersonalTestProtocol.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("settings") {
+                XCTAssertEqual(Self.requestBody(request)["consentVersion"] as? String, "2026-12-29")
+                return Data(#"{"code":0,"data":{"enabled":true,"consentEnabled":true,"reconfirmRequired":false,"consentVersion":"2026-12-29","subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#.utf8)
+            }
+            if path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":true,"consentEnabled":true,"reconfirmRequired":false,"consentVersion":"2026-12-29","subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#.utf8) }
+            if path.hasSuffix("events") { return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8) }
+            throw URLError(.badURL)
+        }
+        await model.configure("assistant", enabled: true)
+        XCTAssertEqual(model.status?.reconfirmRequired, false)
+        XCTAssertNil(model.error)
+    }
+
+    @MainActor func testLatestOnlyReconfirmationDoesNotClearLocalRecovery() async throws {
+        let model = PersonalWorkspaceModel(service: service())
+        model.pending = PendingPersonalQuestion(conversationId: "conversation", message: "Keep pending")
+        model.conversationID = "conversation"
+        PersonalTestProtocol.handler = { request in
+            if request.url!.path.hasSuffix("status") { return Data(#"{"code":0,"data":{"enabled":false,"consentEnabled":false,"reconfirmRequired":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"#.utf8) }
+            return Data(#"{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"#.utf8)
+        }
+        await model.load()
+        XCTAssertEqual(model.pending?.message, "Keep pending")
+        XCTAssertEqual(model.conversationID, "conversation")
+    }
+
     @MainActor func testNothingIsSentBeforeTheUserAgrees() async throws {
         nonisolated(unsafe) var writes: [String] = []
         PersonalTestProtocol.handler = { request in
@@ -583,11 +666,12 @@ final class PersonalWorkspaceTests: XCTestCase {
     // MARK: Optimistic send (visual upgrade spec 3, C7)
 
     private static let enabledStatus = AssistantStatus(enabled: true, subscriptionActive: true, backupEnabled: true, summaryCount: 1, reason: nil, consentEnabled: true, notice: nil)
-    private static func requestID(_ request: URLRequest) -> String? {
+    private static func requestBody(_ request: URLRequest) -> [String: Any] {
         var body = request.httpBody ?? Data()
         if let stream = request.httpBodyStream { stream.open(); defer { stream.close() }; var bytes = [UInt8](repeating: 0, count: 1024); while stream.hasBytesAvailable { let n = stream.read(&bytes, maxLength: bytes.count); if n <= 0 { break }; body.append(bytes, count: n) } }
-        return (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["requestId"] as? String
+        return (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
     }
+    private static func requestID(_ request: URLRequest) -> String? { requestBody(request)["requestId"] as? String }
     private static func answer(_ id: String, _ text: String = "Answer") -> Data {
         Data(#"{"code":0,"data":{"status":"completed","conversationId":"conversation","requestId":"\#(id)","answer":"\#(text)","sources":[]}}"#.utf8)
     }

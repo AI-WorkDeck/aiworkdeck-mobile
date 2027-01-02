@@ -37,7 +37,7 @@
 
 ## Personal workspace (2026-10-27)
 
-`personalConsentVersion` is shared by calendar synchronization and cloud-summary assistant consent. The four clients use the pinned mobile assistant/calendar API and the `personal.*` string family in all 20 locales. APNs `loc-key: personal.reminders` resolves through generated iOS `Localizable.strings`; do not hand-edit those files. APNs is opt-in at build/signing time and defaults off. Calendar reminders are local on iOS, WorkManager-based on Android and system-reminder-based on Harmony; WeChat has no configured background reminder template. See `docs/specs/2026-10-27-personal-workspace.md` for restoration, entitlement and notification boundaries.
+`assistantConsentVersion` (`2026-12-29`) and `calendarConsentVersion` (`2026-10-27`) are independent: only the assistant asks old-consent users to confirm the #3076 notice again when the server returns `reconfirmRequired: true`. Declining leaves the recorded consent untouched; assistant shutdown sends no consent version. The four clients use the pinned mobile assistant/calendar API and the `personal.*` string family in all 20 locales. APNs `loc-key: personal.reminders` resolves through generated iOS `Localizable.strings`; do not hand-edit those files. APNs is opt-in at build/signing time and defaults off. Calendar reminders are local on iOS, WorkManager-based on Android and system-reminder-based on Harmony; WeChat has no configured background reminder template. See `docs/specs/2026-10-27-personal-workspace.md` for restoration, entitlement and notification boundaries.
 
 ## Cloud access and postpaid billing (2026-11-04, dev-board #1704)
 

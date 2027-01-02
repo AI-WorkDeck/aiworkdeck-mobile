@@ -303,7 +303,7 @@ class PersonalWorkspaceState(
             val next = backend.personalStatus()
             if (!next.canUseCloud) learnEntry()
             status = next; error = null
-            if (status?.consentEnabled == false) {
+            if (status?.consentEnabled == false && status?.reconfirmRequired != true) {
                 clearStore()
                 desktopCopy = null; copyTargets = null; messages.clear(); sources = emptyList(); conversationId = null; pending = null; sendFailed = false; draft = ""
             } else if (status?.enabled == true && status?.canUseCloud == true) restore = true
@@ -386,6 +386,9 @@ class PersonalWorkspaceState(
     suspend fun retry() { pending?.let { send(it.message) } }
 }
 
+internal fun shouldPresentAssistantReconfirmation(status: PersonalStatus?, dismissed: Boolean, consentOpen: Boolean, loading: Boolean): Boolean =
+    status?.reconfirmRequired == true && !dismissed && !consentOpen && !loading
+
 @Composable
 /** 日程 / 助理两栏的内容；切哪一栏由外壳的底部栏决定（[tab] = "calendar" | "assistant"）。 */
 fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notificationEventId: String?, onOpen: (Overlay) -> Unit, onProject: (RelayProject) -> Unit,
@@ -394,6 +397,7 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var consent by remember { mutableStateOf<String?>(null) }
+    var reconfirmDismissed by remember { mutableStateOf(false) }
     var days by remember { mutableStateOf(3) }
     var project by remember { mutableStateOf("") }
     var reminders by remember { mutableStateOf(CalendarReminders.enabled(context)) }
@@ -408,6 +412,10 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     LaunchedEffect(Unit) {
         if (ScreenshotMode.enabled && (ScreenshotMode.assistantState != null || ScreenshotMode.calendarState != null)) { state.seedForScreenshot(); state.seedCalendarForScreenshot() }
         else state.load(context)
+    }
+    LaunchedEffect(state.tab, state.status?.reconfirmRequired, state.loading) {
+        if (state.tab != "assistant") reconfirmDismissed = false
+        else if (shouldPresentAssistantReconfirmation(state.status, reconfirmDismissed, consent != null, state.loading)) consent = "assistant"
     }
     LaunchedEffect(state.reportConversationId, state.reportId) {
         if (state.reportConversationId != null && state.reportId != null) state.refreshReportProgress()
@@ -430,8 +438,9 @@ fun PersonalWorkspaceScreen(state: PersonalWorkspaceState, tab: String, notifica
     state.copyTargets?.let { targets -> CopySheet(state, targets) }
     if (proOpen) ProScreen(onClose = { paid -> proOpen = false; if (paid) scope.launch { state.load(context) } })
     when (consent) {
-        "assistant" -> AssistantConsentScreen(ServiceLocator.prefs.accountRegion,
-            onAgree = { scope.launch { state.configure("assistant", true, context) } }, onDismiss = { consent = null })
+        "assistant" -> AssistantConsentScreen(ServiceLocator.prefs.accountRegion, busy = state.loading || state.busy,
+            onAgree = { scope.launch { state.configure("assistant", true, context) } },
+            onDismiss = { consent = null; if (state.status?.reconfirmRequired == true) reconfirmDismissed = true })
         "calendar" -> ConfirmDialog(tr("personal.calendar"), tr("personal.calendarConsent"), confirm = tr("personal.turnOn"),
             onConfirm = { consent = null; scope.launch { state.configure("calendar", true, context) } }, onDismiss = { consent = null })
     }
@@ -785,7 +794,7 @@ private fun AssistantMenu(state: PersonalWorkspaceState, expanded: Boolean, onDi
         item(tr("personal.newChat"), idle && state.pending == null) { state.newConversation() }
         item(tr("personal.copy.title"), idle && state.pending == null && state.messages.isNotEmpty()) { scope.launch { state.prepareCopy() } }
         if (state.messages.any { it.first == "assistant" }) item(tr("personal.report.conversation"), !state.reporting && state.conversationId != null) { state.openReport() }
-        if (state.status?.enabled == true) {
+        if (state.status?.enabled == true || state.status?.reconfirmRequired == true) {
             HorizontalDivider(color = Tk.L.rule)
             item(tr("personal.turnOffAssistant"), idle, danger = true) { scope.launch { state.configure("assistant", false, context) } }
         }

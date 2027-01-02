@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 
-@Serializable data class PersonalStatus(val enabled: Boolean, val subscriptionActive: Boolean, val backupEnabled: Boolean, val summaryCount: Int, val reason: String? = null, val consentEnabled: Boolean? = null, val cloudAccess: CloudAccess? = null, val billing: JsonElement? = null) { val canUseCloud: Boolean get() = cloudAccess?.canUse ?: subscriptionActive }
+@Serializable data class PersonalStatus(val enabled: Boolean, val subscriptionActive: Boolean, val backupEnabled: Boolean, val summaryCount: Int, val reason: String? = null, val consentEnabled: Boolean? = null, val cloudAccess: CloudAccess? = null, val billing: JsonElement? = null, val reconfirmRequired: Boolean = false) { val canUseCloud: Boolean get() = cloudAccess?.canUse ?: subscriptionActive }
 @Serializable data class PersonalSettings(val enabled: Boolean, val subscriptionActive: Boolean)
 @Serializable data class AssistantReport(val id: Long, val status: String, val aiContentReport: Boolean = false,
     val reporterResponse: String? = null, val responsePublishedAt: String? = null, val resolvedAt: String? = null) {

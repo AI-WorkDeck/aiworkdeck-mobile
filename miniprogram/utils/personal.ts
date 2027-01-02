@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 北京公富信息技术有限公司 and AI WorkDeck contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 export const PERSONAL_QUESTION_MAX_LENGTH = 8000
-export interface AssistantStatus { cloudAccess?: import('./cloud-access').CloudAccess; billing?: Partial<import('./cloud-access').PostpaidBilling> | null; enabled: boolean; subscriptionActive: boolean; backupEnabled: boolean; summaryCount: number; reason?: string; consentEnabled?: boolean }
+export interface AssistantStatus { cloudAccess?: import('./cloud-access').CloudAccess; billing?: Partial<import('./cloud-access').PostpaidBilling> | null; enabled: boolean; subscriptionActive: boolean; backupEnabled: boolean; summaryCount: number; reason?: string; consentEnabled?: boolean; reconfirmRequired?: boolean }
 export interface PersonalSource { deviceId: string; projectKey: string; projectName: string; sourceUpdatedAt?: string }
 export interface PersonalReply { status?: 'running' | 'completed' | 'failed'; conversationId: string; requestId: string; answer: string; sources: PersonalSource[] }
 export interface PersonalQuestion { conversationId?: string; requestId: string; message: string }

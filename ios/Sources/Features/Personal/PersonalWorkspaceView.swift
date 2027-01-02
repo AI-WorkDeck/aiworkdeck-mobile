@@ -83,7 +83,7 @@ final class PersonalWorkspaceModel {
             let next = try await service.status()
             if !next.canUseCloud { await learnEntry(&entry) }
             status = next; error = nil
-            if status?.consentEnabled == false { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
+            if status?.consentEnabled == false && status?.reconfirmRequired != true { messages = []; sources = []; conversationID = nil; pending = nil; failedRequestID = nil; failedReason = nil; desktopCopy = nil; draft = ""; PersonalConversationStore.clear() }
         } catch is CancellationError { return } catch { self.error = userFacingMessage(for: error) }
         do {
             let next = try await service.calendar()
@@ -300,6 +300,7 @@ struct AssistantView: View {
     /// Opened from the list: the list's navigation stack is already around it.
     var embedded = false
     @State private var showConsent = false
+    @State private var reconfirmDismissed = false
     @State private var presentedReport: PersonalAssistantReportModel?
     @State private var report: PersonalAssistantReportModel?
     @State private var showCopy = false
@@ -336,6 +337,11 @@ struct AssistantView: View {
                             .padding(.bottom, T.Sp.s3)
                     }
                 } else {
+                    if let error = model.error {
+                        StatusLine(text: error, isError: true, retry: { Task { await model.load() } }, retryID: "personal.gateRetry")
+                            .padding(.horizontal, T.Sp.s5)
+                            .padding(.top, T.Sp.s3)
+                    }
                     if model.messages.isEmpty && !model.thinking {
                         empty
                     } else {
@@ -368,19 +374,21 @@ struct AssistantView: View {
                         Button { model.newConversation() } label: {
                             Label(tr("personal.newChat"), systemImage: "square.and.pencil")
                         }.disabled(model.busy || model.copyBusy || model.pending != nil)
-                        if model.status?.enabled == true {
+                        if model.status?.enabled == true || model.status?.reconfirmRequired == true {
                             Divider()
                             Button(role: .destructive) { Task { await model.configure("assistant", enabled: false) } } label: {
                                 Label(tr("personal.turnOffAssistant"), systemImage: "power")
-                            }.disabled(model.loading || model.busy)
+                            }
+                            .disabled(model.loading || model.busy)
+                            .accessibilityIdentifier("personal.turnOffAssistant")
                         }
                     } label: { Image(systemName: "ellipsis").accessibilityLabel(tr("personal.assistant")) }
                     .accessibilityIdentifier("personal.actions").tint(T.LD.fg)
                 }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: sendTick)
-            .sheet(isPresented: $showConsent) {
-                AssistantConsentView { Task { await model.configure("assistant", enabled: true) } }
+            .sheet(isPresented: $showConsent, onDismiss: { reconfirmDismissed = model.status?.reconfirmRequired == true }) {
+                AssistantConsentView(busy: model.loading || model.busy) { Task { await model.configure("assistant", enabled: true) } }
             }
             .sheet(isPresented: $showCopy, onDismiss: { if copied { copyCompleted = true } }) {
                 ConversationCopyView(model: model, files: account.workspaceFiles(), onClose: { showCopy = false }, onCloudCopied: { copied = true })
@@ -388,6 +396,10 @@ struct AssistantView: View {
             .sheet(item: $presentedReport) { report in
                 PersonalAssistantReportView(model: report)
             }
+            .onAppear { presentReconfirmationIfNeeded() }
+            .onDisappear { reconfirmDismissed = false }
+            .onChange(of: model.status?.reconfirmRequired) { _, _ in presentReconfirmationIfNeeded() }
+            .onChange(of: model.loading) { _, _ in presentReconfirmationIfNeeded() }
             .onChange(of: model.conversationID) { _, _ in presentedReport = nil; report = nil }
             .alert(tr("personal.copy.success"), isPresented: $copyCompleted) { Button(tr("common.ok"), role: .cancel) {} }
             .sheet(isPresented: $showSettings, onDismiss: { Task { await model.load() } }) { SettingsView(onClose: { showSettings = false }).environment(account) }
@@ -396,6 +408,16 @@ struct AssistantView: View {
             .sheet(isPresented: Binding(get: { source != nil }, set: { if !$0 { source = nil } })) {
                 if let source { NavigationStack { ProjectContentsView(project: source.project, client: account.workspaceFiles()).navigationTitle(source.projectName) } }
             }
+        }
+    }
+
+    static func shouldPresentReconfirmation(status: AssistantStatus?, dismissed: Bool, consentOpen: Bool, loading: Bool) -> Bool {
+        status?.reconfirmRequired == true && !dismissed && !consentOpen && !loading
+    }
+
+    private func presentReconfirmationIfNeeded() {
+        if Self.shouldPresentReconfirmation(status: model.status, dismissed: reconfirmDismissed, consentOpen: showConsent, loading: model.loading) {
+            showConsent = true
         }
     }
 

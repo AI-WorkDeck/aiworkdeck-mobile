@@ -190,7 +190,8 @@ function renderTsCaps(c, client) {
   const notice = Object.fromEntries(Object.entries(c.caps.capabilities).filter(([, v]) => v.degradedNotice).map(([k, v]) => [k, v.degradedNotice]))
   return H('//') + `export const VOICE_REMINDER_SECONDS = ${c.caps.voiceReminderSeconds}
 export const BACKUP_CONSENT_VERSION = ${q(c.caps.backupConsentVersion)}
-export const PERSONAL_CONSENT_VERSION = ${q(c.caps.personalConsentVersion)}
+export const ASSISTANT_CONSENT_VERSION = ${q(c.caps.assistantConsentVersion)}
+export const CALENDAR_CONSENT_VERSION = ${q(c.caps.calendarConsentVersion)}
 export const PREVIEW_EXTENSIONS: readonly string[] = ${q(c.caps.previewExtensions.ios)}
 export const MINIPROGRAM_PREVIEW_EXTENSIONS: readonly string[] = ${q(c.caps.previewExtensions.miniprogram)}
 export const CLIENT = ${q(client)}
@@ -333,7 +334,8 @@ function renderSwiftCaps(c) {
     static let videoPause: String = ${q(caps.videoPause?.ios)}
     static let backupConsentVersion = ${q(c.caps.backupConsentVersion)}
     static let privacyPolicyVersion = ${q(c.caps.privacyPolicyVersion)}
-    static let personalConsentVersion = ${q(c.caps.personalConsentVersion)}
+    static let assistantConsentVersion = ${q(c.caps.assistantConsentVersion)}
+    static let calendarConsentVersion = ${q(c.caps.calendarConsentVersion)}
     static let previewExtensions: [String] = ${q(c.caps.previewExtensions.ios)}
     static let client = "ios"
     static let backgroundUpload: Bool = ${caps.backgroundUpload.ios}
@@ -472,7 +474,8 @@ object ContractCapabilities {
     const val audioPause: Boolean = ${caps.audioPause?.android}
     const val videoPause: String = ${kq(caps.videoPause?.android)}
     const val backupConsentVersion: String = ${kq(c.caps.backupConsentVersion)}
-    const val personalConsentVersion: String = ${kq(c.caps.personalConsentVersion)}
+    const val assistantConsentVersion: String = ${kq(c.caps.assistantConsentVersion)}
+    const val calendarConsentVersion: String = ${kq(c.caps.calendarConsentVersion)}
     const val privacyPolicyVersion: String = ${kq(c.caps.privacyPolicyVersion)}
     const val androidPlayRecharge: Boolean = ${c.caps.androidPlayRecharge}
     const val androidWxpayPro: Boolean = ${c.caps.androidWxpayPro}
@@ -612,7 +615,7 @@ ${etsTypedConst('ContractStates', 'ContractStatesShape', value, { transitions: '
 function renderEtsCaps(c) {
   const caps = c.caps.capabilities
   const value = Object.assign(
-    { client: 'harmony', voiceReminderSeconds: c.caps.voiceReminderSeconds, backupConsentVersion: c.caps.backupConsentVersion, personalConsentVersion: c.caps.personalConsentVersion, previewExtensions: c.caps.previewExtensions.harmony ?? [] },
+    { client: 'harmony', voiceReminderSeconds: c.caps.voiceReminderSeconds, backupConsentVersion: c.caps.backupConsentVersion, assistantConsentVersion: c.caps.assistantConsentVersion, calendarConsentVersion: c.caps.calendarConsentVersion, previewExtensions: c.caps.previewExtensions.harmony ?? [] },
     Object.fromEntries(Object.entries(caps).map(([k, v]) => [k, v.harmony])),
     { degradedNotice: Object.fromEntries(Object.entries(caps).filter(([, x]) => x.degradedNotice).map(([k, x]) => [k, x.degradedNotice])) },
   )

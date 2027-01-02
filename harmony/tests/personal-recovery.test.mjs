@@ -28,7 +28,7 @@ function fixture() {
     '@kit.CryptoArchitectureKit': { cryptoFramework: { createMd: () => { const hash = createHash('sha256'); return { updateSync: ({ data }) => hash.update(data), digestSync: () => ({ data: hash.digest() }) } } } },
     '@kit.ArkTS': { JSON, util: { TextEncoder: class { encodeInto(value) { return new TextEncoder().encode(value) } }, generateRandomUUID: () => '00000000-0000-4000-8000-' + String(uuidCounter++).padStart(12, '0') } },
     '@kit.NetworkKit': { http: { RequestMethod: { GET: 'GET', POST: 'POST', PUT: 'PUT' } } },
-    contract: { ContractCapabilities: { personalConsentVersion: 'synthetic' } },
+    contract: { ContractCapabilities: { assistantConsentVersion: 'assistant-new', calendarConsentVersion: 'calendar-old' } },
     '../services/ServiceLocator': { ServiceLocator: locator }, './ServiceLocator': { ServiceLocator: locator },
     '../services/CalendarReminders': { CalendarReminders: { restore: async () => false, clear: async () => {} } },
     './ProjectFilesRequest': { ProjectFilesRequest: {} }, '../design/Tokens': { Tk: {} },
@@ -106,6 +106,17 @@ test('temporarily unavailable subscription retains pending until explicit consen
   f.replies.push({ enabled: false, consentEnabled: false, subscriptionActive: true }, { enabled: false })
   await f.page.load()
   assert.equal(f.raw(), ''); assert.equal(f.page.messages.length, 0)
+})
+
+test('latest-only reconfirmation is not treated as consent revocation', async () => {
+  const f = fixture(); await (await f.Store.open()).save(f.pending)
+  f.replies.push({ enabled: false, consentEnabled: false, reconfirmRequired: true, subscriptionActive: true }, { enabled: false })
+  await f.page.load()
+  assert.equal((await (await f.Store.open()).load()).pendingId, f.pending.pendingId)
+  assert.equal(f.page.consentOpen, true)
+  f.replies.push({ enabled: false, consentEnabled: false, reconfirmRequired: false, subscriptionActive: true }, { enabled: false })
+  await f.page.load()
+  assert.equal(f.raw(), '')
 })
 
 test('clearing while a scoped save awaits cannot restore deleted input', async () => {

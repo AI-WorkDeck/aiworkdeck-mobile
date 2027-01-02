@@ -25,7 +25,7 @@ function openPage(region: unknown, request: (path: string, method: string, body:
   const mocks: Record<string, unknown> = {
     '../model/ProjectFiles': files,
     '../model/AccountRegion': { AccountRegion },
-    'contract': { ContractCapabilities: { personalConsentVersion: 'synthetic' } },
+    'contract': { ContractCapabilities: { assistantConsentVersion: 'assistant-new', calendarConsentVersion: 'calendar-old' } },
     '../model/PersonalWorkspace': workspace,
     '@kit.ArkTS': { util: { generateRandomUUID: () => 'request' } },
     '../services/ServiceLocator': { ServiceLocator: { region, baseUrl: () => '', backend: { personalRequest: request, postpaidEntry: entry } } },
@@ -119,7 +119,7 @@ test('Personal: opening or closing the assistant consent sends nothing; only agr
   assert.deepEqual(requests, [])
   page.consent('assistant'); page.agreeAssistant(); await settle()
   assert.equal(page.consentOpen, false)
-  assert.deepEqual(requests[0], ['PUT', 'assistant/settings', { enabled: true, consentVersion: 'synthetic' }])
+  assert.deepEqual(requests[0], ['PUT', 'assistant/settings', { enabled: true, consentVersion: 'assistant-new' }])
 })
 
 const assistantOff = { enabled: false, consentEnabled: false, subscriptionActive: true, backupEnabled: true, summaryCount: 0 }
@@ -189,6 +189,79 @@ test('Personal: a conversation opened after the page went away is not kept', asy
   opened({ isCurrent: async () => true, load: async () => new workspace.PersonalConversation(), save: async () => true })
   await turningOn
   assert.equal(page.conversationStore, null)
+})
+
+const oldAssistant = { ...assistantOn, consentVersion: '2026-10-27', reconfirmRequired: true }
+const confirmedAssistant = { ...assistantOn, consentVersion: '2026-12-29', reconfirmRequired: false }
+
+test('Personal: old consent is shown again, declining sends nothing, and confirming once stops the prompt', async () => {
+  const requests: any[] = []
+  let confirmed = false
+  const page = openPage(AccountRegion.cn, async (path, method, body) => {
+    requests.push([method, path, body])
+    if (method === 'PUT') { confirmed = true; return confirmedAssistant }
+    if (path === 'assistant/status') return confirmed ? confirmedAssistant : oldAssistant
+    return { enabled: false, subscriptionActive: true, events: [] }
+  }, never)
+  page.restoreConversation = async () => {}
+  await page.load()
+  assert.equal(page.consentOpen, true)
+  assert.equal(requests.filter(call => call[0] === 'PUT').length, 0)
+  page.closeAssistantConsent()
+  assert.equal(page.reconfirmDismissed, true)
+  page.presentReconfirmation()
+  assert.equal(page.consentOpen, false)
+  page.openTab('calendar'); page.openTab('assistant')
+  assert.equal(page.consentOpen, true)
+  page.agreeAssistant(); await settle()
+  assert.deepEqual(requests.find(call => call[0] === 'PUT'), ['PUT', 'assistant/settings', { enabled: true, consentVersion: 'assistant-new' }])
+  assert.equal(page.reconfirmRequired, false)
+  assert.equal(page.consentOpen, false)
+  page.presentReconfirmation()
+  assert.equal(page.consentOpen, false)
+})
+
+test('Personal: failed reconfirmation preserves the old state and the next visit asks again', async () => {
+  const page = openPage(AccountRegion.cn, async (path, method) => {
+    if (method === 'PUT') throw new Error('offline')
+    return path === 'assistant/status' ? oldAssistant : { enabled: false, subscriptionActive: true, events: [] }
+  }, never)
+  page.restoreConversation = async () => {}
+  await page.load()
+  page.agreeAssistant(); await settle()
+  assert.equal(page.reconfirmRequired, true)
+  assert.equal(page.consentOpen, false)
+  assert.equal(page.error, 'error.network')
+  page.openTab('calendar'); page.openTab('assistant')
+  assert.equal(page.consentOpen, true)
+})
+
+test('Personal: missing or false reconfirmRequired does not open the consent sheet', async () => {
+  for (const status of [assistantOn, { ...assistantOn, reconfirmRequired: false }]) {
+    const page = openPage(AccountRegion.cn, async (path) => path === 'assistant/status' ? status : { enabled: false, subscriptionActive: true, events: [] }, never)
+    page.restoreConversation = async () => {}
+    await page.load()
+    assert.equal(page.consentOpen, false)
+  }
+})
+
+test('Personal: assistant shutdown has no version and calendar retains its own version', async () => {
+  for (const [feature, enabled, expected] of [
+    ['assistant', false, { enabled: false }],
+    ['calendar', true, { enabled: true, consentVersion: 'calendar-old' }],
+    ['calendar', false, { enabled: false, consentVersion: 'calendar-old' }],
+  ] as const) {
+    const writes: any[] = []
+    const page = openPage(AccountRegion.cn, async (path, method, body) => {
+      if (method === 'PUT') { writes.push(body); return feature === 'assistant' ? assistantOff : { enabled, subscriptionActive: true } }
+      return path === 'assistant/status' ? oldAssistant : { enabled: false, subscriptionActive: true, events: [] }
+    }, never)
+    page.restoreConversation = async () => {}
+    await page.load()
+    if (feature === 'assistant') page.closeAssistantConsent()
+    await page.configure(feature, enabled)
+    assert.deepEqual(writes, [expected])
+  }
 })
 
 test('Personal: the button that agrees grows with its label', () => {

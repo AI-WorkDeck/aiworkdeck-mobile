@@ -34,6 +34,8 @@ private final class PersonalUITestProtocol: URLProtocol {
     nonisolated(unsafe) private static var failedOnce = false
     nonisolated(unsafe) private static var settingsAttempts = 0
     nonisolated(unsafe) private static var assistantTurnedOn = false
+    nonisolated(unsafe) private static var assistantTurnedOff = false
+    nonisolated(unsafe) private static var assistantReconfirmed = false
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -60,7 +62,14 @@ private final class PersonalUITestProtocol: URLProtocol {
             if Self.settingsAttempts == UserDefaults.standard.integer(forKey: "AWDAssistantSettingsFail") {
                 client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)); return
             }
-            Self.assistantTurnedOn = true
+            var data = request.httpBody ?? Data()
+            if let stream = request.httpBodyStream { stream.open(); defer { stream.close() }; var bytes = [UInt8](repeating: 0, count: 1024); while stream.hasBytesAvailable { let n = stream.read(&bytes, maxLength: bytes.count); if n <= 0 { break }; data.append(bytes, count: n) } }
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+            Self.assistantTurnedOn = body["enabled"] as? Bool ?? true
+            Self.assistantTurnedOff = !Self.assistantTurnedOn
+            if Self.assistantTurnedOn && body["consentVersion"] as? String == ContractCapabilities.assistantConsentVersion {
+                Self.assistantReconfirmed = true
+            }
             value = assistantStatus()
         } else if path.hasSuffix("calendar/events") {
             let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"; formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
@@ -121,7 +130,13 @@ private final class PersonalUITestProtocol: URLProtocol {
     }
     private func assistantStatus() -> [String: Any] {
         let args = ProcessInfo.processInfo.arguments
-        return ["enabled": (Self.assistantTurnedOn || !args.contains("-AWDAssistantGate")) && !args.contains("-AWDAssistantNoAccess"),
+        let reconfirm = args.contains("-AWDAssistantReconfirm") && !Self.assistantReconfirmed && !Self.assistantTurnedOff
+        let latestOnlyBlock = reconfirm && args.contains("-AWDAssistantLatestOnly")
+        let consent = !Self.assistantTurnedOff && (Self.assistantTurnedOn || !args.contains("-AWDAssistantGate"))
+        return ["enabled": consent && !latestOnlyBlock && !args.contains("-AWDAssistantNoAccess"),
+                "consentEnabled": consent && !latestOnlyBlock,
+                "consentVersion": latestOnlyBlock ? ContractCapabilities.assistantConsentVersion : "2026-10-27",
+                "reconfirmRequired": reconfirm,
                 "subscriptionActive": !args.contains("-AWDAssistantNoAccess"), "backupEnabled": true, "summaryCount": 2]
     }
     private func finish(_ data: Data) {

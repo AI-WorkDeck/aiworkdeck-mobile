@@ -103,14 +103,15 @@ test('turning the assistant on shows the four parts and sends nothing until the 
   assert.equal(writes.length, 1)
   assert.ok(writes[0].url.endsWith('/assistant/settings'))
   assert.equal(writes[0].method, 'PUT')
-  assert.equal(writes[0].data.enabled, true)
+  assert.deepEqual(writes[0].data, { enabled: true, consentVersion: '2026-12-29' })
 })
 /** Answers the assistant's settings request and its status request separately; undefined means the request fails. */
-function answerAssistant(replies: { settings?: object; status?: object }) {
+function answerAssistant(replies: { settings?: object; status?: object }, calls?: any[]) {
   const request = (globalThis as any).wx.request
   ;(globalThis as any).wx.request = (opts: any) => {
     const feature = opts.url.endsWith('/assistant/settings') ? 'settings' : opts.url.endsWith('/assistant/status') ? 'status' : undefined
     if (!feature) return request(opts)
+    calls?.push(opts)
     const data = replies[feature]
     return data ? opts.success({ statusCode: 200, data: { code: 0, data } }) : opts.fail()
   }
@@ -142,6 +143,96 @@ test('the assistant shows as on or off as the server saved it, even when the sta
   assert.deepEqual(off.data.status, assistantOff)
   assert.equal(off.data.error, t('error.unreachable'))
 })
+const oldAssistant = { ...assistantOn, consentVersion: '2026-10-27', reconfirmRequired: true }
+const confirmedAssistant = { ...assistantOn, consentVersion: '2026-12-29', reconfirmRequired: false }
+
+test('old assistant consent is shown again, declining sends nothing, and confirming the new version stops the prompt', async () => {
+  const { page, calls } = fixture()
+  page.data.status = oldAssistant
+  page.presentReconfirmation()
+  assert.equal(page.data.consentOpen, true)
+  assert.deepEqual(page.data.consentSections.map((section: any) => section.title), ['content', 'processor', 'billing', 'off'].map(part => t(`personal.assistantConsent.${part}.title`)))
+  page.onConsentDecline()
+  assert.equal(page.data.consentOpen, false)
+  assert.equal(page.data.reconfirmDismissed, true)
+  assert.equal(page.data.status.reconfirmRequired, true)
+  assert.equal(calls.filter(call => call.method !== 'GET').length, 0)
+  page.presentReconfirmation()
+  assert.equal(page.data.consentOpen, false, 'declining does not reopen the sheet in the same visit')
+  page.onTab({ currentTarget: { dataset: { tab: 'calendar' } } })
+  page.onTab({ currentTarget: { dataset: { tab: 'assistant' } } })
+  assert.equal(page.data.consentOpen, true, 'the next assistant visit may ask again')
+
+  answerAssistant({ settings: confirmedAssistant, status: confirmedAssistant }, calls)
+  assert.equal(page.data.loading, false)
+  assert.equal(page.data.busy, false)
+  assert.equal(page.alive(), true)
+  await page.onConsentAgree()
+  const write = calls.find(call => call.method === 'PUT')
+  assert.ok(write, JSON.stringify({ calls: calls.map(call => [call.method, call.url]), error: page.data.error, status: page.data.status, consentOpen: page.data.consentOpen }))
+  assert.deepEqual(write.data, { enabled: true, consentVersion: '2026-12-29' })
+  assert.equal(page.data.status.reconfirmRequired, false)
+  assert.equal(page.data.consentOpen, false)
+  page.presentReconfirmation()
+  assert.equal(page.data.consentOpen, false, 'a confirmed account is not asked repeatedly')
+})
+
+test('failed reconfirmation preserves the old state and can be shown on the next visit', async () => {
+  const { page, calls } = fixture()
+  page.data.status = oldAssistant
+  answerAssistant({}, calls)
+  page.presentReconfirmation()
+  await page.onConsentAgree()
+  assert.equal(page.data.status.reconfirmRequired, true)
+  assert.equal(page.data.status.consentVersion, '2026-10-27')
+  assert.equal(page.data.consentOpen, false)
+  assert.ok(page.data.error)
+  assert.equal(calls.filter(call => call.method === 'PUT').length, 1, JSON.stringify({ calls: calls.map(call => [call.method, call.url]), error: page.data.error, loading: page.data.loading, busy: page.data.busy, alive: page.alive() }))
+  page.onTab({ currentTarget: { dataset: { tab: 'calendar' } } })
+  page.onTab({ currentTarget: { dataset: { tab: 'assistant' } } })
+  assert.equal(page.data.consentOpen, true)
+})
+
+test('missing or false reconfirmRequired keeps older and confirmed accounts compatible', () => {
+  for (const status of [assistantOn, { ...assistantOn, reconfirmRequired: false }]) {
+    const { page } = fixture()
+    page.data.status = status
+    page.presentReconfirmation()
+    assert.equal(page.data.consentOpen, false)
+  }
+})
+
+test('latest-only refusal does not clear local recovery state, and old users can still turn the assistant off', async () => {
+  const { page, calls } = fixture()
+  const latestOnly = { ...oldAssistant, enabled: false, consentEnabled: false }
+  page.data.status = latestOnly
+  page.conversation.pending = { message: 'Keep pending', requestId: 'pending-id' }
+  page.data.messages = [{ role: 'user', content: 'Keep pending' }]
+  answerAssistant({ status: latestOnly }, calls)
+  await page.load()
+  assert.equal(page.conversation.pending.requestId, 'pending-id')
+  assert.equal(page.data.messages.length, 1)
+  assert.equal(page.data.consentOpen, true)
+  page.onConsentDecline()
+
+  answerAssistant({ settings: assistantOff, status: assistantOff }, calls)
+  await page.onConsent({ currentTarget: { dataset: { feature: 'assistant', enabled: false } } })
+  const write = calls.find(call => call.method === 'PUT')
+  assert.deepEqual(write.data, { enabled: false })
+  assert.equal(page.conversation.pending, undefined)
+  assert.equal(page.data.messages.length, 0)
+})
+
+test('calendar consent still uses its own old version for both settings changes', async () => {
+  for (const enabled of [true, false]) {
+    const { page, calls } = fixture()
+    ;(globalThis as any).wx.showModal = async () => ({ confirm: true })
+    await page.onConsent({ currentTarget: { dataset: { feature: 'calendar', enabled } } })
+    const write = calls.find(call => call.method === 'PUT')
+    assert.deepEqual(write.data, { enabled, consentVersion: '2026-10-27' })
+  }
+})
+
 test('an answer given after the account changed is not saved for the new account', async () => {
   const { page, calls, changeAccount } = fixture()
   await page.onConsent(turnOn); changeAccount(); await page.onConsentAgree()
