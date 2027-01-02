@@ -14,6 +14,7 @@ struct AssistantStatus: Decodable {
     let summaryCount: Int
     let reason: String?
     let consentEnabled: Bool?
+    var reconfirmRequired: Bool? = nil
     let notice: String?
 }
 struct AssistantSource: Codable, Hashable {
@@ -218,10 +219,16 @@ struct PersonalWorkspaceService {
     func status() async throws -> AssistantStatus { try await request("/api/mobile/assistant/status") }
     func calendar() async throws -> PersonalCalendar { try await request("/api/mobile/calendar/events") }
     /// The server replies with the same state as `status()`.
-    func configureAssistant(enabled: Bool) async throws -> AssistantStatus { try await configure("assistant", enabled: enabled) }
-    func configureCalendar(enabled: Bool) async throws -> PersonalSettings { try await configure("calendar", enabled: enabled) }
-    private func configure<T: Decodable>(_ feature: String, enabled: Bool) async throws -> T {
-        let body = try JSONSerialization.data(withJSONObject: ["enabled": enabled, "consentVersion": ContractCapabilities.personalConsentVersion])
+    func configureAssistant(enabled: Bool) async throws -> AssistantStatus {
+        try await configure("assistant", enabled: enabled, consentVersion: enabled ? ContractCapabilities.assistantConsentVersion : nil)
+    }
+    func configureCalendar(enabled: Bool) async throws -> PersonalSettings {
+        try await configure("calendar", enabled: enabled, consentVersion: ContractCapabilities.calendarConsentVersion)
+    }
+    private func configure<T: Decodable>(_ feature: String, enabled: Bool, consentVersion: String?) async throws -> T {
+        var payload: [String: Any] = ["enabled": enabled]
+        if let consentVersion { payload["consentVersion"] = consentVersion }
+        let body = try JSONSerialization.data(withJSONObject: payload)
         return try await request("/api/mobile/\(feature)/settings", method: "PUT", body: body)
     }
     func copyConversation(_ id: String, to project: RelayProject) async throws -> ConversationProjectCopy {

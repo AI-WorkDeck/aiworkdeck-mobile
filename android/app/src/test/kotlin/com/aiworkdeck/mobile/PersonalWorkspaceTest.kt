@@ -6,6 +6,7 @@ import com.aiworkdeck.mobile.design.tr
 import com.aiworkdeck.mobile.features.personal.PersonalWorkspaceState
 import com.aiworkdeck.mobile.features.personal.assistantConsentSections
 import com.aiworkdeck.mobile.features.personal.sendFailureReason
+import com.aiworkdeck.mobile.features.personal.shouldPresentAssistantReconfirmation
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -42,8 +43,68 @@ class PersonalWorkspaceTest {
         } finally { server.shutdown() }
     }
 
-    private fun assistant(on: Boolean) =
-        MockResponse().setBody("""{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"subscriptionActive":true,"backupEnabled":true,"summaryCount":${if (on) 5 else 0}}}""")
+    private fun assistant(on: Boolean, reconfirm: Boolean = false) =
+        MockResponse().setBody("""{"code":0,"data":{"enabled":$on,"consentEnabled":$on,"reconfirmRequired":$reconfirm,"subscriptionActive":true,"backupEnabled":true,"summaryCount":${if (on) 5 else 0}}}""")
+
+    @Test fun assistantAndCalendarUseSeparateVersionsAndShutdownNeedsNone() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            server.enqueue(assistant(true)); backend.personalAssistantSettings(true)
+            server.enqueue(assistant(false)); backend.personalAssistantSettings(false)
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":true,"subscriptionActive":true}}""")); backend.personalSettings("calendar", true)
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"subscriptionActive":true}}""")); backend.personalSettings("calendar", false)
+            assertEquals("""{"enabled":true,"consentVersion":"2026-12-29"}""", server.takeRequest().body.readUtf8())
+            assertEquals("""{"enabled":false}""", server.takeRequest().body.readUtf8())
+            assertEquals("""{"enabled":true,"consentVersion":"2026-10-27"}""", server.takeRequest().body.readUtf8())
+            assertEquals("""{"enabled":false,"consentVersion":"2026-10-27"}""", server.takeRequest().body.readUtf8())
+        } finally { server.shutdown() }
+    }
+
+    @Test fun reconfirmationFollowsOnlyTheServerFlag() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            for ((body, expected) in listOf(
+                """{"enabled":true,"consentEnabled":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}""" to false,
+                """{"enabled":true,"consentEnabled":true,"reconfirmRequired":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}""" to false,
+                """{"enabled":false,"consentEnabled":false,"reconfirmRequired":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}""" to true,
+            )) {
+                server.enqueue(MockResponse().setBody("""{"code":0,"data":$body}"""))
+                val status = backend.personalStatus()
+                assertEquals(expected, status.reconfirmRequired)
+                assertEquals(expected, shouldPresentAssistantReconfirmation(status, dismissed = false, consentOpen = false, loading = false))
+                assertFalse(shouldPresentAssistantReconfirmation(status, dismissed = true, consentOpen = false, loading = false))
+                assertFalse(shouldPresentAssistantReconfirmation(status, dismissed = false, consentOpen = true, loading = false))
+                assertFalse(shouldPresentAssistantReconfirmation(status, dismissed = false, consentOpen = false, loading = true))
+            }
+        } finally { server.shutdown() }
+    }
+
+    @Test fun failedReconfirmationKeepsOldStateAndLatestOnlyDoesNotClearRecovery() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val backend = Backend(server.url("/").toString().trimEnd('/'), MemorySessionStore().also { it.save("synthetic") }).accountSnapshot()
+            val state = PersonalWorkspaceState(backend)
+            state.status = PersonalStatus(enabled = true, subscriptionActive = true, backupEnabled = true, summaryCount = 1, consentEnabled = true, reconfirmRequired = true)
+            server.enqueue(MockResponse().setResponseCode(500))
+            assertTrue(runCatching { state.save("assistant", true) {} }.isFailure)
+            assertEquals(true, state.status?.reconfirmRequired)
+            assertEquals(true, state.status?.enabled)
+
+            var cleared = false
+            val store = PersonalConversationStore(backend::personalAccountScope, { null }, {})
+            val withStore = PersonalWorkspaceState(backend, store)
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"consentEnabled":false,"reconfirmRequired":true,"subscriptionActive":true,"backupEnabled":true,"summaryCount":1}}"""))
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"""))
+            withStore.read({ cleared = true }, {})
+            assertFalse(cleared)
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"consentEnabled":false,"reconfirmRequired":false,"subscriptionActive":true,"backupEnabled":true,"summaryCount":0}}"""))
+            server.enqueue(MockResponse().setBody("""{"code":0,"data":{"enabled":false,"subscriptionActive":true,"events":[]}}"""))
+            withStore.read({ cleared = true }, {})
+            assertTrue(cleared)
+        } finally { server.shutdown() }
+    }
 
     @Test fun assistantStaysOffWhenTurningItOnFails() = runTest {
         val server = MockWebServer(); server.start()

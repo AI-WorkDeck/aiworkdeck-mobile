@@ -18,5 +18,6 @@ First recorded from be050b2, the last commit before the brand work. Accepted cha
 | 1 | keychain name of the firm trial code is made from the session name | no, same value; `testSessionKeychainNameNeverChanges` |
 | 3 | the product ids and amounts moved from `contract/products.json` to `pricing.json` of the brand, so the three generated `Products` files are no longer tracked | no, same values; `tests/fixtures/products-default.json` |
 | 40 new | `personal.assistantConsent.processor.cn` and `.intl` in all 20 languages: who processes the content, shown before the Assistant is turned on (dev-board#3076) | yes |
+| 4 | generated `Capabilities.*`: assistant notice `2026-12-29` is separate from calendar sync `2026-10-27` (dev-board#3088) | yes, only the assistant notice version changes |
 
 Ids, names, team, hosts, colours and the mini program project file: no difference.

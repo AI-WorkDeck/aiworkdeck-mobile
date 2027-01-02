@@ -7,6 +7,7 @@ import SwiftUI
 struct AssistantConsentView: View {
     var region = AccountRegion.current
     let agree: () -> Void
+    var busy = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @State private var linkFailed = false
@@ -60,12 +61,13 @@ struct AssistantConsentView: View {
             .pinnedActions(on: T.LD.page) {
                 Button(tr("backup.enable")) {
                     // The page can still be tapped while it closes.
-                    guard !agreed else { return }
+                    guard !agreed && !busy else { return }
                     agreed = true; dismiss(); agree()
                 }
                     .buttonStyle(PrimaryButtonStyle())
                     // The style keeps one line; at the largest text sizes the label shrinks instead of being cut off.
                     .minimumScaleFactor(0.4)
+                    .disabled(busy)
                     .accessibilityIdentifier("assistantConsent.agree")
                 Button(tr("backup.decline")) { dismiss() }
                     .buttonStyle(TextButtonStyle())
@@ -78,5 +80,6 @@ struct AssistantConsentView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
         }
+        .onAppear { agreed = false }
     }
 }

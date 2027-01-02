@@ -3,7 +3,8 @@ export interface ContractCapabilitiesShape {
   client: string
   voiceReminderSeconds: number
   backupConsentVersion: string
-  personalConsentVersion: string
+  assistantConsentVersion: string
+  calendarConsentVersion: string
   previewExtensions: string[]
   voiceActivityReminder: boolean
   audioPause: boolean
@@ -32,7 +33,8 @@ export const ContractCapabilities: ContractCapabilitiesShape = {
   client: "harmony",
   voiceReminderSeconds: 300,
   backupConsentVersion: "2026-10-11",
-  personalConsentVersion: "2026-10-27",
+  assistantConsentVersion: "2026-12-29",
+  calendarConsentVersion: "2026-10-27",
   previewExtensions: [
     "jpg",
     "jpeg",

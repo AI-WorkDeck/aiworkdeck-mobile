@@ -55,7 +55,7 @@ internal fun assistantConsentSections(region: AccountRegion): List<Pair<String, 
  * mainland accounts.
  */
 @Composable
-internal fun AssistantConsentScreen(region: AccountRegion, onAgree: () -> Unit, onDismiss: () -> Unit) {
+internal fun AssistantConsentScreen(region: AccountRegion, busy: Boolean = false, onAgree: () -> Unit, onDismiss: () -> Unit) {
     val uriHandler = LocalUriHandler.current
     var linkFailed by remember { mutableStateOf(false) }
     // The layer slides away after the answer; a second tap on the way out must not agree twice.
@@ -81,7 +81,7 @@ internal fun AssistantConsentScreen(region: AccountRegion, onAgree: () -> Unit, 
                     if (linkFailed) StatusLine(tr("login.webError"), error = true)
                 }
                 Column(Modifier.readableWidth().padding(horizontal = Tk.Sp.s5, vertical = Tk.Sp.s3), verticalArrangement = Arrangement.spacedBy(Tk.Sp.s1)) {
-                    PrimaryButton(tr("backup.enable"), onClick = { if (!agreed) { agreed = true; onAgree(); close() } }, modifier = Modifier.testTag("assistantConsent.agree"))
+                    PrimaryButton(tr("backup.enable"), onClick = { if (!agreed && !busy) { agreed = true; onAgree(); close() } }, enabled = !busy, modifier = Modifier.testTag("assistantConsent.agree"))
                     TextLinkButton(tr("backup.decline"), close, modifier = Modifier.fillMaxWidth().testTag("assistantConsent.decline"))
                 }
             }

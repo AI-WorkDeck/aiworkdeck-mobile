@@ -1,6 +1,6 @@
 {
-  "serverCommit": "3109576ba534dea9e6dde29fadcfe64015a376ae",
-  "sha256": "2c6a3221535c7ad68b580290732e578e8dfcd8bb328ea42494ce5721eb667842",
-  "pulledAt": "2026-12-23T14:33:57.582Z",
-  "note": "钉自 /Volumes/AgentData/Workspaces/orca/aiworkdeck/melusine 的干净工作区，照 serverCommit 可复现。"
+  "serverCommit": "d363c36f25c408222c5caca2f05c39181432b1a9",
+  "sha256": "c65cba45ef6b1b1ecd1cb01817be3019d553455fc4c45ec214665a78f149dd0f",
+  "pulledAt": "2027-01-02T02:28:18.777Z",
+  "note": "钉自 /Volumes/AgentData/TaskEvidence/awd-961-mobile-20270102/work/server-openapi 的干净工作区，照 serverCommit 可复现。"
 }

@@ -3,7 +3,7 @@
 import { cloudCanUse, cloudCanRead, cloudCanWrite, cloudNoticeKey, NOTICE_LINKS_ACCOUNT, type PostpaidEntry } from '../../utils/cloud-access'
 import { ApiError, assistantReport, billingEntry, getSession, myProjects, personalAccountScope, personalRequest, reportAssistant, uuid, setPersonalPreview } from '../../utils/api'
 import { PERSONAL_QUESTION_MAX_LENGTH, PersonalConversation, personalCopyTarget, personalCopyDestinations, desktopCopyNeedsUpgrade, desktopCopyMatches, desktopCopyTerminal, desktopCopyStatusKey, type PersonalCopyDestination, type DesktopCopyReceipt, type PersonalCopyResult, upcoming, projectIdentity, type AssistantStatus, type CalendarSnapshot, type PersonalReply, type PersonalSource, type CalendarEvent, type PersonalMessage } from '../../utils/personal'
-import { PERSONAL_CONSENT_VERSION } from '../../utils/contract/capabilities'
+import { ASSISTANT_CONSENT_VERSION, CALENDAR_CONSENT_VERSION } from '../../utils/contract/capabilities'
 import { readPersonalConversation, savePersonalConversation, clearPersonalConversation, savePendingReportDraft, readPendingReportDraft, pruneExpiredReportDraft, markPendingReportDraftAutoOpened, clearPendingReportDraft, clearPendingReportDraftIfMatches, type SavedReportDraft } from '../../utils/personal-storage'
 import { t, getLocale, isRtl } from '../../utils/i18n'
 import { openLegal } from '../../utils/legal'
@@ -35,7 +35,7 @@ const draftLimitState = (draft: string) => {
   }
 }
 /** Everything one account's session shows; cleared on account change and when signed out. */
-const SIGNED_OUT_VIEW = { consentOpen: false, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
+const SIGNED_OUT_VIEW = { consentOpen: false, reconfirmDismissed: false, draft: '', draftOverLimit: false, draftLimitError: '', conversationId: '', messages: [], sources: [], status: null, calendar: null, assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false, events: [], copyTargets: [], copyReady: false, copyStatus: '', copyCanRetry: false, copySuccess: '', busy: false, loading: false, error: '', calendarError: '', ...REPORT_RESET }
 const displayMessages = (messages: PersonalMessage[]): PersonalMessage[] => {
   let turnRequestId = ''
   return messages.map(m => {
@@ -79,7 +79,7 @@ Page({
     accountLink: NOTICE_LINKS_ACCOUNT,
     tab: 'assistant', direction: 'ltr', labels: {} as Record<string, string>, metrics: {} as Metrics,
     assistantAllowed: false, assistantNotice: '', calendarAllowed: false, calendarNotice: '', calendarWritable: false,
-    consentOpen: false, consentSections: [] as { title: string; text: string }[],
+    consentOpen: false, reconfirmDismissed: false, consentSections: [] as { title: string; text: string }[],
     status: null as AssistantStatus | null, calendar: null as CalendarSnapshot | null,
     conversationId: '', messages: [] as PersonalMessage[], sources: [] as PersonalSource[], events: [] as CalendarEvent[],
     projects: [] as { id: string; name: string }[], projectIndex: 0, days: 3,
@@ -146,7 +146,7 @@ Page({
       return
     }
     this.returningFromReportLogin = false
-    this.setData({ guest: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
+    this.setData({ guest: false, reconfirmDismissed: false, ...(this.data.tab === 'calendar' ? {} : { tab: 'assistant' }) })
     this.setData({ labels, direction: isRtl() ? 'rtl' : 'ltr', ...draftLimitState(this.data.draft), sources: this.displaySources(this.conversation.sources) }); this.renderCopy(); this.load()
   },
   onUnload() { this.active = false },
@@ -162,7 +162,7 @@ Page({
     let entry: PostpaidEntry = 'unknown'
     try { const status = await personalRequest<AssistantStatus>('assistant/status'); if (!cloudCanUse(status)) entry = await billingEntry(); if (this.alive() && this.session === account) {
       this.showAssistant(status, entry)
-      if (status.consentEnabled === false) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', draftOverLimit: false, draftLimitError: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
+      if (status.consentEnabled === false && status.reconfirmRequired !== true) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', messages: [], sources: [], draft: '', draftOverLimit: false, draftLimitError: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
     } }
     catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     if (!this.alive() || this.session !== account) return
@@ -175,7 +175,7 @@ Page({
         this.setData({ calendarAllowed: cloudCanRead(calendar), calendarNotice: t(cloudNoticeKey(calendar, 'personal.subscription', entry)), calendarWritable: cloudCanWrite(calendar), calendar, projects, calendarError: '', projectIndex: 0 }); this.filter()
       }
     } catch (error) { if (this.alive() && this.session === account) this.setData({ calendarError: (error as Error).message }) }
-    if (this.alive() && this.session === account) { this.setData({ loading: false }); if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }
+    if (this.alive() && this.session === account) { this.setData({ loading: false }); this.presentReconfirmation(); if (!this.restored && this.data.status?.enabled) await this.restoreRemote() }
   },
   restoreLocal() {
     this.restored = false
@@ -263,7 +263,17 @@ Page({
     } catch (error) { if (this.alive() && this.session === account) this.setData({ error: (error as Error).message }) }
     finally { if (this.alive() && this.session === account) this.setData({ busy: false }) }
   },
-  onTab(e: { currentTarget: { dataset: { tab: string } } }) { this.setData({ tab: e.currentTarget.dataset.tab }) },
+  presentReconfirmation() {
+    const status = this.data.status
+    if (this.data.tab !== 'assistant' || this.data.reconfirmDismissed || this.data.consentOpen || this.data.loading || status?.reconfirmRequired !== true) return
+    this.setData({ consentOpen: true, consentSections: consentSections() })
+  },
+  onTab(e: { currentTarget: { dataset: { tab: string } } }) {
+    const tab = e.currentTarget.dataset.tab
+    if (this.data.tab !== tab) this.setData({ reconfirmDismissed: false })
+    this.setData({ tab })
+    if (tab === 'assistant') this.presentReconfirmation()
+  },
   onInput(e: { detail: { value: string } }) {
     const draft = String(e.detail?.value ?? '')
     this.setData({ draft, ...draftLimitState(draft) })
@@ -520,18 +530,21 @@ Page({
     }
     await this.saveConsent(feature, enabled)
   },
-  onConsentDecline() { this.setData({ consentOpen: false }) },
+  onConsentDecline() { this.setData({ consentOpen: false, reconfirmDismissed: this.data.status?.reconfirmRequired === true }) },
   onConsentPrivacy() { openLegal({ kind: 'privacy', region: 'cn' }) },
   async onConsentAgree() {
     if (!this.data.consentOpen || this.data.loading || this.data.busy) return
-    this.setData({ consentOpen: false })
+    this.setData({ consentOpen: false, reconfirmDismissed: this.data.status?.reconfirmRequired === true })
     if (this.alive()) await this.saveConsent('assistant', true)
   },
   async saveConsent(feature: string, enabled: boolean) {
     const account = this.session
     this.setData({ loading: true })
     try {
-      const saved = await personalRequest<unknown>(feature + '/settings', 'PUT', { enabled, consentVersion: PERSONAL_CONSENT_VERSION })
+      const body: { enabled: boolean; consentVersion?: string } = { enabled }
+      if (feature === 'calendar') body.consentVersion = CALENDAR_CONSENT_VERSION
+      else if (enabled) body.consentVersion = ASSISTANT_CONSENT_VERSION
+      const saved = await personalRequest<unknown>(feature + '/settings', 'PUT', body)
       if (this.alive() && this.session === account) {
         if (feature === 'assistant' && !enabled) { this.conversation = new PersonalConversation(); clearPersonalConversation(); clearPendingReportDraft(); this.pendingReportRestore = null; this.setData({ conversationId: '', draft: '', draftOverLimit: false, draftLimitError: '', messages: [], sources: [], error: '', copyStatus: '', copyCanRetry: false, ...this.resetReport() }) }
         if (feature === 'assistant') {

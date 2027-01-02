@@ -48,6 +48,8 @@ export struct Personal {
   @State busy: boolean = false
   @State loading: boolean = false
   @State consentOpen: boolean = false
+  @State reconfirmRequired: boolean = false
+  @State reconfirmDismissed: boolean = false
   @State days: number = 3
   @State project: string = ''
   @State copyTargets: PersonalCopyTarget[] = []
@@ -145,7 +147,9 @@ export struct Personal {
   /** The status request and a saved setting answer with the same state. */
   private showAssistant(status: Record<string, Object>, entry: PostpaidEntry): void {
     this.assistantEnabled = status['enabled'] === true; this.assistantSubscribed = this.cloudAllowed(status, 'canUse'); this.assistantNotice = cloudNoticeKey('personal.subscription', status, ServiceLocator.region, entry); this.backupEnabled = status['backupEnabled'] === true
+    this.reconfirmRequired = status['reconfirmRequired'] === true
     this.summaryCount = typeof status['summaryCount'] === 'number' ? status['summaryCount'] as number : 0; this.error = ''
+    this.presentReconfirmation()
   }
   private async load(): Promise<void> {
     if (this.loading || this.busy || !this.alive || this.session.length === 0) return
@@ -159,7 +163,7 @@ export struct Personal {
         if (!this.cloudAllowed(status, 'canUse')) entry = await ServiceLocator.backend.postpaidEntry()
         if (!this.alive || version !== this.version) return
         this.showAssistant(status, entry)
-        if (status['consentEnabled'] === false) {
+        if (status['consentEnabled'] === false && status['reconfirmRequired'] !== true) {
           await PersonalConversationStore.clear()
           if (!this.alive || version !== this.version) return
           this.conversationStore = null; this.resetConversation()
@@ -187,7 +191,9 @@ export struct Personal {
     const version: number = this.version
     this.loading = true
     try {
-      const body: Record<string, Object> = { 'enabled': enabled, 'consentVersion': ContractCapabilities.personalConsentVersion }
+      const body: Record<string, Object> = { 'enabled': enabled }
+      if (feature === 'calendar') body['consentVersion'] = ContractCapabilities.calendarConsentVersion
+      else if (enabled) body['consentVersion'] = ContractCapabilities.assistantConsentVersion
       const saved: Record<string, Object> = await this.request(feature + '/settings', http.RequestMethod.PUT, body)
       if (this.alive && version === this.version) {
         if (feature === 'assistant' && !enabled) { await PersonalConversationStore.clear(); this.conversationStore = null; this.resetConversation() }
@@ -211,7 +217,19 @@ export struct Personal {
       [key + '.off.title', key + '.off'],
     ]
   }
-  private agreeAssistant(): void { this.consentOpen = false; this.configure('assistant', true) }
+  private presentReconfirmation(): void {
+    if (this.tab === 'assistant' && this.reconfirmRequired && !this.reconfirmDismissed && !this.consentOpen) this.consentOpen = true
+  }
+  private closeAssistantConsent(): void {
+    this.consentOpen = false
+    if (this.reconfirmRequired) this.reconfirmDismissed = true
+  }
+  private openTab(tab: string): void {
+    if (this.tab !== tab) this.reconfirmDismissed = false
+    this.tab = tab
+    if (tab === 'assistant') this.presentReconfirmation()
+  }
+  private agreeAssistant(): void { this.closeAssistantConsent(); this.configure('assistant', true) }
   private openPrivacy(): void {
     const want: Want = { action: 'ohos.want.action.viewData', entities: ['entity.system.browsable'], uri: privacyUrlOf(ServiceLocator.region) }
     const context: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext
@@ -398,8 +416,8 @@ export struct Personal {
       Column({ space: Tk.Sp.s2 }) {
         Row() { Text(this.t('personal.' + this.tab)).fontSize(22).fontWeight(FontWeight.Medium).fontColor(Tk.L.fg).layoutWeight(1); Button(this.t('home.settings')).onClick((): void => { this.stack.pushPath(new NavPathInfo('Settings', '')) }) }.width('100%')
         Row() {
-          Button(this.t('personal.assistant')).layoutWeight(1).onClick((): void => { this.tab = 'assistant' })
-          Button(this.t('personal.calendar')).layoutWeight(1).onClick((): void => { this.tab = 'calendar' })
+          Button(this.t('personal.assistant')).layoutWeight(1).onClick((): void => { this.openTab('assistant') })
+          Button(this.t('personal.calendar')).layoutWeight(1).onClick((): void => { this.openTab('calendar') })
           Button(this.t('workspace.title')).layoutWeight(1).onClick((): void => { this.stack.pushPath(new NavPathInfo('ProjectPickerSwitch', '')) })
           Button(this.t('workspace.capture')).layoutWeight(1).onClick((): void => { this.stack.pushPath(new NavPathInfo('Home', '')) })
         }
@@ -450,7 +468,7 @@ export struct Personal {
             Select(this.copyTargets.map((project: PersonalCopyTarget): SelectOption => { return { value: this.copyTargetLabel(project) } })).value(this.t('personal.copy.title')).enabled(!this.busy && !this.loading).onSelect((index: number): void => { if (index >= 0 && index < this.copyTargets.length) this.confirmCopy(this.copyTargets[index]) })
           }
           Row() { TextArea({ text: this.draft, placeholder: this.t('personal.askShort') }).enabled(!this.busy && !this.loading).layoutWeight(1).maxLines(5).onChange((value: string): void => { this.draft = value }); Button(this.t('personal.send')).enabled(!this.busy && !this.loading && this.draft.trim().length > 0 && this.assistantEnabled && this.assistantSubscribed).onClick((): void => { this.send() }) }
-          Row() { Button(this.t('personal.newChat')).enabled(!this.busy && !this.loading && this.pendingId.length === 0).onClick((): void => { this.resetConversation(); this.saveConversation() }); if (this.assistantEnabled) Button(this.t('personal.turnOff')).enabled(!this.busy).onClick((): void => { this.configure('assistant', false) }) }
+          Row() { Button(this.t('personal.newChat')).enabled(!this.busy && !this.loading && this.pendingId.length === 0).onClick((): void => { this.resetConversation(); this.saveConversation() }); if (this.assistantEnabled || this.reconfirmRequired) Button(this.t('personal.turnOff')).enabled(!this.busy).onClick((): void => { this.configure('assistant', false) }) }
         } else {
           if (this.calendarGate() !== '') {
             Text(this.t(this.calendarGate())).fontColor(Tk.L.fgMuted)
@@ -478,9 +496,9 @@ export struct Personal {
         height: SheetSize.LARGE,
         backgroundColor: Tk.L.bg,
         title: { title: this.t('personal.assistantConsent.title') },
-        onDisappear: (): void => { this.consentOpen = false },
+        onDisappear: (): void => { this.closeAssistantConsent() },
       })
-    }.hideTitleBar(true).onShown((): void => { this.alive = true; this.load(); this.openNotification() }).onHidden((): void => { this.alive = false; this.version++; this.busy = false; this.loading = false })
+    }.hideTitleBar(true).onShown((): void => { this.alive = true; this.reconfirmDismissed = false; this.load(); this.openNotification() }).onHidden((): void => { this.alive = false; this.version++; this.busy = false; this.loading = false })
   }
 
   /** The text scrolls, the two buttons stay below it, so a small screen or large type never hides them. */
@@ -502,7 +520,7 @@ export struct Personal {
       Column({ space: Tk.Sp.s2 }) {
         PrimaryButton({ label: this.t('backup.enable'), isEnabled: !this.loading && !this.busy, onTap: (): void => { this.agreeAssistant() } })
         Text(this.t('backup.decline')).fontSize(Tk.Ty.body).fontColor(Tk.L.fgMuted).textAlign(TextAlign.Center).width('100%')
-          .constraintSize({ minHeight: Tk.touchMin }).onClick((): void => { this.consentOpen = false })
+          .constraintSize({ minHeight: Tk.touchMin }).onClick((): void => { this.closeAssistantConsent() })
       }.width('100%').padding(Tk.Sp.s4)
     }.width('100%').height('100%').direction(L10n.isRtl(this.locale) ? Direction.Rtl : Direction.Ltr)
   }
